@@ -1,4 +1,4 @@
-// Proceso principal de Electron. Carga el build web copiado en ./game (npm run build:web && cp -r ../../dist game).
+// Proceso principal de Electron. Carga el build web copiado en ./game (pnpm build y copia de dist).
 const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');

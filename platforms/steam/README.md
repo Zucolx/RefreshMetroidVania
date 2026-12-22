@@ -1,14 +1,16 @@
 # Steam (Electron)
 
+**Pendiente de probar con la versión 3D.**
+
 ```bash
-npm run build:web
+pnpm build
 cp -r dist platforms/steam/game
-cd platforms/steam && npm install && npm start      # probar
-npm run dist                                          # instalador (electron-builder)
+cd platforms/steam
+pnpm install --ignore-workspace
+pnpm start                      # probar
+pnpm run dist                   # instalador (electron-builder)
 ```
 
-* `preload.js` expone `window.electronAPI`; `src/platform.js` lo detecta y guarda el progreso en un
-  fichero JSON dentro de `userData` (sobrevive a limpiezas del navegador).
-* Steamworks (logros, nube) es opcional: instala `steamworks.js` y define `STEAM_APP_ID`.
-  Si falta, el juego no cambia. Para Tauri basta con exponer el mismo objeto `electronAPI` desde el frontend.
-* Los mandos se gestionan con la Gamepad API de Chromium (varios a la vez, iconos Xbox/PlayStation/Switch).
+- `preload.js` expone `window.electronAPI`; `src/core/platform.js` lo detecta y guarda los ajustes en un JSON dentro de `userData`.
+- Steamworks es opcional: instala `steamworks.js` y define `STEAM_APP_ID`.
+- pnpm no ejecuta scripts de instalación salvo los permitidos en `package.json`. Aquí solo se permite el de Electron, que descarga su programa.

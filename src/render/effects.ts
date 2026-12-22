@@ -84,7 +84,7 @@ export class Effects {
       case 'fizzle': this.burst(e, 8, [e.color ?? '#9fd8ff', '#ffffff'], { speed: 5, size: 0.11, shape: 1 }); break;
       case 'reflect': this.spark(e.x, e.y, e.z, 1.6, '#7fc6ff'); this.ring(e.x, e.y, e.z, 1.2, '#7fc6ff', 0.25); break;
       case 'magicShield': this.ring(e.x, e.y - 0.8, e.z, 2, '#5a9dff', 0.4); break;
-      case 'explosion': this.ring(e.x, e.y - 0.8, e.z, e.r ?? 7, '#5a9dff', 0.55); this.ring(e.x, e.y, e.z, (e.r ?? 7) * 0.75, '#ffffff', 0.4); this.spark(e.x, e.y, e.z, 4, '#9fd8ff', 0.3); this.burst(e, 46, ['#7fc6ff', '#ffffff', '#5a78ff'], { speed: 19, size: 0.24, shape: 1, life: 0.5, drag: 3 }); this.burst(e, 22, ['#dbeaff', '#ffffff'], { speed: 9, size: 0.5, life: 0.5 }); break;
+      case 'explosion': this.ring(e.x, e.y - 0.8, e.z, e.r ?? 7, '#5a9dff', 0.55); this.ring(e.x, e.y, e.z, (e.r ?? 7) * 0.75, '#ffffff', 0.4); this.spark(e.x, e.y, e.z, 2.6, '#9fd8ff', 0.25); this.burst(e, 46, ['#7fc6ff', '#ffffff', '#5a78ff'], { speed: 19, size: 0.24, shape: 1, life: 0.5, drag: 3 }); this.burst(e, 22, ['#dbeaff', '#ffffff'], { speed: 9, size: 0.5, life: 0.5 }); break;
       case 'shockwave': this.ring(e.x, e.y, e.z, e.r ?? 7, '#c5a059', 0.5); dust(24, 11, 0.3); break;
       case 'hurt': this.spark(e.x, e.y, e.z, 1.7, '#ff5a5f', 0.22); this.burst(e, 12, ['#ff5a5f', '#ffffff'], { speed: 8, size: 0.13, shape: 1, g: 12 }); break;
       case 'hazard': this.burst(e, 24, e.kind === 'lava' ? ['#ffb02e', '#f2611a', '#ffe27a'] : ['#ffffff', '#ff5a5f'], { speed: 8, up: 5, size: 0.16, g: 18, life: 0.6 }); break;

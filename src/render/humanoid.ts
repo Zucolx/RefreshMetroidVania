@@ -235,10 +235,11 @@ export function buildSword(blade = '#9aa7c7', hilt = '#6b4f33', gold = '#c5a059'
 
 export function buildShield(): THREE.Group {
   const g = new THREE.Group(), R = 0.42;
-  const ring = (r: number, color: string, z: number) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon({ color, rim: 0.5 })); m.rotation.x = Math.PI / 2; m.scale.set(r, 0.085 * (r / R) + z, r); m.castShadow = true; g.add(m); return m; };
-  withOutline(ring(R, '#b8203a', 0), 1.2); ring(R * 0.8, '#f2f2f2', 0.022); ring(R * 0.6, '#b8203a', 0.044); ring(R * 0.42, '#2350a8', 0.062);
+  // Cúpulas encajadas: cada anillo asoma justo por encima del anterior.
+  const ring = (r: number, color: string, lift: number) => { const z = 0.085 * Math.sqrt(1 - (r / R) ** 2); const m = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon({ color, rim: 0.5 })); m.rotation.x = Math.PI / 2; m.scale.set(r, 0.085 - z + lift, r); m.position.z = z; m.castShadow = true; g.add(m); return m; };
+  withOutline(ring(R, '#b8203a', 0), 1.2); ring(R * 0.8, '#f2f2f2', 0.006); ring(R * 0.6, '#b8203a', 0.012); ring(R * 0.42, '#2350a8', 0.018);
   const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.066 : 0.155; st[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } st.closePath();
-  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(st, { depth: 0.02, bevelEnabled: false }), toon({ color: '#ffffff', rim: 0.6 })); star.position.z = 0.088; g.add(star);
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(st, { depth: 0.02, bevelEnabled: false }), toon({ color: '#ffffff', rim: 0.6 })); star.position.z = 0.09; g.add(star);
   const back = new THREE.Mesh(new THREE.CircleGeometry(R, 36), toon({ color: '#5a4636', side: THREE.BackSide })); g.add(back);
   return g;
 }

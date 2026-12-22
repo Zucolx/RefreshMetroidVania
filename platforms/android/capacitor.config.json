@@ -1,10 +1,14 @@
 {
-  "appId": "com.laboratorio.metroidvania",
-  "appName": "Laboratorio Metroidvania",
-  "webDir": "../../dist",
+  "appId": "com.reimage.metroidvania3d",
+  "appName": "RE·IMAGE 3D",
+  "webDir": "dist",
   "backgroundColor": "#000000",
-  "android": { "allowMixedContent": false },
+  "android": {
+    "allowMixedContent": false
+  },
   "plugins": {
-    "SplashScreen": { "launchShowDuration": 0 }
+    "SplashScreen": {
+      "launchShowDuration": 0
+    }
   }
 }

@@ -20,7 +20,7 @@ export class WorldView {
     scene.fog = new THREE.Fog(FOG, 55, 170);
     scene.add(new THREE.HemisphereLight('#eef3ff', '#c9b8a6', 1.05));
     this.sun.position.set(30, 46, -24); scene.add(this.sun, this.sun.target);
-    const c = this.sun.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 120; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035;
+    const c = this.sun.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 120; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.09;
 
     this.terrain(level); this.solids(level); this.hazards(level); this.tables(level); this.signs(level);
 

@@ -247,7 +247,7 @@ export class Player extends Actor {
     this.stillT = acting ? 0 : this.stillT + dt;
     const cap = this.maxHp * M.meditateHpCap;
     const needs = this.mana < M.maxMana || this.hp < cap;
-    const can = this.stillT > M.meditateDelay && this.hp > this.maxHp * M.meditateMinHp;
+    const can = this.stillT > M.meditateDelay && !g.inDanger() && this.hp > this.maxHp * M.meditateMinHp;
     if (can && needs && !this.meditating) { this.meditating = true; g.emit('meditate', this.center); }
     if (this.meditating && (!can || !needs)) { this.meditating = false; if (!needs) g.emit('recovered', this.center, { text: '¡Recuperado!' }); }
     this.gainMana((this.meditating ? M.meditateMana : this.stillT > M.stillDelay ? M.regenStill : M.regenBase) * dt);

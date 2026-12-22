@@ -1,19 +1,35 @@
 {
-  "name": "laboratorio-metroidvania-steam",
+  "name": "re-image-3d-steam",
   "version": "1.0.0",
   "private": true,
   "main": "main.js",
-  "description": "Envoltorio Electron del laboratorio Metroidvania para Steam",
+  "description": "RE·IMAGE 3D para Steam (Electron)",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder"
   },
-  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.0.0" },
-  "optionalDependencies": { "steamworks.js": "^0.4.0" },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "optionalDependencies": {
+    "steamworks.js": "^0.4.0"
+  },
   "build": {
-    "appId": "com.laboratorio.metroidvania",
-    "productName": "Laboratorio Metroidvania",
-    "files": ["main.js", "preload.js", "game/**/*"],
-    "directories": { "output": "release" }
+    "appId": "com.reimage.metroidvania3d",
+    "productName": "RE-IMAGE 3D",
+    "files": [
+      "main.js",
+      "preload.js",
+      "game/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    }
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron"
+    ]
   }
 }

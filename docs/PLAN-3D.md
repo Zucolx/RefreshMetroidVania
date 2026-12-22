@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado: propuesta.** No hay código de juego cambiado todavía.
+> **Estado:** fases 0 y 1 construidas. La fase 1 espera tu prueba: falta decidir si moverse y pelear es divertido.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -52,7 +52,7 @@ con el diseño, los números, la historia y el sonido ya resueltos.**
 Alternativa descartada: **Godot 4**. Tiene mejor editor de mundos, pero obliga a reescribir también lo que
 sí se puede reutilizar, y su versión web pesa más.
 
-Hoy quedan usos de `npm`/`npx` en `README.md` y en `platforms/`; se cambian a pnpm en la fase 0.
+Todo el repositorio usa ya pnpm, incluidas las guías de Android y Steam.
 
 ## 4. El mundo abierto
 

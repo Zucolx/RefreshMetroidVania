@@ -1,50 +1,59 @@
-# Laboratorio de mecánicas Metroidvania
+# RE·IMAGE 3D
 
-Banco de pruebas jugable en HTML5 Canvas 2D (ES modules, sin dependencias) para prototipar y afinar mecánicas de Metroidvania.
-Funciona en **Web**, **Android** (Capacitor) y **Steam** (Electron/Tauri) desde el mismo `src/`.
+Versión 3D de mundo abierto de *Metroidvania RE·IMAGE: El Ojo de la Calamidad*. Three.js para dibujar, Rapier para la física y TypeScript.
+
+**Estado: fase 1.** Hay un campo de pruebas gris con el Espadachín completo y tres enemigos, para afinar la sensación antes de construir el mundo. El plan completo está en [`docs/PLAN-3D.md`](docs/PLAN-3D.md).
 
 ## Ejecutar
 
+Hace falta Node 22.18 o posterior y pnpm (nunca npm).
+
 ```bash
-npm run serve        # http://localhost:8000  (cualquier servidor estático sirve)
+pnpm install
 ```
 
-Parámetros útiles: `?level=forest&team=mage,artificer` arranca directo; `#editor` abre el editor.
+```bash
+pnpm dev
+```
 
-## Controles (por defecto)
+Abre http://localhost:5173. El resto de órdenes:
 
-| Acción | Teclado | Mando (Xbox) |
+| Orden | Qué hace |
+|---|---|
+| `pnpm check` | Comprueba los tipos y pasa las pruebas |
+| `pnpm build` | Genera el juego en `dist/` |
+| `pnpm preview` | Sirve `dist/` para probarlo |
+
+Con `pnpm dev` en marcha, http://localhost:5173/tools/visor.html abre un visor de modelos para desarrollo.
+
+## Controles
+
+| Acción | Teclado | Mando |
 |---|---|---|
-| Mover | ←→ / A D | Stick izq. / cruceta |
-| Saltar | Espacio / Z / J | A |
-| Atacar | X / K | X |
-| Dash | C / L / Shift | B |
-| Magia | V / I | Y / LB |
-| Especial | F / U | RB |
-| Cambiar personaje (ant. / sig.) | 1 / 2 | LT / RT |
-| Inventario · Pausa · Reaparecer | E · Esc · R | Select · Start · — |
-| Panel del laboratorio | **Tab** | R3 (clic del stick der.) |
+| Moverse | Flechas | Stick izquierdo o cruceta |
+| Saltar | X | A |
+| Atacar | C | X |
+| Dash | D | B |
+| Usar mesa o poción | Z | Y |
+| Magia | V | RB |
+| Escudo estelar | F | RT |
+| Cambiar personaje (fase 3) | S | LB |
+| Enfoque | A | LT |
+| Cámara | Q y W, o arrastrar el ratón | Stick derecho |
+| Menú · pausa · ajustes · reaparecer | Intro · Esc · Tab · R | View · Menu · — · — |
 
-Todo es reasignable en *Controles* (teclado, mando por perfil y táctil). Se pueden usar varios mandos a la vez.
+**Enfoque** hace dos cosas. Un toque fija al enemigo más cercano o, si no hay ninguno, centra la cámara. Mantenido, cambia lo que hacen las demás teclas: golpe alto o hacia abajo (C), escudo mágico (V), explosión (F) y salto alto (X).
 
-## Contenido
+Todo se puede reasignar en *Controles*. La lista de técnicas está en el menú (Intro).
 
-* 6 personajes (Espadachín, Maga, Artificiero, Alquimista, Titiritero, Relojero), equipo de 3 con relevo y entradas heroicas.
-* 20 tipos de enemigo, peligros del teatro (trampillas, telones, focos, cuerdas, noria), 5 amuletos y monedas de plata.
-* 6 niveles (Laboratorio, Bosque, Volcán, Valle, Castillo, Teatro) + editor con prueba en el acto.
-* Meditación (3 s quieto → 3 maná/s y 10 HP/s), dos idles por personaje, minimapa y cámara de mirada.
+## Panel de ajustes (Tab)
 
-## Herramientas
+Cambia en vivo la velocidad, los saltos, la espada, la cámara y los enemigos mientras juegas. Trae dos puntos de partida: *3D recomendado* y *Cifras de RE·IMAGE*, que son las del 2D pasadas a metros. *Copiar valores* deja los números en el portapapeles.
 
-```bash
-npm run validate     # valida los 6 niveles (exit 1 si falla)  ·  node tools/validar-niveles.mjs forest
-npm test             # 227 pruebas con node:test
-npm run build:web    # genera dist/
-```
+## Versión 2D anterior
 
-## Empaquetado
+El laboratorio 2D que había aquí está completo en la rama `claude/great-noether-6u6e6f`.
 
-* Android: `platforms/android/README.md`
-* Steam: `platforms/steam/README.md`
+## Android y Steam
 
-Más detalle técnico en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) y resumen de mecánicas en [`MECANICAS.info`](MECANICAS.info).
+[`platforms/android`](platforms/android/README.md) y [`platforms/steam`](platforms/steam/README.md) empaquetan `dist/`. Aún no se han probado con la versión 3D.

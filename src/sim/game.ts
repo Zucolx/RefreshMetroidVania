@@ -100,6 +100,8 @@ export class Game {
     for (const e of this.enemies) { const d = dist3(e.center, p); if (!e.dead && d < bd && ok(e)) { bd = d; best = e; } }
     return best;
   }
+  /** Hay enemigos persiguiendo o apuntando cerca del jugador. */
+  inDanger(): boolean { return this.enemies.some((e) => !['idle', 'return', 'walk'].includes(e.state) && dist2(e.pos, this.player.pos) < 24); }
   /** Enemigos en un sector horizontal, a la vista y entre dos alturas. */
   sector(o: V3, yaw: number, range: number, half: number, y0: number, y1: number): Enemy[] {
     return this.enemies.filter((e) => {

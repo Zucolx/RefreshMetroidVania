@@ -6,7 +6,7 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 10
 #ui button, #ui input, #ui select, .panel, .modal, .touch * { pointer-events: auto; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
-kbd { display: inline-block; min-width: 1.7em; padding: .08em .45em; border-radius: 5px; background: var(--ink); color: #fff; font: 700 .86em/1.5 inherit; font-family: inherit; text-align: center; border-bottom: 2px solid #000; }
+kbd { display: inline-block; min-width: 1.7em; padding: .08em .45em; border-radius: 5px; background: var(--ink); color: #fff; font-family: inherit; font-weight: 700; font-size: .86em; line-height: 1.5; text-align: center; border-bottom: 2px solid #000; }
 .hide { display: none !important; }
 
 /* --- HUD --- */
@@ -54,7 +54,7 @@ input[type=range] { accent-color: var(--pri); width: 100%; height: 22px; } .seg 
 
 /* --- Táctil --- */
 .touch { position: absolute; inset: 0; } .touch .stick { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 18px; width: 150px; height: 150px; border-radius: 50%; background: #1e1e1e33; border: 2px solid #ffffff99; touch-action: none; } .touch .stick i { position: absolute; left: 47px; top: 47px; width: 52px; height: 52px; border-radius: 50%; background: #ffffffd9; }
-.touch button { position: absolute; border-radius: 50%; width: 58px; height: 58px; background: #ffffffb3; border: 2px solid var(--pri); font-size: 12px; font-weight: 700; touch-action: none; } .touch button.on { background: var(--acc); } .touch .big { width: 76px; height: 76px; background: #7a1c33cc; color: #fff; } .touch .sys { width: 42px; height: 42px; border-color: var(--ink); }
+.touch button { position: absolute; border-radius: 50%; width: 58px; height: 58px; background: #ffffffb3; border: 2px solid var(--pri); padding: 0; font-size: 11.5px; font-weight: 700; touch-action: none; } .touch button.on { background: var(--acc); } .touch .big { width: 76px; height: 76px; background: #7a1c33cc; color: #fff; } .touch .sys { width: 42px; height: 42px; border-color: var(--ink); }
 
 /* Primero escritorio; después, pantallas pequeñas */
 @media (max-width: 900px), (max-height: 520px) {

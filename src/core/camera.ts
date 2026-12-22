@@ -54,11 +54,13 @@ export class FollowCamera {
     if (s.target) {
       // Enemigo fijado: los dos en plano, con el jugador un poco a un lado.
       const dx = s.target.x - s.pos.x, dz = s.target.z - s.pos.z, d = Math.hypot(dx, dz);
-      if (this.manual <= 0 && d > 0.8) this.yaw = dampAngle(this.yaw, yawOf(dx, dz) + 0.2, K.lockFollow, dt);
+      // De cerca, más de lado y desde más arriba: el personaje no tapa al enemigo.
+      const near = clamp(1 - (d - 1.5) / 5, 0, 1);
+      if (this.manual <= 0 && d > 0.8) this.yaw = dampAngle(this.yaw, yawOf(dx, dz) + 0.2 + near * 0.4, K.lockFollow, dt);
       const k = Math.min(0.35, 3.5 / Math.max(d, 1));
       px += dx * k; pz += dz * k; py += clamp(s.target.y - py, -2, 4) * 0.35;
       dist += Math.min(d, 18) * 0.28;
-      pitch = K.pitch + 0.04;
+      pitch = K.pitch + 0.04 + near * 0.16;
     } else if (this.recentering > 0) {
       this.recentering -= dt;
       this.yaw = dampAngle(this.yaw, s.yaw, K.recenter, dt);

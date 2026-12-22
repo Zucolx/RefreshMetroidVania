@@ -108,6 +108,7 @@ test('mesa: cura al 50 %, llena maná y pociones, y es donde se reaparece', () =
 });
 test('poción: cura la mitad y se gasta', () => { const b = new Bench({ at: [0, 0] }); b.p.hp = 30; b.tap('item', 0.05); assert.equal(b.p.hp, 80); assert.equal(b.p.potions, 2); });
 test('meditar: tras 3 s quieto, hasta el 75 %', () => { const b = new Bench({ at: [0, 0] }); b.p.hp = 60; b.run(6); assert.equal(b.count('meditate'), 1); assert.equal(b.p.hp, 75); });
+test('no se medita con enemigos al acecho', () => { const { b, e } = duel('wolf', 8, false); C.debug.godMode = true; e.state = 'chase'; b.p.mana = 1; b.run(5); C.debug.godMode = false; assert.equal(b.count('meditate'), 0); });
 test('los enemigos vencidos reaparecen lejos del jugador', () => {
   const { b, e } = duel('patroller', 20); e.takeDamage(999, { x: 0, z: 1 }, 0, b.g, { source: 'test' }); b.run(1); assert.equal(b.g.enemies.length, 0);
   C.enemies.respawnDelay = 2; b.run(2); assert.equal(b.g.enemies.length, 1);

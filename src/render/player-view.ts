@@ -159,7 +159,7 @@ export class PlayerView {
     }
     if (k.skate) {
       const w = Math.sin(t * 7) * 0.03;
-      set({ hy: -0.16, hYaw: -1.25, sYaw: 0.35, nYaw: 0.75, sPitch: 0.24, sRoll: 0, lx: 0.02, lz: 0.26, ly: 0.12, lt: -0.7, rx: 0.02, rz: -0.24, ry: 0.12, rt: -1.2, lp: 0, rp: 0, Lx: 0.38, Ly: 0.0 + w, Lz: 0.12, Rx: -0.38, Ry: -0.06 - w, Rz: -0.02, Le: 0.8, Re: 0.8, bx: -0.8, by: 0.1, bz: -0.55 });
+      set({ hy: -0.16, hYaw: -1.25, sYaw: 0.35, nYaw: 0.75, sPitch: 0.24, sRoll: 0, lx: 0.02, lz: 0.26, ly: 0.13, lt: -0.7, rx: 0.02, rz: -0.24, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.38, Ly: 0.0 + w, Lz: 0.12, Rx: -0.38, Ry: -0.06 - w, Rz: -0.02, Le: 0.8, Re: 0.8, bx: -0.8, by: 0.1, bz: -0.55 });
       roll = this.bank * 1.6; pitch = 0; rate = 22;
     }
     if (p.meditating) {
@@ -201,7 +201,7 @@ export class PlayerView {
 
     // Escudo en el antebrazo, o bajo los pies en la patineta
     this.shield.visible = shield || !!k.skate;
-    if (k.skate) { this.shield.position.set(0, 0.09, 0.02); this.shield.rotation.set(Math.PI / 2, 0, 0); this.shield.scale.setScalar(1.15); }
+    if (k.skate) { this.shield.position.set(0, 0.06, 0.02); this.shield.rotation.set(-Math.PI / 2, 0, 0); this.shield.scale.setScalar(1.15); }
     group.updateMatrixWorld(true);
     if (shield) {
       const v = rig.bones.handL.getWorldPosition(this.base); rig.root.worldToLocal(v);
