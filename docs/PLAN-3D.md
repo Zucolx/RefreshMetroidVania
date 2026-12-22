@@ -1,0 +1,196 @@
+# RE·IMAGE 3D — análisis y plan de cambios
+
+Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
+*El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
+
+> **Estado: propuesta.** No hay código de juego cambiado todavía.
+> **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
+
+## 1. De dónde partimos
+
+| | RE·IMAGE (referencia) | Refresh (este repositorio) |
+|---|---|---|
+| Qué es | Juego completo con historia y final | Laboratorio de mecánicas, sin historia |
+| Personajes / jefes | 11 / 8 | 6 / 0 |
+| Mundo | 21 zonas, 182 enemigos, 44 mesas, 3 pasos secretos | 6 niveles sueltos |
+| Contenido | 9 amuletos, 25 pistas, tiendas, mejoras, 10 salas de desafío | 5 amuletos |
+| Código | 42.280 líneas en `src/` | 11.452 líneas, mejor separadas del DOM |
+| Pruebas | Validador de niveles | 227 pruebas (pasan todas) y validador |
+| Plataformas | Web y HTML portable | Web, Android y Steam |
+
+**Conclusión:** el contenido y las reglas salen de RE·IMAGE; la forma de organizar el código, las pruebas y
+los envoltorios de Android y Steam salen de Refresh. El juego 2D actual de Refresh queda superado por
+RE·IMAGE y no se porta.
+
+## 2. Qué se aprovecha
+
+| Parte de RE·IMAGE | Destino | Motivo |
+|---|---|---|
+| Música, voces, efectos de sonido | Casi tal cual | No dependen del dibujo; se añade posición 3D al sonido |
+| Misiones, partida, conexiones, tiendas, mejoras, secretos | Casi tal cual | Son datos y reglas (se separan sus iconos dibujados) |
+| Diálogos y escenas | Texto igual, puesta en escena nueva | `story/index.js` mezcla guion y dibujo |
+| `config.js` (daños, tiempos, vida, costes) | Se conserva convertido a metros | Es el equilibrio ya afinado del juego |
+| Personajes, enemigos y jefes | **Reescritura guiada** | La lógica vale, pero piensa en izquierda/derecha: `facing` aparece 688 veces |
+| Física y mundo por casillas | **Nuevo** | No existe la profundidad |
+| Niveles (3.736 líneas) | **Nuevo**, usándolos como guion | Dicen qué hay en cada zona, no su forma en 3D |
+| Dibujo (unas 5.800 líneas con llamadas a canvas) | **Nuevo** | Canvas 2D → modelos, materiales y luces |
+| Menús | Nuevos, con la misma estructura | Se aplican tus colores |
+
+Lo reutilizable casi directo son unas 2.200 líneas de 42.280. **No es una conversión: es un juego nuevo
+con el diseño, los números, la historia y el sonido ya resueltos.**
+
+## 3. Tecnología
+
+| Pieza | Elección | Por qué |
+|---|---|---|
+| Render | **Three.js** (r188) | Mantiene JavaScript, y con ello música, reglas, Android y Steam |
+| Física | **Rapier 3D** | Cápsula con escalones y pendientes; funciona en Node, así que se puede probar sin pantalla (comprobado) |
+| Empaquetado | **Vite** | Hace falta al dejar de ser un proyecto sin dependencias |
+| Lenguaje | **TypeScript** en lo nuevo, JS en lo portado | Evita errores al pasar de 2 a 3 ejes |
+| Paquetes | **pnpm**, nunca npm | Sin scripts de instalación por defecto y con edad mínima de versión |
+
+Alternativa descartada: **Godot 4**. Tiene mejor editor de mundos, pero obliga a reescribir también lo que
+sí se puede reutilizar, y su versión web pesa más.
+
+Hoy quedan usos de `npm`/`npx` en `README.md` y en `platforms/`; se cambian a pnpm en la fase 0.
+
+## 4. El mundo abierto
+
+**Exterior continuo y mazmorras aparte.** Se camina por todo el continente sin pantallas de carga; los
+interiores se cargan al cruzar su puerta. Así se conserva la exploración abierta y también los espacios
+cerrados que hacen que sea un metroidvania.
+
+```
+                La Grieta (en el cielo)
+                           ┆
+                           ┆                         Bosque espinoso ── Pueblo de las Rosas
+                           ┆                                │
+  Fragua enana ────── BRISACLARA ── Bosque mágico ── Claro de hadas ── Pantano ── Asent. slime
+        │                  │                                              ┊
+    [Volcán] ┄┄┄┄┄┄┄┄┄┄┄ Valle ── [Castillo] ── [Gran Teatro] ┄┄┄┄┄┄┄┄┄┄┄┄┘
+        │
+  Páramo rocoso
+        │
+  Puerto Salitre ── mar ── Barco pirata
+
+[ ] interior    ┄ ┊ paso secreto (el tercero une Bosque mágico y Pantano)
+```
+
+- **12 exteriores:** Brisaclara, Bosque mágico, Claro de las hadas, Pantano, Asentamiento slime, Bosque
+  espinoso, Pueblo de las Rosas, Valle, Fragua, Páramo, Puerto Salitre y Barco pirata.
+- **9 interiores:** Volcán, Cámara del magma, Castillo, Teatro, Sótano del teatro, Guarida de la bruja,
+  Campo de prácticas, La Grieta y El Ojo.
+- **Tamaño:** unos 1,2 × 1,2 km. Con la escala 24 px = 1 m se corre a 10 m/s, así que cruzarlo lleva unos
+  2 minutos. Mejor denso que enorme: las zonas actuales más anchas equivalen a unos 250–300 m.
+- **El Ojo se ve desde todas partes** y se abre más con cada jefe vencido. Es la brújula del juego.
+- **Orden libre:** se puede ir a cualquier bioma desde el principio. Las habilidades abren atajos, secretos
+  y mazmorras; no levantan muros invisibles en el campo.
+- Carga por sectores de 64 m, con niveles de detalle para lo lejano.
+
+### Las puertas de habilidad en 3D
+
+| Habilidad | En 2D | En 3D |
+|---|---|---|
+| Fuego | Quema zarzas y telarañas | Igual; abre claros y cuevas selladas |
+| Tierra | Rompe suelo agrietado al caer | Igual; abre cavernas bajo el campo |
+| Viento | Corrientes que elevan | Columnas de aire para alcanzar mesetas |
+| Hilos / gancho | Anclajes para balancearse | Balanceo en 3D entre árboles, mástiles y torres |
+| Mareas | Andar sobre el agua y bucear | El mar y los lagos pasan a ser terreno |
+| Slimes | Rendijas de una casilla | Tuberías, rejas y grietas |
+| Relojero | Detiene mecanismos | Igual, en castillo y teatro |
+
+## 5. Controles
+
+Tus teclas: flechas, **X** saltar, **C** atacar, **D** dash, **Z** objeto y **V F S A** para el resto.
+Esto condiciona dos cosas del diseño:
+
+1. **Las dos manos están ocupadas, así que no hay ratón para la cámara.** La cámara tiene que ser
+   automática: sigue por detrás, esquiva paredes, encuadra al enemigo fijado y tiene planos propios en jefes
+   e interiores. El ratón y el stick derecho la mueven, pero son opcionales.
+2. **↑ y ↓ ahora sirven para moverse en profundidad.** Los combos «↑ + ataque», «↓ + magia» o «↑ para
+   hablar» dejan de ser posibles. Los sustituye **A mantenida**.
+
+| Tecla | Sola | Con A mantenida |
+|---|---|---|
+| Flechas | Mover (respecto a la cámara) | Apuntar |
+| X | Saltar / doble salto | Salto alto cargado; sobre el agua, bucear |
+| C | Combo; mantener = cargado | Golpe hacia arriba; en el aire, golpe hacia abajo |
+| D | Dash; mantener = sprint | — |
+| Z | Hablar, abrir, sentarse; si no hay nada cerca, usar objeto | Cambiar de objeto (poción, hogar) |
+| V | Magia; mantener = cargada | Escudo |
+| F | Especial | Explosión mágica |
+| S | Personaje siguiente | Personaje anterior |
+| A (toque) | Fijar enemigo; sin enemigos, centrar cámara | — |
+| Intro / Esc | Menú de juego / pausa | |
+
+Todo seguirá siendo reasignable, con mando y táctil.
+
+## 6. Combate y personajes
+
+- Las cajas de golpe pasan a ser arcos, esferas y cápsulas. Las estelas marcan el alcance real, como ahora.
+- Los apuntados en 8 direcciones van al enemigo fijado o hacia donde miras, con ayuda suave.
+- Los enemigos que rodean necesitan **turnos de ataque**: en 2D solo venían por dos lados.
+- Se conservan el equipo de 3, el relevo, las entradas heroicas, el parry, los amuletos y las estrellas.
+- **Los 8 jefes se rediseñan uno a uno.** Los más delicados son el Domatiburones (pelea sobre un muelle) y
+  La Calamidad (un ojo plano visto de frente): se plantean como arenas circulares.
+
+## 7. Aspecto
+
+**Toon de pocos polígonos, con contorno, generado por código**, sin modelos externos. Los personajes ya se
+dibujan por piezas (torso, brazos, piernas, arma), y esas piezas pasan a ser volúmenes. Cada pieza será
+sustituible más adelante por un modelo hecho a mano (GLB), igual que ahora se cambia por un sprite.
+
+Interfaz pensada primero para escritorio y luego para móvil: fondo `#f4f5f7`, primario `#7a1c33`,
+acento `#c5a059` y oscuro `#1e1e1e`.
+
+## 8. Estructura nueva
+
+```
+src/
+  core/      bucle a 60 Hz, entrada, partida, plataforma      (base: Refresh)
+  data/      misiones, diálogos, números, amuletos, enemigos  (base: RE·IMAGE)
+  sim/       física, combate, jugador, kits, IA               sin render: se prueba en Node
+  world/     terreno, sectores, biomas, interiores
+  render/    escena, cámara, materiales, modelos, efectos
+  audio/     música, voces, efectos                           (base: RE·IMAGE)
+  ui/        menús, HUD, mapa, editor del mundo, laboratorio
+tests/ · tools/ · platforms/ · docs/
+```
+
+El juego 2D actual sale de la rama nueva, pero se conserva completo en `claude/great-noether-6u6e6f`.
+La partida usa una clave propia: no lee ni pisa las de RE·IMAGE.
+
+## 9. Fases
+
+Cada fase acaba en algo jugable.
+
+| Fase | Contenido | Se da por buena cuando… |
+|---|---|---|
+| **0. Base** | pnpm, Vite, Three.js, Rapier, estructura, pruebas; retirar el 2D | Se abre una escena 3D y las pruebas pasan |
+| **1. Sensación** | Espadachín completo, cámara, tus controles, 3 enemigos, panel de ajustes, terreno gris | **Moverse y pelear es divertido.** Si no, no se sigue |
+| **2. Porción real** | Brisaclara y Bosque mágico sin cortes: aspecto final, música, vecinos, mesa, misión, guardado | Se juega el inicio de la historia |
+| **3. Sistemas** | Relevo con Maga y Artificiero, amuletos, puertas de habilidad, tiendas, mapa, editor | Funciona el ciclo de explorar y mejorar |
+| **4. Continente** | Resto de exteriores, enemigos y compañeros, bioma a bioma | Se recorre todo el mapa |
+| **5. Mazmorras** | Volcán, castillo, teatro, barco, guarida y 7 jefes | Se reúnen los Nueve |
+| **6. Final** | La Grieta, La Calamidad, atardecer y créditos | La historia se completa |
+| **7. Salida** | Rendimiento, táctil, Android y Steam | Va fluido en los equipos objetivo |
+
+## 10. Riesgos
+
+| Riesgo | Cómo se controla |
+|---|---|
+| Cámara automática incómoda | Es lo primero que se prueba (fase 1), con ajustes en vivo |
+| Demasiado contenido | Bioma a bioma; ninguno empieza sin cerrar el anterior |
+| Mundo grande y vacío | Tamaño contenido y un punto de interés visible cada 60–80 m |
+| Rendimiento en móvil | Presupuesto desde la fase 2: unas 150 llamadas de dibujo y 200.000 triángulos |
+| Los FPS reales no se pueden medir en la nube (no hay GPU) | Contador en pantalla y pruebas tuyas en tus equipos |
+
+## 11. Decisiones
+
+Propuesta por defecto; dime cuál cambiarías:
+
+1. **Cámara:** tercera persona automática (alternativa: isométrica, más fácil pero menos «mundo abierto»).
+2. **Mundo:** exterior continuo con interiores aparte.
+3. **Aspecto:** toon de pocos polígonos hecho por código.
+4. **Tecnología:** Three.js.
+5. **Alcance:** la historia completa, empezando por las fases 0 y 1.
