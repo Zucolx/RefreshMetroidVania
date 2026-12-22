@@ -56,7 +56,7 @@ export const CONFIG = {
   wolf: { hp: 68, speed: 10.5, circleSpeed: 4.5, aggroRange: 18, leashRange: 32, biteDamage: 12, contactDamage: 0, biteRange: 2.6, windup: 0.34, biteCooldown: 1.1, howlChance: 0.25, howlScale: 1.3 },
   shooter: { hp: 60, speed: 7, range: 26, keepDistance: 13, evadeRange: 7.5, fireRate: 1.5, telegraph: 0.45, projSpeed: 16, projDamage: 12, hopVel: 17, dodgeChance: 0.6 },
   camera: {
-    distance: 7.2, height: 1.45, pitch: 0.3, fov: 58,
+    distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
     sensitivity: 1, invertY: false, shake: 1,
   },

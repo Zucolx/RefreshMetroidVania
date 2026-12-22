@@ -42,7 +42,7 @@ function terrain(x: number, z: number): number {
   h -= 2 * rect(x, z, -24, 34, 15, 12, 1.5);
   // Montañas del borde.
   const e = Math.max(Math.abs(x), Math.abs(z));
-  return h + 30 * smooth(clamp((e - 82) / 13, 0, 1));
+  return h + 13 * smooth(clamp((e - 82) / 13, 0, 1)) * (1 + 0.35 * Math.sin(x * 0.09) * Math.cos(z * 0.11 + 1));
 }
 
 const node = (ix: number, iz: number) => terrain(ix * CELL - SIZE / 2, iz * CELL - SIZE / 2);

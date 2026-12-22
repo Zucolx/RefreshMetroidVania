@@ -1,0 +1,236 @@
+// Interfaz en DOM: portada, HUD, ventana de juego, panel de ajustes y táctil.
+import './style.css';
+import { ACTIONS, ACTION_IDS, bind, controls, keyName, padName, resetControls, tokenName, type Action } from '../core/controls.ts';
+import type { Input } from '../core/input.ts';
+import { saveSettings } from '../core/save.ts';
+import { applyPreset, CONFIG as C, DEFAULTS, getPath, PRESETS, setPath, TUNABLES } from '../data/config.ts';
+import type { GameEvent } from '../sim/events.ts';
+import type { Game } from '../sim/game.ts';
+import type { Enemy } from '../sim/enemies/enemy.ts';
+import type { GameView } from '../render/view.ts';
+import { ui as snd } from '../audio/sounds.ts';
+// @ts-ignore — módulos JS.
+import { applyVolume } from '../audio/audio.js';
+// @ts-ignore
+import { platform } from '../core/platform.js';
+
+export type Screen = 'title' | 'play' | 'menu';
+type Tab = 'tecnicas' | 'viajar' | 'controles' | 'opciones';
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '', parent?: HTMLElement): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; parent?.append(e); return e; };
+const button = (text: string, cls: string, on: () => void, parent: HTMLElement) => { const b = el('button', cls, text, parent); b.type = 'button'; b.onclick = () => { snd.select(); on(); }; return b; };
+const EYE = '<svg viewBox="0 0 32 32" fill="none" stroke="#c5a059" stroke-width="2.4"><path d="M2 16C8 7 24 7 30 16 24 25 8 25 2 16Z"/><circle cx="16" cy="16" r="5" fill="#c5a059"/></svg>';
+
+const TECHS: [string, string][] = [
+  ['Moverse y saltar', '{move} · {jump} · {jump} otra vez en el aire'],
+  ['Dash y sprint', '{dash}; sigue con la dirección pulsada para esprintar'],
+  ['Combo de tres', '{attack} {attack} {attack}'],
+  ['Media luna', 'mantén {attack} y suelta al brillar'],
+  ['Golpe alto', '{focus} + {attack} en el suelo'],
+  ['Golpe abajo (rebota)', '{focus} + {attack} en el aire'],
+  ['Parry', '{attack} justo cuando el enemigo brilla'],
+  ['Salto alto', '{focus} + mantén {jump} y suelta; a plena carga suelta una onda'],
+  ['Escudo', 'mantén {special}; con 1 s o más, al soltar se lanza y rebota'],
+  ['Patineta de escudo', 'esprinta a tope y pulsa {dash}'],
+  ['Magia', '{magic}; mantén para cargarla'],
+  ['Escudo mágico', '{focus} + {magic}: protege y devuelve proyectiles'],
+  ['Explosión', '{focus} + {special}'],
+  ['Fijar enemigo', 'toque de {focus}; {camLeft} y {camRight} cambian de objetivo'],
+  ['Centrar la cámara', 'toque de {focus} sin enemigos cerca'],
+  ['Usar mesa o poción', '{item}'],
+  ['Meditar', 'quédate quieto tres segundos'],
+];
+
+export class UI {
+  screen: Screen = 'title';
+  lab = false;
+  onStart = (): void => {}; onTitle = (): void => {}; onRestart = (): void => {}; onTravel = (_x: number, _z: number, _y?: number): void => {};
+  private root = document.getElementById('ui')!;
+  private hud: HTMLElement; private hp: HTMLElement[]; private hpText: HTMLElement; private mp: HTMLElement; private mpBar: HTMLElement; private pots: HTMLElement;
+  private keys: HTMLElement; private zone: HTMLElement; private tip: HTMLElement; private toastEl: HTMLElement; private fps: HTMLElement; private dbg: HTMLElement; private vig: HTMLElement; private fade: HTMLElement; private info: HTMLElement;
+  private floats: HTMLElement; private nums: { e: HTMLElement; x: number; y: number; z: number; t: number; dx: number }[] = []; private bars = new Map<Enemy, { e: HTMLElement; i: HTMLElement }>();
+  private title: HTMLElement; private modal: HTMLElement; private section!: HTMLElement; private tabs = new Map<Tab, HTMLElement>(); private tab: Tab = 'tecnicas';
+  private panel: HTMLElement; private touch: HTMLElement;
+  private toastT = 0; private zoneT = 0; private lastZone = ''; private tipKey = ''; private device = ''; private frames: number[] = []; private cache: Record<string, string> = {};
+  private g: Game; private input: Input;
+
+  constructor(g: Game, input: Input) {
+    this.g = g; this.input = input;
+    const r = this.root;
+    this.floats = el('div', 'floats', '', r); this.vig = el('div', 'vig', '', r);
+    this.hud = el('div', 'hud', `<div class="face">${EYE}</div><div class="bar hp"><i class="lag"></i><i class="v"></i><b></b></div><div class="bar mp"><i class="v"></i></div><div class="pots"></div>`, r);
+    this.hp = [...this.hud.querySelectorAll<HTMLElement>('.hp i')]; this.hpText = this.hud.querySelector('.hp b')!; this.mpBar = this.hud.querySelector('.mp')!; this.mp = this.hud.querySelector('.mp i')!; this.pots = this.hud.querySelector('.pots')!;
+    this.info = el('div', 'info', '', r); this.fps = el('div', 'fps', '', this.info); this.dbg = el('div', 'dbg', '', this.info);
+    this.keys = el('div', 'keys', '', r); this.zone = el('div', 'zone', '<h2></h2>', r); this.tip = el('div', 'tip hide', '', r); this.toastEl = el('div', 'toast', '', r);
+    this.touch = this.buildTouch(); this.fade = el('div', 'fade', '', r);
+    this.panel = this.buildPanel(); this.modal = this.buildModal();
+    this.title = el('div', 'title', '<h1>RE·IMAGE<small>3D</small></h1><p>Fase 1: campo de pruebas. Muévete, pelea y ajusta la sensación del juego antes de construir el mundo.</p>', r);
+    const m = el('div', 'menu', '', this.title);
+    button('Jugar', '', () => this.play(), m); button('Controles', '', () => this.openMenu('controles'), m); button('Opciones', '', () => this.openMenu('opciones'), m); button('Pantalla completa', '', () => platform.toggleFullscreen(), m);
+    if (platform.target === 'steam' || platform.target === 'android') button('Salir', '', () => platform.quit(), m);
+    this.refresh(); (m.firstChild as HTMLElement).focus();
+  }
+
+  // --- Pantallas ---
+  play(): void { const first = this.title.parentElement && !this.title.classList.contains('hide'); this.screen = 'play'; if (first) this.onStart(); this.refresh(); this.input.clear(); (document.activeElement as HTMLElement)?.blur(); saveSettings(); }
+  openMenu(tab: Tab): void { this.returnTo = this.screen === 'title' ? 'title' : 'play'; this.screen = 'menu'; this.show(tab); this.refresh(); this.input.clear(); this.tabs.get(tab)!.focus(); }
+  private returnTo: Screen = 'play';
+  back(): void { this.input.capture = null; if (this.returnTo === 'title') { this.screen = 'title'; this.refresh(); saveSettings(); this.title.querySelector('button')!.focus(); } else this.play(); snd.back(); }
+  toggleLab(): void { this.lab = !this.lab; this.refresh(); if (!this.lab) { (document.activeElement as HTMLElement)?.blur(); saveSettings(); } }
+  private refresh(): void {
+    const playing = this.screen === 'play', t = this.screen === 'title' || (this.screen === 'menu' && this.returnTo === 'title');
+    this.title.classList.toggle('hide', !t); this.modal.classList.toggle('hide', this.screen !== 'menu');
+    for (const e of [this.hud, this.keys, this.info, this.zone, this.floats]) e.classList.toggle('hide', t);
+    this.panel.classList.toggle('hide', !this.lab || !playing); this.keys.classList.toggle('hide', t || this.lab);
+    this.touch.classList.toggle('hide', !playing || !platform.coarse); this.info.style.right = this.lab && playing ? '360px' : '';
+  }
+  /** Teclas dentro de los menús: flechas, saltar o Intro para aceptar, Esc para volver. */
+  menuInput(): void {
+    const i = this.input, box = this.screen === 'title' ? this.title : this.modal;
+    if (this.screen === 'menu' && (i.consume('pause') || i.consume('menu') || i.consume('dash'))) { this.back(); return; }
+    const list = [...box.querySelectorAll<HTMLElement>('button, input')].filter((e) => e.offsetParent), cur = document.activeElement as HTMLElement, at = list.indexOf(cur);
+    const go = (d: number) => { const n = list[(at + d + list.length) % list.length]; n?.focus(); n?.scrollIntoView({ block: 'nearest' }); snd.move(); };
+    if (i.consume('down')) go(1); if (i.consume('up')) go(at < 0 ? 0 : -1);
+    if (i.consume('right') && this.screen === 'menu' && cur?.closest('nav')) { this.section.querySelector<HTMLElement>('button, input')?.focus(); snd.move(); }
+    if (i.consume('left') && this.screen === 'menu') { this.tabs.get(this.tab)!.focus(); snd.move(); }
+    if (i.consume('jump') || i.consume('attack')) { if (at >= 0) cur.click(); else list[0]?.focus(); }
+    i.clear();
+  }
+
+  // --- Ventana ---
+  private buildModal(): HTMLElement {
+    const m = el('div', 'modal hide', '', this.root), w = el('div', 'win', '', m), n = el('nav', '', '<h2>En pausa</h2>', w); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Menú');
+    button('Continuar', '', () => this.back(), n);
+    for (const [t, l] of [['tecnicas', 'Técnicas'], ['viajar', 'Viajar'], ['controles', 'Controles'], ['opciones', 'Opciones']] as const) this.tabs.set(t, button(l, '', () => this.show(t), n));
+    el('div', 'sep', '', n);
+    button('Empezar de nuevo', '', () => { this.returnTo = 'play'; this.onRestart(); this.play(); }, n); button('Ir a la portada', '', () => { this.screen = 'title'; this.onTitle(); this.refresh(); this.title.querySelector('button')!.focus(); }, n);
+    this.section = el('section', '', '', w); return m;
+  }
+  private show(t: Tab): void {
+    this.tab = t; this.input.capture = null; for (const [k, b] of this.tabs) b.classList.toggle('on', k === t);
+    const s = this.section; s.innerHTML = ''; s.scrollTop = 0;
+    if (t === 'tecnicas') { el('h3', '', 'Técnicas del Espadachín', s); for (const [a, b] of TECHS) el('div', 'row two', `<b>${a}</b><span>${this.keysIn(b)}</span>`, s); }
+    if (t === 'viajar') {
+      el('h3', '', 'Viajar a una zona', s); const p = el('div', 'places', '', s), go = (n: string, x: number, z: number, y?: number) => button(n, 'btn', () => { this.returnTo = 'play'; this.onTravel(x, z, y); this.play(); }, p);
+      const at: Record<string, [number, number, number?]> = { 'Campamento': [0, -56], 'Arena central': [0, -13], 'Circuito de saltos': [-31, -38], 'Pradera de los lobos': [33, 2], 'Meseta de los tiradores': [4, 21], 'Casa en ruinas': [34, -32], 'Foso de lava': [-24, 22] };
+      for (const z of this.g.level.zones) go(z.name, ...(at[z.name] ?? [z.x, z.z]) as [number, number]); go('Mirador de la torre', -51, -10, 24.6); go('Recta de velocidad', -66, -76); go('Foso de pinchos', 20, -32);
+    }
+    if (t === 'controles') {
+      el('h3', '', 'Controles', s); el('p', '', 'Pulsa en una casilla y luego la tecla o el botón que quieras.', s);
+      for (const sys of [false, true]) {
+        el('h4', '', sys ? 'Sistema' : 'Juego', s);
+        for (const a of ACTIONS) { if (('system' in a && a.system) !== sys && !(sys === false && !('system' in a))) continue; const r = el('div', 'row', `<span>${a.label}</span>`, s); for (const kind of ['keys', 'pad'] as const) this.binder(kind, a.id, r); }
+      }
+      const r = el('div', 'seg', '', s); r.style.marginTop = '16px'; button('Restablecer controles', 'btn', () => { resetControls(); saveSettings(); this.show('controles'); }, r);
+    }
+    if (t === 'opciones') {
+      el('h3', '', 'Opciones', s); el('h4', '', 'Sonido', s);
+      for (const [k, l] of [['volume', 'Volumen general'], ['music', 'Música'], ['sfx', 'Efectos']] as const) { const r = el('div', 'row two', `<span>${l}</span>`, s), i = el('input', '', '', r); i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.05'; i.value = String(C.audio[k]); i.setAttribute('aria-label', l); i.oninput = () => { C.audio[k] = +i.value; applyVolume(); }; }
+      this.choice(s, 'Silencio', [['No', false], ['Sí', true]], C.audio.muted, (v) => { C.audio.muted = v; applyVolume(); });
+      el('h4', '', 'Imagen', s);
+      this.choice(s, 'Calidad', [['Baja', 'baja'], ['Media', 'media'], ['Alta', 'alta']], C.render.quality, (v) => { C.render.quality = v; });
+      this.choice(s, 'Mostrar FPS y datos', [['No', false], ['Sí', true]], C.debug.showInfo, (v) => { C.debug.showInfo = v; });
+      const r = el('div', 'row two', '<span>Pantalla completa</span>', s); button('Cambiar', 'btn', () => platform.toggleFullscreen(), el('div', '', '', r));
+      el('h4', '', 'Cámara', s);
+      const c = el('div', 'row two', '<span>Sensibilidad</span>', s), i = el('input', '', '', c); i.type = 'range'; i.min = '0.2'; i.max = '3'; i.step = '0.1'; i.value = String(C.camera.sensitivity); i.setAttribute('aria-label', 'Sensibilidad de cámara'); i.oninput = () => { C.camera.sensitivity = +i.value; };
+      this.choice(s, 'Eje vertical invertido', [['No', false], ['Sí', true]], C.camera.invertY, (v) => { C.camera.invertY = v; });
+    }
+  }
+  private choice<const T extends string | boolean>(s: HTMLElement, label: string, opts: readonly (readonly [string, T])[], v: T, on: (v: T) => void): void {
+    const r = el('div', 'row two', `<span>${label}</span>`, s), g = el('div', 'seg', '', r);
+    for (const [l, o] of opts) { const b = button(l, 'btn' + (o === v ? ' on' : ''), () => { on(o); for (const k of g.children) k.classList.toggle('on', k === b); saveSettings(); }, g); b.setAttribute('aria-pressed', String(o === v)); }
+  }
+  private binder(kind: 'keys' | 'pad', a: Action, r: HTMLElement): void {
+    const b = button((kind === 'keys' ? keyName : padName)(a), 'btn', () => {
+      b.textContent = kind === 'keys' ? 'Pulsa tecla…' : 'Pulsa botón…'; b.classList.add('wait');
+      const wait = () => { this.input.capture = (k, token) => { if (k !== kind) { wait(); return; } if (token !== 'Escape' || a === 'pause') bind(kind, a, token); saveSettings(); const top = this.section.scrollTop; this.show('controles'); this.section.scrollTop = top; this.input.clear(); }; };
+      wait();
+    }, r); b.title = kind === 'keys' ? 'Teclado' : 'Mando';
+  }
+
+  // --- Panel de ajustes en vivo ---
+  private buildPanel(): HTMLElement {
+    const p = el('aside', 'panel hide', '<h2>Panel de ajustes</h2><p>Los cambios se aplican mientras juegas y se guardan al cerrar.</p>', this.root), rows: (() => void)[] = [];
+    const seg = el('div', 'seg', '', p); for (const [id, v] of Object.entries(PRESETS)) button(v.label, 'btn', () => { applyPreset(id); for (const f of rows) f(); }, seg);
+    const ch = el('div', 'checks', '', p);
+    for (const [l, get, set] of [['Invencible', () => C.debug.godMode, (v: boolean) => { C.debug.godMode = v; }], ['Maná infinito', () => C.debug.infiniteMana, (v: boolean) => { C.debug.infiniteMana = v; }], ['Congelar enemigos', () => C.enemies.frozen, (v: boolean) => { C.enemies.frozen = v; }], ['Ver cuerpos', () => C.debug.showHitboxes, (v: boolean) => { C.debug.showHitboxes = v; }], ['Ver datos', () => C.debug.showInfo, (v: boolean) => { C.debug.showInfo = v; }]] as const) { const b = el('label', '', '', ch), i = el('input', '', '', b); i.type = 'checkbox'; i.checked = get(); i.onchange = () => { set(i.checked); i.blur(); }; b.append(l); }
+    TUNABLES.forEach((g, n) => {
+      const d = el('details', '', `<summary>${g.group}</summary>`, p); d.open = n < 2;
+      for (const [path, name, a, z, st] of g.items) {
+        const l = el('label', '', `<span>${name}</span><b></b>`, d), i = el('input', '', '', l), b = l.querySelector('b')!; i.type = 'range'; i.min = String(a); i.max = String(z); i.step = String(st); l.title = `Por defecto: ${getPath(path, DEFAULTS)}`;
+        const show = () => { const v = getPath(path); i.value = String(v); b.textContent = String(+v.toFixed(3)); l.classList.toggle('mod', v !== getPath(path, DEFAULTS)); };
+        i.oninput = () => { setPath(path, +i.value); show(); }; i.onchange = () => i.blur(); show(); rows.push(show);
+      }
+    });
+    const s = el('div', 'seg', '', p); button('Restablecer todo', 'btn', () => { for (const g of TUNABLES) for (const [k] of g.items) setPath(k, getPath(k, DEFAULTS)); applyPreset('tres'); for (const f of rows) f(); }, s); button('Copiar valores', 'btn', () => { void navigator.clipboard?.writeText(JSON.stringify(Object.fromEntries(TUNABLES.flatMap((g) => g.items.map((i) => [i[0], getPath(i[0])]))), null, 1)); this.toast('Valores copiados'); }, s); button('Cerrar', 'btn pri', () => this.toggleLab(), s);
+    return p;
+  }
+
+  // --- Táctil ---
+  private buildTouch(): HTMLElement {
+    const t = el('div', 'touch hide', '', this.root), st = el('div', 'stick', '<i></i>', t), knob = st.firstChild as HTMLElement;
+    const move = (e: PointerEvent) => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.input.touchStick = { x, y: -y }; this.input.device = 'touch'; knob.style.transform = `translate(${x * 46}px, ${y * 46}px)`; };
+    const end = () => { this.input.touchStick = { x: 0, y: 0 }; knob.style.transform = ''; };
+    st.onpointerdown = (e) => { st.setPointerCapture(e.pointerId); move(e); }; st.onpointermove = (e) => { if (st.hasPointerCapture(e.pointerId)) move(e); }; st.onpointerup = st.onpointercancel = end;
+    const B: [Action, string, number, number, string][] = [['jump', 'Saltar', 18, 18, 'big'], ['attack', 'Atacar', 104, 22, 'big'], ['dash', 'Dash', 26, 106, ''], ['magic', 'Magia', 100, 110, ''], ['special', 'Escudo', 172, 90, ''], ['focus', 'Enfoque', 194, 20, ''], ['item', 'Usar', 170, 160, '']];
+    for (const [a, l, r, b, c] of B) { const k = el('button', c, l, t); k.style.right = `max(${r}px, calc(env(safe-area-inset-right) + ${r}px))`; k.style.bottom = b + 'px'; const set = (v: boolean) => { this.input.setTouch(a, v); k.classList.toggle('on', v); }; k.onpointerdown = (e) => { k.setPointerCapture(e.pointerId); set(true); e.preventDefault(); }; k.onpointerup = k.onpointercancel = () => set(false); }
+    const sys = el('button', 'sys', '❚❚', t); sys.style.right = '14px'; sys.style.top = '14px'; sys.setAttribute('aria-label', 'Pausa'); sys.onclick = () => this.openMenu('tecnicas');
+    return t;
+  }
+
+  private keysIn(s: string): string {
+    const pad = this.input.device === 'gamepad', name = (a: Action) => (pad ? padName : keyName)(a);
+    return s.replace(/\{(\w+)\}/g, (_, k: string) => {
+      if (k === 'move') return pad ? '<kbd>Stick</kbd>' : ['up', 'left', 'down', 'right'].map((a) => `<kbd>${controls.keys[a as Action].map(tokenName)[0] ?? '—'}</kbd>`).join('');
+      return ACTION_IDS.includes(k as Action) ? `<kbd>${name(k as Action)}</kbd>` : k;
+    });
+  }
+  toast(s: string): void { this.toastEl.textContent = s; this.toastT = 1.8; this.toastEl.classList.add('on'); }
+
+  // --- Durante la partida ---
+  events(list: GameEvent[]): void {
+    for (const e of list) {
+      if (e.type === 'hit') this.num(e, String(Math.round(e.a ?? 0)), (e.a ?? 0) >= 20 ? 'num big' : 'num');
+      else if (e.type === 'hurt') this.num(e, '−' + Math.round(e.a ?? 0), 'num me');
+      else if (e.type === 'denied') { if (e.text) this.toast(e.text); }
+      else if (e.type === 'rest') this.toast(`${e.text}: descanso y punto de regreso`);
+      else if (e.type === 'noMana') { this.mpBar.classList.remove('low'); void this.mpBar.offsetWidth; this.mpBar.classList.add('low'); }
+      else if (e.text) this.num({ ...e, y: e.y + 0.7 }, e.text, 'num txt');
+    }
+  }
+  private num(p: { x: number; y: number; z: number }, text: string, cls: string): void { if (this.nums.length > 26) this.nums.shift()!.e.remove(); const e = el('div', cls, '', this.floats); e.textContent = text; e.style.transform = 'translate(-999px,0)'; this.nums.push({ e, x: p.x, y: p.y + 0.5, z: p.z, t: 0, dx: (Math.random() - 0.5) * 46 }); }
+  private set(k: string, e: HTMLElement, prop: 'width' | 'opacity', v: string): void { if (this.cache[k] !== v) { this.cache[k] = v; e.style[prop] = v; } }
+
+  update(dt: number, v: GameView): void {
+    const g = this.g, p = g.player, D = this.input.device;
+    if (D !== this.device) { this.device = D; this.tipKey = '';
+      this.keys.innerHTML = (['jump', 'attack', 'dash', 'item', 'magic', 'special', 'focus'] as Action[]).map((a) => `${this.keysIn(`{${a}}`)}<span>${{ jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', special: 'Escudo', focus: 'Enfoque' }[a as string]}</span>`).join('') + `${this.keysIn('{lab}')}<span>Ajustes</span>`; }
+    const w = `${(p.hp / p.maxHp) * 100}%`; this.set('hp', this.hp[1], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('hpl', this.hp[0], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('mp', this.mp, 'width', `calc((100% - 4px) * ${(p.mana / C.magic.maxMana).toFixed(3)})`); void w;
+    const ht = `${Math.ceil(p.hp)} / ${p.maxHp}`; if (this.hpText.textContent !== ht) this.hpText.textContent = ht;
+    const ps = String(p.potions); if (this.pots.dataset.n !== ps) { this.pots.dataset.n = ps; this.pots.innerHTML = Array.from({ length: C.potion.max }, (_, i) => `<span class="${i < p.potions ? '' : 'off'}"></span>`).join(''); this.pots.setAttribute('aria-label', `${ps} pociones`); }
+    this.set('vig', this.vig, 'opacity', String(p.hurtT > 0 ? 0.8 : p.hp < p.maxHp * 0.3 && !p.dead ? (0.3 + Math.sin(g.time * 4) * 0.12).toFixed(2) : 0));
+    this.set('fade', this.fade, 'opacity', p.dead && p.deadT > 1.35 ? '1' : '0');
+
+    // Cartel cercano, mesa o zona
+    const s = g.level.signs.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < 4.2 && Math.abs(k.y - p.pos.y) < 3), key = p.nearTable ? 'mesa' : s ? s.title : '';
+    if (key !== this.tipKey) { this.tipKey = key; this.tip.classList.toggle('hide', !key); if (key) this.tip.innerHTML = p.nearTable ? `<h3>${p.nearTable.name}</h3>${this.keysIn('{item} descansar: recupera vida, maná y pociones')}` : `<h3>${s!.title}</h3>${this.keysIn(s!.text)}`; }
+    const z = g.level.zones.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < k.r); if (z && z.name !== this.lastZone) { this.lastZone = z.name; this.zone.querySelector('h2')!.textContent = z.name; this.zoneT = 2.6; this.zone.classList.add('on'); }
+    if (this.zoneT > 0 && (this.zoneT -= dt) <= 0) this.zone.classList.remove('on'); if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.toastEl.classList.remove('on');
+
+    // Números y barras de vida
+    this.nums = this.nums.filter((n) => { n.t += dt; const q = v.project(n.x, n.y + n.t * 1.1, n.z), a = n.t / 0.85; if (a >= 1) { n.e.remove(); return false; } const k = n.t < 0.1 ? 0.6 + n.t * 7 : 1.3 - Math.min(0.3, (n.t - 0.1) * 2); n.e.style.transform = q ? `translate(${q.x + n.dx * Math.min(1, n.t * 4)}px, ${q.y}px) translate(-50%, -50%) scale(${k.toFixed(2)})` : 'translate(-999px,0)'; n.e.style.opacity = String(a > 0.65 ? (1 - a) / 0.35 : 1); return true; });
+    for (const [e, b] of this.bars) if (e.dead || !g.enemies.includes(e) || (e.showHp <= 0 && g.lock !== e)) { b.e.remove(); this.bars.delete(e); }
+    for (const e of g.enemies) {
+      if (e.showHp <= 0 && g.lock !== e) continue;
+      let b = this.bars.get(e); if (!b) { const d = el('div', 'ehp', '<i></i>', this.floats); this.bars.set(e, (b = { e: d, i: d.firstChild as HTMLElement })); }
+      const q = v.project(e.pos.x, e.pos.y + e.height * e.scale + 0.45, e.pos.z); b.e.classList.toggle('lock', g.lock === e); b.i.style.width = `${Math.max(0, e.hp / e.maxHp) * 100}%`; b.e.style.transform = q ? `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)` : 'translate(-999px,0)';
+    }
+    this.info.classList.toggle('hide', !C.debug.showInfo || this.screen !== 'play');
+  }
+  frame(ms: number, v: GameView): void {
+    this.frames.push(ms); if (this.frames.length < 30) return;
+    if (C.debug.showInfo) { const f = this.frames, avg = f.reduce((a, b) => a + b, 0) / f.length, worst = Math.max(...f), p = this.g.player, i = v.renderer.info.render;
+      this.fps.textContent = `${Math.round(1000 / avg)} FPS · peor ${worst.toFixed(0)} ms`; this.dbg.textContent = `${i.calls} dibujos · ${Math.round(i.triangles / 1000)} mil triángulos\nposición ${p.pos.x.toFixed(1)}, ${p.pos.y.toFixed(1)}, ${p.pos.z.toFixed(1)}\nvelocidad ${p.speed.toFixed(1)} m/s`; }
+    this.frames = [];
+  }
+  resetZone(): void { this.lastZone = ''; }
+}

@@ -1,0 +1,140 @@
+// Partículas, anillos, destellos y proyectiles. Todo en reservas fijas.
+import * as THREE from 'three';
+import type { GameEvent } from '../sim/events.ts';
+import type { Game } from '../sim/game.ts';
+import type { Projectile } from '../sim/projectile.ts';
+
+interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; g: number; drag: number; c: THREE.Color; grow: number; shape: number }
+const MAX = 700;
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+
+export class Effects {
+  private ps: P[] = [];
+  private geo = new THREE.InstancedBufferGeometry(); private pos = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); private col = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); private ext = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
+  private rings: { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; t: number; life: number; r: number }[] = [];
+  private sparks: { m: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; t: number; life: number; s: number }[] = [];
+  private shots = new Map<Projectile, THREE.Group>();
+  private bubble: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private scene: THREE.Scene;
+  private t = 0;
+
+  constructor(scene: THREE.Scene) {
+    this.scene = scene;
+    this.geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); this.geo.setIndex([0, 1, 2, 0, 2, 3]);
+    this.geo.setAttribute('ip', this.pos); this.geo.setAttribute('ic', this.col); this.geo.setAttribute('ie', this.ext); this.geo.instanceCount = 0;
+    const m = new THREE.Mesh(this.geo, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      // Las chispas se estiran en la dirección en que vuelan; el humo mira a la cámara.
+      vertexShader: `attribute vec4 ip, ic, ie; varying vec4 vc; varying vec2 q; varying float sh; void main(){ vc = ic; q = position.xy; sh = ie.w; vec4 c = viewMatrix * vec4(ip.xyz, 1.0); vec3 v = (viewMatrix * vec4(ie.xyz, 0.0)).xyz; float l = length(v.xy); vec2 d = l > 0.01 ? v.xy / l : vec2(1.0, 0.0);
+        vec2 o = sh > 0.5 ? d * position.x * ip.w * (1.0 + l * 0.12) + vec2(-d.y, d.x) * position.y * ip.w * 0.32 : position.xy * ip.w; c.xy += o; gl_Position = projectionMatrix * c; }`,
+      fragmentShader: `varying vec4 vc; varying vec2 q; varying float sh; void main(){ float a = sh > 0.5 ? step(abs(q.x) + abs(q.y), 1.0) : step(length(q), 1.0); if (a * vc.a < 0.02) discard; vec3 c = vc.rgb; if (sh > 0.5) c = mix(c, vec3(1.0), smoothstep(0.7, 0.1, abs(q.x) + abs(q.y))); gl_FragColor = vec4(c, vc.a);
+        #include <colorspace_fragment>
+      }`,
+    })); m.frustumCulled = false; m.renderOrder = 5; scene.add(m);
+    for (let i = 0; i < 14; i++) {
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.001, 1, 48, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, c: { value: new THREE.Color() } },
+        vertexShader: 'varying float r; void main(){ r = length(position.xz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'varying float r; uniform float k; uniform vec3 c; void main(){ float w = mix(0.4, 0.03, k); float a = smoothstep(1.0 - w, 1.0 - w * 0.4, r) * (1.0 - k) + 0.12 * (1.0 - k) * r; gl_FragColor = vec4(mix(c, vec3(1.0), smoothstep(1.0 - w * 0.5, 1.0, r) * 0.6), a);\n#include <colorspace_fragment>\n}' }));
+      r.visible = false; r.renderOrder = 4; scene.add(r); this.rings.push({ m: r, t: 9, life: 1, r: 1 });
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { k: { value: 0 }, c: { value: new THREE.Color() }, a: { value: 0 } },
+        vertexShader: 'varying vec2 q; uniform float a; void main(){ q = position.xy; float s = length(modelMatrix[0].xyz); vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy; c.xy += p * s; gl_Position = projectionMatrix * c; }',
+        fragmentShader: 'varying vec2 q; uniform float k; uniform vec3 c; void main(){ vec2 p = abs(q); float s = 0.055 * (1.0 - k) / (0.05 + p.y) * step(p.x, 1.0) * (1.0 - p.x); float l = (1.0 - p.x) * 0.16 * (1.0 - k) - p.y; float m = (1.0 - p.y * 1.7) * 0.1 * (1.0 - k) - p.x; float e = max(l, m); if (e < 0.0) discard; gl_FragColor = vec4(mix(c, vec3(1.0), smoothstep(0.0, 0.05, e)), 1.0);\n#include <colorspace_fragment>\n}' }));
+      s.visible = false; s.renderOrder = 6; scene.add(s); this.sparks.push({ m: s, t: 9, life: 1, s: 1 });
+    }
+    this.bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, a: { value: 1 } },
+      vertexShader: 'varying vec3 n, v, p; void main(){ p = position; n = normalMatrix * normal; vec4 m = modelViewMatrix * vec4(position, 1.0); v = -m.xyz; gl_Position = projectionMatrix * m; }',
+      fragmentShader: 'varying vec3 n, v, p; uniform float t, a; void main(){ float f = 1.0 - abs(dot(normalize(n), normalize(v))); float h = step(0.93, sin(atan(p.x, p.z) * 9.0 + p.y * 9.0 + t)) + step(0.93, sin(atan(p.x, p.z) * 9.0 - p.y * 9.0 - t)); gl_FragColor = vec4(mix(vec3(0.35, 0.62, 1.0), vec3(1.0), f * 0.5), (0.1 + smoothstep(0.5, 1.0, f) * 0.6 + h * 0.18) * a);\n#include <colorspace_fragment>\n}' }));
+    this.bubble.visible = false; scene.add(this.bubble);
+  }
+
+  private add(x: number, y: number, z: number, o: Partial<P> & { color: string }): void {
+    if (this.ps.length >= MAX) this.ps.shift();
+    this.ps.push({ x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 0.4, size: 0.1, g: 0, drag: 2, grow: 0, shape: 0, ...o, c: new THREE.Color(o.color) });
+  }
+  burst(e: { x: number; y: number; z: number }, n: number, color: string | string[], o: { speed?: number; up?: number; size?: number; life?: number; g?: number; shape?: number; flat?: boolean; grow?: number; spread?: number; drag?: number } = {}): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, u = o.flat ? 0 : rnd(-0.6, 1), h = Math.sqrt(1 - u * u), s = (o.speed ?? 5) * rnd(0.4, 1), sp = o.spread ?? 0.1;
+      this.add(e.x + rnd(-sp, sp), e.y + rnd(-sp, sp), e.z + rnd(-sp, sp), { vx: Math.sin(a) * h * s, vy: u * s + (o.up ?? 0), vz: Math.cos(a) * h * s, size: (o.size ?? 0.1) * rnd(0.6, 1.2), life: (o.life ?? 0.4) * rnd(0.6, 1.1), g: o.g ?? 0, shape: o.shape ?? 0, grow: o.grow ?? 0, drag: o.drag ?? 2.5, color: Array.isArray(color) ? color[i % color.length] : color });
+    }
+  }
+  ring(x: number, y: number, z: number, r: number, color: string, life = 0.4): void { const k = this.rings.reduce((a, b) => (a.t / a.life > b.t / b.life ? a : b)); k.t = 0; k.life = life; k.r = r; k.m.position.set(x, y + 0.06, z); k.m.material.uniforms.c.value.set(color); }
+  spark(x: number, y: number, z: number, s: number, color: string, life = 0.16): void { const k = this.sparks.reduce((a, b) => (a.t / a.life > b.t / b.life ? a : b)); k.t = 0; k.life = life; k.s = s; k.m.position.set(x, y, z); k.m.material.uniforms.c.value.set(color); k.m.material.uniforms.a.value = rnd(-1, 1); }
+
+  on(e: GameEvent): void {
+    const dust = (n: number, s = 3, size = 0.16) => this.burst({ x: e.x, y: e.y + 0.08, z: e.z }, n, ['#ffffff', '#eceef2'], { speed: s, flat: true, up: 0.7, size, life: 0.5, grow: 1.2, drag: 5, spread: 0.18 });
+    switch (e.type) {
+      case 'jump': dust(6); break;
+      case 'doubleJump': this.ring(e.x, e.y, e.z, 1.1, '#c5a059', 0.3); this.burst(e, 7, '#fff3d0', { speed: 3, flat: true, size: 0.09, shape: 1 }); break;
+      case 'highJump': dust(16, 7, 0.24); this.ring(e.x, e.y, e.z, 2.4, '#c5a059', 0.4); break;
+      case 'land': dust(Math.round(4 + (e.a ?? 0) * 14), 2.5 + (e.a ?? 0) * 4, 0.14 + (e.a ?? 0) * 0.12); break;
+      case 'step': if ((e.a ?? 0) > 0.8) dust(3, 1.5, 0.13); else dust(1, 1, 0.09); break;
+      case 'dash': this.burst(e, 9, ['#ffffff', '#dfe6ff'], { speed: 4, size: 0.12, shape: 1, life: 0.3, spread: 0.35 }); break;
+      case 'skate': this.ring(e.x, e.y, e.z, 1.6, '#b8203a', 0.35); dust(10, 5); break;
+      case 'crash': this.ring(e.x, e.y, e.z, e.r ?? 5, '#b8203a', 0.5); this.ring(e.x, e.y, e.z, (e.r ?? 5) * 0.6, '#ffffff', 0.35); dust(20, 9, 0.28); this.burst({ ...e, y: e.y + 0.6 }, 18, ['#ffd76a', '#ffffff'], { speed: 11, size: 0.16, shape: 1, g: 14 }); this.spark(e.x, e.y + 0.8, e.z, 2.4, '#ffd76a', 0.22); break;
+      case 'hit': { const big = (e.a ?? 0) >= 20; this.spark(e.x, e.y, e.z, big ? 1.5 : 1, e.color ?? '#fff0c0', big ? 0.2 : 0.15); this.burst(e, big ? 14 : 8, ['#ffffff', '#ffe2a0'], { speed: big ? 11 : 8, size: 0.14, shape: 1, g: 12, life: 0.35 }); break; }
+      case 'parry': this.spark(e.x, e.y, e.z, 2.6, '#ffd24a', 0.28); this.ring(e.x, e.y, e.z, 2.6, '#ffd24a', 0.35); this.burst(e, 22, ['#ffe9a0', '#ffffff', '#ffb02e'], { speed: 13, size: 0.16, shape: 1, g: 10, life: 0.5 }); break;
+      case 'cut': case 'block': this.spark(e.x, e.y, e.z, 1.1, '#cfe0ff'); this.burst(e, 9, ['#ffffff', '#9fc4ff'], { speed: 8, size: 0.11, shape: 1, g: 10 }); break;
+      case 'shieldBounce': this.spark(e.x, e.y, e.z, 1.3, '#ff9aa8'); break;
+      case 'catch': this.ring(e.x, e.y - 0.5, e.z, 1.2, '#2350a8', 0.25); break;
+      case 'pogo': this.ring(e.x, e.y, e.z, 1.5, '#ffffff', 0.3); this.burst(e, 9, '#ffffff', { speed: 6, size: 0.12, shape: 1 }); break;
+      case 'kill': this.burst(e, 18, ['#ffffff', '#c9ccd3', '#7a1c33'], { speed: 6, size: 0.3, life: 0.6, grow: -0.2, spread: 0.3 }); this.ring(e.x, e.y - 0.5, e.z, 2.2, '#7a1c33', 0.4); this.burst(e, 9, ['#c5a059', '#ffe2a0'], { speed: 7, up: 4, size: 0.13, shape: 1, g: 14, life: 0.7 }); break;
+      case 'charged': this.spark(e.x, e.y, e.z, 1.7, '#9fc4ff', 0.2); break;
+      case 'chargeReady': this.ring(e.x, e.y - 0.6, e.z, 1.7, e.color ?? '#ffffff', 0.35); this.burst(e, 10, [e.color ?? '#ffffff', '#ffffff'], { speed: 5, size: 0.12, shape: 1 }); break;
+      case 'bolt': case 'boltCharged': this.burst(e, e.type === 'bolt' ? 5 : 12, ['#7fc6ff', '#ffffff'], { speed: 5, size: 0.11, shape: 1 }); break;
+      case 'fizzle': this.burst(e, 8, [e.color ?? '#9fd8ff', '#ffffff'], { speed: 5, size: 0.11, shape: 1 }); break;
+      case 'reflect': this.spark(e.x, e.y, e.z, 1.6, '#7fc6ff'); this.ring(e.x, e.y, e.z, 1.2, '#7fc6ff', 0.25); break;
+      case 'magicShield': this.ring(e.x, e.y - 0.8, e.z, 2, '#5a9dff', 0.4); break;
+      case 'explosion': this.ring(e.x, e.y - 0.8, e.z, e.r ?? 7, '#5a9dff', 0.55); this.ring(e.x, e.y, e.z, (e.r ?? 7) * 0.75, '#ffffff', 0.4); this.spark(e.x, e.y, e.z, 4, '#9fd8ff', 0.3); this.burst(e, 46, ['#7fc6ff', '#ffffff', '#5a78ff'], { speed: 19, size: 0.24, shape: 1, life: 0.5, drag: 3 }); this.burst(e, 22, ['#dbeaff', '#ffffff'], { speed: 9, size: 0.5, life: 0.5 }); break;
+      case 'shockwave': this.ring(e.x, e.y, e.z, e.r ?? 7, '#c5a059', 0.5); dust(24, 11, 0.3); break;
+      case 'hurt': this.spark(e.x, e.y, e.z, 1.7, '#ff5a5f', 0.22); this.burst(e, 12, ['#ff5a5f', '#ffffff'], { speed: 8, size: 0.13, shape: 1, g: 12 }); break;
+      case 'hazard': this.burst(e, 24, e.kind === 'lava' ? ['#ffb02e', '#f2611a', '#ffe27a'] : ['#ffffff', '#ff5a5f'], { speed: 8, up: 5, size: 0.16, g: 18, life: 0.6 }); break;
+      case 'respawn': this.ring(e.x, e.y - 0.8, e.z, 2, '#c5a059', 0.5); this.burst(e, 16, ['#fff3d0', '#c5a059'], { speed: 2, up: 3, size: 0.1, life: 0.8, spread: 0.5, shape: 1 }); break;
+      case 'potion': case 'rest': case 'recovered': this.burst(e, 20, e.type === 'potion' ? ['#ff8a95', '#ffffff'] : ['#ffe2a0', '#ffffff', '#c5a059'], { speed: 1.6, up: 2.6, size: 0.1, life: 0.9, spread: 0.6, shape: 1 }); this.ring(e.x, e.y - 0.8, e.z, 1.6, e.type === 'potion' ? '#ff5a5f' : '#c5a059', 0.5); break;
+      case 'howl': this.ring(e.x, e.y, e.z, 4, '#ff5a5f', 0.6); break;
+      case 'aim': this.spark(e.x, e.y + 0.3, e.z, 0.9, '#c77dff', 0.3); break;
+      case 'shoot': this.burst(e, 8, ['#c77dff', '#ffffff'], { speed: 5, size: 0.11, shape: 1 }); break;
+      case 'enemySpawn': this.burst(e, 14, ['#ffffff', '#d9dce3'], { speed: 3, size: 0.25, life: 0.5, spread: 0.3 }); break;
+    }
+  }
+
+  private shot(p: Projectile): THREE.Group {
+    const g = new THREE.Group(), mat = (c: string, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1 });
+    if (p.kind === 'crescent') {
+      const s = new THREE.Shape(); s.absarc(0, 0, 1.45, -1.25, 1.25, false); s.quadraticCurveTo(0.75, 0, Math.cos(-1.25) * 1.45, Math.sin(-1.25) * 1.45);
+      const geo = new THREE.ShapeGeometry(s, 24).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2);
+      const a = new THREE.Mesh(geo, mat('#7fb2ff', 0.55)), b = new THREE.Mesh(geo, mat('#ffffff', 0.95)); a.scale.setScalar(1.12); b.scale.set(0.96, 1, 0.98); for (const m of [a, b]) m.material.side = THREE.DoubleSide; g.add(a, b); g.rotation.z = 0.2;
+    } else {
+      const c = p.owner === 'enemy' ? '#a34ee0' : '#4aa3ff', r = p.radius;
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(r * 0.62, 14, 10), mat('#ffffff')), new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(c, 0.55)));
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(r * 0.75, r * 4.5, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -r * 2.2), mat(c, 0.35)); g.add(tail);
+    }
+    this.scene.add(g); return g;
+  }
+
+  update(dt: number, g: Game): void {
+    this.t += dt;
+    for (const [p, m] of this.shots) if (p.dead || !g.projectiles.includes(p)) { this.scene.remove(m); this.shots.delete(p); }
+    for (const p of g.projectiles) {
+      let m = this.shots.get(p); if (!m) this.shots.set(p, (m = this.shot(p)));
+      m.position.set(p.pos.x, p.pos.y, p.pos.z); m.rotation.y = Math.atan2(p.vel.x, p.vel.z); if (p.kind !== 'crescent') m.rotation.x = -Math.atan2(p.vel.y, Math.hypot(p.vel.x, p.vel.z)); m.rotation.order = 'YXZ';
+      if (Math.random() < dt * 50) this.add(p.pos.x + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), p.pos.y + rnd(-0.1, 0.1), p.pos.z + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), { size: 0.08, life: 0.3, color: p.owner === 'enemy' ? '#c77dff' : '#9fd8ff', vx: p.vel.x * 0.1, vy: p.vel.y * 0.1, vz: p.vel.z * 0.1 });
+    }
+    const p = g.player, c = p.center;
+    this.bubble.visible = p.shieldT > 0; if (this.bubble.visible) { this.bubble.position.set(c.x, c.y, c.z); this.bubble.scale.setScalar(1.35 + Math.sin(this.t * 5) * 0.02); this.bubble.material.uniforms.t.value = this.t * 1.5; this.bubble.material.uniforms.a.value = p.shieldT < 1 ? 0.5 + 0.5 * Math.sin(this.t * 24) : 1; }
+    if (p.meditating && Math.random() < dt * 22) { const a = rnd(0, 6.28), r = rnd(0.5, 1); this.add(p.pos.x + Math.sin(a) * r, p.pos.y + 0.05, p.pos.z + Math.cos(a) * r, { vy: rnd(0.8, 1.8), size: 0.06, life: 1, drag: 0, color: Math.random() < 0.5 ? '#ffe2a0' : '#7fc6ff', shape: 1 }); }
+    if ((p.kit.charging || (p.magicT ?? 0) > 0.12 || (p.highT ?? 0) > 0.15) && Math.random() < dt * 45) { const a = rnd(0, 6.28), q = rnd(-0.6, 1), r = 1.1; this.add(c.x + Math.sin(a) * r, c.y + q, c.z + Math.cos(a) * r, { vx: -Math.sin(a) * 4, vz: -Math.cos(a) * 4, vy: -q * 3, size: 0.08, life: 0.24, drag: 0, shape: 1, color: p.magicT !== null ? '#7fc6ff' : p.highT !== null ? '#c5a059' : '#cfe0ff' }); }
+    if (p.kit.skate && p.onGround && Math.random() < dt * 90) this.add(p.pos.x + rnd(-0.3, 0.3), p.pos.y + 0.05, p.pos.z + rnd(-0.3, 0.3), { vx: -p.vel.x * 0.25 + rnd(-2, 2), vy: rnd(1, 4), vz: -p.vel.z * 0.25 + rnd(-2, 2), g: 12, size: 0.1, life: 0.35, shape: 1, color: '#ffd76a' });
+    if ((p.sprinting || p.dashT > 0) && p.speed > 11 && Math.random() < dt * 28) this.add(c.x + rnd(-0.5, 0.5), c.y + rnd(-0.7, 0.7), c.z + rnd(-0.5, 0.5), { vx: -p.vel.x * 0.12, vz: -p.vel.z * 0.12, size: 0.08, life: 0.22, shape: 1, color: '#ffffff' });
+
+    let n = 0;
+    this.ps = this.ps.filter((q) => (q.t += dt) < q.life);
+    for (const q of this.ps) {
+      const k = Math.exp(-q.drag * dt); q.vx *= k; q.vz *= k; q.vy = q.vy * k - q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      const u = q.t / q.life, s = q.size * (1 + q.grow * u) * (q.shape ? 1 - u * 0.7 : Math.sin(Math.min(1, u * 4) * 1.57) * (1 - u * u));
+      this.pos.setXYZW(n, q.x, q.y, q.z, Math.max(0.001, s)); this.col.setXYZW(n, q.c.r, q.c.g, q.c.b, q.shape ? 1 : 0.5 * (1 - u)); this.ext.setXYZW(n, q.vx, q.vy, q.vz, q.shape); n++;
+    }
+    this.geo.instanceCount = n; this.pos.needsUpdate = this.col.needsUpdate = this.ext.needsUpdate = true;
+    for (const r of this.rings) { r.t += dt; const k = r.t / r.life; r.m.visible = k < 1; if (k < 1) { r.m.scale.setScalar(Math.max(0.01, r.r * (1 - (1 - k) ** 3))); r.m.material.uniforms.k.value = k; } }
+    for (const s of this.sparks) { s.t += dt; const k = s.t / s.life; s.m.visible = k < 1; if (k < 1) { s.m.scale.setScalar(s.s * (0.7 + 0.5 * k)); s.m.material.uniforms.k.value = k; } }
+  }
+}

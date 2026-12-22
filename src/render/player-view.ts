@@ -1,0 +1,230 @@
+import * as THREE from 'three';
+import { LOOKS } from '../data/looks.ts';
+import { clamp, damp, easeOut, lerp, smooth, wrap } from '../core/math.ts';
+import type { Game } from '../sim/game.ts';
+import { buildHumanoid, buildShield, buildSword, type HumanoidModel } from './humanoid.ts';
+import { applyPose, KEYS, REST, type Pose } from './pose.ts';
+import { Chain } from './springs.ts';
+import { Trail } from './trail.ts';
+
+const swing = (a: number, tilt: number) => ({ bx: Math.sin(a) * Math.cos(tilt), by: Math.sin(tilt), bz: Math.cos(a) * Math.cos(tilt) });
+/** Mano de la espada sobre un arco: ángulo horizontal (0 = al frente, + = izquierda), altura y extensión. */
+const reach = (a: number, y: number, r = 0.42) => ({ Rx: 0.1 + Math.sin(a) * r, Ry: y, Rz: Math.cos(a) * r });
+
+/** Zancada: el pie apoya de delante atrás y vuelve por el aire. */
+export function stride(phase: number, dirX: number, dirZ: number, S: number, lift: number, side: number, out: Partial<Pose>): void {
+  for (const L of [true, false]) {
+    const a = (((phase + (L ? 0 : Math.PI)) / (Math.PI * 2)) % 1 + 1) % 1, st = 0.42;
+    let k: number, y: number, p: number;
+    if (a < st) { const t = a / st; k = lerp(1, -1, t); y = 0; p = lerp(-0.3, 0.55, t * t); }
+    else { const t = (a - st) / (1 - st); k = -Math.cos(t * Math.PI); y = Math.sin(t * Math.PI) ** 0.8 * lift * (1 + 0.5 * (1 - t)); p = lerp(1.15, -0.35, smooth(t)); }
+    const x = (L ? side : -side) + dirX * k * S, z = dirZ * k * S * (k < 0 ? 1.15 : 0.95);
+    if (L) { out.lx = x; out.lz = z; out.ly = y; out.lp = p * dirZ; out.lt = 0.05; } else { out.rx = x; out.rz = z; out.ry = y; out.rp = p * dirZ; out.rt = -0.05; }
+  }
+}
+
+export class PlayerView {
+  readonly model: HumanoidModel;
+  readonly group: THREE.Group;
+  private pose: Pose = { ...REST };
+  private sword = buildSword();
+  private shield = buildShield();
+  readonly thrown = buildShield();
+  private trail: Trail;
+  private chains: Chain[];
+  private t = 0;
+  private lean = 0; private bank = 0; private lastYaw = 0;
+  private flipT = 1; private flipDir = 1;
+  private blinkT = 2;
+  private air = 0;
+  private base = new THREE.Vector3(); private tip = new THREE.Vector3();
+  private shadowBlend = 0;
+  opacity = 1;
+
+  constructor(scene: THREE.Scene) {
+    this.model = buildHumanoid(LOOKS.espadachin);
+    this.group = this.model.group;
+    this.model.rig.bones.handR.add(this.sword.group);
+    this.shield.visible = false; this.thrown.visible = false;
+    this.model.rig.root.add(this.shield);
+    scene.add(this.group, this.thrown);
+    this.trail = new Trail(scene);
+    const o = { gravity: 26, drag: 2.3, back: 0.12, flutter: 1 }, rig = this.model.rig;
+    this.chains = [
+      new Chain(rig, ['capeL1', 'capeL2', 'capeL3', 'capeL4'], o), new Chain(rig, ['capeR1', 'capeR2', 'capeR3', 'capeR4'], o),
+      new Chain(rig, ['scarfL1', 'scarfL2', 'scarfL3'], { ...o, gravity: 16, back: 0.3, flutter: 1.5 }), new Chain(rig, ['scarfR1', 'scarfR2', 'scarfR3'], { ...o, gravity: 16, back: 0.3, flutter: 1.5 }),
+    ];
+  }
+
+  flip(dir: number): void { this.flipT = 0; this.flipDir = dir; }
+
+  update(dt: number, g: Game, simDt: number): void {
+    const p = g.player, k = p.kit, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), t = (this.t += dt);
+    const vx = p.vel.x * cos - p.vel.z * sin, vz = p.vel.x * sin + p.vel.z * cos, sp = p.speed;
+    const T: Pose = { ...REST };
+    let rate = 18, spin = 0, pitch = 0, roll = 0, glow = 0, trail = 0, shield = false, mood: 'normal' | 'pain' | 'calm' = 'normal';
+    const set = (o: Partial<Pose>) => Object.assign(T, o);
+
+    // Inclinación al acelerar y al girar
+    const turn = dt > 0 ? wrap(p.yaw - this.lastYaw) / dt : 0; this.lastYaw = p.yaw;
+    this.bank = damp(this.bank, clamp(-turn * sp * 0.0045, -0.4, 0.4), 8, dt);
+    this.lean = damp(this.lean, p.sprinting ? 0.34 : clamp(vz / 9.5, -1, 1) * 0.14, 8, dt);
+
+    // --- Base: suelo, carrera o aire ---
+    if (p.onGround) {
+      this.air = 0;
+      if (sp > 0.8) {
+        const run = clamp(sp / 6, 0.35, 1), dx = vx / sp, dz = vz / sp, ph = p.runPhase, S = (p.sprinting ? 0.6 : 0.47) * run;
+        stride(ph, dx, dz, S, (p.sprinting ? 0.3 : 0.23) * run, 0.065, T);
+        const arm = Math.cos(ph), bob = Math.abs(Math.sin(ph + 0.5));
+        T.hy = -0.075 * run + bob * 0.065 * run - (p.sprinting ? 0.05 : 0);
+        T.hYaw = -arm * 0.14 * dz * run; T.sYaw = arm * 0.26 * dz * run; T.hRoll = Math.sin(ph) * 0.05; T.sPitch = 0.08 + this.lean * 0.6; T.nPitch = -this.lean * 0.7;
+        T.hz = 0; pitch = this.lean * 0.55; roll = this.bank;
+        if (p.sprinting) set({ Lx: 0.17, Ly: -0.3, Lz: -0.3 + arm * 0.05, Rx: -0.2, Ry: -0.3, Rz: -0.28 - arm * 0.05, Le: 0.5, Re: 0.5, bx: -0.35, by: -0.12, bz: -0.95 });
+        else set({ Lx: 0.08, Ly: -0.33 + Math.abs(arm) * 0.05, Lz: 0.06 - arm * 0.27, Rx: -0.14, Ry: -0.34, Rz: -0.02 + arm * 0.16, Le: 0.35, Re: 0.55, bx: -0.35, by: -0.35, bz: -0.8 + arm * 0.15 });
+        rate = 26;
+      } else {
+        const br = Math.sin(t * 1.9);
+        set({ hy: -0.035 + br * 0.006, sPitch: 0.04 + br * 0.014, nPitch: -0.02 - br * 0.01, Ly: -0.445 + br * 0.006, Ry: -0.4 + br * 0.006, Rx: -0.13, Rz: 0.06, bx: -0.45, by: -0.55, bz: 0.7, hYaw: -0.22, sYaw: 0.1, nYaw: 0.12, lz: 0.09, rz: -0.09, Lx: 0.11 });
+        if (g.lock) set({ hy: -0.1, hYaw: -0.45, sYaw: 0.25, nYaw: 0.2, sPitch: 0.12, lz: 0.2, rz: -0.2, lx: 0.1, rx: -0.14, Rx: -0.12, Ry: -0.22, Rz: 0.26, bx: 0.2, by: 0.45, bz: 0.85, Lx: 0.12, Ly: -0.24, Lz: 0.2, Le: 0.6 });
+      }
+      if (p.landT > 0) { const l = (p.landT / 0.22) * p.landPower; T.hy -= 0.26 * l; T.sPitch += 0.35 * l; T.Ly += 0.1 * l; T.Lx += 0.12 * l; rate = 30; }
+    } else {
+      this.air += simDt;
+      const up = clamp(p.vel.y / 18, -1, 1), rise = smooth(clamp((up + 0.25) / 0.6, 0, 1));
+      set({
+        hy: 0.02, sPitch: lerp(0.18, 0.02, rise), nPitch: lerp(0.25, -0.15, rise), hYaw: 0,
+        lx: 0.09, ly: lerp(0.16, 0.42, rise), lz: lerp(0.16, 0.24, rise), lp: lerp(0.35, 0.5, rise), rx: -0.1, ry: lerp(0.06, 0.1, rise), rz: lerp(-0.2, -0.26, rise), rp: lerp(0.6, 1.05, rise),
+        Lx: lerp(0.33, 0.16, rise), Ly: lerp(0.06, -0.26, rise), Lz: lerp(0.02, 0.2, rise), Rx: lerp(-0.36, -0.2, rise), Ry: lerp(-0.02, -0.32, rise), Rz: lerp(-0.04, -0.2, rise), Le: 0.8, Re: 0.8, bx: -0.5, by: lerp(0.35, -0.3, rise), bz: -0.75,
+      });
+      pitch = clamp(vz / 12, -1, 1) * 0.14; roll = this.bank * 0.7; rate = 14;
+    }
+
+    // --- Acciones comunes ---
+    if (p.highT !== null) {
+      const c = clamp(p.highT / 1.3, 0, 1), sh = Math.sin(t * 60) * 0.004 * c;
+      set({ hy: -0.12 - 0.27 * smooth(c), hx: sh, sPitch: 0.3 + 0.3 * c, nPitch: -0.35, lx: 0.15, rx: -0.15, lz: 0.1, rz: -0.1, Lx: 0.2, Ly: -0.3, Lz: -0.26, Rx: -0.2, Ry: -0.3, Rz: -0.26, bx: -0.3, by: -0.3, bz: -0.9, Le: 0.6, Re: 0.6 }); rate = 16;
+    }
+    if (p.dashT > 0) {
+      set({ hy: -0.1, hYaw: 0.1, sPitch: 0.35, nPitch: -0.55, lx: 0.08, ly: 0.12, lz: 0.34, lp: 0.1, rx: -0.08, ry: 0.16, rz: -0.62, rp: 1.1, Lx: 0.2, Ly: -0.2, Lz: -0.34, Rx: -0.22, Ry: -0.2, Rz: -0.32, bx: -0.2, by: 0.05, bz: -1 });
+      pitch = 0.45; rate = 45;
+    }
+    if (p.castT > 0 && !k.atk) { set({ Lx: -0.02, Ly: -0.03, Lz: 0.46, Le: 0.7, sYaw: -0.35, hYaw: T.hYaw - 0.1, nYaw: 0.3 }); rate = 34; }
+    if (p.magicT !== null && p.magicT > 0.1) { set({ Lx: 0.05, Ly: -0.12, Lz: 0.3, Le: 0.7, Rx: -0.1, Ry: -0.32, Rz: -0.1 }); }
+    if (p.potionCd > 0.55) { set({ Lx: -0.13, Ly: 0.13, Lz: 0.2, Le: 0.8, nPitch: -0.4 }); rate = 22; }
+
+    // --- Espadachín ---
+    if (k.guarding) {
+      shield = true;
+      const b = k.blockFlash > 0 ? k.blockFlash / 0.2 : 0;
+      set({ hy: -0.14, hYaw: -0.55, sYaw: 0.35, sPitch: 0.14, nYaw: 0.2, lx: 0.1, lz: 0.22 - b * 0.04, rx: -0.15, rz: -0.24, Lx: -0.08, Ly: -0.13, Lz: 0.36 - b * 0.12, Le: 0.75, Rx: -0.2, Ry: -0.3, Rz: -0.14, bx: -0.3, by: 0.25, bz: 0.9 });
+      if (sp > 0.8) { stride(p.runPhase, vx / sp, vz / sp, 0.24, 0.1, 0.1, T); T.hy = -0.14; }
+      rate = 26;
+    }
+    if (k.charging) {
+      const c = k.charged ? 1 : clamp((k.charge - 0.3) / 0.9, 0, 1);
+      set({ hYaw: -0.65, sYaw: -0.35, nYaw: 0.85, sPitch: 0.12, hy: T.hy - 0.08, Rx: -0.24, Ry: -0.1, Rz: -0.22, ...swing(-2.5, 0.1 + 0.1 * c), Re: 0.7, Lx: 0.02, Ly: -0.2, Lz: 0.32, Le: 0.6 });
+      glow = 0.25 + 0.5 * c + (k.charged ? 0.2 + Math.sin(t * 24) * 0.15 : 0); rate = 20;
+      if (p.onGround && sp < 0.8) set({ lz: 0.24, rz: -0.24 });
+    }
+    if (k.atk) {
+      const a = k.atk, u = clamp(a.t / a.dur, 0, 1);
+      // Preparación breve, tajo muy rápido y final sostenido.
+      const s = easeOut(clamp((u - 0.1) / 0.42, 0, 1)), end = clamp((u - 0.7) / 0.3, 0, 1);
+      trail = u > 0.08 && u < 0.72 ? 1 : 0; rate = 60;
+      const step = p.onGround && sp < 6;
+      if (a.type === 'slash1') {
+        const an = lerp(-2.0, 1.75, s);
+        set({ ...swing(an, lerp(0.35, -0.3, s)), ...reach(an * 0.8, lerp(0.1, -0.22, s)), hYaw: lerp(-0.55, 0.35, s), sYaw: lerp(-0.5, 0.5, s), sPitch: 0.16, sRoll: lerp(-0.08, 0.08, s), nYaw: lerp(0.6, -0.4, s), hy: -0.12, Lx: 0.2, Ly: -0.25, Lz: lerp(0.24, -0.24, s), Le: 0.6, Re: 0.7 });
+        if (step) set({ rx: -0.1, rz: lerp(-0.15, 0.34, s), ry: Math.sin(s * Math.PI) * 0.06, rp: 0, lx: 0.12, lz: -0.24, lp: 0.45 * s });
+      } else if (a.type === 'slash2') {
+        const an = lerp(2.0, -1.85, s);
+        set({ ...swing(an, lerp(-0.35, 0.35, s)), ...reach(an * 0.75, lerp(-0.28, 0.08, s)), hYaw: lerp(0.5, -0.4, s), sYaw: lerp(0.55, -0.45, s), sPitch: 0.12, sRoll: lerp(0.1, -0.12, s), nYaw: lerp(-0.55, 0.5, s), hy: -0.11, Lx: 0.2, Ly: -0.22, Lz: lerp(-0.2, 0.2, s), Le: 0.7, Re: 0.7 });
+        if (step) set({ lx: 0.1, lz: lerp(-0.2, 0.34, s), ly: Math.sin(s * Math.PI) * 0.06, rx: -0.12, rz: -0.25, rp: 0.45 * s });
+      } else if (a.type === 'spin') {
+        const w = easeOut(clamp((u - 0.08) / 0.6, 0, 1));
+        spin = w * Math.PI * 2; trail = u > 0.06 && u < 0.7 ? 1 : 0;
+        set({ ...swing(-0.9, 0.05), ...reach(-0.75, -0.12, 0.45), hYaw: -0.1, sYaw: 0.3, sPitch: 0.1, hy: -0.2 + 0.12 * end, lx: 0.2, lz: 0.08, rx: -0.2, rz: -0.08, Lx: 0.38, Ly: -0.1, Lz: -0.08, Le: 0.9, Re: 0.9 });
+      } else if (a.type === 'up') {
+        const an = lerp(-1.35, 2.0, s);
+        set({ bx: -0.08, by: Math.sin(an), bz: Math.cos(an), Rx: 0.02, Ry: lerp(-0.42, 0.42, s), Rz: 0.12 + Math.cos(an * 0.8) * 0.3, hy: lerp(-0.26, 0.04, s), sPitch: lerp(0.4, -0.22, s), nPitch: lerp(-0.1, -0.35, s), hYaw: -0.2, Lx: 0.2, Ly: -0.3, Lz: -0.2, Re: 0.4, lz: 0.2, rz: -0.18, rp: 0.5 * s });
+      } else if (a.type === 'pogo') {
+        set({ bx: 0, by: -1, bz: 0.06, Rx: 0.13, Ry: -0.18, Rz: 0.3, Lx: -0.13, Ly: -0.14, Lz: 0.3, Le: 0.9, Re: 0.9, sPitch: 0.3, nPitch: 0.35, lx: 0.12, ly: 0.42, lz: 0.02, lp: 0.7, rx: -0.12, ry: 0.42, rz: -0.12, rp: 0.9 });
+        glow = 0.35; trail = a.done ? 0 : 1; rate = 40;
+      } else {
+        const an = lerp(2.3, -0.75, s);
+        set({ bx: lerp(-0.4, 0.45, s), by: Math.sin(an), bz: Math.cos(an), Rx: lerp(-0.1, 0.16, s), Ry: lerp(0.36, -0.28, s), Rz: lerp(-0.12, 0.38, s), hy: lerp(0, -0.2, s), sPitch: lerp(-0.25, 0.42, s), hYaw: lerp(-0.5, 0.3, s), sYaw: lerp(-0.3, 0.35, s), nPitch: -0.2, lx: 0.1, lz: 0.36, rx: -0.12, rz: -0.34, rp: 0.5, Lx: 0.16, Ly: -0.3, Lz: -0.26, Re: 0.5 });
+        glow = 1 - u;
+      }
+    }
+    if (k.skate) {
+      const w = Math.sin(t * 7) * 0.03;
+      set({ hy: -0.16, hYaw: -1.25, sYaw: 0.35, nYaw: 0.75, sPitch: 0.24, sRoll: 0, lx: 0.02, lz: 0.26, ly: 0.12, lt: -0.7, rx: 0.02, rz: -0.24, ry: 0.12, rt: -1.2, lp: 0, rp: 0, Lx: 0.38, Ly: 0.0 + w, Lz: 0.12, Rx: -0.38, Ry: -0.06 - w, Rz: -0.02, Le: 0.8, Re: 0.8, bx: -0.8, by: 0.1, bz: -0.55 });
+      roll = this.bank * 1.6; pitch = 0; rate = 22;
+    }
+    if (p.meditating) {
+      const br = Math.sin(t * 1.4) * 0.008;
+      set({ hy: -0.72 + br, hYaw: 0, sYaw: 0, nYaw: 0, sPitch: 0.03, nPitch: 0.16, lx: -0.1, ly: 0.03, lz: 0.26, lt: 1.4, lp: 0.2, rx: 0.1, ry: 0.0, rz: 0.32, rt: -1.4, rp: 0.2, Lx: 0.1, Ly: -0.4, Lz: 0.25, Rx: -0.1, Ry: -0.4, Rz: 0.25, bx: 0.95, by: -0.1, bz: 0.2 });
+      mood = 'calm'; rate = 5;
+    }
+    if (p.hurtT > 0) { set({ sPitch: -0.3, nPitch: 0.4, hy: -0.08, Lx: 0.3, Ly: -0.05, Lz: 0.18, Rx: -0.32, Ry: -0.05, Rz: 0.14, lz: 0.22, rz: -0.1, bx: -0.6, by: 0.4, bz: 0.5 }); pitch = -0.25; mood = 'pain'; rate = 40; }
+    if (p.dead) {
+      set({ hy: 0, sPitch: -0.1, nPitch: -0.2, nYaw: 0.5, lx: 0.16, lz: 0.05, rx: -0.12, rz: -0.02, ry: 0.12, Lx: 0.34, Ly: -0.2, Lz: -0.05, Rx: -0.36, Ry: -0.1, Rz: -0.05, bx: -0.9, by: 0.4, bz: 0.1 });
+      pitch = -Math.PI / 2 * smooth(clamp(p.deadT / 0.45, 0, 1)); mood = 'pain'; rate = 12;
+    }
+
+    // Suavizado hacia la postura pedida
+    const f = 1 - Math.exp(-rate * dt);
+    for (const key of KEYS) this.pose[key] += (T[key] - this.pose[key]) * f;
+
+    // Pies sobre el terreno
+    const ground = { l: 0, r: 0 };
+    if (p.onGround && !k.skate && !p.dead && sp < 7) {
+      const at = (x: number, z: number) => { const h = g.physics.ground(p.pos.x + x * cos + z * sin, p.pos.y + 0.5, p.pos.z - x * sin + z * cos, 1); return h ? clamp(h.y - p.pos.y, -0.35, 0.35) : 0; };
+      ground.l = at(this.pose.lx, this.pose.lz); ground.r = at(this.pose.rx, this.pose.rz);
+      this.pose.hy = Math.min(this.pose.hy, this.pose.hy + Math.min(0, ground.l, ground.r) * f);
+    }
+
+    const { group, tilt, rig } = this.model;
+    group.position.set(p.pos.x, p.pos.y, p.pos.z);
+    group.rotation.y = p.yaw + spin;
+    // Voltereta alrededor del centro del cuerpo
+    let somersault = 0;
+    if (this.flipT < 1) { this.flipT = Math.min(1, this.flipT + simDt / 0.42); somersault = smooth(this.flipT) * Math.PI * 2 * this.flipDir; }
+    if (p.onGround) this.flipT = 1;
+    this.shadowBlend = damp(this.shadowBlend, pitch, p.dead ? 60 : 14, dt);
+    const h = p.dead ? 0.1 : somersault ? 0.95 : 0;
+    tilt.rotation.set(this.shadowBlend + somersault, 0, roll, 'YXZ');
+    tilt.position.set(0, h + (p.dead ? 0.08 : 0), 0); rig.root.position.y = -h;
+    if (somersault) { const c = Math.sin(this.flipT * Math.PI); this.pose.ly = Math.max(this.pose.ly, 0.45 * c); this.pose.ry = Math.max(this.pose.ry, 0.42 * c); }
+    applyPose(rig, this.pose, ground);
+
+    // Escudo en el antebrazo, o bajo los pies en la patineta
+    this.shield.visible = shield || !!k.skate;
+    if (k.skate) { this.shield.position.set(0, 0.09, 0.02); this.shield.rotation.set(Math.PI / 2, 0, 0); this.shield.scale.setScalar(1.15); }
+    group.updateMatrixWorld(true);
+    if (shield) {
+      const v = rig.bones.handL.getWorldPosition(this.base); rig.root.worldToLocal(v);
+      this.shield.position.set(v.x * 0.6, v.y + 0.02, v.z + 0.09); this.shield.rotation.set(-0.05, 0.05, 0);
+      const full = clamp(k.guardT / 0.1, 0, 1); this.shield.scale.setScalar(easeOut(full) * (k.guardT > 1 ? 1.06 + Math.sin(t * 20) * 0.015 : 1));
+      this.shield.updateMatrixWorld(true);
+    }
+    this.thrown.visible = !!k.thrown;
+    if (k.thrown) { const s = k.thrown; this.thrown.position.set(s.pos.x, s.pos.y, s.pos.z); this.thrown.rotation.set(-Math.PI / 2 + 0.25, 0, s.t * 26, 'YXZ'); }
+    for (const c of this.chains) c.update(dt, t);
+
+    // Estela de la hoja
+    const hand = rig.bones.handR; hand.updateWorldMatrix(true, true);
+    this.sword.group.children[0].localToWorld(this.base.set(0, 0.3, 0)); this.sword.group.children[0].localToWorld(this.tip.set(0, this.sword.length, 0));
+    this.trail.update(dt, this.base, this.tip, trail > 0, k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
+    (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
+
+    // Parpadeo y destellos
+    this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3;
+    this.model.blink(this.blinkT < 0 ? 1 : 0); this.model.expression(mood);
+    const hurt = p.hurtT > 0.15 ? 0.6 : 0;
+    for (const m of this.model.materials) m.emissive.setRGB(hurt, hurt * 0.2, hurt * 0.2);
+    this.group.visible = !(p.invulnT > 0 && !p.dead && p.hurtT <= 0 && k.flip <= 0 && Math.sin(t * 45) > 0.55) && this.opacity > 0.4;
+  }
+  teleported(): void { for (const c of this.chains) c.reset(); this.trail.clear(); this.flipT = 1; }
+}

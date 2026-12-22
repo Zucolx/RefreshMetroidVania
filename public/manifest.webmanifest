@@ -1,0 +1,11 @@
+{
+  "name": "RE·IMAGE 3D",
+  "short_name": "RE·IMAGE 3D",
+  "lang": "es",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#f4f5f7",
+  "theme_color": "#7a1c33",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
