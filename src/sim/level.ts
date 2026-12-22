@@ -3,14 +3,29 @@
 import { clamp, smooth, type V3 } from '../core/math.ts';
 import type { Physics } from './physics.ts';
 
-export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light';
-export interface Block { x: number; y: number; z: number; w: number; h: number; d: number; yaw?: number; pitch?: number; kind: Kind }
+export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light' | 'shelf' | 'moss' | 'wood' | 'bark' | 'rock' | 'lily';
+export interface Block { x: number; y: number; z: number; w: number; h: number; d: number; yaw?: number; pitch?: number; roll?: number; kind: Kind }
 export interface Pillar { x: number; y: number; z: number; r: number; h: number; kind: Kind }
-export interface Hazard { kind: 'spike' | 'lava'; x: number; z: number; w: number; d: number; y: number }
-export interface Spawn { type: 'patroller' | 'wolf' | 'shooter'; x: number; z: number; y?: number }
+export interface Hazard { kind: 'spike' | 'lava' | 'water'; x: number; z: number; w: number; d: number; y: number }
+export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy';
+/** `camp`: grupo que, al vencerlo entero, no vuelve y abre su cofre. */
+export interface Spawn { type: EnemyType; x: number; z: number; y?: number; camp?: string; summoned?: boolean }
 export interface Table { name: string; x: number; y: number; z: number; yaw: number }
 export interface Sign { x: number; y: number; z: number; title: string; text: string }
-export interface Zone { name: string; x: number; z: number; r: number }
+/** `y`: solo por encima de esa altura (copas…). */
+export interface Zone { name: string; x: number; z: number; r: number; y?: number; below?: number }
+export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom';
+export interface Tree { x: number; y: number; z: number; s: number; yaw: number; kind: TreeKind }
+export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp';
+export interface Building { type: BuildingType; x: number; y: number; z: number; yaw: number; s?: number; color?: string; roof?: string; len?: number; sign?: string }
+export interface PropDef {
+  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect';
+  id: string; x: number; y: number; z: number; yaw?: number;
+  coins?: number; gives?: 'heart' | 'mana'; lock?: string; group?: string; v?: number; r?: number; h?: number; path?: V3[]; text?: string; name?: string; needs?: string; color?: string;
+}
+export interface NpcDef { id: string; name: string; look: string; x: number; y: number; z: number; yaw: number; voice?: string }
+/** Qué hay pintado en el suelo (0…1). */
+export interface Paint { path: number; stone: number; grass: number; forest: number }
 
 export interface Level {
   name: string; size: number; cells: number;
@@ -19,13 +34,22 @@ export interface Level {
   node(ix: number, iz: number): number;
   blocks: Block[]; pillars: Pillar[]; hazards: Hazard[]; spawns: Spawn[]; tables: Table[]; signs: Sign[]; zones: Zone[];
   start: V3 & { yaw: number };
+  /** 'gris': campo de pruebas; 'mundo': Brisaclara y el Bosque mágico. */
+  style: 'gris' | 'mundo';
+  /** Muros invisibles a esta distancia del centro. */
+  limit: number;
+  /** Cuerpos invisibles (los modelos se dibujan aparte). `thin`: la cámara los ignora. */
+  solids: Block[]; posts: (Pillar & { thin?: boolean })[];
+  trees: Tree[]; buildings: Building[]; props: PropDef[]; npcs: NpcDef[];
+  paint(x: number, z: number): Paint;
 }
+export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }) };
 
 const SIZE = 192, CELLS = 128, CELL = SIZE / CELLS;
 /** 1 dentro del círculo, 0 fuera, con borde suave. */
-const disc = (x: number, z: number, cx: number, cz: number, r: number, soft: number) => smooth(clamp((r + soft - Math.hypot(x - cx, z - cz)) / soft, 0, 1));
+export const disc = (x: number, z: number, cx: number, cz: number, r: number, soft: number) => smooth(clamp((r + soft - Math.hypot(x - cx, z - cz)) / soft, 0, 1));
 /** 1 dentro del rectángulo, 0 fuera. */
-const rect = (x: number, z: number, cx: number, cz: number, w: number, d: number, soft: number) =>
+export const rect = (x: number, z: number, cx: number, cz: number, w: number, d: number, soft: number) =>
   smooth(clamp((w / 2 + soft - Math.abs(x - cx)) / soft, 0, 1)) * smooth(clamp((d / 2 + soft - Math.abs(z - cz)) / soft, 0, 1));
 
 function terrain(x: number, z: number): number {
@@ -102,7 +126,7 @@ export function buildTestLevel(): Level {
   sign(10, 26, 'Tiradores', 'Arriba disparan de lejos. {special} para los proyectiles; el escudo mágico los devuelve');
 
   return {
-    name: 'Campo de pruebas', size: SIZE, cells: CELLS, height, node, blocks, pillars, signs,
+    ...PLAIN, name: 'Campo de pruebas', size: SIZE, cells: CELLS, height, node, blocks, pillars, signs,
     hazards: [
       { kind: 'spike', x: 20, z: -24, w: 8.5, d: 8.5, y: -1.7 },
       { kind: 'lava', x: -24, z: 34, w: 17, d: 14, y: -0.9 },
@@ -130,13 +154,26 @@ export function addToPhysics(l: Level, ph: Physics): void {
   ph.heightfield(l.cells, l.size, l.node);
   for (const b of l.blocks) ph.box(b, b.w, b.h, b.d, b.yaw, b.pitch);
   for (const p of l.pillars) ph.cylinder(p, p.r, p.h);
+  for (const b of l.solids) ph.box(b, b.w, b.h, b.d, b.yaw, b.pitch, b.roll);
+  for (const p of l.posts) ph.cylinder(p, p.r, p.h, p.thin);
   for (const s of [-1, 1]) {
-    ph.box({ x: s * 93, y: 40, z: 0 }, 2, 120, 192);
-    ph.box({ x: 0, y: 40, z: s * 93 }, 192, 120, 2);
+    ph.box({ x: s * (l.limit + 1), y: 40, z: 0 }, 2, 160, l.size);
+    ph.box({ x: 0, y: 40, z: s * (l.limit + 1) }, l.size, 160, 2);
   }
   ph.commit();
 }
 
+const inside = (h: Hazard, p: { x: number; z: number }, m: number) => Math.abs(p.x - h.x) < h.w / 2 + m && Math.abs(p.z - h.z) < h.d / 2 + m;
+/** ¿Hay un peligro en ese punto del suelo? (para no pisarlo ni guardarlo como sitio seguro) */
+export function hazardNear(l: Level, p: V3, margin = 0): boolean {
+  return l.hazards.some((h) => {
+    if (h.kind !== 'water') return inside(h, p, margin) && Math.abs(p.y - h.y) < 4;
+    if (!inside(h, p, margin) || p.y > h.y + 2.5) return false;
+    // Agua honda en el propio punto o en el margen.
+    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (l.height(p.x + a * margin, p.z + b * margin) < h.y - 0.7) return true;
+    return false;
+  });
+}
 export function hazardAt(l: Level, p: V3, margin = 0): Hazard | null {
-  return l.hazards.find((h) => Math.abs(p.x - h.x) < h.w / 2 + margin && Math.abs(p.z - h.z) < h.d / 2 + margin && p.y < h.y + 0.25 && p.y > h.y - 4) ?? null;
+  return l.hazards.find((h) => inside(h, p, margin) && p.y < h.y + (h.kind === 'water' ? -0.95 : 0.25) && p.y > h.y - 5) ?? null;
 }

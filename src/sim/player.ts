@@ -3,7 +3,7 @@ import type { InputFrame } from '../core/input.ts';
 import { approach, clamp, dist2, turnTo, yawOf, type V3 } from '../core/math.ts';
 import { Actor } from './actor.ts';
 import type { Game } from './game.ts';
-import { hazardAt, type Table } from './level.ts';
+import { hazardAt, hazardNear, type Table } from './level.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { Projectile } from './projectile.ts';
 import type { KitInput } from './kits/kit.ts';
@@ -15,6 +15,9 @@ export type HurtResult = 'ignored' | 'blocked' | 'hit';
 export class Player extends Actor {
   kit = new Swordsman(this);
   maxHp = C.player.maxHp;
+  maxMana = C.magic.maxMana;
+  /** Amuleto de agua: la magia cargada es de agua. */
+  water = false;
   hp = this.maxHp;
   mana = C.magic.maxMana;
   potions = C.potion.max;
@@ -38,6 +41,10 @@ export class Player extends Actor {
   invulnT = 0; hurtT = 0; deadT = 0; potionCd = 0;
   /** Parpadeo tras un daño o al reaparecer. El parry también da invulnerabilidad, pero no parpadea. */
   mercyT = 0;
+  /** Enredado en telaraña, y con un hada robando maná (no se medita). */
+  webT = 0; drainT = 0;
+  /** Sentado en una mesa. */
+  resting: Table | null = null; private restT = 0;
   stillT = 0; meditating = false;
   runPhase = 0;
   /** Impacto del último aterrizaje (para el render). */
@@ -52,7 +59,7 @@ export class Player extends Actor {
     this.checkpoint = { pos: { ...pos }, yaw, name: 'Inicio' };
   }
 
-  gainMana(v: number): void { this.mana = Math.min(C.magic.maxMana, this.mana + v); }
+  gainMana(v: number): void { this.mana = Math.min(this.maxMana, this.mana + v); }
   private spend(v: number, g: Game): boolean {
     if (C.debug.infiniteMana) return true;
     if (this.mana < v) { g.emit('noMana', this.center); return false; }
@@ -61,13 +68,17 @@ export class Player extends Actor {
   }
   faceTo(yaw: number): void { this.faceYaw = yaw; this.faceT = 0.3; }
   endSprint(): void { this.sprinting = false; }
+  setSafe(): void { this.safe = { ...this.pos }; }
+  /** Se detiene del todo (escenas, viajes). */
+  halt(g: Game): void { this.kit.cancel(g); this.kit.skate = null; this.endSprint(); this.dashT = 0; this.highT = null; this.magicT = null; this.resting = null; this.vel.x = this.vel.z = 0; }
   get topSpeed(): number { return C.player.runSpeed * (this.sprinting ? C.sprint.speedMult : 1); }
 
   update(dt: number, g: Game, f: InputFrame, camYaw: number): void {
-    for (const k of ['invulnT', 'mercyT', 'hurtT', 'dashCd', 'boltCd', 'castT', 'shieldT', 'potionCd', 'landT', 'coyote', 'jumpBuf'] as const) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['webT', 'drainT', 'invulnT', 'mercyT', 'hurtT', 'dashCd', 'boltCd', 'castT', 'shieldT', 'potionCd', 'landT', 'coyote', 'jumpBuf'] as const) this[k] = Math.max(0, this[k] - dt);
     this.kit.tick(dt, g);
     if (this.dead) { this.updateDead(dt, g); return; }
 
+    if (this.resting) { this.updateRest(dt, g, f); return; }
     // Palanca → mundo, según la cámara.
     const s = Math.sin(camYaw), c = Math.cos(camYaw);
     this.move = { x: s * f.my - c * f.mx, z: c * f.my + s * f.mx };
@@ -151,7 +162,7 @@ export class Player extends Actor {
   private updateMagic(dt: number, g: Game, f: InputFrame): void {
     const M = C.magic;
     if (f.pressed.special && f.held.focus && this.spend(M.explosionCost, g)) {
-      this.castT = 0.35;
+      this.castT = 0.35; this.webT = 0;
       g.areaDamage(this.center, M.explosionRadius, M.explosionDamage, 16, 'explosion');
       for (const pr of g.projectiles) if (pr.owner === 'enemy' && Math.hypot(pr.pos.x - this.pos.x, pr.pos.z - this.pos.z) < M.explosionRadius) pr.dead = true;
       g.hitstop = Math.max(g.hitstop, 0.05);
@@ -174,12 +185,13 @@ export class Player extends Actor {
     if (!big) this.boltCd = M.boltCooldown;
     const d = g.aimDir(this, 26), sp = big ? M.chargedSpeed : M.boltSpeed, ctr = this.center;
     this.faceTo(yawOf(d.x, d.z)); this.castT = 0.3;
-    g.projectiles.push(new Projectile({ kind: big ? 'charged' : 'bolt', owner: 'player', radius: big ? 0.55 : 0.28, damage: big ? M.chargedDamage : M.boltDamage, range: 34, pierce: big,
+    g.projectiles.push(new Projectile({ kind: big ? 'charged' : 'bolt', owner: 'player', radius: big ? 0.55 : 0.28, damage: big ? M.chargedDamage * (this.water ? C.amulets.waterMult : 1) : M.boltDamage, water: big && this.water, range: 34, pierce: big,
       pos: { x: ctr.x + d.x * 0.7, y: ctr.y + 0.35, z: ctr.z + d.z * 0.7 }, vel: { x: d.x * sp, y: d.y * sp, z: d.z * sp }, target: g.aimTarget(this, 26) }));
     g.emit(big ? 'boltCharged' : 'bolt', ctr);
   }
 
   private useItem(g: Game): void {
+    if (g.story?.use()) return;
     if (this.nearTable) { this.rest(this.nearTable, g); return; }
     if (this.potionCd > 0) return;
     if (this.potions <= 0 || this.hp >= this.maxHp) { g.emit('denied', this.center, { text: this.potions <= 0 ? 'Sin pociones' : 'Vida llena' }); return; }
@@ -189,9 +201,19 @@ export class Player extends Actor {
   }
   private rest(t: Table, g: Game): void {
     this.hp = Math.max(this.hp, this.maxHp * C.rest.healTo);
-    this.mana = C.magic.maxMana; this.potions = C.potion.max;
+    this.mana = this.maxMana; if (!g.story) this.potions = C.potion.max;
     this.checkpoint = { pos: { ...this.pos }, yaw: yawOf(t.x - this.pos.x, t.z - this.pos.z), name: t.name };
-    g.emit('rest', this.center, { text: t.name });
+    g.emit('rest', this.center, { text: t.name, kind: g.story ? 'mesa' : undefined });
+    if (!g.story) return;
+    // Se sienta en el taburete más cercano, mirando a la mesa.
+    const seats = [0.6, 2.7].map((a) => ({ x: t.x + Math.sin(a + t.yaw) * 1.15, z: t.z + Math.cos(a + t.yaw) * 1.15 })), s = seats.sort((a, b) => dist2(a, this.pos) - dist2(b, this.pos))[0];
+    this.halt(g); this.resting = t; this.restT = 0; this.pos = { x: s.x, y: g.physics.ground(s.x, this.pos.y + 1, s.z, 4)?.y ?? this.pos.y, z: s.z }; this.yaw = yawOf(t.x - s.x, t.z - s.z);
+    g.story.rested(t);
+  }
+  private updateRest(dt: number, g: Game, f: InputFrame): void {
+    this.restT += dt; this.hp = Math.min(this.maxHp, this.hp + C.rest.regen * dt); this.mana = this.maxMana; this.vel = { x: 0, y: 0, z: 0 };
+    if (this.restT < 0.5 || !(Math.hypot(f.mx, f.my) > 0.4 || f.pressed.jump || f.pressed.attack || f.pressed.dash || f.pressed.item || f.pressed.special)) return;
+    const p = g.standBy(this.resting!); this.resting = null; this.pos = p; this.safe = { ...p };
   }
 
   private updateMotion(dt: number, g: Game, inp: KitInput, free: boolean): void {
@@ -218,7 +240,7 @@ export class Player extends Actor {
         if (this.sprintLost > C.sprint.keepTime) this.sprinting = false;
       }
       const strafe = !!g.lock && !this.sprinting && this.onGround;
-      let mult = this.kit.moveMult() * (this.highT !== null ? 0 : 1) * (strafe && !this.kit.guarding ? 0.85 : 1);
+      let mult = this.kit.moveMult() * (this.highT !== null ? 0 : 1) * (strafe && !this.kit.guarding ? 0.85 : 1) * (this.webT > 0 ? 0.45 : 1);
       if (!free) mult = 0;
       const tx = this.move.x * this.topSpeed * mult, tz = this.move.z * this.topSpeed * mult;
       const rate = (this.onGround ? P.groundAccel : P.airAccel * (inp.moving ? 1 : 0.45)) * (free ? (this.kit.atk && this.onGround ? 0.35 : 1) : 0.25);
@@ -248,11 +270,11 @@ export class Player extends Actor {
     const acting = moving || !this.onGround || this.hurtT > 0 || this.kit.busy() || Object.keys(f.pressed).length > 0 || this.magicT !== null || this.highT !== null || this.speed > 0.8;
     this.stillT = acting ? 0 : this.stillT + dt;
     const cap = this.maxHp * M.meditateHpCap;
-    const needs = this.mana < M.maxMana || this.hp < cap;
-    const can = this.stillT > M.meditateDelay && !g.inDanger() && this.hp > this.maxHp * M.meditateMinHp;
+    const needs = this.mana < this.maxMana || this.hp < cap;
+    const can = this.stillT > M.meditateDelay && !g.inDanger() && this.drainT <= 0 && !g.story?.busy && this.hp > this.maxHp * M.meditateMinHp;
     if (can && needs && !this.meditating) { this.meditating = true; g.emit('meditate', this.center); }
     if (this.meditating && (!can || !needs)) { this.meditating = false; if (!needs) g.emit('recovered', this.center, { text: '¡Recuperado!' }); }
-    this.gainMana((this.meditating ? M.meditateMana : this.stillT > M.stillDelay ? M.regenStill : M.regenBase) * dt);
+    if (this.drainT <= 0) this.gainMana((this.meditating ? M.meditateMana : this.stillT > M.stillDelay ? M.regenStill : M.regenBase) * dt);
     if (this.meditating && this.hp < cap) this.hp = Math.min(cap, this.hp + M.meditateHp * dt);
   }
 
@@ -260,18 +282,19 @@ export class Player extends Actor {
     const hz = hazardAt(g.level, this.pos);
     if (hz || this.pos.y < -30) {
       this.damage(hz ? C.hazards[hz.kind] : 10, g);
-      g.emit('hazard', this.pos, { kind: hz?.kind });
+      g.emit(hz?.kind === 'water' ? 'splash' : 'hazard', this.pos, { kind: hz?.kind });
       this.kit.cancel(g); this.kit.skate = null; this.sprinting = false; this.dashT = 0;
       if (!this.dead) { this.pos = { ...this.safe }; this.vel = { x: 0, y: 0, z: 0 }; this.invulnT = this.mercyT = C.player.invulnTime; g.emit('respawn', this.center); g.snapCamera = true; }
       return;
     }
     this.safeT = this.onGround ? this.safeT + dt : 0;
     // Solo cuenta como seguro el suelo firme alejado de los peligros.
-    if (this.safeT > 0.25 && !hazardAt(g.level, { ...this.pos, y: -1.8 }, 1.2)) this.safe = { ...this.pos };
+    if (this.safeT > 0.25 && !hazardNear(g.level, this.pos, 1.2)) this.safe = { ...this.pos };
   }
 
   private damage(v: number, g: Game): void {
     if (C.debug.godMode) return;
+    if (v <= 0) return;
     this.hp -= v;
     if (this.hp > 0) return;
     this.hp = 0; this.dead = true; this.deadT = 0; g.setLock(null);
@@ -304,7 +327,7 @@ export class Player extends Actor {
   respawn(g: Game): void {
     this.dead = false; this.hp = Math.max(1, this.maxHp * 0.5); this.mana = Math.max(this.mana, 5);
     this.pos = { ...this.checkpoint.pos }; this.vel = { x: 0, y: 0, z: 0 }; this.yaw = this.checkpoint.yaw; this.safe = { ...this.pos };
-    this.kit.cancel(g); this.kit.skate = null; this.kit.thrown = null; this.sprinting = false; this.invulnT = this.mercyT = 1.5; this.dashT = 0; this.hurtT = 0; this.faceYaw = null;
+    this.kit.cancel(g); this.kit.skate = null; this.kit.thrown = null; this.sprinting = false; this.invulnT = this.mercyT = 1.5; this.dashT = 0; this.hurtT = 0; this.webT = 0; this.resting = null; this.faceYaw = null;
     g.setLock(null); g.snapCamera = true;
     g.emit('respawn', this.center);
   }

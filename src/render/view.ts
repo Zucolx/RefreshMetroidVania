@@ -83,7 +83,7 @@ export class GameView {
       this.cam.pos = { x: this.cam.look.x - Math.sin(a) * D, y: p.y + 1.0, z: this.cam.look.z - Math.cos(a) * D };
       if (this.t > 0.1) g.snapCamera = true;
     } else if (simDt > 0) {
-      this.cam.update(dt, this.subject(g), look, zoom, (o, x, y, z, m) => { const l = Math.hypot(x, y, z) || 1, r = g.physics.cast(o, x / l, y / l, z / l, m); return r && { dist: r.dist }; });
+      this.cam.update(dt, this.subject(g), look, zoom, (o, x, y, z, m) => { const l = Math.hypot(x, y, z) || 1, r = g.physics.cast(o, x / l, y / l, z / l, m, true); return r && { dist: r.dist }; });
     }
     this.player.opacity = this.cam.closeness < 0.9 ? 0 : 1;
     const frozen = g.hitstop > 0 ? 0 : simDt;

@@ -5,7 +5,7 @@ import { clamp, smooth } from '../core/math.ts';
 import type { Kind, Level } from '../sim/level.ts';
 import { toon, withOutline } from './toon.ts';
 
-const COLORS: Record<Kind, string> = { stone: '#aeb2ba', dark: '#4a4b52', gold: '#c5a059', red: '#8d2c45', light: '#dfe2e8' };
+const COLORS: Record<Kind, string> = { stone: '#aeb2ba', dark: '#4a4b52', gold: '#c5a059', red: '#8d2c45', light: '#dfe2e8', shelf: '#c5a059', moss: '#7d9a5a', wood: '#8a6a48', bark: '#6a5240', rock: '#8a8d96', lily: '#5a9a5a' };
 export const FOG = '#e3e6ec';
 
 export class WorldView {

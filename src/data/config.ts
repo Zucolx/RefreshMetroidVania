@@ -45,8 +45,12 @@ export const CONFIG = {
     explosionCost: 5, explosionDamage: 70, explosionRadius: 7.5,
   },
   potion: { heal: 0.5, max: 3, cooldown: 1 },
-  rest: { healTo: 0.5 },
-  hazards: { spike: 15, lava: 25 },
+  rest: { healTo: 0.5, regen: 45 },
+  shop: { potion: 30, shard: 150, shardHp: 5, shardMax: 8 },
+  coins: { magnet: 4.6, life: 20 },
+  world: { bellTime: 14, sleep: 62 },
+  amulets: { waterMult: 1.6 },
+  hazards: { spike: 15, lava: 25, water: 0 },
   lock: { range: 24, loseRange: 34, tapTime: 0.22 },
   enemies: {
     meleeStunChance: 0.05, meleeStunTime: 2, meleeStunCooldown: 10,
@@ -55,6 +59,12 @@ export const CONFIG = {
   patroller: { hp: 45, speed: 3.2, contactDamage: 10 },
   wolf: { hp: 68, speed: 10.5, circleSpeed: 4.5, aggroRange: 18, leashRange: 32, biteDamage: 12, contactDamage: 0, biteRange: 2.6, windup: 0.34, biteCooldown: 1.1, howlChance: 0.25, howlScale: 1.3 },
   shooter: { hp: 60, speed: 7, range: 26, keepDistance: 13, evadeRange: 7.5, fireRate: 1.5, telegraph: 0.45, projSpeed: 16, projDamage: 12, hopVel: 17, dodgeChance: 0.6 },
+  // Bosque mágico (cifras de RE·IMAGE en metros)
+  treant: { hp: 120, speed: 1.7, revealRange: 8.5, range: 21, throwCooldown: 2.2, berryDamage: 14, berryBounces: 3, contactDamage: 12 },
+  spider: { hp: 35, range: 15, webCooldown: 3.2, eggCooldown: 2.2, webTime: 2, hideTime: 9, contactDamage: 10 },
+  spiderling: { hp: 8, speed: 6.2, contactDamage: 5, max: 6, life: 25 },
+  fairy: { hp: 1, range: 12.5, drain: 1.5, waveDamage: 10, waveCooldown: 1.6, dodgeChance: 0.15 },
+  drops: { patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -115,6 +125,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   { group: 'Enemigos', items: [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
+    ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
     ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];

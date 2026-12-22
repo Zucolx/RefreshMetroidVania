@@ -1,13 +1,16 @@
 import { CONFIG as C } from '../data/config.ts';
-import type { InputFrame } from '../core/input.ts';
+import { emptyFrame, type InputFrame } from '../core/input.ts';
 import { Rng, dist2, dist3, wrap, yawOf, type V3 } from '../core/math.ts';
 import { Physics } from './physics.ts';
-import { addToPhysics, buildTestLevel, type Level, type Spawn } from './level.ts';
+import { addToPhysics, buildTestLevel, type Level, type Spawn, type Table } from './level.ts';
 import { Player } from './player.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { createEnemy } from './enemies/types.ts';
 import type { Projectile } from './projectile.ts';
 import type { EventType, GameEvent } from './events.ts';
+import type { Progress } from './progress.ts';
+import { Props } from './props.ts';
+import { Story } from './story.ts';
 
 export const STEP = 1 / 60;
 
@@ -20,6 +23,9 @@ export class Game {
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
   events: GameEvent[] = [];
+  props: Props;
+  /** Solo en el mundo abierto; el campo de pruebas no tiene historia. */
+  story: Story | null = null;
   /** Enemigo fijado. */
   lock: Enemy | null = null;
   hitstop = 0;
@@ -32,13 +38,15 @@ export class Game {
   private respawns: { spawn: Spawn; t: number }[] = [];
   private pending: InputFrame | null = null;
 
-  constructor(o: { level?: Level; seed?: number; enemies?: boolean } = {}) {
+  constructor(o: { level?: Level; seed?: number; enemies?: boolean; progress?: Progress } = {}) {
     this.level = o.level ?? buildTestLevel();
+    this.props = new Props(this.level.props);
     this.rng = new Rng(o.seed ?? 7);
     addToPhysics(this.level, this.physics);
     const s = this.level.start;
     this.player = new Player(this, { x: s.x, y: this.level.height(s.x, s.z) + 0.05, z: s.z }, s.yaw);
-    if (o.enemies !== false) for (const sp of this.level.spawns) this.spawn(sp);
+    if (o.progress) this.story = new Story(this, o.progress);
+    if (o.enemies !== false) for (const sp of this.level.spawns) if (!sp.camp || !this.story?.has('camp:' + sp.camp)) this.spawn(sp);
   }
 
   emit(type: EventType, at: V3, extra: Partial<GameEvent> = {}): void { this.events.push({ type, x: at.x, y: at.y, z: at.z, ...extra }); }
@@ -58,27 +66,44 @@ export class Game {
     if (this.hitstop > 0) { this.hitstop -= dt; this.pending = f; return; }
     dt *= C.general.speed;
     this.time += dt;
+    // En una escena el mundo sigue, pero nadie pelea.
+    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.lock = null; return; } }
     this.player.update(dt, this, f, camYaw);
-    for (const e of this.enemies) e.update(dt, this);
+    this.props.update(dt, this);
+    const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
+    for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);
     for (const p of this.projectiles) if (!p.dead) p.update(dt, this);
     this.projectiles = this.projectiles.filter((p) => !p.dead);
     this.separate();
-    for (const e of this.enemies) if (e.dead) { this.kills++; this.respawns.push({ spawn: e.spawn, t: 0 }); this.physics.remove(e.capsule); }
+    for (const e of this.enemies) if (e.dead) this.bury(e);
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
     for (const r of this.respawns) r.t += dt;
-    const back = this.respawns.filter((r) => r.t > C.enemies.respawnDelay && dist2(r.spawn, this.player.pos) > 16);
+    const back = this.respawns.filter((r) => r.t > C.enemies.respawnDelay * (this.story ? 4 : 1) && dist2(r.spawn, this.player.pos) > (this.story ? 45 : 16));
     if (back.length) { this.respawns = this.respawns.filter((r) => !back.includes(r)); for (const r of back) this.spawn(r.spawn); }
     this.updateLock();
   }
+
+  private bury(e: Enemy): void {
+    this.kills++; this.physics.remove(e.capsule);
+    const camp = e.spawn.camp;
+    if (!e.spawn.summoned && !camp) this.respawns.push({ spawn: e.spawn, t: 0 });
+    if (!this.story) { if (camp) this.respawns.push({ spawn: e.spawn, t: 0 }); return; }
+    const d = C.drops[e.type]; if (d && !e.lost) this.props.drop(this, e.center, Math.round(this.rng.range(d[0], d[1])));
+    if (camp && !this.enemies.some((o) => !o.dead && o.spawn.camp === camp)) this.story.campCleared(camp);
+  }
+  /** Un huevo se abre: nace una arañita. */
+  hatch(p: V3): void { if (this.enemies.filter((e) => e.type === 'spiderling').length < C.spiderling.max) { this.spawn({ type: 'spiderling', x: p.x, y: p.y + 0.2, z: p.z, summoned: true }); this.emit('pop', p, { r: 0.6, kind: 'huevo' }); } }
+  /** Sitio libre junto a una mesa. */
+  standBy(t: Table): V3 { const a = t.yaw + 1.65, x = t.x + Math.sin(a) * 1.7, z = t.z + Math.cos(a) * 1.7; return { x, y: (this.physics.ground(x, t.y + 2, z, 8)?.y ?? t.y) + 0.05, z }; }
 
   /** Los cuerpos no se amontonan: los enemigos se apartan entre sí y del jugador. */
   private separate(): void {
     const push = (e: Enemy, x: number, z: number) => { const m = this.physics.move(e.capsule, e.pos, x, 0, z, false); e.pos.x += m.x; e.pos.z += m.z; };
     for (let i = 0; i < this.enemies.length; i++) {
       const a = this.enemies[i];
-      if (a.dead) continue;
+      if (a.dead || a.flying) continue;
       for (const b of [this.player, ...this.enemies.slice(i + 1)]) {
-        if (b.dead || Math.abs(a.pos.y - b.pos.y) > Math.min(a.height, b.height)) continue;
+        if (b.dead || (b as Enemy).flying || Math.abs(a.pos.y - b.pos.y) > Math.min(a.height, b.height)) continue;
         const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, d = Math.hypot(dx, dz) || 0.01, gap = a.radius + b.radius - d;
         if (gap > 0) push(a, dx / d * gap * 0.5, dz / d * gap * 0.5);
       }
@@ -101,7 +126,7 @@ export class Game {
     return best;
   }
   /** Hay enemigos persiguiendo o apuntando cerca del jugador. */
-  inDanger(): boolean { return this.enemies.some((e) => !['idle', 'return', 'walk'].includes(e.state) && dist2(e.pos, this.player.pos) < 24); }
+  inDanger(): boolean { return this.enemies.some((e) => !['idle', 'return', 'walk', 'hidden', 'hiding'].includes(e.state) && dist2(e.pos, this.player.pos) < 24); }
   /** Enemigos en un sector horizontal, a la vista y entre dos alturas. */
   sector(o: V3, yaw: number, range: number, half: number, y0: number, y1: number): Enemy[] {
     return this.enemies.filter((e) => {
@@ -118,7 +143,7 @@ export class Game {
     let best: Enemy | null = null, bs = Infinity;
     for (const e of this.enemies) {
       const d = dist2(e.pos, p.pos), a = Math.abs(wrap(yawOf(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - yaw));
-      if (e.dead || d - e.radius > range || a > half || Math.abs(e.pos.y - p.pos.y) > Math.max(3, range * 0.5)) continue;
+      if (e.dead || e.concealed || d - e.radius > range || a > half || Math.abs(e.pos.y - p.pos.y) > Math.max(3, range * 0.5)) continue;
       const s = d * (1 + a * 1.4);
       if (s < bs && this.physics.sees(p.center, e.center)) { bs = s; best = e; }
     }
@@ -143,7 +168,7 @@ export class Game {
   }
 
   // --- Fijar enemigo ---
-  private lockable(e: Enemy, range: number): boolean { return !e.dead && dist3(e.center, this.player.center) < range; }
+  private lockable(e: Enemy, range: number): boolean { return !e.dead && !e.concealed && dist3(e.center, this.player.center) < range; }
   setLock(e: Enemy | null): void {
     if (e === this.lock) return;
     this.lock = e;

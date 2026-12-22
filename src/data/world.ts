@@ -1,0 +1,238 @@
+// Brisaclara, la pradera y el Bosque mágico: un solo terreno sin cortes.
+// Orientación: +z es el este (hacia el bosque y el Ojo) y +x es el norte.
+import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
+import { disc, PLAIN, type Block, type Building, type Kind, type Level, type NpcDef, type Paint, type Pillar, type PropDef, type Spawn, type Tree, type TreeKind } from '../sim/level.ts';
+import { TEXTS } from './story.ts';
+
+export const SIZE = 384, CELLS = 256;
+const CELL = SIZE / CELLS, HALF = SIZE / 2;
+type P2 = [number, number];
+
+// --- Ruido ---
+export function hash(x: number, z: number): number { let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+export function noise(x: number, z: number): number {
+  const ix = Math.floor(x), iz = Math.floor(z), u = smooth(x - ix), v = smooth(z - iz);
+  return lerp(lerp(hash(ix, iz), hash(ix + 1, iz), u), lerp(hash(ix, iz + 1), hash(ix + 1, iz + 1), u), v);
+}
+const fbm = (x: number, z: number) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.3 + noise(x * 4.3, z * 4.3 + 3) * 0.15;
+
+// --- Lugares ---
+export const PLACES = {
+  town: [0, -122], arch: [62, -122], mill: [-46, -138], tree: [8, 62], mound: [84, 14], trunk: [-74, 30], hall: [54, 124],
+  lake: [-86, 92], ruins: [-60, 134], pillar: [118, 58], exit: [-20, 170], west: [0, -172], north: [168, -108],
+} satisfies Record<string, P2>;
+const [TX, TZ] = PLACES.tree, [MX, MZ] = PLACES.mound, [LX, LZ] = PLACES.trunk, [HX, HZ] = PLACES.hall, [WX, WZ] = PLACES.lake, [RX, RZ] = PLACES.ruins;
+
+const PATHS: P2[][] = [
+  [[0, -178], [1, -150], [0, -122], [0, -86], [7, -62], [2, -42], [2, -13], [12, 6], [4, 26], [-10, 44], [-12, 66], [-8, 90], [-22, 118], [-20, 150], [-20, 182]],
+  [[12, 6], [30, 2], [46, 11], [60, 13]], [[12, 6], [-20, 10], [-48, 22], [-66, 28]],
+  [[-8, 90], [0, 102], [8, 106]], [[0, -122], [26, -122], [46, -122], [58, -122]],
+  [[26, -122], [40, -106], [76, -102], [120, -108], [180, -108]], [[-22, 118], [-40, 130], [-52, 133]],
+  [[-12, 66], [-36, 74], [-62, 86]],
+];
+function segDist(x: number, z: number, a: P2, b: P2): { d: number; t: number } {
+  const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
+  return { d: Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), t };
+}
+export function pathDist(x: number, z: number): number {
+  let best = 99;
+  for (const p of PATHS) for (let i = 1; i < p.length; i++) best = Math.min(best, segDist(x, z, p[i - 1], p[i]).d);
+  return best;
+}
+export const riverZ = (x: number) => -31.3 + 9 * Math.sin(x * 0.035) + 4 * Math.sin(x * 0.09 + 1);
+export const WATER = { river: -0.5, lake: 2, hall: -9.7 };
+
+/** Altura general según el avance hacia el este: aldea en alto, pradera, bosque. */
+const slope = (z: number) => z < -86 ? 8 : z < -48 ? lerp(8, 2.2, smooth((z + 86) / 38)) : z < 0 ? 2.2 : z < 60 ? lerp(2.2, 4, z / 60) : lerp(4, 7, clamp((z - 60) / 100, 0, 1));
+
+function terrain(x: number, z: number): number {
+  const base = slope(z), amp = z < -48 ? 0.35 : lerp(0.35, 1, clamp((z + 20) / 50, 0, 1));
+  let h = base + (fbm(x / 46, z / 46) - 0.5) * 11 * amp + (noise(x / 9, z / 9) - 0.5) * 0.9 * amp;
+  const pd = pathDist(x, z);
+  h = lerp(h, base, smooth(clamp(1.25 - pd / 14, 0, 1)) * 0.85);
+  // Montañas del borde, abiertas en los tres pasos
+  const e = Math.max(Math.abs(x), Math.abs(z)) + (noise(x / 18, z / 18) - 0.5) * 12;
+  const pass = Math.max(z < -140 ? clamp((13 - Math.abs(x)) / 7, 0, 1) : 0, x > 130 ? clamp((13 - Math.abs(z + 108)) / 7, 0, 1) : 0, z > 140 ? clamp((13 - Math.abs(x + 20)) / 7, 0, 1) : 0);
+  h += 34 * smooth(clamp((e - 152) / 34, 0, 1)) * (0.75 + 0.5 * noise(x / 24, z / 24)) * (1 - smooth(pass));
+  h = lerp(h, 8, disc(x, z, 0, -126, 47, 13));
+  h = lerp(h, 16, disc(x, z, 62, -122, 9, 24)); h = lerp(h, 13, disc(x, z, -46, -138, 7, 18));
+  // Río: el cauce se cierra en las montañas
+  const rv = smooth(clamp((11.5 - Math.abs(z - riverZ(x))) / 6, 0, 1)) * clamp((174 - Math.abs(x)) / 6, 0, 1);
+  h = lerp(h, 1.6, Math.max(disc(x, z, 2, -42, 5, 5), disc(x, z, 2, -13, 5, 5)));
+  h = lerp(h, -3, rv);
+  // Montículo con su hueco y la grieta de entrada
+  h = lerp(h, 14, disc(x, z, MX, MZ, 13, 18)); h = lerp(h, 2.2, disc(x, z, MX, MZ, 8, 2.5));
+  const gap = segDist(x, z, [44, 11], [MX, MZ]); h = lerp(h, 2.2, smooth(clamp((5 - gap.d) / 2, 0, 1)));
+  h = lerp(h, 3.2, disc(x, z, LX, LZ, 25, 8)); h = lerp(h, 4.5, disc(x, z, TX, TZ, 12, 9));
+  h = lerp(h, 3.2, disc(x, z, WX, WZ, 23, 8)); h = lerp(h, 5.6, disc(x, z, RX, RZ, 14, 7));
+  // Laguna con islote
+  h = lerp(h, -1.6, disc(x, z, WX, WZ, 14, 6)); h = lerp(h, 3.1, disc(x, z, WX, WZ, 2.6, 2));
+  // Gran sala: hondonada con foso de agua, isla y rampa de bajada
+  h = lerp(h, 9, disc(x, z, HX, HZ, 29, 14)); h = lerp(h, -9, disc(x, z, HX, HZ, 23, 4));
+  h -= 2.8 * (disc(x, z, HX, HZ, 13, 1.5) - disc(x, z, HX, HZ, 6.5, 1.5)); h += 1 * disc(x, z, HX, HZ, 6.5, 1.5);
+  const rp = segDist(x, z, [5, 105], [36, 119]);
+  if (rp.d < 6.5) h = lerp(h, lerp(5.2, -9, rp.t), smooth(clamp((6 - rp.d) / 2.5, 0, 1)));
+  return h;
+}
+
+function paint(x: number, z: number): Paint {
+  const n = noise(x / 5, z / 5), pd = pathDist(x, z), path = smooth(clamp((2.6 + (n - 0.5) * 1.8 - pd) / 1.1, 0, 1));
+  const stone = disc(x, z, 0, -122, 13.5 + n * 1.5, 1.2), forest = smooth(clamp((z + 14 + (noise(x / 12, z / 12) - 0.5) * 22) / 26, 0, 1));
+  const bare = Math.max(disc(x, z, RX, RZ, 9, 6) * 0.7, disc(x, z, HX, HZ, 24, 3), disc(x, z, 62, -122, 5, 3) * 0.6, disc(x, z, MX, MZ, 7, 2) * 0.6);
+  return { path, stone, forest, grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.72 + n * 0.5), 0, 1) };
+}
+
+export function buildWorld(): Level {
+  const heights = new Float32Array((CELLS + 1) ** 2);
+  for (let i = 0; i <= CELLS; i++) for (let j = 0; j <= CELLS; j++) heights[i * (CELLS + 1) + j] = terrain(i * CELL - HALF, j * CELL - HALF);
+  const node = (i: number, j: number) => heights[i * (CELLS + 1) + j];
+  const height = (x: number, z: number) => {
+    const fx = clamp((x + HALF) / CELL, 0, CELLS - 0.001), fz = clamp((z + HALF) / CELL, 0, CELLS - 0.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    return (node(i, j) * (1 - u) + node(i + 1, j) * u) * (1 - v) + (node(i, j + 1) * (1 - u) + node(i + 1, j + 1) * u) * v;
+  };
+  const blocks: Block[] = [], pillars: Pillar[] = [], solids: Block[] = [], posts: Level['posts'] = [], buildings: Building[] = [], props: PropDef[] = [], npcs: NpcDef[] = [], trees: Tree[] = [], spawns: Spawn[] = [];
+
+  // --- Colocación ---
+  const local = (b: Building, x: number, y: number, z: number): V3 => ({ x: b.x + x * Math.cos(b.yaw) + z * Math.sin(b.yaw), y: b.y + y, z: b.z - x * Math.sin(b.yaw) + z * Math.cos(b.yaw) });
+  const wall = (b: Building, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) => solids.push({ ...local(b, x, y + h / 2, z), w, h, d, yaw: b.yaw + yaw, kind: 'stone' });
+  const build = (type: Building['type'], x: number, z: number, yaw = 0, o: Partial<Building> = {}): Building => { const b = { type, x, y: height(x, z), z, yaw, ...o }; buildings.push(b); return b; };
+  const cottage = (x: number, z: number, yaw: number, color: string, roof: string) => { const b = build('cottage', x, z, yaw, { color, roof }); wall(b, 0, -1, 0, 7.4, 4.6, 6.2); roofSolid(b, 8.4, 7.4, 3.4, 2.9); return b; };
+  /** Tejado a dos aguas (cumbrera a lo largo de x). */
+  const roofSolid = (b: Building, w: number, d: number, y: number, rise: number) => {
+    const a = Math.atan2(rise, d / 2), len = Math.hypot(rise, d / 2);
+    for (const s of [1, -1]) { const p = local(b, 0, y + rise / 2, (s * d) / 4); solids.push({ ...p, w, h: 0.3, d: len, yaw: b.yaw + (s < 0 ? Math.PI : 0), pitch: a, kind: 'stone' }); }
+  };
+  const prop = (kind: PropDef['kind'], id: string, x: number, z: number, o: Partial<PropDef> = {}) => { props.push({ kind, id, x, y: height(x, z), z, ...o }); };
+  const pillar = (x: number, y: number, z: number, r: number, h: number, kind: Kind) => pillars.push({ x, y: y - h / 2, z, r, h, kind });
+  const chest = (id: string, x: number, z: number, yaw: number, o: Partial<PropDef> = {}) => { prop('chest', id, x, z, { yaw, ...o }); const p = props[props.length - 1]; posts.push({ x, y: p.y + 0.4, z, r: 0.55, h: 0.8, kind: 'wood', thin: true }); };
+
+  // ================= Brisaclara =================
+  cottage(13, -160, -Math.PI / 2, '#efe0c4', '#8d4a3c'); cottage(-15, -156, Math.PI / 2, '#dfe3cf', '#4f6d86'); cottage(-25, -135, Math.PI / 2, '#f0d9b8', '#7a1c33');
+  cottage(-23, -98, 2.2, '#e6dccb', '#8a5a3a'); cottage(21, -92, -2.3, '#e9d3c0', '#5a6a8a'); cottage(33, -148, -1.1, '#e3e0d0', '#a0623a');
+  const tav = build('tavern', 25, -121, -Math.PI / 2, { sign: 'EL PAN TIERNO' }); wall(tav, 0, -1, 0, 13, 7.6, 8.4); roofSolid(tav, 14.4, 10, 6.4, 3.8);
+  for (const s of [-1, 1]) posts.push({ ...local(tav, s * 6, 1.6, 9.6), r: 0.18, h: 3.4, kind: 'wood', thin: true });
+  for (const [x, z, y, c] of [[-14.5, -119, 1.45, '#c23a4a'], [-13, -109.5, 2, '#5a9a6a']] as const) { const b = build('stall', x, z, y, { color: c }); wall(b, 0, 0, 0.2, 3, 1, 1.1); for (const s of [-1, 1]) wall(b, s * 1.55, 0, -0.6, 0.2, 2.6, 1.8); }
+  build('fountain', 0, -122); posts.push({ x: 0, y: 8.45, z: -122, r: 2.5, h: 0.9, kind: 'stone' }, { x: 0, y: 9.6, z: -122, r: 0.5, h: 3.4, kind: 'stone', thin: true });
+  const mill = build('mill', ...PLACES.mill, 0.75); posts.push({ x: mill.x, y: mill.y + 6, z: mill.z, r: 2.7, h: 13, kind: 'stone' }, { x: mill.x, y: mill.y + 5.2, z: mill.z, r: 4.4, h: 0.4, kind: 'wood' });
+  const arch = build('arch', ...PLACES.arch, -Math.PI / 2); for (const s of [-1, 1]) wall(arch, s * 3, -0.5, 0, 1.4, 5.5, 1.5); wall(arch, 0, 4.6, 0, 7.6, 1.6, 1.4); wall(arch, 0, 0, 0, 4.8, 5, 0.5);
+  build('caldron', -11, -99.5, 0.6); posts.push({ x: -11, y: 8.6, z: -99.5, r: 0.7, h: 1.2, kind: 'stone', thin: true });
+  const counter = build('counter', 17, -112.6, -Math.PI / 2 - 0.25); wall(counter, 0, 0, 0, 2.6, 1.05, 0.8);
+  for (const [x, z] of [[8, -136], [-8, -138], [9.5, -106], [-9, -104.5], [5, -86], [-5.5, -86], [32, -117], [6, -168]] as P2[]) { build('lamp', x, z); posts.push({ x, y: height(x, z) + 1.6, z, r: 0.14, h: 3.4, kind: 'wood', thin: true }); }
+  for (const [x, z, y, len] of [[6.5, -78, 1.35, 9], [-3, -78, 1.75, 9], [-12, -90, 0.35, 10], [14, -84, 2.7, 9], [-31, -148, 0.1, 9], [30, -133, 0.5, 8], [44, -113, 0.35, 10], [-34, -110, 1.5, 9]] as const) { const b = build('fence', x, z, y, { len }); wall(b, 0, -0.4, 0, len, 1.5, 0.2); }
+  // Pasos del borde
+  for (const [id, p, y] of [['west', PLACES.west, 0], ['north', PLACES.north, -Math.PI / 2], ['exit', PLACES.exit, Math.PI]] as [string, P2, number][]) {
+    const b = build('passage', p[0], p[1], y, { sign: id }); wall(b, 0, -2, -1.5, 26, 16, 2.5);
+    prop('inspect', 'paso-' + id, p[0] + Math.sin(y) * 3, p[1] + Math.cos(y) * 3, { text: TEXTS.passages[id], name: TEXTS.passageNames[id], r: 4 });
+  }
+  prop('inspect', 'arco', arch.x - 2.4, arch.z, { text: TEXTS.arch, name: 'Arco viejo', r: 3 });
+
+  // ================= Río =================
+  const bz = -27.5, len = 27, n = 8;
+  build('bridge', 2, bz, 0, { y: 1.5, len });
+  for (let i = 0; i < n; i++) { const Y = (u: number) => 1.55 + 1.5 * Math.sin(u * Math.PI), a = Y(i / n), b = Y((i + 1) / n), dz = len / n; solids.push({ x: 2, y: (a + b) / 2 - 0.2, z: bz - len / 2 + (i + 0.5) * dz, w: 4.2, h: 0.4, d: Math.hypot(dz, b - a) + 0.1, pitch: -Math.atan2(b - a, dz), kind: 'wood' }); }
+  for (const s of [-1, 1]) solids.push({ x: 2 + s * 2.1, y: 2.9, z: bz, w: 0.2, h: 2.2, d: len - 5, kind: 'wood' });
+  for (const x of [-78, 90]) for (let i = -2; i <= 2; i++) pillar(x + (i % 2) * 1.2, 0.15 + (i & 1) * 0.15, riverZ(x) + i * 3.9, 1.3, 3.6, 'rock');
+
+  // ================= Bosque =================
+  // Gran Árbol: repisas en espiral, plataformas de las copas y rama alta
+  build('greatTree', TX, TZ, 0, { y: 4.5 }); posts.push({ x: TX, y: 24, z: TZ, r: 5.6, h: 42, kind: 'bark' });
+  const shelf = (i: number): V3 => { const a = -2.2 + i * 0.86; return { x: TX + Math.sin(a) * 8, y: 4.5 + 2.9 * (i + 1), z: TZ + Math.cos(a) * 8 }; };
+  for (let i = 0; i < 9; i++) { const s = shelf(i); pillar(s.x, s.y, s.z, 2.5, 0.6, 'shelf'); }
+  const top = 33.5;
+  for (let i = 0; i < 6; i++) { const a = -2.2 + 9 * 0.86 + i * 0.86; pillar(TX + Math.sin(a) * 8.6, top - (i % 2) * 0.12, TZ + Math.cos(a) * 8.6, 4.6, 1.1, 'moss'); }
+  const ba = -2.2 + 11.5 * 0.86, bx = Math.sin(ba), bzz = Math.cos(ba); // rama alta hacia fuera
+  blocks.push({ x: TX + bx * 18, y: top - 0.5, z: TZ + bzz * 18, w: 1.9, h: 0.9, d: 14, yaw: ba, kind: 'bark' });
+  pillar(TX + bx * 31, top + 1.5, TZ + bzz * 31, 3, 1.2, 'moss'); posts.push({ x: TX + bx * 31, y: 18, z: TZ + bzz * 31, r: 0.8, h: 32, kind: 'bark' }); trees.push({ x: TX + bx * 31, y: height(TX + bx * 31, TZ + bzz * 31), z: TZ + bzz * 31, s: 2.6, yaw: 1, kind: 'tall' });
+  // Tronco caído: túnel hueco por el que se pasa por dentro y por encima
+  const ty = 0.62, tr = build('fallenTrunk', LX, LZ, ty, { y: 3.2, len: 44 }), R = 5, cy = 3.6;
+  for (let i = 0; i < 7; i++) { const a = -2.1 + (i * 4.2) / 6, p = local(tr, Math.sin(a) * R, cy + Math.cos(a) * R, 0); addTilted(p, a, 44); }
+  function addTilted(p: V3, a: number, d: number): void { solids.push({ ...p, w: 3.7, h: 0.8, d, yaw: ty, roll: -a, kind: 'bark' } as Block); }
+  const ramp = local(tr, 1.5, 3.9, -26); blocks.push({ ...ramp, w: 2.4, h: 0.8, d: 19, yaw: ty, pitch: -0.5, kind: 'bark' });
+  // Montículo: arcos de raíz sobre la grieta y seta para salir
+  for (const x of [55, 62, 69]) build('roots', x, lerp(11, MZ, (x - 44) / (MX - 44)), Math.PI / 2, { s: 0.8, y: 2.2 });
+  // Pilar de roca con setas saltarinas
+  const [PX, PZ] = PLACES.pillar, py = height(PX, PZ); pillar(PX, py + 17, PZ, 4.6, 20, 'rock'); pillar(PX - 7.4, py + 9, PZ + 2.5, 2.6, 12, 'rock');
+  // Laguna: nenúfares
+  for (const [x, z] of [[-70, 88], [-74.4, 91.5], [-79.5, 89.8]] as P2[]) pillar(x, WATER.lake + 0.12, z, 1.35, 0.35, 'lily');
+  build('ruins', RX, RZ, 0.4); for (let i = 0; i < 7; i++) { const a = 0.4 + (i / 7) * Math.PI * 2; posts.push({ x: RX + Math.sin(a) * 11, y: height(RX + Math.sin(a) * 11, RZ + Math.cos(a) * 11) + 1.5, z: RZ + Math.cos(a) * 11, r: 0.75, h: 3 + (i % 3) * 1.6, kind: 'stone', thin: true }); }
+  // Gran sala: raíces gigantes por encima
+  for (const [a, s] of [[0.5, 1], [1.7, 1.15], [2.9, 0.95]] as const) build('roots', HX, HZ, a, { y: -9, s: s * 5.2 });
+  build('nest', -108, 46, 1.9); posts.push({ x: -109.5, y: height(-108, 46) + 2, z: 45.5, r: 4.4, h: 9, kind: 'rock' });
+  prop('inspect', 'nido', -104, 47.4, { text: TEXTS.nest, name: 'Telaraña gruesa', r: 3.2 }); prop('inspect', 'grieta', -40, 58, { text: TEXTS.cracked, name: 'Suelo agrietado', r: 2.6 });
+
+  // --- Setas saltarinas y corrientes ---
+  const bounce = (id: string, x: number, z: number, v: number, y = height(x, z)) => { props.push({ kind: 'bounce', id, x, y, z, v }); posts.push({ x, y: y + 0.45, z, r: 1.05, h: 0.9, kind: 'shelf', thin: true }); };
+  bounce('b1', PX - 12.5, PZ - 1.5, 37); bounce('b2', PX - 7.6, PZ + 2.8, 37, py + 9); bounce('b3', MX + 5.4, MZ - 3.4, 45); bounce('b4', TX - 15, TZ - 9, 40); bounce('b5', 26, -4, 36); bounce('b6', -58, 118, 38);
+  prop('wind', 'v1', HX + 14.5, HZ + 12, { r: 2.4, h: 23, needs: 'sala' });
+
+  // --- Mesas ---
+  const table = (name: string, x: number, z: number, yaw: number, y = height(x, z)) => ({ name, x, y, z, yaw });
+  const dk = (k: number, r = 8.6) => { const a = -2.2 + (9 + k) * 0.86; return { x: TX + Math.sin(a) * r, z: TZ + Math.cos(a) * r }; };
+  const t2 = dk(4), k2 = dk(2.6, 10), f2 = dk(0.4, 11);
+  const tables = [table('Taberna de Brisaclara', 13.5, -127.5, -1.2), table('Puente del río', 9, -45, 0.4), table('Entrada del bosque', 19, 9, 2.2), table('Copas', t2.x, t2.z, 1, top), table('Gran sala', HX - 17.5, HZ + 6, 0.8), table('Salida del bosque', -13, 154, 0.5)];
+
+  // --- Misión y secretos ---
+  prop('crystal', 'monticulo', MX - 2, MZ + 2); props.push({ kind: 'crystal', id: 'copas', x: k2.x, y: top, z: k2.z }); prop('crystal', 'tronco', LX + 1, LZ + 1.4);
+  prop('ingredient', 'seta', MX + 1, MZ + 6); props.push({ kind: 'ingredient', id: 'flor', x: f2.x, y: top, z: f2.z }); prop('ingredient', 'baya', HX - 4, HZ - 19);
+  prop('amulet', 'agua', HX, HZ);
+  chest('aldea', -21, -164, 1, { coins: 20 }); props.push({ kind: 'chest', id: 'molino', x: mill.x - 2.4, y: mill.y + 5.4, z: mill.z - 2.5, yaw: 0.75 + Math.PI, coins: 40 });
+  chest('hada-pradera', -73, -60, 1.4, { coins: 40, lock: 'wisp:w1' }); chest('campo-pradera', 50, -51, 3.4, { coins: 30, lock: 'camp:c1' });
+  chest('lobos', 118, -76, -2.2, { gives: 'heart', lock: 'camp:c2' }); chest('campo-bosque', 100, 96, 3.6, { coins: 60, lock: 'camp:c3' });
+  chest('ruinas', RX, RZ, 0.4 + Math.PI, { gives: 'mana', lock: 'bell:ruinas' }); chest('hada-bosque', -58, 102, -0.6, { gives: 'mana', lock: 'wisp:w2' });
+  prop('heart', 'pilar', PX, PZ, { y: py + 17 }); prop('heart', 'islote', WX, WZ); const lt = local(tr, 0, cy + R + 0.4, 18); props.push({ kind: 'heart', id: 'tronco', ...lt });
+  props.push({ kind: 'mana', id: 'rama', x: TX + bx * 31, y: top + 1.5, z: TZ + bzz * 31 }); prop('score', 'bosque', HX + 6, HZ + 19);
+  const w = (list: [number, number][]): V3[] => list.map(([x, z]) => ({ x, y: Math.max(height(x, z), z < -10 ? WATER.river : height(x, z)) + 1.3, z }));
+  const p1 = w([[-24, -70], [-38, -60], [-52, -56], [-64, -54], [-71, -58]]), p3 = w([[-18, 82], [-32, 88], [-44, 98], [-52, 106], [-57, 104]]);
+  props.push({ kind: 'wisp', id: 'w1', ...p1[0], path: p1 }, { kind: 'wisp', id: 'w2', ...p3[0], path: p3 });
+  for (const [i, a, h] of [[0, 0.9, 3.4], [1, 2.9, 2], [2, 5, 4.6]] as const) props.push({ kind: 'bell', id: 'campana' + i, group: 'ruinas', x: RX + Math.sin(a) * 8.6, y: height(RX, RZ) + h, z: RZ + Math.cos(a) * 8.6 });
+  prop('magicDoor', 'puerta', 19.6, -129.2, { yaw: -Math.PI / 2 }); prop('shop', 'tienda', counter.x - 1.3, counter.z - 0.3, { name: 'Tienda', r: 2.4 });
+
+  // --- Vecinos ---
+  const npc = (id: string, name: string, look: string, x: number, z: number, yaw: number, voice = 'villager') => npcs.push({ id, name, look, x, y: height(x, z), z, yaw, voice });
+  npc('nela', 'Abuela Nela', 'nela', 8, -152, -2.2); npc('panadero', 'Panadero', 'panadero', -16.2, -119.2, 1.45); npc('guardia', 'Guardia', 'guardia', 34, -109.5, -2); npc('lenadora', 'Leñadora', 'lenadora', 4.5, -90, -2.6);
+  npc('maga', 'Maga', 'maga', 14.2, -118.6, -1.9, 'mage'); npc('artificiero', 'Artificiero', 'artificiero', 13.8, -121.4, -1.3, 'artificer'); npc('alquimista', 'Alquimista', 'alquimista', -9.4, -101.2, 0.3, 'alchemist');
+
+  // --- Enemigos ---
+  const foe = (type: Spawn['type'], x: number, z: number, o: Partial<Spawn> = {}) => spawns.push({ type, x, z, ...o });
+  foe('patroller', 45, -61, { camp: 'c1' }); foe('patroller', 53, -62, { camp: 'c1' }); foe('patroller', 49, -56, { camp: 'c1' }); foe('patroller', -20, -66); foe('patroller', -30, -72); foe('patroller', 22, -52);
+  foe('wolf', 110, -74, { camp: 'c2' }); foe('wolf', 116, -68, { camp: 'c2' }); foe('wolf', 120, -80, { camp: 'c2' });
+  foe('treant', -4, 14); foe('treant', 34, 12); foe('treant', -34, 6); foe('treant', -22, 50); foe('treant', 20, 92); foe('treant', -30, 108); foe('treant', -8, 134); foe('treant', HX - 6, HZ + 19); foe('treant', RX + 4, RZ - 6);
+  foe('treant', 94, 90, { camp: 'c3' }); foe('treant', 106, 94, { camp: 'c3' }); foe('fairy', 98, 100, { camp: 'c3' }); foe('fairy', 104, 86, { camp: 'c3' });
+  foe('fairy', 12, 34); foe('fairy', -76, 76); foe('fairy', dk(3, 15).x, dk(3, 15).z, { y: top + 2.5 }); foe('fairy', HX + 12, HZ - 14); foe('fairy', -26, 136);
+  const up = (z: number) => local(tr, 0, cy + R - 0.6, z); for (const z of [-9, 11]) { const p = up(z); foe('spider', p.x, p.z, { y: p.y }); }
+  for (const [x, z] of [[MX + 3, MZ - 2], [-50, 44], [30, 70], [-46, 92], [6, 118], [70, 36]] as P2[]) { const g = height(x, z); foe('spider', x, z, { y: g + 9.5 }); if (x !== MX + 3) { trees.push({ x: x + 2.3, y: height(x + 2.3, z + 1.2), z: z + 1.2, s: 1.25, yaw: x, kind: 'tall' }); } }
+  for (const [x, z] of [[HX - 12, HZ + 15], [HX + 17, HZ - 3]] as P2[]) foe('spider', x, z, { y: 3.5 });
+
+  // --- Árboles ---
+  const clear: [number, number, number][] = [[0, -122, 40], [62, -122, 15], [-46, -138, 14], [TX, TZ, 17], [MX, MZ, 13], [LX, LZ, 13], [HX, HZ, 30], [WX, WZ, 22], [RX, RZ, 16], [PX, PZ, 12], [PX - 12, PZ, 6], [100, 93, 12], [114, -74, 12], [49, -57, 9], [-108, 46, 9], [TX + bx * 31, TZ + bzz * 31, 6]];
+  for (const p of props) if (p.kind !== 'wisp') clear.push([p.x, p.z, 3.2]);
+  for (const s of spawns) clear.push([s.x, s.z, s.type === 'spider' ? 2.6 : 3]);
+  for (const t of tables) clear.push([t.x, t.z, 4]);
+  const axis = { x: Math.sin(ty), z: Math.cos(ty) };
+  const step = 5.4;
+  for (let i = 0; i < SIZE / step; i++) for (let j = 0; j < SIZE / step; j++) {
+    const r = hash(i + 900, j + 77), x = -HALF + (i + 0.15 + 0.7 * hash(i, j + 500)) * step, z = -HALF + (j + 0.15 + 0.7 * hash(i + 300, j)) * step, e = Math.max(Math.abs(x), Math.abs(z));
+    if (e > 187) continue;
+    const forest = z > -6, edge = e > 150, dens = edge ? 0.55 : forest ? 0.2 + 0.55 * smooth(clamp((noise(x / 21 + 9, z / 21) - 0.3) * 2.2, 0, 1)) : z < -90 ? 0.12 : 0.05;
+    if (r > dens || pathDist(x, z) < (edge ? 7 : 4.6) || Math.abs(z - riverZ(x)) < 12 || clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) continue;
+    const al = (x - LX) * axis.x + (z - LZ) * axis.z, ac = Math.abs((x - LX) * axis.z - (z - LZ) * axis.x); if (Math.abs(al) < 38 && ac < 9) continue;
+    const y = height(x, z), sl = Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3; if (sl > (edge ? 1.6 : 0.75)) continue;
+    const q = hash(i + 31, j + 41), kind: TreeKind = edge && y > 12 ? 'pine' : z < -90 ? (q < 0.45 ? 'blossom' : 'oak') : forest ? (q < 0.5 ? 'tall' : q < 0.88 ? 'oak' : 'pine') : 'oak';
+    trees.push({ x, y: y - 0.1, z, s: 0.8 + hash(i + 5, j + 8) * 0.55, yaw: q * 40, kind });
+  }
+  for (const t of trees) if (Math.max(Math.abs(t.x), Math.abs(t.z)) < 180 && t.s < 2) posts.push({ x: t.x, y: t.y + 3, z: t.z, r: (t.kind === 'tall' ? 0.42 : 0.38) * t.s, h: 7, kind: 'bark', thin: true });
+
+  return {
+    ...PLAIN, name: 'Brisaclara y el Bosque mágico', style: 'mundo', size: SIZE, cells: CELLS, limit: 186, height, node, paint,
+    blocks, pillars, solids, posts, trees, buildings, props, npcs, spawns, tables, signs: [],
+    hazards: [
+      { kind: 'water', x: 0, z: -31, w: SIZE, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall },
+    ],
+    zones: [
+      { name: 'Copas del bosque', x: TX, z: TZ, r: 40, y: 26 }, { name: 'Gran Árbol', x: TX, z: TZ, r: 22 }, { name: 'Gran sala', x: HX, z: HZ, r: 27, below: 3 }, { name: 'Mirador del arco', x: 62, z: -122, r: 16 }, { name: 'Molino de la brisa', x: -46, z: -138, r: 15 },
+      { name: 'Aldea de Brisaclara', x: 0, z: -124, r: 48 }, { name: 'Montículo', x: MX, z: MZ, r: 26 }, { name: 'Claro del tronco caído', x: LX, z: LZ, r: 27 }, { name: 'Laguna callada', x: WX, z: WZ, r: 27 }, { name: 'Ruinas de las campanas', x: RX, z: RZ, r: 18 },
+      { name: 'Pilar de las setas', x: PX, z: PZ, r: 18 }, { name: 'Senda de salida', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },
+    ],
+    start: { x: 2, y: 8, z: -156, yaw: 0 },
+  };
+}

@@ -1,0 +1,114 @@
+// Objetos del mundo: cofres, cristales, campanas, setas saltarinas, corrientes
+// de aire, hadas guía y monedas. Todo con estado propio y sin render.
+import { CONFIG as C } from '../data/config.ts';
+import { clamp, dist2, dist3, wrap, yawOf, type V3 } from '../core/math.ts';
+import type { Game } from './game.ts';
+import type { PropDef } from './level.ts';
+
+export class Prop {
+  readonly def: PropDef;
+  pos: V3;
+  t = 0;
+  /** Encendido, abierto o recogido, según el tipo. */
+  on = false;
+  /** Tiempo desde el último cambio (animaciones) y cuenta atrás de las campanas. */
+  since = 99; left = 0;
+  leg = 0;
+  constructor(d: PropDef) { this.def = d; this.pos = { x: d.x, y: d.y, z: d.z }; }
+  set(on: boolean): void { if (this.on !== on) { this.on = on; this.since = 0; } }
+}
+export class Coin {
+  pos: V3; vel: V3; value: number; t = 0; dead = false; private floor = -99; private magnet = false;
+  constructor(p: V3, value: number, g: Game) { this.pos = { ...p }; this.value = value; const a = g.rng.range(0, 6.28), s = g.rng.range(1.5, 5); this.vel = { x: Math.sin(a) * s, y: g.rng.range(9, 15), z: Math.cos(a) * s }; }
+  update(dt: number, g: Game): void {
+    this.t += dt;
+    const p = g.player, c = p.center, d = dist3(c, this.pos) || 1;
+    if (!p.dead && this.t > 0.4) {
+      if (d < 0.9) { this.dead = true; g.story?.addCoins(this.value); g.emit('coin', this.pos, { a: this.value }); return; }
+      if (d < C.coins.magnet) this.magnet = true;
+    }
+    if (this.magnet && !p.dead) { const s = 12 + this.t * 8, k = clamp(dt * 9, 0, 1); for (const a of ['x', 'y', 'z'] as const) { this.vel[a] += ((c[a] - this.pos[a]) / d * s - this.vel[a]) * k; this.pos[a] += this.vel[a] * dt; } return; }
+    if (this.t > C.coins.life) { this.dead = true; return; }
+    this.vel.y -= 42 * dt;
+    if (this.floor < -90 || this.vel.y > 0) this.floor = (g.physics.ground(this.pos.x, this.pos.y + 1.5, this.pos.z, 80)?.y ?? this.pos.y - 5) + 0.28;
+    this.pos.x += this.vel.x * dt; this.pos.y += this.vel.y * dt; this.pos.z += this.vel.z * dt;
+    if (this.pos.y < this.floor) { this.pos.y = this.floor; this.vel.y = this.vel.y < -3 ? -this.vel.y * 0.4 : 0; this.vel.x *= 0.5; this.vel.z *= 0.5; }
+  }
+}
+
+export class Props {
+  list: Prop[];
+  coins: Coin[] = [];
+  constructor(defs: PropDef[]) { this.list = defs.map((d) => new Prop(d)); }
+  of(kind: PropDef['kind']): Prop[] { return this.list.filter((p) => p.def.kind === kind); }
+  get(kind: PropDef['kind'], id: string): Prop | undefined { return this.list.find((p) => p.def.kind === kind && p.def.id === id); }
+
+  drop(g: Game, at: V3, value: number): void {
+    const parts: number[] = [];
+    while (value >= 5 && parts.length < 8) { parts.push(5); value -= 5; }
+    while (value > 0) { parts.push(1); value--; }
+    for (const v of parts) this.coins.push(new Coin(at, v, g));
+  }
+
+  update(dt: number, g: Game): void {
+    const p = g.player;
+    for (const c of this.coins) c.update(dt, g);
+    if (this.coins.some((c) => c.dead)) this.coins = this.coins.filter((c) => !c.dead);
+    for (const o of this.list) {
+      const d = o.def; o.t += dt; o.since += dt;
+      if (Math.abs(o.pos.x - p.pos.x) > 40 || Math.abs(o.pos.z - p.pos.z) > 40) continue;
+      if (d.kind === 'bounce') {
+        const y = p.pos.y - o.pos.y;
+        if (!p.dead && p.vel.y <= 0.01 && dist2(o.pos, p.pos) < 1.35 && y > 0.45 && y < 1.35) {
+          p.vel.y = d.v!; p.onGround = false; p.jumping = false; p.dashT = 0; p.airJumps = C.player.maxAirJumps; p.airDashes = C.dash.airDashes; p.kit.skate = null;
+          o.since = 0; g.emit('bounce', o.pos); g.story?.tip('seta');
+        }
+      } else if (d.kind === 'wind') {
+        o.set(!d.needs || !!g.story?.has(d.needs));
+        const y = p.pos.y - o.pos.y;
+        if (o.on && !p.dead && dist2(o.pos, p.pos) < d.r! && y > -1 && y < d.h!) {
+          p.vel.y = Math.min(15, p.vel.y + (C.physics.gravity + 55) * dt); p.onGround = false; p.jumping = false; p.airJumps = C.player.maxAirJumps; p.airDashes = C.dash.airDashes;
+          if (Math.floor(o.t * 2) !== Math.floor((o.t - dt) * 2)) g.emit('wind', p.pos);
+        }
+      } else if (d.kind === 'bell') {
+        if (o.left > 0 && !g.story?.has('bell:' + d.group)) { o.left -= dt; if (o.left <= 0) o.set(false); }
+      } else if (d.kind === 'wisp') this.wisp(o, dt, g);
+    }
+  }
+  private wisp(o: Prop, dt: number, g: Game): void {
+    const path = o.def.path!, last = path.length - 1;
+    if (g.story?.has('wisp:' + o.def.id)) { o.leg = last; o.pos = { ...path[last] }; o.on = true; return; }
+    const near = dist2(o.pos, g.player.pos) < 7.5;
+    if (near && o.leg === 0) g.story?.tip('luz');
+    if (o.leg >= last) return;
+    const to = path[o.leg + 1], d = dist3(to, o.pos);
+    // Avanza mientras la siguen; entre punto y punto no se detiene.
+    if (o.left > 0 || near) {
+      if (o.left <= 0) { o.left = 1; g.emit('wisp', o.pos); }
+      const s = Math.min(1, (10.5 * dt) / (d || 1)); o.pos = { x: o.pos.x + (to.x - o.pos.x) * s, y: o.pos.y + (to.y - o.pos.y) * s, z: o.pos.z + (to.z - o.pos.z) * s };
+      if (d < 0.25) { o.leg++; o.left = 0; if (o.leg >= last) g.story?.unlock('wisp:' + o.def.id, 'La luz ha llegado a su sitio'); }
+    }
+  }
+
+  /** Golpe de espada (sector) sobre cristales y campanas. */
+  strike(g: Game, o: V3, yaw: number, range: number, half: number, y0: number, y1: number, seen: Set<Prop>): void {
+    for (const p of this.list) {
+      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell') || seen.has(p)) continue;
+      const d = dist2(p.pos, o); if (d > range + 0.6 || p.pos.y > y1 + 0.4 || p.pos.y + 1.4 < y0) continue;
+      if (d > 0.9 && Math.abs(wrap(yawOf(p.pos.x - o.x, p.pos.z - o.z) - yaw)) > half + 0.3) continue;
+      seen.add(p); this.hit(p, g);
+    }
+  }
+  /** Proyectiles y escudo. */
+  touch(g: Game, at: V3, r: number): boolean {
+    for (const p of this.list) if ((p.def.kind === 'crystal' || p.def.kind === 'bell') && dist3({ ...p.pos, y: p.pos.y + (p.def.kind === 'crystal' ? 0.9 : 0) }, at) < r + 0.85 && p.since > 0.3) { this.hit(p, g); return true; }
+    return false;
+  }
+  private hit(p: Prop, g: Game): void {
+    if (p.def.kind === 'crystal') { if (!p.on) g.story?.wake(p); else p.since = Math.min(p.since, 0); return; }
+    const key = 'bell:' + p.def.group; p.since = 0; g.emit('bell', p.pos, { a: this.of('bell').indexOf(p) });
+    if (g.story?.has(key)) return;
+    p.on = true; p.left = C.world.bellTime;
+    if (this.of('bell').filter((b) => b.def.group === p.def.group).every((b) => b.on)) g.story?.unlock(key, 'Las tres campanas suenan a la vez');
+  }
+}

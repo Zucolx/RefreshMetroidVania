@@ -6,9 +6,12 @@ let ready: Promise<void> | null = null;
 export const initPhysics = () => (ready ??= RAPIER.init());
 
 // Grupos (pertenece << 16 | choca con). Los personajes solo chocan con el escenario.
+// Los troncos y objetos finos llevan grupo propio: la cámara los ignora.
 const STATIC = (0x0001 << 16) | 0xffff;
-const ACTOR = (0x0002 << 16) | 0x0001;
-const QUERY = (0xffff << 16) | 0x0001;
+const THIN = (0x0004 << 16) | 0xffff;
+const ACTOR = (0x0002 << 16) | 0x0005;
+const QUERY = (0xffff << 16) | 0x0005;
+const CAMERA = (0xffff << 16) | 0x0001;
 
 export interface MoveResult { x: number; y: number; z: number; grounded: boolean; ceiling: boolean; wall: { x: number; z: number } | null }
 export interface Hit { dist: number; x: number; y: number; z: number; nx: number; ny: number; nz: number }
@@ -40,14 +43,20 @@ export class Physics {
     for (let ix = 0; ix <= n; ix++) for (let iz = 0; iz <= n; iz++) a[ix * (n + 1) + iz] = h(ix, iz);
     this.world.createCollider(RAPIER.ColliderDesc.heightfield(n, n, a, { x: size, y: 1, z: size }).setCollisionGroups(STATIC));
   }
-  box(c: V3, w: number, h: number, d: number, yaw = 0, pitch = 0): void {
-    // Giro: primero la inclinación (eje x) y luego el rumbo (eje y).
-    const sy = Math.sin(yaw / 2), cy = Math.cos(yaw / 2), sp = Math.sin(pitch / 2), cp = Math.cos(pitch / 2);
+  box(c: V3, w: number, h: number, d: number, yaw = 0, pitch = 0, roll = 0): void {
+    // Giro: ladeo (eje z), inclinación (eje x) y rumbo (eje y), en ese orden.
+    const sy = Math.sin(yaw / 2), cy = Math.cos(yaw / 2), sp = Math.sin(pitch / 2), cp = Math.cos(pitch / 2), sr = Math.sin(roll / 2), cr = Math.cos(roll / 2);
+    const x = cy * sp, y = sy * cp, z = -sy * sp, w2 = cy * cp;
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(c.x, c.y, c.z)
-      .setRotation({ x: cy * sp, y: sy * cp, z: -sy * sp, w: cy * cp }).setCollisionGroups(STATIC));
+      .setRotation({ x: x * cr + y * sr, y: y * cr - x * sr, z: z * cr + w2 * sr, w: w2 * cr - z * sr }).setCollisionGroups(STATIC));
   }
-  cylinder(c: V3, r: number, h: number): void {
-    this.world.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(c.x, c.y, c.z).setCollisionGroups(STATIC));
+  cylinder(c: V3, r: number, h: number, thin = false): void {
+    this.world.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(c.x, c.y, c.z).setCollisionGroups(thin ? THIN : STATIC));
+  }
+  /** Tapón que se puede quitar (barreras, jaulas). */
+  gate(c: V3, w: number, h: number, d: number, yaw = 0): () => void {
+    const col = this.world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(c.x, c.y, c.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setCollisionGroups(STATIC));
+    return () => { this.world.removeCollider(col, false); this.commit(); };
   }
   /** Deja listo el escenario para las consultas. */
   commit(): void { this.world.step(); }
@@ -69,11 +78,11 @@ export class Physics {
     return { x: m.x, y: m.y, z: m.z, grounded: this.ctrl.computedGrounded(), ceiling: ceiling && dy > 0, wall };
   }
 
-  cast(from: V3, dx: number, dy: number, dz: number, max: number): Hit | null {
+  cast(from: V3, dx: number, dy: number, dz: number, max: number, camera = false): Hit | null {
     const l = Math.hypot(dx, dy, dz);
     if (l < 1e-6) return null;
     this.ray.origin = from; this.ray.dir = { x: dx / l, y: dy / l, z: dz / l };
-    const h = this.world.castRayAndGetNormal(this.ray, max, true, undefined, QUERY);
+    const h = this.world.castRayAndGetNormal(this.ray, max, true, undefined, camera ? CAMERA : QUERY);
     if (!h) return null;
     const t = h.timeOfImpact, d = this.ray.dir;
     return { dist: t, x: from.x + d.x * t, y: from.y + d.y * t, z: from.z + d.z * t, nx: h.normal.x, ny: h.normal.y, nz: h.normal.z };

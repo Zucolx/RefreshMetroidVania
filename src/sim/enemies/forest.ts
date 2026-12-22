@@ -1,0 +1,141 @@
+// Enemigos del Bosque mágico, con las reglas de RE·IMAGE llevadas al espacio.
+import { CONFIG as C } from '../../data/config.ts';
+import { approach, clamp, dist2, dist3, yawOf, type V3 } from '../../core/math.ts';
+import type { Game } from '../game.ts';
+import type { Spawn } from '../level.ts';
+import { Projectile } from '../projectile.ts';
+import { Enemy, type DamageOpts } from './enemy.ts';
+
+const toward = (a: V3, b: V3, v: number): V3 => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, l = Math.hypot(x, y, z) || 1; return { x: x / l * v, y: y / l * v, z: z / l * v }; };
+
+/** Arbusto con bayas amarillas: al acercarte es un treant lento y duro. Sus bayas se devuelven. */
+export class Treant extends Enemy {
+  private cd = 1.5;
+  /** Bayas que le quedan por estallar en la reacción en cadena. */
+  chain = 0;
+  constructor(g: Game, s: Spawn) { super(g, s, 0.8, 1.9, C.treant.hp); this.type = 'treant'; this.state = 'hidden'; this.knockMult = 0.35; }
+  get concealed(): boolean { return this.state === 'hidden'; }
+  reveal(g: Game): void { if (this.state !== 'hidden') return; this.state = 'reveal'; this.timer = 0.6; g.emit('reveal', this.center); g.story?.tip('bosque'); }
+  takeDamage(d: number, dir: { x: number; z: number }, k: number, g: Game, o: DamageOpts): void {
+    if (this.state === 'chain') return;
+    this.reveal(g); super.takeDamage(d, dir, k, g, o.source === 'agua' ? { ...o, stun: 1.6 } : o);
+  }
+  berryBack(_p: Projectile, g: Game): void {
+    if (this.state === 'chain' || this.dead) return;
+    this.state = 'chain'; this.chain = 8; this.timer = 0.15; g.emit('stun', { ...this.center, y: this.pos.y + 2.6 }, { text: '¡Reacción en cadena!' });
+  }
+  think(dt: number, g: Game): void {
+    const T = C.treant, p = g.player, d = dist2(p.pos, this.pos); this.timer -= dt;
+    if (this.state === 'hidden') { this.brake(dt, 40); if (!p.dead && d < T.revealRange && this.seesPlayer(g, T.revealRange)) this.reveal(g); return; }
+    if (this.state === 'reveal') { this.brake(dt, 40); this.face(p.pos.x, p.pos.z, 8, dt); if (this.timer <= 0) this.state = 'chase'; return; }
+    if (this.state === 'chain') {
+      this.brake(dt, 60); if (this.timer > 0) return;
+      const a = this.chain * 2.4, at = { x: this.pos.x + Math.sin(a) * 0.8, y: this.pos.y + 1.5 + (this.chain % 3) * 0.4, z: this.pos.z + Math.cos(a) * 0.8 };
+      g.emit('pop', at, { r: 1.2 }); this.flash = 0.08; this.timer = 0.05 + this.chain * 0.012;
+      if (--this.chain > 0) return;
+      for (const e of [...g.enemies]) if (e !== this && !e.dead && dist3(e.center, this.center) < 3.4) e.takeDamage(30, { x: 0, z: 0 }, 6, g, { source: 'seed' });
+      this.hp = 0; this.die(g); return;
+    }
+    if (p.dead || d > T.range * 1.5) { if (dist2(this.pos, this.home) < 3) { this.state = 'hidden'; this.hp = this.maxHp; this.brake(dt, 40); } else { this.face(this.home.x, this.home.z, 3, dt); const f = this.forward; this.steer(f.x * T.speed, f.z * T.speed, 14, dt); } return; }
+    this.cd -= dt; this.face(p.pos.x, p.pos.z, 3.5, dt);
+    const f = this.forward, go = d > 3 && !this.blocked(g, f.x, f.z) ? T.speed : 0; this.steer(f.x * go, f.z * go, 14, dt);
+    if (d < this.radius + p.radius + 0.15 && Math.abs(p.pos.y - this.pos.y) < this.height) p.hurt(T.contactDamage, this.center, g, { attacker: this });
+    if (this.cd <= 0 && d < T.range && this.seesPlayer(g, T.range)) {
+      this.cd = T.throwCooldown * g.rng.range(0.8, 1.2);
+      // Tiro en arco que cae donde estás; rebota tres veces antes de estallar.
+      const from = { x: this.pos.x + f.x * 0.7, y: this.pos.y + 2.2, z: this.pos.z + f.z * 0.7 }, t = clamp(d / 11, 0.7, 1.4), G = 26, c = p.pos;
+      g.projectiles.push(new Projectile({ kind: 'berry', owner: 'enemy', pos: from, radius: 0.3, damage: T.berryDamage, range: 60, gravity: G, bounces: T.berryBounces, source: this,
+        vel: { x: (c.x + p.vel.x * t * 0.3 - from.x) / t + g.rng.range(-1, 1), y: (c.y + 0.6 - from.y) / t + G * t / 2, z: (c.z + p.vel.z * t * 0.3 - from.z) / t + g.rng.range(-1, 1) } }));
+      g.emit('throw', from, { kind: 'baya' });
+    }
+  }
+}
+
+/** Araña: cuelga de su hilo. Lanza redes y, si te enreda, huevos. */
+export class Spider extends Enemy {
+  anchor: number;
+  private low: number; private web = 1; private egg = 1; private phase: number;
+  constructor(g: Game, s: Spawn) {
+    super(g, s, 0.6, 1, C.spider.hp); this.type = 'spider'; this.flying = true; this.anchor = s.y ?? this.pos.y + 6;
+    const floor = g.physics.ground(s.x, this.anchor - 0.8, s.z, 40)?.y ?? this.anchor - 8;
+    this.low = Math.min(this.anchor - 1.6, floor + 1.3); this.pos.y = (this.anchor + this.low) / 2; this.web = g.rng.range(1, 3); this.phase = g.rng.range(0, 6);
+  }
+  takeDamage(d: number, dir: { x: number; z: number }, k: number, g: Game, o: DamageOpts): void {
+    if (this.state === 'hiding') return;
+    // La explosión no la mata: la espanta.
+    if (o.source === 'explosion') { this.state = 'hiding'; this.timer = C.spider.hideTime; this.showHp = 0; if (g.lock === this) g.setLock(null); return; }
+    super.takeDamage(d, dir, k, g, o);
+  }
+  get concealed(): boolean { return this.state === 'hiding'; }
+  think(dt: number, g: Game): void {
+    const S = C.spider, p = g.player, d = dist3(p.center, this.center); this.web -= dt; this.egg -= dt; this.timer -= dt; this.vel.x = (this.home.x - this.pos.x) * 3; this.vel.z = (this.home.z - this.pos.z) * 3;
+    if (this.state === 'hiding') { this.vel.y = this.pos.y < this.anchor - 0.6 ? 16 : 0; if (this.timer <= 0) this.state = 'idle'; return; }
+    const see = !p.dead && d < S.range && g.physics.sees(this.center, p.center), mid = (this.anchor + this.low) / 2 - 0.4;
+    if (see && this.state === 'idle') { this.state = 'chase'; g.emit('alert', this.center); } else if (!see && d > S.range * 1.3) this.state = 'idle';
+    const y = see ? clamp(p.pos.y + 0.5, this.low, this.anchor - 1.4) : mid + Math.sin(this.t * 0.6 + this.phase) * (this.anchor - this.low) * 0.25;
+    this.vel.y = clamp((y - this.pos.y) * 3, -5, 5);
+    if (!see) return;
+    this.face(p.pos.x, p.pos.z, 7, dt);
+    if (dist2(p.pos, this.pos) < this.radius + p.radius + 0.1 && this.touchesSphere(p.center, 0.6)) p.hurt(S.contactDamage, this.center, g, { attacker: this });
+    if (p.webT <= 0 && this.web <= 0) {
+      if (this.state !== 'aim') { this.state = 'aim'; this.timer = 0.45; g.emit('aim', this.center); return; }
+      if (this.timer > 0) return;
+      this.state = 'chase'; this.web = S.webCooldown * g.rng.range(0.8, 1.2);
+      g.projectiles.push(new Projectile({ kind: 'web', owner: 'enemy', pos: this.center, vel: toward(this.center, p.center, 15), radius: 0.45, damage: 0, range: 24, source: this })); g.emit('bite', this.center);
+    } else if (p.webT > 0 && this.egg <= 0 && g.enemies.filter((e) => e.type === 'spiderling' && !e.dead).length < C.spiderling.max) {
+      this.egg = S.eggCooldown; const t = 0.8, c = this.center, G = 24;
+      g.projectiles.push(new Projectile({ kind: 'egg', owner: 'enemy', pos: c, radius: 0.25, damage: 0, range: 40, gravity: G, source: this, vel: { x: (p.pos.x - c.x) / t + g.rng.range(-2, 2), y: (p.pos.y - c.y) / t + G * t / 2, z: (p.pos.z - c.z) / t + g.rng.range(-2, 2) } }));
+    }
+  }
+}
+
+/** Arañita: sale de un huevo, corre hacia ti y salta. La explosión las mata a todas. */
+export class Spiderling extends Enemy {
+  private jumpCd = 0.4;
+  constructor(g: Game, s: Spawn) { super(g, s, 0.3, 0.5, C.spiderling.hp); this.type = 'spiderling'; this.state = 'chase'; this.knockMult = 2; this.timer = C.spiderling.life; }
+  think(dt: number, g: Game): void {
+    const p = g.player, d = dist2(p.pos, this.pos); this.timer -= dt; this.jumpCd -= dt;
+    if (this.timer <= 0) { this.lost = true; this.die(g); return; }
+    if (p.dead) { this.brake(dt, 20); return; }
+    this.face(p.pos.x, p.pos.z, 9, dt); const f = this.forward;
+    if (this.onGround) {
+      this.steer(f.x * C.spiderling.speed, f.z * C.spiderling.speed, 40, dt);
+      if (this.jumpCd <= 0 && (d < 2.8 || this.blocked(g, f.x, f.z) === 'wall')) { this.vel.y = 13; this.onGround = false; this.jumpCd = g.rng.range(0.9, 1.6); }
+    }
+    if (d < this.radius + p.radius + 0.1 && Math.abs(p.pos.y + 0.6 - this.pos.y) < 1.1) p.hurt(C.spiderling.contactDamage, this.center, g, { attacker: this });
+  }
+}
+
+/** Hada blanca: da vueltas a tu alrededor y canta para robarte maná. Cae de un golpe, si no lo esquiva. */
+export class Fairy extends Enemy {
+  private a: number; private w: number; private r = 4; private wave = 1; private dodgeCd = 0;
+  angry = 0;
+  constructor(g: Game, s: Spawn) { super(g, s, 0.4, 1, C.fairy.hp); this.type = 'fairy'; this.flying = true; this.a = g.rng.range(0, 6); this.w = g.rng.chance(0.5) ? 1.3 : -1.3; if (s.y === undefined) { this.pos.y += 1.8; this.home.y += 1.8; } }
+  private dodge(g: Game): void { this.dodgeCd = 1.2; this.a += this.w > 0 ? 1.1 : -1.1; this.r = 5.5; this.vel.y = 5; g.emit('fizzle', this.center, { text: '¡Esquiva!', color: '#cfeaff' }); }
+  takeDamage(d: number, dir: { x: number; z: number }, k: number, g: Game, o: DamageOpts): void {
+    if (this.dodgeCd <= 0 && o.source !== 'explosion' && o.source !== 'shockwave' && g.rng.chance(C.fairy.dodgeChance)) { this.dodge(g); return; }
+    super.takeDamage(d, dir, k, g, o);
+  }
+  think(dt: number, g: Game): void {
+    const F = C.fairy, p = g.player, c = p.center, d = dist3(c, this.center); this.wave -= dt; this.dodgeCd -= dt;
+    if (this.state === 'idle') {
+      const x = this.home.x + Math.sin(this.t * 0.7) * 1.6, z = this.home.z + Math.cos(this.t * 0.5) * 1.6;
+      this.vel = { x: (x - this.pos.x) * 2, y: (this.home.y + Math.sin(this.t * 1.7) * 0.4 - this.pos.y) * 2, z: (z - this.pos.z) * 2 }; this.yaw = this.t * 0.7;
+      if (!p.dead && d < F.range && g.physics.sees(this.center, c)) { this.state = 'chase'; this.a = yawOf(this.pos.x - p.pos.x, this.pos.z - p.pos.z); g.story?.tip('hada'); g.emit('alert', this.center); }
+      return;
+    }
+    if (p.dead || d > F.range * 1.8) { this.state = 'idle'; this.angry = 0; return; }
+    if (g.rng.chance(dt * 0.4)) this.w *= -1;
+    this.a += this.w * dt; this.r = approach(this.r, 3.4 + Math.sin(this.t * 0.8) * 1.4, dt * 2.5);
+    const to = { x: p.pos.x + Math.sin(this.a) * this.r, y: p.pos.y + 1.1 + Math.sin(this.t * 2.1) * 0.5, z: p.pos.z + Math.cos(this.a) * this.r };
+    // Busca un hueco por encima si hay algo en medio.
+    const floor = g.physics.ground(to.x, p.pos.y + 4, to.z, 6)?.y; if (floor !== undefined && to.y < floor + 0.5) to.y = floor + 0.5;
+    for (const k of ['x', 'y', 'z'] as const) this.vel[k] = approach(this.vel[k], clamp((to[k] - this.pos[k]) * 4, -9, 9), 55 * dt);
+    this.face(p.pos.x, p.pos.z, 10, dt);
+    if (g.story?.busy) return;
+    p.drainT = 0.4;
+    if (p.mana >= 1) { this.angry = Math.max(0, this.angry - dt * 2); if (!C.debug.infiniteMana && !C.debug.godMode) p.mana = Math.max(0, p.mana - F.drain * dt); return; }
+    this.angry = Math.min(1, this.angry + dt * 2);
+    if (this.wave <= 0 && this.angry >= 1) { this.wave = F.waveCooldown * g.rng.range(0.8, 1.3); g.projectiles.push(new Projectile({ kind: 'sonic', owner: 'enemy', pos: this.center, vel: toward(this.center, c, 12), radius: 0.4, damage: F.waveDamage, range: 22, ghost: true, source: this })); g.emit('sonic', this.center); }
+  }
+}

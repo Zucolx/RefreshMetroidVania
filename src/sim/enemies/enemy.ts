@@ -1,8 +1,9 @@
 import { CONFIG as C } from '../../data/config.ts';
 import { approach, dist2, turnTo, yawOf, type V3 } from '../../core/math.ts';
 import { Actor } from '../actor.ts';
-import { hazardAt, type Spawn } from '../level.ts';
+import { hazardAt, hazardNear, type Spawn } from '../level.ts';
 import type { Game } from '../game.ts';
+import type { Projectile } from '../projectile.ts';
 
 export interface DamageOpts { source: string; melee?: boolean; lift?: number; stun?: number; fling?: number }
 type Dir = { x: number; z: number };
@@ -28,10 +29,16 @@ export class Enemy extends Actor {
   private flungHit = new Set<Enemy>();
   scale = 1;
   knockMult = 1;
+  /** Se mueve por su cuenta, sin gravedad ni choques. */
+  flying = false;
+  /** Desaparece sin dejar monedas (arañitas que se cansan). */
+  lost = false;
+  /** Camuflado: ni se fija ni atrae la puntería. */
+  get concealed(): boolean { return false; }
   t = Math.random() * 10;
 
   constructor(g: Game, s: Spawn, radius: number, height: number, hp: number) {
-    super(g.physics, { x: s.x, y: (g.physics.ground(s.x, 40, s.z)?.y ?? 0) + 0.05, z: s.z }, radius, height);
+    super(g.physics, { x: s.x, y: s.y ?? (g.physics.ground(s.x, 60, s.z, 100)?.y ?? 0) + 0.05, z: s.z }, radius, height);
     this.home = { ...this.pos }; this.spawn = s;
     this.hp = this.maxHp = hp;
     this.yaw = g.rng.range(-Math.PI, Math.PI);
@@ -40,6 +47,8 @@ export class Enemy extends Actor {
   think(_dt: number, _g: Game): void {}
   onParried(g: Game): void { this.stun = Math.max(this.stun, 0.9); this.parryT = 0; g.releaseToken(this); }
   onHurt(_g: Game): void {}
+  /** Le devuelven una baya explosiva. */
+  berryBack(p: Projectile, g: Game): void { this.takeDamage(p.damage, { x: 0, z: 0 }, 6, g, { source: 'seed' }); }
 
   update(dt: number, g: Game): void {
     this.t += dt;
@@ -49,6 +58,7 @@ export class Enemy extends Actor {
       this.stun = Math.max(0, this.stun - dt);
       if (this.onGround) this.brake(dt, 30);
     } else this.think(dt, g);
+    if (this.flying) { this.pos.x += this.vel.x * dt; this.pos.y += this.vel.y * dt; this.pos.z += this.vel.z * dt; return; }
     this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
     if (this.flung > 0) this.updateFlung(dt, g);
     this.integrate(dt, g.physics);
@@ -77,9 +87,10 @@ export class Enemy extends Actor {
       g.emit('stun', this.center, { text: '¡Aturdido!' });
     }
     if (o.stun) { this.stun = Math.max(this.stun, o.stun); g.releaseToken(this); }
-    if (o.fling) { this.flung = 1.2; this.flungHit.clear(); k = o.fling; this.vel.y = o.fling * 0.75; this.onGround = false; }
+    if (this.flying) k = 0;
+    if (o.fling && !this.flying) { this.flung = 1.2; this.flungHit.clear(); k = o.fling; this.vel.y = o.fling * 0.75; this.onGround = false; }
     this.vel.x += dir.x * k; this.vel.z += dir.z * k;
-    if (o.lift) { this.vel.y = o.lift; this.onGround = false; }
+    if (o.lift && !this.flying) { this.vel.y = o.lift; this.onGround = false; }
     g.emit('hit', this.center, { a: dmg, kind: o.source });
     this.onHurt(g);
     if (this.hp <= 0) this.die(g);
@@ -107,7 +118,7 @@ export class Enemy extends Actor {
     const h = g.physics.cast({ x: this.pos.x, y: this.pos.y + 0.55, z: this.pos.z }, x, 0, z, this.radius + 1);
     if (h && h.ny < 0.6) return 'wall';
     const r = this.radius + 0.9, px = this.pos.x + x * r, pz = this.pos.z + z * r;
-    if (hazardAt(g.level, { x: px, y: -1.5, z: pz }, 1)) return 'ledge';
+    if (hazardNear(g.level, { x: px, y: this.pos.y, z: pz }, 1)) return 'ledge';
     return g.physics.ground(px, this.pos.y + 1, pz, maxDrop + 1) ? null : 'ledge';
   }
   seesPlayer(g: Game, range: number): boolean {

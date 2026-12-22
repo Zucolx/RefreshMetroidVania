@@ -1,0 +1,43 @@
+// Explorador automático: recorre el mundo por capas de suelo con los saltos que
+// el personaje puede dar. Sirve para saber si algo ha quedado inalcanzable.
+import type { Game } from '../src/sim/game.ts';
+import { hazardAt } from '../src/sim/level.ts';
+
+const CELL = 1.5, UP = 5.8, REACH = 5; // salto doble con margen; hueco máximo en casillas
+export interface Spot { x: number; y: number; z: number }
+
+export class Explorer {
+  private layers = new Map<string, Spot[]>(); reached = new Set<Spot>();
+  private g: Game;
+  constructor(g: Game) { this.g = g; }
+  private at(i: number, j: number): Spot[] {
+    const k = i + ',' + j; let l = this.layers.get(k); if (l) return l;
+    l = []; const x = i * CELL, z = j * CELL; let y = 60;
+    if (Math.max(Math.abs(x), Math.abs(z)) < this.g.level.limit) for (let n = 0; n < 8; n++) {
+      const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break;
+      // Suelo pisable, con sitio para estar de pie y sin peligro.
+      if (h.ny > 0.62 && !this.g.physics.cast({ x, y: h.y + 0.15, z }, 0, 1, 0, 1.6) && !hazardAt(this.g.level, { x, y: h.y, z })) l.push({ x, y: h.y, z });
+      y = h.y - 0.9; if (y < -20) break;
+    }
+    this.layers.set(k, l); return l;
+  }
+  run(from: Spot): this {
+    const cell = (v: number) => Math.round(v / CELL), start = this.at(cell(from.x), cell(from.z)).sort((a, b) => Math.abs(a.y - from.y) - Math.abs(b.y - from.y))[0];
+    const q = [start]; this.reached.add(start); const P = this.g.physics;
+    const boost = this.g.props.list.filter((p) => p.def.kind === 'bounce' || p.def.kind === 'wind').map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, up: p.def.kind === 'wind' ? p.def.h! + 4 : p.def.v! ** 2 / 124 + 4 }));
+    while (q.length) {
+      const s = q.pop()!, i = cell(s.x), j = cell(s.z), b = boost.find((k) => Math.hypot(k.x - s.x, k.z - s.z) < 3 && Math.abs(k.y - s.y) < 2), up = b ? b.up : UP, R = REACH;
+      for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) {
+        if ((!di && !dj) || Math.hypot(di, dj) > R + 0.3) continue;
+        for (const t of this.at(i + di, j + dj)) {
+          const dy = t.y - s.y, far = Math.hypot(di, dj) > 3.2; if (dy > (far && !b ? 2 : up) || this.reached.has(t)) continue;
+          const y = Math.max(s.y, t.y) + 1.1;
+          if (!P.sees({ x: s.x, y: s.y + 0.5, z: s.z }, { x: s.x, y, z: s.z }) || !P.sees({ x: s.x, y, z: s.z }, { x: t.x, y, z: t.z })) continue;
+          this.reached.add(t); q.push(t);
+        }
+      }
+    }
+    return this;
+  }
+  near(p: Spot, r = 2.4, dy = 2.2): boolean { for (const s of this.reached) if (Math.hypot(s.x - p.x, s.z - p.z) < r && Math.abs(s.y - p.y) < dy) return true; return false; }
+}

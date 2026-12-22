@@ -3,10 +3,11 @@ import { clamp, dist2, dist3, turnTo, wrap, yawOf, type V3 } from '../../core/ma
 import type { Game } from '../game.ts';
 import type { Enemy } from '../enemies/enemy.ts';
 import { Projectile } from '../projectile.ts';
+import type { Prop } from '../props.ts';
 import { Kit, type KitInput } from './kit.ts';
 
 export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged';
-export interface Attack { type: AttackType; t: number; dur: number; hit: Set<Enemy>; parried: Set<Enemy>; done: boolean }
+export interface Attack { type: AttackType; t: number; dur: number; hit: Set<Enemy>; parried: Set<Enemy>; props: Set<Prop>; done: boolean }
 export interface ThrownShield { pos: V3; dir: V3; seg: number; bounces: number; t: number; back: boolean; target: Enemy | null; hit: Set<Enemy>; last: Enemy | null }
 
 const COMBO: AttackType[] = ['slash1', 'slash2', 'spin'];
@@ -93,7 +94,8 @@ export class Swordsman extends Kit {
   private start(type: AttackType, g: Game): void {
     const p = this.p, S = C.sword;
     const dur = type === 'slash1' ? S.duration1 : type === 'slash2' ? S.duration2 : type === 'spin' ? S.duration3 : type === 'up' ? C.upArc.duration : type === 'pogo' ? 0.34 : 0.36;
-    this.atk = { type, t: 0, dur, hit: new Set(), parried: new Set(), done: false };
+    this.atk = { type, t: 0, dur, hit: new Set(), parried: new Set(), props: new Set(), done: false };
+    p.webT = Math.max(0, p.webT - 0.45);
     this.comboT = dur + S.comboWindow;
     this.charging = false;
     p.stillT = 0;
@@ -119,6 +121,7 @@ export class Swordsman extends Kit {
       const wide = a.type === 'spin', up = a.type === 'up';
       const range = up ? C.upArc.range : S.range, half = wide ? Math.PI : up ? 1.9 : 1.2;
       const y0 = p.pos.y - 0.6, y1 = p.pos.y + p.height + (up ? 2.4 : 0.7), yaw = p.faceYaw ?? p.yaw;
+      g.props.strike(g, p.center, yaw, range, half, y0, y1, a.props);
       for (const e of g.sector(p.center, yaw, range + 0.6, half, y0, y1)) {
         if (e.parryT > 0 && !a.parried.has(e)) {
           a.parried.add(e); a.hit.add(e);
@@ -142,6 +145,8 @@ export class Swordsman extends Kit {
         if (pr.owner !== 'enemy' || pr.dead || pr.pos.y < y0 || pr.pos.y > y1) continue;
         const dx = pr.pos.x - p.pos.x, dz = pr.pos.z - p.pos.z;
         if (Math.hypot(dx, dz) > range + pr.radius || Math.abs(wrap(yawOf(dx, dz) - yaw)) > half) continue;
+        // Las bayas se devuelven a golpes; lo demás se corta.
+        if (pr.kind === 'berry') { pr.reflect(g); g.hitstop = Math.max(g.hitstop, 0.08); continue; }
         pr.dead = true; g.emit('cut', pr.pos);
       }
     }
@@ -161,8 +166,9 @@ export class Swordsman extends Kit {
       p.gainMana(C.sword.manaOnHit); struck = true;
     }
     for (const pr of g.projectiles) if (pr.owner === 'enemy' && !pr.dead && dist3(pr.pos, p.pos) < 1.5) { pr.dead = true; g.emit('cut', pr.pos); struck = true; }
+    if (!struck && g.props.touch(g, { x: p.pos.x, y: p.pos.y - 0.4, z: p.pos.z }, 0.5)) struck = true;
     if (!struck) {
-      const hz = g.level.hazards.find((h) => Math.abs(p.pos.x - h.x) < h.w / 2 && Math.abs(p.pos.z - h.z) < h.d / 2 && p.pos.y - h.y < 1.3 && p.pos.y > h.y - 0.5);
+      const hz = g.level.hazards.find((h) => h.kind !== 'water' && Math.abs(p.pos.x - h.x) < h.w / 2 && Math.abs(p.pos.z - h.z) < h.d / 2 && p.pos.y - h.y < 1.3 && p.pos.y > h.y - 0.5);
       if (hz) { struck = true; g.emit('cut', { x: p.pos.x, y: hz.y, z: p.pos.z }); }
     }
     if (!struck) return;
@@ -235,6 +241,7 @@ export class Swordsman extends Kit {
       return;
     }
     s.pos.x += s.dir.x * v; s.pos.y += s.dir.y * v; s.pos.z += s.dir.z * v; s.seg += v;
+    g.props.touch(g, s.pos, 0.5);
     const e = g.enemies.find((x) => !x.dead && x !== s.last && x.touchesSphere(s.pos, 0.5));
     if (e) {
       e.takeDamage(G.throwDamage, { x: s.dir.x, z: s.dir.z }, 9, g, { source: 'shield' });
