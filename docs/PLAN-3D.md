@@ -161,9 +161,41 @@ Todo seguirá siendo reasignable, con mando y táctil.
 
 ## 7. Aspecto
 
-**Toon de pocos polígonos, con contorno, generado por código**, sin modelos externos. Los personajes ya se
-dibujan por piezas (torso, brazos, piernas, arma), y esas piezas pasan a ser volúmenes. Cada pieza será
-sustituible más adelante por un modelo hecho a mano (GLB), igual que ahora se cambia por un sprite.
+**Toon con contorno, generado por código**, sin modelos externos: sombra en dos tonos con borde nítido, luz
+de contorno y colores limpios. Los escenarios son de pocos polígonos; los personajes llevan una malla
+continua que se dobla con su esqueleto, no piezas rígidas sueltas.
+
+### Esqueletos de personajes: inspiración en Genshin Impact
+
+Se toma el **método**: cuerpos estilizados de proporción anime, pocas familias de esqueleto con animaciones
+compartidas y mucha personalidad en la pose y la ropa. Los modelos, la ropa y las animaciones son propios:
+nada se extrae ni se copia del juego.
+
+Un **esqueleto humanoide común** de unos 30 huesos (cadera, columna, cuello, cabeza, hombros, brazos,
+manos simplificadas, piernas y pies), con nombres estándar para poder cargar más adelante modelos GLB. Sobre
+él, cinco familias, deducidas de las proporciones que ya tienen en RE·IMAGE:
+
+| Familia | Personajes | Rasgo |
+|---|---|---|
+| Media | Espadachín, Maga, Alquimista, Sunny | Proporción base |
+| Alta y fina | Titiritero, Relojero, Esgrimista | Piernas largas o torso estrecho |
+| Robusta | Artificiero | Torso y piernas más anchos |
+| Fiera | Lobo-Dragón | Humanoide encorvado con cola, orejas, mandíbula y garras |
+| Slime | Slime Rosa, Slime Metálico | Humanoide blando: se estira, se aplasta y se cuela por rendijas |
+
+- **Capas de animación:** base común (correr, saltar, caer, planear, trepar, nadar) + estilo propio de cada
+  uno + ataques de la parte superior + reacciones. Así se ataca corriendo sin duplicar animaciones.
+- **Se conserva cómo se mueve cada uno.** RE·IMAGE ya define zancada, rebote, inclinación y balanceo de
+  brazos por personaje; esos valores pasan a dar carácter a la animación en 3D.
+- **IK** en pies (pendientes y escalones), manos (arma, hiedra, gancho) y mirada (hacia el enemigo o vecino).
+- **Movimiento secundario:** huesos con muelle para melena, coleta, lazo, pañuelo, faldones y cola.
+- **Puntos de enganche** en manos, espalda y cintura: el arma se guarda al explorar y aparece al pelear.
+- **Vecinos y enemigos humanoides** (piratas, orcos, goblins, marionetas) reutilizan estas familias a otra
+  escala. Arañas, lobos, aves y jefes grandes llevan esqueleto propio.
+
+El límite real es el acabado: generado por código se logra un estilo limpio y coherente, **no el detalle de
+los modelos de Genshin**, que hacen a mano equipos de artistas. Por eso cada personaje se podrá sustituir por
+un GLB que use el mismo esqueleto, sin tocar combate ni animaciones.
 
 Interfaz pensada primero para escritorio y luego para móvil: fondo `#f4f5f7`, primario `#7a1c33`,
 acento `#c5a059` y oscuro `#1e1e1e`.
@@ -192,7 +224,7 @@ Cada fase acaba en algo jugable.
 | Fase | Contenido | Se da por buena cuando… |
 |---|---|---|
 | **0. Base** | pnpm, Vite, Three.js, Rapier, estructura, pruebas; retirar el 2D | Se abre una escena 3D y las pruebas pasan |
-| **1. Sensación** | Espadachín completo, cámara, tus controles, 3 enemigos, panel de ajustes, terreno gris | **Moverse y pelear es divertido.** Si no, no se sigue |
+| **1. Sensación** | Espadachín completo con el esqueleto común, cámara, tus controles, 3 enemigos, panel de ajustes, terreno gris | **Moverse y pelear es divertido.** Si no, no se sigue |
 | **2. Porción real** | Brisaclara y Bosque mágico sin cortes: aspecto final, música, vecinos, mesa, misión, guardado | Se juega el inicio de la historia y explorar engancha sin seguir la misión |
 | **3. Sistemas** | Relevo con Maga y Artificiero, amuletos, puertas de habilidad, tiendas, mapa, editor | Funciona el ciclo de explorar y mejorar |
 | **4. Continente** | Resto de exteriores, enemigos y compañeros, bioma a bioma | Se recorre todo el mapa |
@@ -205,6 +237,7 @@ Cada fase acaba en algo jugable.
 | Riesgo | Cómo se controla |
 |---|---|
 | Cámara automática incómoda | Es lo primero que se prueba (fase 1), con ajustes en vivo |
+| Personajes con acabado pobre al generarlos por código | El Espadachín se valida en la fase 1; si no convence, se pasa a GLB con el mismo esqueleto |
 | Demasiado contenido | Bioma a bioma; ninguno empieza sin cerrar el anterior |
 | Mundo grande y vacío | Tamaño contenido y un punto de interés visible cada 60–80 m |
 | Rendimiento en móvil | Presupuesto desde la fase 2: unas 150 llamadas de dibujo y 200.000 triángulos |
@@ -216,6 +249,6 @@ Propuesta por defecto; dime cuál cambiarías:
 
 1. **Cámara:** tercera persona automática (alternativa: isométrica, más fácil pero menos «mundo abierto»).
 2. **Mundo:** exterior continuo con interiores aparte, con exploración inspirada en Genshin Impact.
-3. **Aspecto:** toon de pocos polígonos hecho por código.
+3. **Aspecto:** toon hecho por código, con esqueletos por familias inspirados en Genshin Impact.
 4. **Tecnología:** Three.js.
 5. **Alcance:** la historia completa, empezando por las fases 0 y 1.
