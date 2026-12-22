@@ -1,0 +1,143 @@
+// Números del juego, en metros y segundos. Salen de RE·IMAGE (24 px = 1 m) y se
+// retocan solo donde el 3D lo pide (ver PRESETS). El panel de ajustes (Tab)
+// modifica este objeto en vivo: todo el código lo lee en cada paso.
+
+export const PX = 1 / 24;
+
+export const CONFIG = {
+  // Velocidad de la acción (como en RE·IMAGE: no cambia las alturas de salto).
+  general: { speed: 0.8 },
+  physics: { gravity: 62, maxFall: 40 },
+  body: { radius: 0.38, height: 1.7 },
+  player: {
+    maxHp: 100,
+    runSpeed: 9.5, groundAccel: 90, airAccel: 48, turnRate: 16,
+    jumpVel: 21.5, doubleJumpVel: 20, jumpCut: 0.45,
+    coyoteTime: 0.1, jumpBuffer: 0.12, maxAirJumps: 1,
+    invulnTime: 1, hurtKnockback: 11,
+  },
+  highJump: { minCharge: 0.6, maxCharge: 1.3, minVel: 27, maxVel: 36, waveRadius: 7, waveDamage: 30, waveKnock: 18 },
+  dash: { speed: 30, duration: 0.18, cooldown: 0.45, airDashes: 1 },
+  sprint: { speedMult: 1.35, jumpMult: 1.12, keepTime: 0.15 },
+  pogo: { bounceVel: 20, damage: 14, range: 2.5 },
+  sword: {
+    damage1: 12, damage2: 12, damage3: 20,
+    duration1: 0.29, duration2: 0.29, duration3: 0.42,
+    comboWindow: 0.4, buffer: 0.3,
+    range: 2.6, knockback: 9, lunge: 6.5,
+    magnetRange: 4.2, magnetAngle: 75,
+    chargeDelay: 0.3, chargeTime: 0.9,
+    crescentDamage: 40, crescentSpeed: 28, crescentRange: 23,
+    manaOnHit: 0.5, hitstop: 0.05,
+  },
+  upArc: { duration: 0.32, damage: 11, range: 2.5, lift: 15 },
+  guard: {
+    maxTime: 5, throwTime: 1, bounces: 3, moveMult: 0.5, cooldown: 0.8, blockArc: 75,
+    throwSpeed: 32, throwRange: 16.5, returnSpeed: 40, throwDamage: 28, returnDamage: 14,
+    skateSpeed: 21, skateDamage: 20, skateWaveRadius: 5, skateStun: 1.2, skateTurn: 2.2,
+  },
+  magic: {
+    maxMana: 15, regenBase: 0.25, regenStill: 1.5, stillDelay: 0.4,
+    meditateDelay: 3, meditateMana: 3, meditateHp: 10, meditateHpCap: 0.75, meditateMinHp: 0.45,
+    boltCost: 1, boltCooldown: 0.5, boltDamage: 15, boltSpeed: 32,
+    chargedCost: 3, chargedDamage: 45, chargedSpeed: 26, chargeTime: 0.6,
+    shieldCost: 5, shieldDuration: 4, shieldRadius: 1.6,
+    explosionCost: 5, explosionDamage: 70, explosionRadius: 7.5,
+  },
+  potion: { heal: 0.5, max: 3, cooldown: 1 },
+  rest: { healTo: 0.5 },
+  hazards: { spike: 15, lava: 25 },
+  lock: { range: 24, loseRange: 34, tapTime: 0.22 },
+  enemies: {
+    meleeStunChance: 0.05, meleeStunTime: 2, meleeStunCooldown: 10,
+    knockScale: 0.45, respawnDelay: 20, attackTokens: 1, frozen: false,
+  },
+  patroller: { hp: 45, speed: 3.2, contactDamage: 10 },
+  wolf: { hp: 68, speed: 10.5, circleSpeed: 4.5, aggroRange: 18, leashRange: 32, biteDamage: 12, contactDamage: 0, biteRange: 2.6, windup: 0.34, biteCooldown: 1.1, howlChance: 0.25, howlScale: 1.3 },
+  shooter: { hp: 60, speed: 7, range: 26, keepDistance: 13, evadeRange: 7.5, fireRate: 1.5, telegraph: 0.45, projSpeed: 16, projDamage: 12, hopVel: 17, dodgeChance: 0.6 },
+  camera: {
+    distance: 7.2, height: 1.45, pitch: 0.3, fov: 58,
+    follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
+    sensitivity: 1, invertY: false, shake: 1,
+  },
+  render: { quality: 'alta' as 'baja' | 'media' | 'alta', outline: 0.022 },
+  audio: { volume: 0.8, muted: false, music: 0.55, sfx: 0.8, voice: 0.8 },
+  debug: { godMode: false, infiniteMana: false, showHitboxes: false, showInfo: false },
+};
+
+export type Config = typeof CONFIG;
+export const DEFAULTS: Config = structuredClone(CONFIG);
+
+// Dos puntos de partida para comparar en el panel de ajustes.
+export const PRESETS: Record<string, { label: string; values: Record<string, number> }> = {
+  tres: { label: '3D recomendado', values: {} },
+  original: {
+    label: 'Cifras de RE·IMAGE',
+    values: {
+      'physics.gravity': 100, 'physics.maxFall': 46, 'player.runSpeed': 12.5, 'player.groundAccel': 133, 'player.airAccel': 92,
+      'player.jumpVel': 31.7, 'player.doubleJumpVel': 29.2, 'highJump.minCharge': 1, 'highJump.maxCharge': 2,
+      'highJump.minVel': 39.6, 'highJump.maxVel': 54, 'dash.speed': 37.5, 'pogo.bounceVel': 30, 'guard.skateSpeed': 27.5,
+    },
+  },
+};
+
+// Ajustes del panel: [ruta, nombre, mín, máx, paso].
+export type Tunable = [string, string, number, number, number];
+export const TUNABLES: { group: string; items: Tunable[] }[] = [
+  { group: 'General', items: [['general.speed', 'Velocidad de la acción', 0.4, 1.3, 0.05]] },
+  { group: 'Movimiento', items: [
+    ['player.runSpeed', 'Correr (m/s)', 4, 18, 0.5], ['player.groundAccel', 'Aceleración en suelo', 20, 200, 5],
+    ['player.airAccel', 'Aceleración en el aire', 5, 150, 5], ['player.turnRate', 'Rapidez al girar', 4, 40, 1],
+    ['sprint.speedMult', 'Sprint (×)', 1, 2, 0.05],
+  ] },
+  { group: 'Salto', items: [
+    ['physics.gravity', 'Gravedad', 20, 140, 2], ['player.jumpVel', 'Fuerza de salto', 8, 40, 0.5],
+    ['player.doubleJumpVel', 'Doble salto', 8, 40, 0.5], ['player.jumpCut', 'Corte al soltar', 0.1, 1, 0.05],
+    ['highJump.maxVel', 'Salto alto', 20, 60, 1], ['highJump.maxCharge', 'Carga del salto alto (s)', 0.5, 3, 0.1],
+    ['pogo.bounceVel', 'Rebote (pogo)', 8, 40, 0.5],
+  ] },
+  { group: 'Dash', items: [
+    ['dash.speed', 'Velocidad', 12, 60, 1], ['dash.duration', 'Duración (s)', 0.08, 0.4, 0.01],
+    ['dash.cooldown', 'Espera (s)', 0, 1.5, 0.05], ['guard.skateSpeed', 'Patineta de escudo', 10, 40, 1],
+    ['guard.skateTurn', 'Giro de la patineta', 0.5, 6, 0.1],
+  ] },
+  { group: 'Espada', items: [
+    ['sword.range', 'Alcance (m)', 1, 5, 0.1], ['sword.duration1', 'Tajo 1 y 2 (s)', 0.12, 0.6, 0.01],
+    ['sword.duration3', 'Giro (s)', 0.2, 0.8, 0.01], ['sword.lunge', 'Paso al atacar', 0, 16, 0.5],
+    ['sword.magnetRange', 'Ayuda: distancia', 0, 8, 0.2], ['sword.magnetAngle', 'Ayuda: ángulo', 0, 180, 5],
+    ['sword.hitstop', 'Pausa de impacto (s)', 0, 0.2, 0.01], ['sword.chargeTime', 'Carga (s)', 0.2, 2, 0.05],
+  ] },
+  { group: 'Cámara', items: [
+    ['camera.distance', 'Distancia', 3, 14, 0.2], ['camera.height', 'Altura', 0.5, 3, 0.05], ['camera.pitch', 'Inclinación', -0.1, 0.9, 0.02],
+    ['camera.fov', 'Campo de visión', 40, 90, 1], ['camera.follow', 'Giro automático', 0, 5, 0.1],
+    ['camera.lockFollow', 'Giro al fijar', 1, 14, 0.5], ['camera.sensitivity', 'Sensibilidad manual', 0.2, 3, 0.1], ['camera.shake', 'Temblor', 0, 2, 0.1],
+  ] },
+  { group: 'Enemigos', items: [
+    ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
+    ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
+    ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
+  ] },
+];
+
+type Tree = Record<string, Record<string, unknown>>;
+export function getPath(path: string, from: unknown = CONFIG): number {
+  const [a, b] = path.split('.');
+  return (from as Tree)[a][b] as number;
+}
+export function setPath(path: string, value: number): void {
+  const [a, b] = path.split('.');
+  (CONFIG as unknown as Tree)[a][b] = value;
+  // Los dos primeros tajos comparten deslizador.
+  if (path === 'sword.duration1') CONFIG.sword.duration2 = value;
+}
+export function applyPreset(id: string): void {
+  for (const g of TUNABLES) for (const [p] of g.items) if (!p.startsWith('camera.')) setPath(p, getPath(p, DEFAULTS));
+  for (const [p, v] of Object.entries(PRESETS.original.values)) setPath(p, id === 'original' ? v : getPath(p, DEFAULTS));
+}
+// Lo que se aparta de los valores por defecto (para guardarlo).
+export function overrides(): Record<string, number> {
+  const out: Record<string, number> = {};
+  const paths = new Set([...TUNABLES.flatMap((g) => g.items.map((i) => i[0])), ...Object.keys(PRESETS.original.values)]);
+  for (const p of paths) if (getPath(p) !== getPath(p, DEFAULTS)) out[p] = getPath(p);
+  return out;
+}

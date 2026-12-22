@@ -1,0 +1,10 @@
+// Lo que ocurre en la simulación y el render, el sonido y la interfaz quieren
+// saber. La simulación solo los emite: funciona igual sin nadie escuchando.
+export type EventType =
+  | 'jump' | 'doubleJump' | 'highJump' | 'land' | 'dash' | 'sprint' | 'step' | 'skate' | 'skateEnd' | 'crash'
+  | 'swing' | 'charged' | 'chargeReady' | 'hit' | 'parry' | 'cut' | 'pogo' | 'kill'
+  | 'guardUp' | 'guardDown' | 'block' | 'throw' | 'shieldBounce' | 'catch'
+  | 'bolt' | 'boltCharged' | 'magicShield' | 'explosion' | 'reflect' | 'fizzle' | 'noMana' | 'shockwave'
+  | 'hurt' | 'hazard' | 'ko' | 'respawn' | 'potion' | 'rest' | 'meditate' | 'recovered' | 'denied'
+  | 'alert' | 'howl' | 'bite' | 'aim' | 'shoot' | 'enemySpawn' | 'stun' | 'lock' | 'unlock' | 'text' | 'recenter';
+export interface GameEvent { type: EventType; x: number; y: number; z: number; a?: number; r?: number; text?: string; color?: string; kind?: string }

@@ -1,0 +1,5 @@
+# Seguridad de dependencias (pnpm):
+#  · minimumReleaseAge: no se instala nada publicado hace menos de 7 días (en minutos).
+#  · onlyBuiltDependencies vacío: ningún paquete puede ejecutar scripts al instalarse.
+minimumReleaseAge: 10080
+onlyBuiltDependencies: []

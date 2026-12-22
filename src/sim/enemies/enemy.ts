@@ -1,0 +1,125 @@
+import { CONFIG as C } from '../../data/config.ts';
+import { approach, dist2, turnTo, yawOf, type V3 } from '../../core/math.ts';
+import { Actor } from '../actor.ts';
+import { hazardAt, type Spawn } from '../level.ts';
+import type { Game } from '../game.ts';
+
+export interface DamageOpts { source: string; melee?: boolean; lift?: number; stun?: number; fling?: number }
+type Dir = { x: number; z: number };
+let nextId = 1;
+
+export class Enemy extends Actor {
+  readonly id = nextId++;
+  type: Spawn['type'] = 'patroller';
+  hp = 1; maxHp = 1;
+  state = 'idle';
+  timer = 0;
+  home: V3;
+  spawn: Spawn;
+  stun = 0;
+  stunCd = 0;
+  /** Destello al recibir daño y barra de vida visible. */
+  flash = 0; showHp = 0;
+  /** > 0: el ataque en curso se puede bloquear con un tajo. */
+  parryT = 0;
+  attackId = 0;
+  /** Lanzado por los aires: daña a los enemigos con los que choca. */
+  flung = 0;
+  private flungHit = new Set<Enemy>();
+  scale = 1;
+  knockMult = 1;
+  t = Math.random() * 10;
+
+  constructor(g: Game, s: Spawn, radius: number, height: number, hp: number) {
+    super(g.physics, { x: s.x, y: (g.physics.ground(s.x, 40, s.z)?.y ?? 0) + 0.05, z: s.z }, radius, height);
+    this.home = { ...this.pos }; this.spawn = s;
+    this.hp = this.maxHp = hp;
+    this.yaw = g.rng.range(-Math.PI, Math.PI);
+  }
+
+  think(_dt: number, _g: Game): void {}
+  onParried(g: Game): void { this.stun = Math.max(this.stun, 0.9); this.parryT = 0; g.releaseToken(this); }
+  onHurt(_g: Game): void {}
+
+  update(dt: number, g: Game): void {
+    this.t += dt;
+    this.flash = Math.max(0, this.flash - dt); this.showHp = Math.max(0, this.showHp - dt);
+    this.stunCd = Math.max(0, this.stunCd - dt); this.parryT = Math.max(0, this.parryT - dt);
+    if (this.stun > 0 || C.enemies.frozen) {
+      this.stun = Math.max(0, this.stun - dt);
+      if (this.onGround) this.brake(dt, 30);
+    } else this.think(dt, g);
+    this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
+    if (this.flung > 0) this.updateFlung(dt, g);
+    this.integrate(dt, g.physics);
+    if (!this.dead && (hazardAt(g.level, this.pos) || this.pos.y < -30)) this.die(g);
+  }
+
+  private updateFlung(dt: number, g: Game): void {
+    this.flung -= dt;
+    if (this.onGround && this.flung < 0.8) this.flung = 0;
+    for (const e of g.enemies) {
+      if (e === this || e.dead || this.flungHit.has(e) || dist2(e.pos, this.pos) > e.radius + this.radius + 0.3 || Math.abs(e.pos.y - this.pos.y) > 1.6) continue;
+      this.flungHit.add(e);
+      e.takeDamage(15, { x: this.vel.x / (this.speed || 1), z: this.vel.z / (this.speed || 1) }, 8, g, { source: 'flung' });
+    }
+  }
+
+  takeDamage(dmg: number, dir: Dir, knock: number, g: Game, o: DamageOpts): void {
+    if (this.dead) return;
+    this.hp -= dmg;
+    this.flash = 0.12; this.showHp = 4;
+    // Los golpes empujan un poco, pero no interrumpen (como en RE·IMAGE).
+    let k = knock * C.enemies.knockScale * this.knockMult;
+    if (o.melee && this.stunCd <= 0 && g.rng.chance(C.enemies.meleeStunChance)) {
+      this.stun = C.enemies.meleeStunTime; this.stunCd = C.enemies.meleeStunCooldown; k = knock;
+      g.releaseToken(this);
+      g.emit('stun', this.center, { text: '¡Aturdido!' });
+    }
+    if (o.stun) { this.stun = Math.max(this.stun, o.stun); g.releaseToken(this); }
+    if (o.fling) { this.flung = 1.2; this.flungHit.clear(); k = o.fling; this.vel.y = o.fling * 0.75; this.onGround = false; }
+    this.vel.x += dir.x * k; this.vel.z += dir.z * k;
+    if (o.lift) { this.vel.y = o.lift; this.onGround = false; }
+    g.emit('hit', this.center, { a: dmg, kind: o.source });
+    this.onHurt(g);
+    if (this.hp <= 0) this.die(g);
+  }
+
+  die(g: Game): void {
+    this.dead = true;
+    g.releaseToken(this);
+    g.emit('kill', this.center, { kind: this.type, r: this.radius * this.scale });
+  }
+
+  // --- Ayudas de movimiento ---
+  brake(dt: number, rate: number): void { this.steer(0, 0, rate, dt); }
+  steer(vx: number, vz: number, rate: number, dt: number): void {
+    const dx = vx - this.vel.x, dz = vz - this.vel.z, l = Math.hypot(dx, dz) || 1, s = approach(0, l, rate * dt) / l;
+    this.vel.x += dx * s; this.vel.z += dz * s;
+  }
+  face(x: number, z: number, rate: number, dt: number): void { this.yaw = turnTo(this.yaw, yawOf(x - this.pos.x, z - this.pos.z), rate * dt); }
+  get forward(): Dir { return { x: Math.sin(this.yaw), z: Math.cos(this.yaw) }; }
+  /** ¿Se puede avanzar? 'wall', 'ledge' (borde o peligro) o null. */
+  blocked(g: Game, x: number, z: number, maxDrop = 2.2): 'wall' | 'ledge' | null {
+    const l = Math.hypot(x, z);
+    if (l < 0.01) return null;
+    x /= l; z /= l;
+    const h = g.physics.cast({ x: this.pos.x, y: this.pos.y + 0.55, z: this.pos.z }, x, 0, z, this.radius + 1);
+    if (h && h.ny < 0.6) return 'wall';
+    const r = this.radius + 0.9, px = this.pos.x + x * r, pz = this.pos.z + z * r;
+    if (hazardAt(g.level, { x: px, y: -1.5, z: pz }, 1)) return 'ledge';
+    return g.physics.ground(px, this.pos.y + 1, pz, maxDrop + 1) ? null : 'ledge';
+  }
+  seesPlayer(g: Game, range: number): boolean {
+    return !g.player.dead && dist2(this.pos, g.player.pos) < range && Math.abs(g.player.pos.y - this.pos.y) < 9 &&
+      g.physics.sees({ x: this.pos.x, y: this.pos.y + this.height * 0.8, z: this.pos.z }, g.player.center);
+  }
+  /** Daño al jugador si está delante y a su altura. */
+  strike(g: Game, range: number, dmg: number): boolean {
+    const p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+    if (p.dead || d > range + p.radius || Math.abs(p.pos.y - this.pos.y) > 1.7 * this.scale) return false;
+    const f = this.forward;
+    if (d > 0.7 && (dx * f.x + dz * f.z) / d < 0.35) return false;
+    return p.hurt(dmg, this.center, g, { attacker: this }) !== 'ignored';
+  }
+}

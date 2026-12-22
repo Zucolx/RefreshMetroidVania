@@ -1,0 +1,142 @@
+// Campo de pruebas de la fase 1: datos del escenario. La física y el render
+// leen lo mismo, así que lo que se ve es exactamente lo que se pisa.
+import { clamp, smooth, type V3 } from '../core/math.ts';
+import type { Physics } from './physics.ts';
+
+export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light';
+export interface Block { x: number; y: number; z: number; w: number; h: number; d: number; yaw?: number; pitch?: number; kind: Kind }
+export interface Pillar { x: number; y: number; z: number; r: number; h: number; kind: Kind }
+export interface Hazard { kind: 'spike' | 'lava'; x: number; z: number; w: number; d: number; y: number }
+export interface Spawn { type: 'patroller' | 'wolf' | 'shooter'; x: number; z: number; y?: number }
+export interface Table { name: string; x: number; y: number; z: number; yaw: number }
+export interface Sign { x: number; y: number; z: number; title: string; text: string }
+export interface Zone { name: string; x: number; z: number; r: number }
+
+export interface Level {
+  name: string; size: number; cells: number;
+  height(x: number, z: number): number;
+  /** Altura en un nudo de la rejilla. */
+  node(ix: number, iz: number): number;
+  blocks: Block[]; pillars: Pillar[]; hazards: Hazard[]; spawns: Spawn[]; tables: Table[]; signs: Sign[]; zones: Zone[];
+  start: V3 & { yaw: number };
+}
+
+const SIZE = 192, CELLS = 128, CELL = SIZE / CELLS;
+/** 1 dentro del círculo, 0 fuera, con borde suave. */
+const disc = (x: number, z: number, cx: number, cz: number, r: number, soft: number) => smooth(clamp((r + soft - Math.hypot(x - cx, z - cz)) / soft, 0, 1));
+/** 1 dentro del rectángulo, 0 fuera. */
+const rect = (x: number, z: number, cx: number, cz: number, w: number, d: number, soft: number) =>
+  smooth(clamp((w / 2 + soft - Math.abs(x - cx)) / soft, 0, 1)) * smooth(clamp((d / 2 + soft - Math.abs(z - cz)) / soft, 0, 1));
+
+function terrain(x: number, z: number): number {
+  const hills = 1.5 + Math.sin(x * 0.075 + 1) * Math.cos(z * 0.066) * 1.6 + Math.sin(x * 0.16 + z * 0.12) * 0.5;
+  // Zonas llanas a cota 0.
+  const flat = Math.max(
+    disc(x, z, 0, -52, 15, 10), disc(x, z, 0, 0, 21, 9), rect(x, z, -46, -12, 40, 48, 8),
+    rect(x, z, 0, -76, 150, 9, 5), rect(x, z, 34, -44, 24, 22, 6), rect(x, z, 0, -26, 9, 34, 8), rect(x, z, -24, 34, 24, 20, 6), rect(x, z, 20, -24, 13, 13, 5));
+  let h = hills * (1 - flat);
+  // Meseta de los tiradores, al norte.
+  h = h * (1 - disc(x, z, 4, 58, 19, 5)) + 5.5 * disc(x, z, 4, 58, 19, 5);
+  // Fosas (pinchos y lava): el peligro queda por debajo del suelo, nunca encima.
+  h -= 2.4 * rect(x, z, 20, -24, 7, 7, 1.5);
+  h -= 2 * rect(x, z, -24, 34, 15, 12, 1.5);
+  // Montañas del borde.
+  const e = Math.max(Math.abs(x), Math.abs(z));
+  return h + 30 * smooth(clamp((e - 82) / 13, 0, 1));
+}
+
+const node = (ix: number, iz: number) => terrain(ix * CELL - SIZE / 2, iz * CELL - SIZE / 2);
+/** Altura interpolada sobre la misma rejilla que usa la física. */
+function height(x: number, z: number): number {
+  const fx = clamp((x + SIZE / 2) / CELL, 0, CELLS - 0.001), fz = clamp((z + SIZE / 2) / CELL, 0, CELLS - 0.001);
+  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
+  return (node(ix, iz) * (1 - u) + node(ix + 1, iz) * u) * (1 - v) + (node(ix, iz + 1) * (1 - u) + node(ix + 1, iz + 1) * u) * v;
+}
+
+export function buildTestLevel(): Level {
+  const blocks: Block[] = [], pillars: Pillar[] = [], signs: Sign[] = [];
+  /** Bloque apoyado en y0. */
+  const on = (x: number, y0: number, z: number, w: number, h: number, d: number, kind: Kind = 'stone', yaw = 0) => blocks.push({ x, y: y0 + h / 2, z, w, h, d, kind, yaw });
+
+  // --- Circuito de saltos (oeste): alturas crecientes y torre con mirador ---
+  [1.5, 3, 4, 7, 9].forEach((h, i) => on(-31, 0, -30 + i * 7, 5, h, 4, i % 2 ? 'stone' : 'light'));
+  on(-54, 0, -8, 9, 24, 9, 'dark');
+  const ring: [number, number][] = [[-46.5, -14], [-46.5, -7], [-47, 0], [-54, 0.5], [-61.5, 0], [-61.5, -8], [-61, -16], [-54, -16.5]];
+  ring.forEach(([x, z], i) => on(x, 2.2 + i * 2.9 - 0.6, z, 5, 0.6, 5, i % 2 ? 'gold' : 'light'));
+  on(-54, 24, -8, 11, 0.5, 11, 'gold');
+  // Pared alta para probar el salto alto cargado
+  on(-38, 0, 6, 8, 10, 3, 'red');
+
+  // --- Arena central: pilares bajos ---
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.39;
+    pillars.push({ x: Math.sin(a) * 21, y: 1.6, z: Math.cos(a) * 21, r: 0.9, h: 3.2, kind: i % 2 ? 'gold' : 'stone' });
+  }
+  // --- Subida a la meseta (norte) ---
+  blocks.push({ x: 4, y: 2.45, z: 34, w: 9, h: 0.8, d: 15.5, pitch: -0.375, kind: 'light' });
+  on(-6, 5.5, 57, 5, 1.4, 1, 'stone', 0.4); on(12, 5.5, 62, 5, 1.4, 1, 'stone', -0.5); on(4, 5.5, 68, 6, 4, 2, 'dark');
+
+  // --- Casa en ruinas (este): prueba de cámara en espacios cerrados ---
+  const hx = 34, hz = -44;
+  on(hx - 7, 0, hz, 0.8, 5, 14, 'stone'); on(hx + 7, 0, hz, 0.8, 5, 14, 'stone'); on(hx, 0, hz - 7, 14.8, 5, 0.8, 'stone');
+  on(hx - 4.8, 0, hz + 7, 5.2, 5, 0.8, 'stone'); on(hx + 4.8, 0, hz + 7, 5.2, 5, 0.8, 'stone'); on(hx, 3.6, hz + 7, 4.6, 1.4, 0.8, 'stone');
+  on(hx, 5, hz, 15.6, 0.5, 15.6, 'red'); on(hx, 0, hz - 1, 0.8, 5, 6, 'stone');
+
+  // --- Recta de velocidad (sur) con muros en los extremos ---
+  on(-74, 0, -76, 1.5, 5, 9, 'red'); on(74, 0, -76, 1.5, 5, 9, 'red');
+  for (let x = -60; x <= 60; x += 20) { on(x, 0, -82, 1, 2.4, 1, 'gold'); on(x, 0, -70, 1, 2.4, 1, 'gold'); }
+
+  // --- Lava: columnas para cruzar ---
+  [[-29, 30], [-25.5, 34], [-22, 37.5], [-19, 33]].forEach(([x, z]) => pillars.push({ x, y: -0.7, z, r: 1.3, h: 2.6, kind: 'dark' }));
+  // Muros invisibles en la cima de las montañas: nadie sale del campo.
+
+  const sign = (x: number, z: number, title: string, text: string, y = 0) => signs.push({ x, y: height(x, z) + y, z, title, text });
+  sign(-5, -44, 'Moverse', '{move} moverse · {jump} saltar, dos veces en el aire · {dash} dash; sigue corriendo para esprintar');
+  sign(6, -34, 'Pelear', '{attack} combo de tres · mantén {attack} y suelta: media luna · {magic} magia · {special} escudo');
+  sign(-7, -20, 'Enfoque', 'Toca {focus} para fijar a un enemigo. Con {focus} mantenida: {attack} golpe alto (abajo en el aire), {magic} escudo mágico, {special} explosión, {jump} salto alto');
+  sign(-26, -34, 'Saltos', 'Mantén {focus} + {jump}, espera y suelta: salto alto. La torre tiene un mirador');
+  sign(15, -30, 'Pinchos', 'En el aire, {focus} + {attack} golpea hacia abajo y rebota, también sobre pinchos');
+  sign(-14, 24, 'Lava', 'Las columnas permiten cruzar; el rebote también');
+  sign(6, -69, 'Recta de velocidad', 'Esprinta y pulsa {dash} a tope: patineta de escudo. {jump} salta sobre ella');
+  sign(27, 0, 'Lobos', 'Cuando el lobo brilla va a morder: golpéalo justo entonces para hacer un parry');
+  sign(10, 26, 'Tiradores', 'Arriba disparan de lejos. {special} para los proyectiles; el escudo mágico los devuelve');
+
+  return {
+    name: 'Campo de pruebas', size: SIZE, cells: CELLS, height, node, blocks, pillars, signs,
+    hazards: [
+      { kind: 'spike', x: 20, z: -24, w: 8.5, d: 8.5, y: -1.7 },
+      { kind: 'lava', x: -24, z: 34, w: 17, d: 14, y: -0.9 },
+    ],
+    spawns: [
+      { type: 'patroller', x: -8, z: 6 }, { type: 'patroller', x: 9, z: -3 }, { type: 'patroller', x: 1, z: 11 },
+      { type: 'wolf', x: 46, z: 8 }, { type: 'wolf', x: 54, z: 16 }, { type: 'wolf', x: 50, z: -4 },
+      { type: 'shooter', x: -5, z: 60 }, { type: 'shooter', x: 13, z: 58 },
+    ],
+    tables: [
+      { name: 'Mesa del campamento', x: 7, y: 0, z: -52, yaw: -1.2 },
+      { name: 'Mesa de la arena', x: -15, y: 0, z: -14, yaw: 0.8 },
+      { name: 'Mesa del mirador', x: -54, y: 24.5, z: -5, yaw: 0 },
+    ],
+    zones: [
+      { name: 'Campamento', x: 0, z: -52, r: 16 }, { name: 'Arena central', x: 0, z: 0, r: 22 }, { name: 'Circuito de saltos', x: -46, z: -12, r: 24 },
+      { name: 'Pradera de los lobos', x: 50, z: 6, r: 24 }, { name: 'Meseta de los tiradores', x: 4, z: 58, r: 21 },
+      { name: 'Casa en ruinas', x: 34, z: -44, r: 10 }, { name: 'Foso de lava', x: -24, z: 34, r: 12 },
+    ],
+    start: { x: 0, y: 0, z: -56, yaw: 0 },
+  };
+}
+
+export function addToPhysics(l: Level, ph: Physics): void {
+  ph.heightfield(l.cells, l.size, l.node);
+  for (const b of l.blocks) ph.box(b, b.w, b.h, b.d, b.yaw, b.pitch);
+  for (const p of l.pillars) ph.cylinder(p, p.r, p.h);
+  for (const s of [-1, 1]) {
+    ph.box({ x: s * 93, y: 40, z: 0 }, 2, 120, 192);
+    ph.box({ x: 0, y: 40, z: s * 93 }, 192, 120, 2);
+  }
+  ph.commit();
+}
+
+export function hazardAt(l: Level, p: V3, margin = 0): Hazard | null {
+  return l.hazards.find((h) => Math.abs(p.x - h.x) < h.w / 2 + margin && Math.abs(p.z - h.z) < h.d / 2 + margin && p.y < h.y + 0.25 && p.y > h.y - 4) ?? null;
+}
