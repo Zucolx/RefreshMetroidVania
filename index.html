@@ -7,10 +7,16 @@
   <title>RE·IMAGE 3D</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
+  <style>
+    #carga { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: #f4f5f7; color: #5c5f68; font: 16px "Segoe UI", system-ui, sans-serif; transition: opacity .4s; }
+    #carga b { font-size: 56px; color: #7a1c33; letter-spacing: -.02em; } #carga i { width: 220px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #d5d8df 40%, #c5a059 50%, #d5d8df 60%) 0 / 300% 100%; animation: carga 1.2s linear infinite; }
+    @keyframes carga { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  </style>
 </head>
 <body>
   <canvas id="game" tabindex="-1" aria-label="Juego"></canvas>
   <div id="ui"></div>
+  <div id="carga" role="status"><b>RE·IMAGE</b><i></i><span>Preparando Brisaclara…</span></div>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 
 Versión 3D de mundo abierto de *Metroidvania RE·IMAGE: El Ojo de la Calamidad*. Three.js para dibujar, Rapier para la física y TypeScript.
 
-**Estado: fase 1.** Hay un campo de pruebas gris con el Espadachín completo y tres enemigos, para afinar la sensación antes de construir el mundo. El plan completo está en [`docs/PLAN-3D.md`](docs/PLAN-3D.md).
+**Estado: fase 2.** Se juega el inicio de la historia en Brisaclara y el Bosque mágico, un solo mundo sin cortes: dos misiones completas, cofres y secretos, mesas de descanso, mapa, tienda y partida guardada. El campo de pruebas gris de la fase 1 sigue en la portada. El plan completo está en [`docs/PLAN-3D.md`](docs/PLAN-3D.md).
 
 ## Ejecutar
 
@@ -34,17 +34,26 @@ Con `pnpm dev` en marcha, http://localhost:5173/tools/visor.html abre un visor d
 | Saltar | X | A |
 | Atacar | C | X |
 | Dash | D | B |
-| Usar mesa o poción | Z | Y |
+| Hablar, abrir, sentarse; si no hay nada cerca, poción | Z | Y |
 | Magia | V | RB |
 | Escudo estelar | F | RT |
 | Cambiar personaje (fase 3) | S | LB |
 | Enfoque | A | LT |
 | Cámara | Q y W, o arrastrar el ratón | Stick derecho |
-| Menú · pausa · ajustes · reaparecer | Intro · Esc · Tab · R | View · Menu · — · — |
+| Mapa y menú · pausa · ajustes · reaparecer | Intro · Esc · Tab · R | View · Menu · — · — |
 
 **Enfoque** hace dos cosas. Un toque fija al enemigo más cercano o, si no hay ninguno, centra la cámara. Mantenido, cambia lo que hacen las demás teclas: golpe alto o hacia abajo (C), escudo mágico (V), explosión (F) y salto alto (X).
 
 Todo se puede reasignar en *Controles*. La lista de técnicas está en el menú (Intro).
+
+## Qué se puede hacer
+
+- **Historia:** los amigos de la taberna, «El que recuerda» (despertar tres raíces de luz y conseguir el amuleto de agua) y el encargo del alquimista.
+- **Explorar:** 8 cofres, 4 fragmentos de corazón, 3 de maná y una partitura. Hay campamentos, campanas, luces que seguir, setas saltarinas y una corriente de aire. Las copas del Gran Árbol se escalan.
+- **Enemigos del bosque:** el treant se camufla de arbusto y sus bayas se devuelven de un tajo; la araña enreda; el hada roba maná.
+- **Mesas:** al sentarte recuperas vida y maná, se guarda la partida, se descubre el mapa y puedes viajar allí desde el menú.
+
+La partida se guarda sola al descansar, al terminar una escena y al recoger tesoros. Si el juego va lento, baja la calidad por su cuenta (se puede desactivar en *Opciones*).
 
 ## Panel de ajustes (Tab)
 

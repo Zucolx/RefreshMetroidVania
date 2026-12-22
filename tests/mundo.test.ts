@@ -4,7 +4,7 @@ import { FakeInput } from '../src/core/input.ts';
 import type { Action } from '../src/core/controls.ts';
 import { CONFIG as C, DEFAULTS } from '../src/data/config.ts';
 import { INGREDIENTS } from '../src/data/story.ts';
-import { buildWorld } from '../src/data/world.ts';
+import { buildWorld, PATHS } from '../src/data/world.ts';
 import { Game, STEP } from '../src/sim/game.ts';
 import type { EnemyType, Table } from '../src/sim/level.ts';
 import { initPhysics } from '../src/sim/physics.ts';
@@ -110,4 +110,20 @@ test('caer al agua devuelve a la orilla sin daño', () => {
 test('tienda y datos rotos', () => {
   const w = new World(); assert.match(w.s.buy('potion')!, /Te faltan 30/); w.s.data.coins = 200; w.p.potions = 0; assert.equal(w.s.buy('potion'), null); assert.equal(w.s.buy('shard'), null); assert.equal(w.s.data.coins, 20); assert.equal(w.p.maxHp, 105);
   for (const bad of [null, '', '{', '{"v":9}', '[]']) assert.equal(readProgress(bad), null); const p = readProgress('{"v":1,"coins":-5,"potions":99,"fog":"x","rests":[1,"a"]}')!; assert.deepEqual([p.coins, p.potions, p.rests, p.fog.length], [0, 3, ['a'], 2304]);
+});
+
+/** Empuja la palanca hacia un punto y avanza un paso. */
+const steer = (w: World, x: number, z: number) => { const dx = x - w.p.pos.x, dz = z - w.p.pos.z, l = Math.hypot(dx, dz) || 1; w.inp.stick = { x: -dx / l, y: dz / l }; w.run(STEP); return l; };
+test('se recorre a pie el camino principal, de la aldea a la salida, sin saltar', () => {
+  const w = new World(); let t = 0;
+  // Rodea la fuente de la plaza, como cualquiera.
+  for (const [x, z] of PATHS[0].slice(1, -1).map(([a, b]) => (b === -122 ? [5, b] : [a, b]))) { let n = 0; while (steer(w, x, z) > 2 && n++ < 900) t += STEP; assert.ok(n < 900, `atascado hacia ${x}, ${z} en ${w.p.pos.x.toFixed(1)}, ${w.p.pos.z.toFixed(1)}`); }
+  assert.ok(w.p.pos.z > 145); assert.ok(!w.events.includes('splash')); assert.ok(t > 25 && t < 70, `${t.toFixed(0)} s`);
+});
+test('el Gran Árbol se escala repisa a repisa con saltos normales', () => {
+  const w = new World(), all = level.pillars.filter((p) => p.kind === 'shelf').sort((a, b) => a.y - b.y), top = level.tables.find((t) => t.name === 'Copas')!, deck = level.pillars.filter((p) => p.kind === 'moss' && Math.abs(p.y + p.h / 2 - top.y) < 0.3);
+  const s0 = all[0]; w.put({ x: s0.x * 1.75 - 8 * 0.75, y: 5, z: s0.z * 1.75 - 62 * 0.75 });
+  const last = all[all.length - 1], first = deck.sort((a, b) => Math.hypot(a.x - last.x, a.z - last.z) - Math.hypot(b.x - last.x, b.z - last.z))[0];
+  for (const s of [...all, first]) { const y = s.y + s.h / 2; w.inp.stick = { x: 0, y: 0 }; w.run(0.25); w.inp.hold('jump'); let n = 0, second = false; while (n++ < 150 && !(w.p.onGround && n > 8 && Math.abs(w.p.pos.y - y) < 0.4 && Math.hypot(w.p.pos.x - s.x, w.p.pos.z - s.z) < s.r * 0.7)) { if (!second && w.p.vel.y < 3 && n > 6) { w.inp.hold('jump', false); w.run(STEP); w.inp.hold('jump'); second = true; } steer(w, s.x, s.z); } w.inp.hold('jump', false); assert.ok(n < 150, `no llega a la repisa de ${y.toFixed(1)} m (está a ${w.p.pos.y.toFixed(1)})`); }
+  assert.ok(w.p.pos.y > 33);
 });

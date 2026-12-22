@@ -1,7 +1,8 @@
 // Une la simulación con la pantalla: crea la escena y la pone al día.
 import * as THREE from 'three';
 import { FollowCamera } from '../core/camera.ts';
-import { damp } from '../core/math.ts';
+import { damp, type V3 } from '../core/math.ts';
+import { INTRO } from '../data/story.ts';
 import { CONFIG as C } from '../data/config.ts';
 import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
@@ -9,18 +10,21 @@ import type { Enemy } from '../sim/enemies/enemy.ts';
 import { Effects } from './effects.ts';
 import { enemyView, type EnemyView } from './enemy-view.ts';
 import { PlayerView } from './player-view.ts';
-import { FOG, WorldView } from './world.ts';
+import { NpcsView } from './npc-view.ts';
+import { OpenWorld } from './open-world.ts';
+import { PropsView } from './props-view.ts';
+import { FOG, WorldView, type WorldLike } from './world.ts';
 
-const SHAKE: Partial<Record<GameEvent['type'], number>> = { parry: 0.1, hurt: 0.16, crash: 0.24, explosion: 0.24, shockwave: 0.22, hazard: 0.14, charged: 0.07, kill: 0.06 };
+const SHAKE: Partial<Record<GameEvent['type'], number>> = { crystal: 0.12, bounce: 0.05, parry: 0.1, hurt: 0.16, crash: 0.24, explosion: 0.24, shockwave: 0.22, hazard: 0.14, charged: 0.07, kill: 0.06 };
 
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(C.camera.fov, 1, 0.1, 600);
+  readonly camera = new THREE.PerspectiveCamera(C.camera.fov, 1, 0.12, 900);
   readonly cam = new FollowCamera();
   readonly fx: Effects;
-  readonly world: WorldView;
-  readonly player: PlayerView;
+  readonly world: WorldLike;
+  readonly player: PlayerView; private props: PropsView; private npcs: NpcsView;
   /** Ángulo de la toma de portada (null durante la partida). */
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
@@ -31,8 +35,8 @@ export class GameView {
   constructor(canvas: HTMLCanvasElement, g: Game) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(FOG);
-    this.world = new WorldView(this.scene, g.level);
-    this.player = new PlayerView(this.scene);
+    this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level) : new WorldView(this.scene, g.level);
+    this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g);
     this.fx = new Effects(this.scene);
     this.reticle = this.makeReticle(); this.scene.add(this.reticle);
     this.snap(g);
@@ -56,6 +60,7 @@ export class GameView {
     this.renderer.setPixelRatio(q === 'baja' ? Math.min(devicePixelRatio, 1) * 0.8 : q === 'media' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = q !== 'baja'; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.world.sun.castShadow = q !== 'baja'; this.world.sun.shadow.mapSize.setScalar(q === 'alta' ? 2048 : 1024); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null;
+    this.world.quality?.(q);
     this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const k of Array.isArray(m) ? m : [m]) k.needsUpdate = true; });
     this.w = 0;
   }
@@ -77,7 +82,12 @@ export class GameView {
     const w = innerWidth, h = innerHeight; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setSize(w, h, false); }
     this.t += dt;
     if (g.snapCamera && this.titleShot === null) this.snap(g);
-    if (this.titleShot !== null) {
+    const cine = this.titleShot === null ? this.cine(g) : null;
+    if (cine) {
+      const k = cine.cut || !this.wasCine ? 1 : 1 - Math.exp(-3.2 * dt), P = this.cam.pos, L = this.cam.look; for (const a of ['x', 'y', 'z'] as const) { P[a] += (cine.pos[a] - P[a]) * k; L[a] += (cine.look[a] - L[a]) * k; }
+    } else if (this.wasCine) this.cam.snap(this.subject(g));
+    this.wasCine = !!cine;
+    if (cine) { /* la escena manda */ } else if (this.titleShot !== null) {
       const a = this.titleShot, p = g.player.pos, D = 3.5, sx = -Math.cos(a) * -0.95, sz = Math.sin(a) * -0.95;
       this.cam.look = { x: p.x + sx, y: p.y + 1.12, z: p.z + sz };
       this.cam.pos = { x: this.cam.look.x - Math.sin(a) * D, y: p.y + 1.0, z: this.cam.look.z - Math.cos(a) * D };
@@ -86,15 +96,16 @@ export class GameView {
       this.cam.update(dt, this.subject(g), look, zoom, (o, x, y, z, m) => { const l = Math.hypot(x, y, z) || 1, r = g.physics.cast(o, x / l, y / l, z / l, m, true); return r && { dist: r.dist }; });
     }
     this.player.opacity = this.cam.closeness < 0.9 ? 0 : 1;
+    if (cine) this.player.opacity = 1;
     const frozen = g.hitstop > 0 ? 0 : simDt;
     if (simDt > 0) {
       this.player.update(frozen, g, frozen * C.general.speed);
       for (const [e, v] of this.enemies) if (!g.enemies.includes(e)) { this.scene.remove(v.group); v.group.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); }); this.enemies.delete(e); }
-      for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } v.update(simDt, frozen * C.general.speed, g); }
-      this.fx.update(simDt, g);
+      for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } const far = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z) > 72 && g.level.style === 'mundo'; v.group.visible = !far; if (!far) v.update(simDt, frozen * C.general.speed, g); }
+      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g);
     }
     // Más campo de visión a gran velocidad
-    const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.skate ? 11 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0);
+    const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.skate ? 11 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.partner ? 14 : 0);
     this.camera.fov = damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z);
 
@@ -105,6 +116,28 @@ export class GameView {
     this.renderer.render(this.scene, this.camera);
   }
 
+  private wasCine = false; private side = 1;
+  /** Encuadre de diálogos, mesas y escenas; null: cámara normal. */
+  private cine(g: Game): { pos: V3; look: V3; cut: boolean } | null {
+    const s = g.story, p = g.player; if (!s) return null;
+    if (s.intro) {
+      const t = Math.min(14, s.intro.s), k = INTRO[s.intro.i][1], S = (px: number, py: number, pz: number, lx: number, ly: number, lz: number) => ({ pos: { x: px, y: py, z: pz }, look: { x: lx, y: ly, z: lz }, cut: true });
+      return k === 'sky' ? S(-40 + t, 60, -120, 0, 90 - t * 2, 60) : k === 'eye' ? S(4, 14, -70 + t * 1.2, 110, 80, 220) : k === 'forest' ? S(3, 5.6 + t * 0.25, 18 + t * 0.8, 9, 20, 64) : k === 'far' ? S(-90, 52 + t, -40, 60, 40, 120) : S(26 - t * 1.4, 19 - t * 0.3, -172, 0, 9, -116);
+    }
+    if (s.shot) return s.shot;
+    if (p.resting) { const t = p.resting, a = t.yaw + 0.7 + Math.sin(this.t * 0.12) * 0.5; return this.clear(g, { x: t.x, y: t.y + 0.95, z: t.z }, a, 3.9, 0.5, !this.wasCine); }
+    const n = s.partner; if (!n || !s.dialog) return n && this.wasCine ? { pos: this.cam.pos, look: this.cam.look, cut: false } : null;
+    // Plano y contraplano suaves: de tres cuartos, con los dos en cuadro.
+    if (!this.wasCine) this.side = Math.sin(this.cam.yaw - Math.atan2(n.x - p.pos.x, n.z - p.pos.z)) > 0 ? -1 : 1;
+    const a = Math.atan2(n.x - p.pos.x, n.z - p.pos.z), hero = s.dialog.npc === 'heroe', who = hero ? null : g.level.npcs.find((k) => k.id === s.dialog!.npc) ?? n, f = who ?? { ...p.pos }, o = who ? p.pos : n, look = { x: f.x * 0.72 + o.x * 0.28, y: f.y + 1.18, z: f.z * 0.72 + o.z * 0.28 };
+    return this.clear(g, look, (who ? a + Math.PI : a) + this.side * 0.62, 2.9, 0.28, !this.wasCine);
+  }
+  private clear(g: Game, look: V3, yaw: number, d: number, up: number, cut: boolean): { pos: V3; look: V3; cut: boolean } {
+    const x = Math.sin(yaw), z = Math.cos(yaw), l = Math.hypot(1, up), h = g.physics.cast(look, x / l, up / l, z / l, d + 0.3, true), r = h ? Math.max(0.9, h.dist - 0.3) : d;
+    return { pos: { x: look.x + x / l * r, y: look.y + up / l * r, z: look.z + z / l * r }, look, cut };
+  }
+
+  readonly tmp = new THREE.Vector3();
   private hitboxes(g: Game): void {
     const list = C.debug.showHitboxes ? [g.player, ...g.enemies] : [];
     while (this.boxes.length < list.length) { const b = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(1, 1, 1, 12)), new THREE.LineBasicMaterial({ color: '#c5a059', depthTest: false })); this.scene.add(b); this.boxes.push(b); }

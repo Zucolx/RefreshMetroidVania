@@ -84,7 +84,7 @@ export class Effects {
       case 'fizzle': this.burst(e, 8, [e.color ?? '#9fd8ff', '#ffffff'], { speed: 5, size: 0.11, shape: 1 }); break;
       case 'reflect': this.spark(e.x, e.y, e.z, 1.6, '#7fc6ff'); this.ring(e.x, e.y, e.z, 1.2, '#7fc6ff', 0.25); break;
       case 'magicShield': this.ring(e.x, e.y - 0.8, e.z, 2, '#5a9dff', 0.4); break;
-      case 'explosion': this.ring(e.x, e.y - 0.8, e.z, e.r ?? 7, '#5a9dff', 0.55); this.ring(e.x, e.y, e.z, (e.r ?? 7) * 0.75, '#ffffff', 0.4); this.spark(e.x, e.y, e.z, 2.6, '#9fd8ff', 0.25); this.burst(e, 46, ['#7fc6ff', '#ffffff', '#5a78ff'], { speed: 19, size: 0.24, shape: 1, life: 0.5, drag: 3 }); this.burst(e, 22, ['#dbeaff', '#ffffff'], { speed: 9, size: 0.5, life: 0.5 }); break;
+      case 'explosion': if (e.kind === 'verde') { this.burst(e, 40, ['#7aff8a', '#d8ffe0', '#3fc060'], { speed: 5, up: 4, size: 0.24, life: 0.9 }); this.ring(e.x, e.y - 0.8, e.z, 3, '#7aff8a', 0.5); break; } this.ring(e.x, e.y - 0.8, e.z, e.r ?? 7, '#5a9dff', 0.55); this.ring(e.x, e.y, e.z, (e.r ?? 7) * 0.75, '#ffffff', 0.4); this.spark(e.x, e.y, e.z, 2.6, '#9fd8ff', 0.25); this.burst(e, 46, ['#7fc6ff', '#ffffff', '#5a78ff'], { speed: 19, size: 0.24, shape: 1, life: 0.5, drag: 3 }); this.burst(e, 22, ['#dbeaff', '#ffffff'], { speed: 9, size: 0.5, life: 0.5 }); break;
       case 'shockwave': this.ring(e.x, e.y, e.z, e.r ?? 7, '#c5a059', 0.5); dust(24, 11, 0.3); break;
       case 'hurt': this.spark(e.x, e.y, e.z, 1.7, '#ff5a5f', 0.22); this.burst(e, 12, ['#ff5a5f', '#ffffff'], { speed: 8, size: 0.13, shape: 1, g: 12 }); break;
       case 'hazard': this.burst(e, 24, e.kind === 'lava' ? ['#ffb02e', '#f2611a', '#ffe27a'] : ['#ffffff', '#ff5a5f'], { speed: 8, up: 5, size: 0.16, g: 18, life: 0.6 }); break;
@@ -93,6 +93,21 @@ export class Effects {
       case 'howl': this.ring(e.x, e.y, e.z, 4, '#ff5a5f', 0.6); break;
       case 'aim': this.spark(e.x, e.y + 0.3, e.z, 0.9, '#c77dff', 0.3); break;
       case 'shoot': this.burst(e, 8, ['#c77dff', '#ffffff'], { speed: 5, size: 0.11, shape: 1 }); break;
+      case 'web': this.burst(e, 14, ['#ffffff', '#dcd6f0'], { speed: 4, size: 0.14, life: 0.5, spread: 0.4 }); this.spark(e.x, e.y, e.z, 1.2, '#f2eeff', 0.2); break;
+      case 'pop': { const y = e.kind === 'huevo' ? ['#e8dcff', '#a27ac0'] : ['#ffd02a', '#ff9a2a', '#ffffff'], s = e.r ?? 1; this.ring(e.x, e.y - 0.2, e.z, s * 1.5, y[0], 0.3); this.burst(e, Math.round(10 + s * 8), y, { speed: 6 * s, size: 0.18, shape: 1, g: 14, life: 0.5 }); this.burst(e, 7, ['#ffffff', y[0]], { speed: 3, size: 0.32 * s, life: 0.4 }); break; }
+      case 'reveal': this.burst(e, 22, ['#5a9a4a', '#a8d06a', '#3f7f4a'], { speed: 6, up: 3, size: 0.17, shape: 1, g: 12, life: 0.7, spread: 0.6 }); break;
+      case 'sonic': this.ring(e.x, e.y, e.z, 1.6, '#7a9aff', 0.4); break;
+      case 'coin': this.burst(e, (e.a ?? 1) >= 5 ? 7 : 4, ['#ffffff', '#cfd8e6'], { speed: 3, size: 0.08, shape: 1, life: 0.3 }); break;
+      case 'pickup': { const c = e.kind === 'heart' ? '#ff7a9a' : e.kind === 'mana' || e.kind === 'amulet' ? '#7ac0ff' : '#ffe08a', b = e.kind === 'amulet'; this.ring(e.x, e.y - 0.6, e.z, b ? 6 : 2.6, c, b ? 1 : 0.5); this.burst(e, b ? 60 : 26, [c, '#ffffff'], { speed: b ? 9 : 5, up: 2, size: 0.15, shape: 1, life: b ? 1.2 : 0.8, drag: 2 }); this.spark(e.x, e.y, e.z, b ? 3.5 : 1.8, c, 0.35); break; }
+      case 'chest': if (e.kind === 'open') { this.burst({ ...e, y: e.y + 0.7 }, 30, ['#ffe2a0', '#ffffff', '#c5a059'], { speed: 4, up: 5, size: 0.12, shape: 1, g: 9, life: 0.9 }); this.ring(e.x, e.y, e.z, 2, '#ffe2a0', 0.5); } break;
+      case 'crystal': this.ring(e.x, e.y - 0.9, e.z, 9, '#7ffff0', 1); this.ring(e.x, e.y - 0.9, e.z, 5, '#ffffff', 0.7); this.spark(e.x, e.y + 0.3, e.z, 3.4, '#a8fff4', 0.4); this.burst(e, 60, ['#7ffff0', '#ffffff', '#5ad8ff'], { speed: 9, up: 4, size: 0.18, shape: 1, life: 1.3, drag: 1.6 }); break;
+      case 'bell': this.ring(e.x, e.y, e.z, 2.6, '#ffe08a', 0.5); this.spark(e.x, e.y, e.z, 1.5, '#ffe08a', 0.2); break;
+      case 'bounce': this.ring(e.x, e.y + 0.8, e.z, 2.6, '#ffd06a', 0.4); this.burst({ ...e, y: e.y + 0.9 }, 18, ['#ffe9a8', '#ffd06a', '#ffffff'], { speed: 6, up: 5, size: 0.13, g: 9, life: 0.8 }); break;
+      case 'wind': this.burst(e, 5, ['#e8fffb', '#ffffff'], { speed: 1.5, up: 9, size: 0.1, shape: 1, life: 0.6, spread: 1.2 }); break;
+      case 'wisp': this.burst(e, 10, ['#9fd8ff', '#ffffff'], { speed: 3, size: 0.1, shape: 1, life: 0.6 }); break;
+      case 'splash': this.ring(e.x, e.y + 0.9, e.z, 2.6, '#d8f6ff', 0.5); this.burst({ ...e, y: e.y + 1 }, 30, ['#ffffff', '#a8e6f2', '#6cc4dc'], { speed: 5, up: 7, size: 0.18, g: 20, life: 0.7 }); break;
+      case 'door': if (e.kind === 'raices') this.burst({ ...e, y: e.y + 2 }, 40, ['#7a5a68', '#a8d06a', '#7ffff0'], { speed: 7, up: 3, size: 0.2, g: 9, life: 1.1, spread: 1.4 }); break;
+      case 'buy': this.burst(e, 14, ['#ffe2a0', '#ffffff'], { speed: 3, up: 2, size: 0.1, shape: 1, life: 0.6 }); break;
       case 'enemySpawn': this.burst(e, 14, ['#ffffff', '#d9dce3'], { speed: 3, size: 0.25, life: 0.5, spread: 0.3 }); break;
     }
   }
@@ -103,8 +118,14 @@ export class Effects {
       const s = new THREE.Shape(); s.absarc(0, 0, 1.45, -1.25, 1.25, false); s.quadraticCurveTo(0.75, 0, Math.cos(-1.25) * 1.45, Math.sin(-1.25) * 1.45);
       const geo = new THREE.ShapeGeometry(s, 24).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2);
       const a = new THREE.Mesh(geo, mat('#7fb2ff', 0.55)), b = new THREE.Mesh(geo, mat('#ffffff', 0.95)); a.scale.setScalar(1.12); b.scale.set(0.96, 1, 0.98); for (const m of [a, b]) m.material.side = THREE.DoubleSide; g.add(a, b); g.rotation.z = 0.2;
-    } else {
-      const c = p.owner === 'enemy' ? '#a34ee0' : '#4aa3ff', r = p.radius;
+    } else if (p.kind === 'web') {
+      const pts: number[] = []; for (let i = 0; i < 9; i++) { const a = i * 0.698, b = a + 0.698; pts.push(0, 0, 0.1, Math.sin(a) * 0.62, Math.cos(a) * 0.62, 0); for (const q of [0.2, 0.38, 0.55]) pts.push(Math.sin(a) * q, Math.cos(a) * q, 0.06, Math.sin(b) * q, Math.cos(b) * q, 0.06); }
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#ffffff' })), new THREE.Mesh(new THREE.CircleGeometry(0.6, 9), new THREE.MeshBasicMaterial({ color: '#e8e4ff', transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })));
+    } else if (p.kind === 'egg') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10).scale(0.8, 1.1, 0.8), mat('#efe6ff')); g.add(m); }
+    else if (p.kind === 'berry') { g.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), mat('#ffc22a')), new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8).translate(0.08, 0.14, 0.12), mat('#fff0a8')), new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mat('#ff8a1a', 0.3))); }
+    else if (p.kind === 'sonic') { for (const q of [0.35, 0.6, 0.85]) { const m = new THREE.Mesh(new THREE.TorusGeometry(q * 0.75, 0.05, 6, 22), mat('#8aa8ff', 0.8)); m.position.z = -q * 0.7; g.add(m); } }
+    else {
+      const c = p.owner === 'enemy' ? '#a34ee0' : p.water ? '#1fb4e8' : '#4aa3ff', r = p.radius * (p.water ? 1.35 : 1);
       g.add(new THREE.Mesh(new THREE.SphereGeometry(r * 0.62, 14, 10), mat('#ffffff')), new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(c, 0.55)));
       const tail = new THREE.Mesh(new THREE.ConeGeometry(r * 0.75, r * 4.5, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -r * 2.2), mat(c, 0.35)); g.add(tail);
     }
@@ -116,10 +137,12 @@ export class Effects {
     for (const [p, m] of this.shots) if (p.dead || !g.projectiles.includes(p)) { this.scene.remove(m); this.shots.delete(p); }
     for (const p of g.projectiles) {
       let m = this.shots.get(p); if (!m) this.shots.set(p, (m = this.shot(p)));
-      m.position.set(p.pos.x, p.pos.y, p.pos.z); m.rotation.y = Math.atan2(p.vel.x, p.vel.z); if (p.kind !== 'crescent') m.rotation.x = -Math.atan2(p.vel.y, Math.hypot(p.vel.x, p.vel.z)); m.rotation.order = 'YXZ';
-      if (Math.random() < dt * 50) this.add(p.pos.x + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), p.pos.y + rnd(-0.1, 0.1), p.pos.z + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), { size: 0.08, life: 0.3, color: p.owner === 'enemy' ? '#c77dff' : '#9fd8ff', vx: p.vel.x * 0.1, vy: p.vel.y * 0.1, vz: p.vel.z * 0.1 });
+      m.position.set(p.pos.x, p.pos.y, p.pos.z); m.rotation.y = Math.atan2(p.vel.x, p.vel.z); if (p.kind === 'berry') m.rotation.x = p.t * 9; else if (p.kind !== 'crescent') m.rotation.x = -Math.atan2(p.vel.y, Math.hypot(p.vel.x, p.vel.z)); m.rotation.order = 'YXZ';
+      if (Math.random() < dt * 50) this.add(p.pos.x + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), p.pos.y + rnd(-0.1, 0.1), p.pos.z + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), { size: 0.08, life: 0.3, color: p.kind === 'berry' ? '#ffd76a' : p.kind === 'web' || p.kind === 'egg' ? '#ffffff' : p.owner === 'enemy' ? '#c77dff' : '#9fd8ff', vx: p.vel.x * 0.1, vy: p.vel.y * 0.1, vz: p.vel.z * 0.1 });
     }
     const p = g.player, c = p.center;
+    if (p.webT > 0 && Math.random() < dt * 40) { const a = rnd(0, 6.28); this.add(c.x + Math.sin(a) * 0.4, c.y + rnd(-0.8, 0.7), c.z + Math.cos(a) * 0.4, { size: 0.13, life: 0.35, shape: 1, color: '#f4f0ff', vx: rnd(-1, 1), vz: rnd(-1, 1), vy: rnd(-1, 1) }); }
+    for (const e of g.enemies) if (e.type === 'fairy' && e.state === 'chase' && p.drainT > 0 && p.mana >= 1 && Math.random() < dt * 16) { const f = e.center; this.add(c.x, c.y + 0.3, c.z, { vx: (f.x - c.x) * 1.9, vy: (f.y - c.y) * 1.9, vz: (f.z - c.z) * 1.9, size: 0.09, life: 0.5, drag: 0, shape: 1, color: '#7fc6ff' }); }
     this.bubble.visible = p.shieldT > 0; if (this.bubble.visible) { this.bubble.position.set(c.x, c.y, c.z); this.bubble.scale.setScalar(1.35 + Math.sin(this.t * 5) * 0.02); this.bubble.material.uniforms.t.value = this.t * 1.5; this.bubble.material.uniforms.a.value = p.shieldT < 1 ? 0.5 + 0.5 * Math.sin(this.t * 24) : 1; }
     if (p.meditating && Math.random() < dt * 22) { const a = rnd(0, 6.28), r = rnd(0.5, 1); this.add(p.pos.x + Math.sin(a) * r, p.pos.y + 0.05, p.pos.z + Math.cos(a) * r, { vy: rnd(0.8, 1.8), size: 0.06, life: 1, drag: 0, color: Math.random() < 0.5 ? '#ffe2a0' : '#7fc6ff', shape: 1 }); }
     if ((p.kit.charging || (p.magicT ?? 0) > 0.12 || (p.highT ?? 0) > 0.15) && Math.random() < dt * 45) { const a = rnd(0, 6.28), q = rnd(-0.6, 1), r = 1.1; this.add(c.x + Math.sin(a) * r, c.y + q, c.z + Math.cos(a) * r, { vx: -Math.sin(a) * 4, vz: -Math.cos(a) * 4, vy: -q * 3, size: 0.08, life: 0.24, drag: 0, shape: 1, color: p.magicT !== null ? '#7fc6ff' : p.highT !== null ? '#c5a059' : '#cfe0ff' }); }

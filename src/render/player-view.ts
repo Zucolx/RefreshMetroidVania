@@ -162,6 +162,11 @@ export class PlayerView {
       set({ hy: -0.16, hYaw: -1.25, sYaw: 0.35, nYaw: 0.75, sPitch: 0.24, sRoll: 0, lx: 0.02, lz: 0.26, ly: 0.13, lt: -0.7, rx: 0.02, rz: -0.24, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.38, Ly: 0.0 + w, Lz: 0.12, Rx: -0.38, Ry: -0.06 - w, Rz: -0.02, Le: 0.8, Re: 0.8, bx: -0.8, by: 0.1, bz: -0.55 });
       roll = this.bank * 1.6; pitch = 0; rate = 22;
     }
+    if (p.resting) {
+      const br = Math.sin(t * 1.5) * 0.008, eat = Math.max(0, Math.sin(t * 0.9)) ** 6;
+      set({ hy: -0.44 + br, hYaw: 0, sYaw: 0, nYaw: Math.sin(t * 0.4) * 0.2, sPitch: 0.12, nPitch: 0.04 + eat * 0.1, lx: 0.13, lz: 0.4, ly: 0, lt: 0.2, lp: 0, rx: -0.13, rz: 0.34, ry: 0, rt: -0.2, rp: 0, Lx: 0.02 - eat * 0.06, Ly: -0.26 + eat * 0.3, Lz: 0.34 - eat * 0.12, Le: 0.7, Rx: -0.02, Ry: -0.3, Rz: 0.3, bx: 0.4, by: -0.8, bz: -0.2 });
+      mood = eat > 0.5 ? 'calm' : 'normal'; rate = 9;
+    }
     if (p.meditating) {
       const br = Math.sin(t * 1.4) * 0.008;
       set({ hy: -0.72 + br, hYaw: 0, sYaw: 0, nYaw: 0, sPitch: 0.03, nPitch: 0.16, lx: -0.1, ly: 0.03, lz: 0.26, lt: 1.4, lp: 0.2, rx: 0.1, ry: 0.0, rz: 0.32, rt: -1.4, rp: 0.2, Lx: 0.1, Ly: -0.4, Lz: 0.25, Rx: -0.1, Ry: -0.4, Rz: 0.25, bx: 0.95, by: -0.1, bz: 0.2 });
@@ -219,6 +224,7 @@ export class PlayerView {
     this.trail.update(dt, this.base, this.tip, trail > 0, k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
     (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
 
+    this.sword.group.visible = !p.resting;
     // Parpadeo y destellos
     this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3;
     this.model.blink(this.blinkT < 0 ? 1 : 0); this.model.expression(mood);

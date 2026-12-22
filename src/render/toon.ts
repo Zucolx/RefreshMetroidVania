@@ -11,7 +11,9 @@ function gradient(): THREE.DataTexture {
   return ramp;
 }
 
-export interface ToonOptions { color?: THREE.ColorRepresentation; vertexColors?: boolean; map?: THREE.Texture; side?: THREE.Side; rim?: number; transparent?: boolean; grid?: boolean }
+export interface ToonOptions { color?: THREE.ColorRepresentation; vertexColors?: boolean; map?: THREE.Texture; side?: THREE.Side; rim?: number; transparent?: boolean; grid?: boolean;
+  /** Retoque propio del sombreador (terreno, hierba, copas…); `key` lo distingue en la caché. */
+  patch?: (s: THREE.WebGLProgramParametersWithUniforms) => void; key?: string }
 
 export function toon(o: ToonOptions = {}): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({
@@ -37,9 +39,19 @@ export function toon(o: ToonOptions = {}): THREE.MeshToonMaterial {
         vec2 g5 = smoothstep(gw + 0.03, vec2(0.0), abs(fract(gp / 5.0 + 0.5) - 0.5) * 5.0);
         float fade = 1.0 - smoothstep(18.0, 70.0, length(vViewPosition));
         diffuseColor.rgb *= 1.0 - max(max(g1.x, g1.y) * 0.10 * fade, max(g5.x, g5.y) * 0.2 * (0.35 + 0.65 * fade));`);
+    o.patch?.(s);
   };
-  m.customProgramCacheKey = () => `toon${grid ? 'g' : ''}`;
+  m.customProgramCacheKey = () => `toon${grid ? 'g' : ''}${o.key ?? ''}`;
   return m;
+}
+
+/** Personaje a la vista: lo que se interpone entre él y la cámara se vuelve de trama. */
+export const heroU = { value: new THREE.Vector3() };
+export function seeThrough(s: THREE.WebGLProgramParametersWithUniforms, after: string): void {
+  s.uniforms.uHero = heroU;
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHero;').replace(after, `${after}
+    { vec3 hv = -(viewMatrix * vec4(uHero, 1.0)).xyz; float dz = hv.z - vViewPosition.z; float off = length((vViewPosition.xy / vViewPosition.z - hv.xy / hv.z) * vec2(1.0, 0.72)) * hv.z;
+      float keep = max(smoothstep(0.75, 1.5, off), 1.0 - smoothstep(0.7, 1.4, dz)); if (keep < 0.99 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) > max(keep, 0.16)) discard; }`);
 }
 
 /** Línea exterior: la misma malla, inflada y vista por dentro. */

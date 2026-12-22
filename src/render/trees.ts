@@ -1,0 +1,99 @@
+// Árboles: tronco por código y copa de «cartas» que siempre miran a la cámara,
+// con normales de esfera. Da el aspecto esponjoso de los árboles de animación.
+import * as THREE from 'three';
+import { hash } from '../data/world.ts';
+import type { Level, TreeKind } from '../sim/level.ts';
+import { MeshBuilder, type Weight } from './geometry.ts';
+import { seeThrough, toon } from './toon.ts';
+
+const W: Weight = [[0, 1]];
+let leaf: THREE.CanvasTexture | null = null;
+export function leafTexture(): THREE.CanvasTexture {
+  if (leaf) return leaf;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!; let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  // Racimo de hojas, más denso en el centro; las de encima, más claras.
+  for (let i = 0; i < 120; i++) { const q = Math.sqrt(r()) * 96, a = r() * 6.283, px = 128 + Math.cos(a) * q, py = 128 + Math.sin(a) * q, v = Math.round(178 + 77 * (i / 120)); x.save(); x.translate(px, py); x.rotate(a + (r() - 0.5) * 1.8); x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.moveTo(-19, 0); x.quadraticCurveTo(0, -14, 21, 0); x.quadraticCurveTo(0, 14, -19, 0); x.fill(); x.restore(); }
+  leaf = new THREE.CanvasTexture(c); leaf.colorSpace = THREE.SRGBColorSpace; leaf.anisotropy = 4; return leaf;
+}
+
+export interface Blob { x: number; y: number; z: number; r: number }
+/** Copa: cartas repartidas por la superficie de varias esferas. La primera mitad basta de lejos. */
+export function foliage(blobs: Blob[], n: number, size: number, dark: THREE.ColorRepresentation, light: THREE.ColorRepresentation, seed = 1): THREE.BufferGeometry {
+  const P: number[] = [], N: number[] = [], C: number[] = [], K: number[] = [], U: number[] = [], I: number[] = [], D = new THREE.Color(dark), L = new THREE.Color(light), c = new THREE.Color(), nr = new THREE.Vector3();
+  const total = blobs.reduce((a, b) => a + b.r ** 2, 0), y0 = Math.min(...blobs.map((b) => b.y - b.r)), y1 = Math.max(...blobs.map((b) => b.y + b.r)), cx = blobs.reduce((a, b) => a + b.x * b.r, 0) / blobs.reduce((a, b) => a + b.r, 0);
+  for (let i = 0; i < n; i++) {
+    let q = hash(i * 7 + seed, 3) * total, b = blobs[0]; for (const k of blobs) { q -= k.r ** 2; if (q <= 0) { b = k; break; } }
+    const u = hash(i + seed, 11) * 2 - 0.85, a = hash(i + seed, 23) * 6.283, uu = Math.max(-1, Math.min(1, u)), h = Math.sqrt(1 - uu * uu), rr = b.r * (0.72 + 0.28 * hash(i, 31 + seed)), x = b.x + Math.sin(a) * h * rr, y = b.y + uu * rr * 0.9, z = b.z + Math.cos(a) * h * rr;
+    nr.set(Math.sin(a) * h, uu, Math.cos(a) * h).multiplyScalar(0.6).add(new THREE.Vector3(x - cx, (y - y0) / (y1 - y0) * 1.6 - 0.4, z).multiplyScalar(0.35)).normalize();
+    const t = THREE.MathUtils.clamp((y - y0) / (y1 - y0) * 0.75 + uu * 0.3 + (hash(i, 5) - 0.5) * 0.18, 0, 1); c.copy(D).lerp(L, t); const s = size * (0.8 + 0.45 * hash(i, 41)), ro = hash(i, 51) * 6.283, k = P.length / 3;
+    for (const [ex, ey] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x, y, z); N.push(nr.x, nr.y, nr.z); C.push(c.r, c.g, c.b); U.push((ex + 1) / 2, (ey + 1) / 2); K.push((ex * Math.cos(ro) - ey * Math.sin(ro)) * s, (ex * Math.sin(ro) + ey * Math.cos(ro)) * s, i / n); }
+    I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('corner', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); g.computeBoundingSphere(); if (g.boundingSphere) g.boundingSphere.radius += size * 2; return g;
+}
+export const windU = { value: 0 };
+const spread = (s: THREE.WebGLProgramParametersWithUniforms) => {
+  s.uniforms.uWind = windU;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 corner; uniform float uWind;').replace('#include <project_vertex>', `
+    vec4 mvPosition = vec4(transformed, 1.0); float isc = 1.0;
+    #ifdef USE_INSTANCING
+      mvPosition = instanceMatrix * mvPosition; isc = length(instanceMatrix[0].xyz);
+    #endif
+    vec4 wq = modelMatrix * mvPosition; float wv = sin(uWind * 1.6 + wq.x * 0.4 + wq.z * 0.3) + 0.5 * sin(uWind * 3.4 + corner.z * 30.0);
+    mvPosition = modelViewMatrix * mvPosition; float ca = cos(wv * 0.05), sa = sin(wv * 0.05);
+    mvPosition.xy += mat2(ca, sa, -sa, ca) * corner.xy * isc + vec2(wv * 0.035 * isc, 0.0); gl_Position = projectionMatrix * mvPosition;`);
+};
+/** Material de copa. `fade`: se vuelve de trama si la cámara está dentro. */
+export function leafMaterial(): THREE.MeshToonMaterial {
+  const m = toon({ vertexColors: true, map: leafTexture(), side: THREE.DoubleSide, rim: 0, key: 'copa', patch: (s) => {
+    const base = s.vertexShader; spread(s);
+    if (base.includes('vWorldP =')) s.vertexShader = s.vertexShader.replace('vWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;', 'vWorldP = wq.xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nfloat nd = smoothstep(1.2, 3.6, length(vViewPosition)); if (nd < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) > nd) discard;'); seeThrough(s, '#include <alphatest_fragment>');
+  } });
+  m.alphaTest = 0.42; return m;
+}
+export function leafDepth(): THREE.MeshDepthMaterial { const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide }); d.onBeforeCompile = spread; d.customProgramCacheKey = () => 'copa-sombra'; return d; }
+export const strip = (g: THREE.BufferGeometry): THREE.BufferGeometry => { g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); return g; };
+
+type Def = { trunk: THREE.BufferGeometry; pole: THREE.BufferGeometry; near: THREE.BufferGeometry; far: THREE.BufferGeometry; tint: [number, number, number][] };
+function archetypes(): Record<TreeKind, Def> {
+  const bark = '#7a5a44', deep = '#5d4650', H = (h: number) => new THREE.Color(h).toArray() as [number, number, number];
+  const oak = new MeshBuilder().strand([0, -0.4, 0], [0.12, 1.6, 0.05], [0.05, 3.4, 0], [0.46, 0.27, 0.17], bark, W, { seg: 8, steps: 5 }).strand([0.08, 2.1, 0], [0.7, 2.9, 0.2], [1.2, 3.7, 0.35], [0.14, 0.1, 0.05], bark, W, { seg: 6, steps: 3 }).strand([0.05, 2.4, 0], [-0.6, 3.1, -0.2], [-1.1, 3.9, -0.3], [0.13, 0.09, 0.05], bark, W, { seg: 6, steps: 3 });
+  for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.3; oak.strand([Math.sin(a) * 0.2, 0.55, Math.cos(a) * 0.2], [Math.sin(a) * 0.5, 0.12, Math.cos(a) * 0.5], [Math.sin(a) * 0.95, -0.25, Math.cos(a) * 0.95], [0.16, 0.13, 0.03], bark, W, { seg: 4, steps: 2 }); }
+  const tall = new MeshBuilder().strand([0, -0.5, 0], [0.35, 4, 0.2], [-0.1, 9.2, 0], [0.58, 0.32, 0.16], deep, W, { seg: 8, steps: 7 }).strand([0.15, 5.2, 0.1], [1.1, 6.6, 0.4], [1.9, 7.6, 0.6], [0.16, 0.11, 0.05], deep, W, { seg: 6, steps: 3 }).strand([0.1, 6, 0], [-0.9, 7.2, -0.5], [-1.6, 8.4, -0.8], [0.15, 0.1, 0.05], deep, W, { seg: 6, steps: 3 });
+  for (let i = 0; i < 4; i++) { const a = i * 1.57; tall.strand([Math.sin(a) * 0.25, 0.9, Math.cos(a) * 0.25], [Math.sin(a) * 0.6, 0.2, Math.cos(a) * 0.6], [Math.sin(a) * 1.35, -0.3, Math.cos(a) * 1.35], [0.2, 0.15, 0.03], deep, W, { seg: 4, steps: 2 }); }
+  const pine = new MeshBuilder().strand([0, -0.5, 0], [0, 4, 0], [0, 9.5, 0], [0.34, 0.2, 0.04], '#5a4238', W, { seg: 7, steps: 4 });
+  const pineBlobs: Blob[] = Array.from({ length: 7 }, (_, i) => ({ x: 0, y: 2.6 + i * 1.12, z: 0, r: 2.05 - i * 0.26 }));
+  const ob: Blob[] = [{ x: 0.1, y: 4.7, z: 0, r: 1.9 }, { x: 1.35, y: 4.1, z: 0.4, r: 1.3 }, { x: -1.25, y: 4.25, z: -0.3, r: 1.35 }, { x: 0.1, y: 4.1, z: 1.25, r: 1.2 }, { x: 0, y: 4.0, z: -1.25, r: 1.2 }];
+  const tb: Blob[] = [{ x: 0, y: 10, z: 0, r: 2.3 }, { x: 1.9, y: 8.3, z: 0.6, r: 1.6 }, { x: -1.7, y: 9, z: -0.8, r: 1.7 }, { x: 0.4, y: 8.6, z: 1.7, r: 1.4 }, { x: 0, y: 8.8, z: -1.7, r: 1.4 }];
+  // De lejos basta un poste de cinco caras.
+  const pole = (h: number, r: number, c: string) => strip(new MeshBuilder().strand([0, -0.4, 0], [0.1, h / 2, 0], [0, h, 0], [r, r * 0.65, r * 0.4], c, W, { seg: 5, steps: 2 }).build()), PO = pole(3.6, 0.42, bark), PT = pole(9, 0.5, deep), PP = pole(8, 0.32, '#5a4238');
+  const mk = (P: THREE.BufferGeometry, t: MeshBuilder, b: Blob[], n: number, s: number, d: string, l: string, tint: Def['tint'], seed: number): Def => ({ trunk: strip(t.build()), pole: P, near: foliage(b, n, s, d, l, seed), far: foliage(b, Math.round(n * 0.34), s * 1.55, d, l, seed), tint });
+  return {
+    oak: mk(PO, oak, ob, 66, 0.9, '#3f7f4a', '#b4d667', [H(0xffffff), H(0xf0ffe0), H(0xfff2c8), H(0xd8f5e4)], 1),
+    tall: mk(PT, tall, tb, 74, 1.05, '#24696c', '#8fd39a', [H(0xffffff), H(0xe2ffff), H(0xfff6d8), H(0xe8dcff)], 2),
+    pine: mk(PP, pine, pineBlobs, 62, 0.8, '#1f5a57', '#6fae7c', [H(0xffffff), H(0xe6fff4), H(0xf2f6d8)], 3),
+    blossom: mk(PO, oak, ob, 66, 0.9, '#c9607f', '#ffdbe2', [H(0xffffff), H(0xfff0f4), H(0xffe6d8)], 4),
+  };
+}
+
+export class Trees {
+  readonly group = new THREE.Group();
+  private cells: { m: THREE.InstancedMesh; x: number; z: number; near: THREE.BufferGeometry; far: THREE.BufferGeometry; low: boolean }[] = []; private trunks: { m: THREE.InstancedMesh; x: number; z: number; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[] = [];
+  constructor(l: Level) {
+    const A = archetypes(), mat = leafMaterial(), depth = leafDepth(), bark = toon({ vertexColors: true, rim: 0.25, key: 'tronco', patch: (s) => seeThrough(s, '#include <color_fragment>') }), S = 48, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), by = new Map<string, Level['trees']>();
+    for (const t of l.trees) { const k = `${t.kind}|${Math.floor(t.x / S)}|${Math.floor(t.z / S)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(t); }
+    for (const [k, list] of by) {
+      const [kind, i, j] = k.split('|'), a = A[kind as TreeKind], tr = new THREE.InstancedMesh(a.trunk, bark, list.length), lv = new THREE.InstancedMesh(a.near, mat, list.length); lv.customDepthMaterial = depth;
+      list.forEach((t, n) => { M.compose(new THREE.Vector3(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.yaw), new THREE.Vector3(t.s, t.s * (0.92 + hash(n, 3) * 0.2), t.s)); tr.setMatrixAt(n, M); lv.setMatrixAt(n, M); const c = a.tint[Math.floor(hash(Math.round(t.x), Math.round(t.z)) * a.tint.length)]; lv.setColorAt(n, C.setRGB(c[0], c[1], c[2])); });
+      for (const m of [tr, lv]) { m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); this.group.add(m); }
+      const x = (+i + 0.5) * S, z = (+j + 0.5) * S; this.cells.push({ m: lv, x, z, near: a.near, far: a.far, low: false }); this.trunks.push({ m: tr, x, z, near: a.trunk, far: a.pole });
+    }
+  }
+  update(t: number, cam: THREE.Vector3): void {
+    windU.value = t;
+    for (const c of this.cells) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)), low = d > 58; if (low !== c.low) { c.low = low; c.m.geometry = low ? c.far : c.near; } c.m.castShadow = d < 58; }
+    for (const c of this.trunks) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)); c.m.visible = d < 170; c.m.geometry = d < 50 ? c.near : c.far; c.m.castShadow = d < 58; }
+  }
+}

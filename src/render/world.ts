@@ -3,17 +3,21 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, smooth } from '../core/math.ts';
 import type { Kind, Level } from '../sim/level.ts';
+import { buildTables } from './tables.ts';
 import { toon, withOutline } from './toon.ts';
+
+/** Lo que la vista necesita de un escenario, sea el gris o el mundo abierto. */
+export interface WorldLike { sun: THREE.DirectionalLight; update(t: number, focus: THREE.Vector3, cam: THREE.Vector3): void; quality?(q: string): void }
 
 const COLORS: Record<Kind, string> = { stone: '#aeb2ba', dark: '#4a4b52', gold: '#c5a059', red: '#8d2c45', light: '#dfe2e8', shelf: '#c5a059', moss: '#7d9a5a', wood: '#8a6a48', bark: '#6a5240', rock: '#8a8d96', lily: '#5a9a5a' };
 export const FOG = '#e3e6ec';
 
-export class WorldView {
+export class WorldView implements WorldLike {
   readonly group = new THREE.Group();
   readonly sun = new THREE.DirectionalLight('#fff3dc', 2.35);
   private lava: THREE.ShaderMaterial[] = [];
   private sky: THREE.Mesh; private skyMat: THREE.ShaderMaterial;
-  private flames: THREE.Mesh[] = [];
+  private tables!: ReturnType<typeof buildTables>;
 
   constructor(scene: THREE.Scene, level: Level) {
     scene.add(this.group);
@@ -22,7 +26,7 @@ export class WorldView {
     this.sun.position.set(30, 46, -24); scene.add(this.sun, this.sun.target);
     const c = this.sun.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 120; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.09;
 
-    this.terrain(level); this.solids(level); this.hazards(level); this.tables(level); this.signs(level);
+    this.tables = buildTables(level); this.terrain(level); this.solids(level); this.hazards(level); this.group.add(this.tables.group); this.signs(level);
 
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, eye: { value: new THREE.Vector3(-0.12, 0.33, 1).normalize() }, open: { value: 1 } },
@@ -111,25 +115,6 @@ export class WorldView {
     }
   }
 
-  private tables(l: Level): void {
-    for (const t of l.tables) {
-      const g = new THREE.Group(); g.position.set(t.x, l.height(t.x, t.z) > t.y - 3 && t.y < 1 ? l.height(t.x, t.z) : t.y, t.z); g.rotation.y = t.yaw;
-      const add = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => { const m = withOutline(new THREE.Mesh(geo, toon({ color, rim: 0.2 })), 0.8); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-      add(new THREE.CylinderGeometry(0.75, 0.72, 0.08, 28), '#7d5a3c', 0, 0.62, 0); add(new THREE.CylinderGeometry(0.11, 0.17, 0.6, 12), '#5a3f2a', 0, 0.3, 0); add(new THREE.CylinderGeometry(0.42, 0.46, 0.06, 20), '#5a3f2a', 0, 0.03, 0);
-      const cloth = add(new THREE.CylinderGeometry(0.5, 0.5, 0.012, 24), '#7a1c33', 0, 0.668, 0); cloth.children[0].visible = false;
-      for (const a of [0.6, 2.7]) { add(new THREE.CylinderGeometry(0.27, 0.25, 0.07, 18), '#c5a059', Math.sin(a) * 1.15, 0.38, Math.cos(a) * 1.15); add(new THREE.CylinderGeometry(0.06, 0.08, 0.36, 8), '#5a3f2a', Math.sin(a) * 1.15, 0.18, Math.cos(a) * 1.15); }
-      add(new THREE.CylinderGeometry(0.055, 0.055, 0.2, 10), '#f4f0e6', 0.08, 0.77, 0.05);
-      add(new THREE.LatheGeometry([[0, 0], [0.11, 0.01], [0.13, 0.08], [0.09, 0.16], [0.05, 0.19], [0, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)), 16), '#e8eaf0', -0.22, 0.675, 0.1);
-      add(new THREE.CylinderGeometry(0.05, 0.036, 0.075, 12), '#e8eaf0', -0.02, 0.71, 0.3);
-      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffb02e' })); fl.position.set(0.08, 0.93, 0.05); g.add(fl); this.flames.push(fl);
-      // Estandarte para verla de lejos
-      add(new THREE.CylinderGeometry(0.035, 0.04, 3.2, 8), '#5a3f2a', -0.9, 1.6, -0.9);
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.25, 4, 6), toon({ color: '#7a1c33', side: THREE.DoubleSide, rim: 0 })); f.position.set(-0.53, 2.48, -0.9); f.castShadow = true; g.add(f);
-      const d = new THREE.Mesh(new THREE.CircleGeometry(0.17, 4), toon({ color: '#c5a059', side: THREE.DoubleSide, rim: 0 })); d.position.set(-0.53, 2.55, -0.89); g.add(d); const d2 = d.clone(); d2.position.z = -0.91; g.add(d2);
-      this.group.add(g);
-    }
-  }
-
   private signs(l: Level): void {
     for (const s of l.signs) {
       const g = new THREE.Group(); g.position.set(s.x, s.y, s.z); g.rotation.y = Math.PI + Math.sin(s.x) * 0.2;
@@ -144,7 +129,7 @@ export class WorldView {
 
   update(t: number, focus: THREE.Vector3, cam: THREE.Vector3): void {
     for (const m of this.lava) m.uniforms.t.value = t;
-    for (const [i, f] of this.flames.entries()) f.scale.set(1, 1.5 + Math.sin(t * 13 + i) * 0.35, 1);
+    this.tables.update(t);
     this.skyMat.uniforms.t.value = t;
     // Parpadeo del Ojo, muy de vez en cuando
     const b = (t % 19) / 0.35; this.skyMat.uniforms.open.value = b < 2 ? Math.abs(1 - b) : 1;

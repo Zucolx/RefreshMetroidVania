@@ -1,16 +1,23 @@
 import { emptyFrame, Input } from './core/input.ts';
 import { lerp, type V3 } from './core/math.ts';
-import { loadSettings } from './core/save.ts';
+import { clearProgress, loadProgress, loadSettings, saveProgress } from './core/save.ts';
+import { buildWorld } from './data/world.ts';
+import { newProgress } from './sim/progress.ts';
 import { CONFIG as C } from './data/config.ts';
+import { INTRO } from './data/story.ts';
 import { GameView } from './render/view.ts';
 import { Game, STEP } from './sim/game.ts';
 import { initPhysics } from './sim/physics.ts';
-import { playEvents } from './audio/sounds.ts';
+import { playEvents, setGround } from './audio/sounds.ts';
 import { UI } from './ui/ui.ts';
 // @ts-ignore — módulos JS.
 import { applyVolume } from './audio/audio.js';
 // @ts-ignore
-import { muffleMusic, playMusic } from './audio/music.js';
+import { muffleMusic, playMusic, setAmbience } from './audio/music.js';
+// @ts-ignore
+import { pitchOf, Speech } from './audio/voices.js';
+import { OpenWorld } from './render/open-world.ts';
+import { WATER, PLACES } from './data/world.ts';
 // @ts-ignore
 import { platform } from './core/platform.js';
 
@@ -18,16 +25,30 @@ async function boot(): Promise<void> {
   loadSettings();
   await initPhysics();
   const canvas = document.getElementById('game') as HTMLCanvasElement;
-  const game = new Game({ seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input);
+  const campo = new URLSearchParams(location.search).has('campo'), progress = campo ? null : loadProgress() ?? newProgress();
+  const game = new Game(progress ? { level: buildWorld(), seed: Date.now() % 1e6, progress } : { seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input);
   input.attach(canvas); applyVolume(); platform.setupNative();
 
-  ui.onStart = () => { game.player.endSprint(); ui.resetZone(); playMusic('lab'); };
+  const S = game.story, home = S ? 'mapa' as const : 'tecnicas' as const;
+  if (S) { S.onSave = saveProgress; const w = view.world as OpenWorld; ui.story!.map = { data: w.ground.map.image.data as unknown as Uint8Array, size: w.ground.map.image.width, water: (x, z) => game.level.height(x, z) < (Math.abs(z + 31) < 26 ? WATER.river : Math.hypot(x - PLACES.lake[0], z - PLACES.lake[1]) < 24 ? WATER.lake : WATER.hall) }; }
+  ui.onNew = () => { if (S) S.onSave = () => {}; clearProgress(); sessionStorage.setItem('reimage3d.empezar', '1'); location.reload(); };
+  ui.onStart = () => { game.player.endSprint(); ui.resetZone(); if (S) { S.save(); S.begin(); } else playMusic('lab'); };
   ui.onTitle = () => { playMusic('title'); };
   const travel = (x: number, z: number, y?: number) => { const p = game.player; p.pos = { x, y: y ?? game.level.height(x, z) + 0.05, z }; p.vel = { x: 0, y: 0, z: 0 }; p.kit.cancel(game); p.kit.skate = null; game.setLock(null); game.snapCamera = true; ui.resetZone(); };
   ui.onTravel = travel;
   ui.onRestart = () => { const p = game.player; p.respawn(game); p.hp = p.maxHp; p.mana = C.magic.maxMana; p.potions = C.potion.max; travel(game.level.start.x, game.level.start.z); p.yaw = game.level.start.yaw; };
   playMusic('title');
-  platform.onLifecycle((s: string) => { input.clear(); if (s === 'hidden' && ui.screen === 'play') ui.openMenu('tecnicas'); });
+  platform.onLifecycle((s: string) => { input.clear(); if (s === 'hidden' && ui.screen === 'play' && !S?.busy) ui.openMenu(home); if (s === 'hidden') S?.save(); });
+
+  // Música y ambiente según el lugar; voz de quien habla.
+  let speech: { update(n: number): void } | null = null, said = '';
+  const sound = () => {
+    if (!S || ui.screen === 'title') return; const p = game.player.pos;
+    playMusic(S.intro ? 'intro' : game.player.resting ? 'rest' : p.z < -24 ? 'town' : 'forest'); setAmbience(p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
+    const g = game.level.paint(p.x, p.z), over = p.y - game.level.height(p.x, p.z) > 0.4; setGround(over ? 'wood' : g.path > 0.5 || g.stone > 0.5 ? 'stone' : 'grass');
+    const d = S.dialog, it = S.intro, key = d ? d.who + d.text : it ? 'intro' + it.i : ''; if (key !== said) { said = key; speech = d ? new Speech(d.voice, d.text, d.voice === 'villager' ? pitchOf(d.who) : 0) : it ? new Speech('narrator', INTRO[it.i][0]) : null; }
+    speech?.update(d ? d.shown : it ? it.t * 42 : 0);
+  };
 
   // Entre dos pasos fijos se dibuja la posición intermedia: suave a 120 o 144 Hz.
   const prev = new Map<object, V3>();
@@ -44,14 +65,15 @@ async function boot(): Promise<void> {
   for (let i = 0; i < 40; i++) game.step(STEP, emptyFrame(), 0);
   game.takeEvents();
 
+  if (sessionStorage.getItem('reimage3d.empezar')) { sessionStorage.removeItem('reimage3d.empezar'); ui.play(); }
   let acc = 0, last = performance.now(), orbit = 0;
   const step = () => {
     const f = input.step();
     if (f.held.camLeft) input.look.x -= 2.6 * STEP; if (f.held.camRight) input.look.x += 2.6 * STEP;
     if (game.lock && (f.pressed.camLeft || f.pressed.camRight)) game.switchLock(f.pressed.camRight ? 1 : -1);
     if (game.lock) input.look.x = 0;
-    if (f.pressed.respawn) game.player.respawn(game);
-    if (f.pressed.swap) ui.toast('Los demás personajes llegan en la fase 3');
+    if (f.pressed.respawn && !S?.busy) game.player.respawn(game);
+    if (f.pressed.swap && !S?.busy) ui.toast('Tus compañeros se unirán en la próxima fase');
     remember();
     game.step(STEP, f, view.cam.yaw);
   };
@@ -61,8 +83,9 @@ async function boot(): Promise<void> {
     input.poll(dt);
     if (input.consume('fullscreen')) platform.toggleFullscreen();
     if (ui.screen === 'play') {
-      if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu('tecnicas');
+      if (!S?.busy) { if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu(home); }
       if (input.consume('lab')) ui.toggleLab();
+      if (S?.request) { const r = S.request; S.request = null; ui.openMenu(r === 'shop' ? 'tienda' : 'mapa'); }
     }
     const playing = ui.screen === 'play';
     muffleMusic(ui.screen === 'menu' && !game.player.dead);
@@ -70,7 +93,7 @@ async function boot(): Promise<void> {
       acc += dt; let n = 0;
       while (acc >= STEP && n++ < 5) { step(); acc -= STEP; }
       if (acc > STEP) acc = 0;
-      flush();
+      flush(); if (S) (view.world as OpenWorld).eye = S.has('friends2') ? 1.28 : 1;
     } else ui.menuInput();
     if (ui.screen === 'title') {
       // Portada: el personaje a la derecha y la cámara girando despacio.
@@ -79,7 +102,7 @@ async function boot(): Promise<void> {
     } else view.titleShot = null;
     between(playing ? acc / STEP : 1, () => view.update(dt, playing || ui.screen === 'title' ? dt : 0, game, input.look, input.zoom));
     input.look.x = input.look.y = input.zoom = 0;
-    ui.update(playing ? dt : 0, view);
+    ui.update(playing ? dt : 0, view); sound();
   };
   const loop = (now: number) => {
     const ms = now - last; last = now;
@@ -90,8 +113,10 @@ async function boot(): Promise<void> {
   const hook = { game, view, ui, input, C, manual: false, travel, advance(s: number) { for (let i = 0; i < Math.round(s * 60); i++) frame(1 / 60); } };
   (window as unknown as { __game: typeof hook }).__game = hook;
   requestAnimationFrame(loop);
+  const load = document.getElementById('carga'); if (load) { load.style.opacity = '0'; load.style.pointerEvents = 'none'; setTimeout(() => load.remove(), 500); }
 }
 boot().catch((e) => {
+  document.getElementById('carga')?.remove();
   console.error(e);
   document.getElementById('ui')!.innerHTML = `<div class="tip">No se pudo iniciar el juego: ${String(e?.message ?? e).replace(/</g, '&lt;')}<br>Comprueba que el navegador tenga WebGL activado.</div>`;
 });

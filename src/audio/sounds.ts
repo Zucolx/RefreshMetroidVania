@@ -1,17 +1,26 @@
 // Traduce los sucesos de la partida a sonidos, con volumen según la distancia.
 import type { GameEvent } from '../sim/events.ts';
 // @ts-ignore — módulos JS copiados de RE·IMAGE.
-import { sfx } from './audio.js';
+import { playNote, sfx } from './audio.js';
+// @ts-ignore
+import { stinger } from './music.js';
+
+/** Suelo que se pisa: cambia el sonido de los pasos. */
+let ground = 'stone';
+export const setGround = (g: 'stone' | 'grass' | 'wood'): void => { ground = g; };
 
 type Sfx = Record<string, (...a: unknown[]) => void>;
 const S = sfx as Sfx;
 const MAP: Partial<Record<GameEvent['type'], string | ((e: GameEvent) => void)>> = {
-  jump: (e) => { if (e.kind !== 'enemy') S.jump(); }, doubleJump: 'doubleJump', highJump: 'highJump', land: (e) => { S.land(e.a ?? 0.4); }, dash: 'dash', sprint: 'sprint', step: () => { S.step('stone'); },
+  jump: (e) => { if (e.kind !== 'enemy') S.jump(); }, doubleJump: 'doubleJump', highJump: 'highJump', land: (e) => { S.land(e.a ?? 0.4); }, dash: 'dash', sprint: 'sprint', step: (e) => { if (e.kind === 'baya') S.pop(); else S.step(ground); },
   skate: 'whoosh', skateEnd: 'clink', crash: () => { S.shockwave(); S.anchor(); },
   swing: 'slash', charged: () => { S.whoosh(); S.magicCharged(); }, chargeReady: 'chargeReady', hit: 'enemyHit', parry: 'parry', cut: 'clink', pogo: () => { S.parry(); S.jump(); }, kill: 'enemyDie',
   guardUp: 'shield', block: 'anchor', throw: 'whoosh', shieldBounce: 'anchor', catch: 'clack',
   bolt: 'magic', boltCharged: 'magicCharged', magicShield: 'shield', explosion: 'explosion', reflect: 'parry', noMana: 'noMana', shockwave: 'shockwave',
   hurt: 'hurt', hazard: 'hazard', ko: 'ko', respawn: 'respawn', potion: 'pickup', rest: 'save', meditate: 'meditate', recovered: 'recovered', denied: 'denied',
+  coin: (e) => { S.coin((e.a ?? 1) >= 5); }, pickup: (e) => { if (e.kind === 'amulet') { S.amulet(); stinger('amulet'); } else if (e.kind === 'ingredient') S.questItem(); else S.pickup(); }, chest: (e) => { if (e.kind === 'open') { S.treasure(); S.creak(); } else S.gate(); },
+  crystal: () => { S.magicCharged(); S.recovered(); }, bell: (e) => { playNote('bell', [69, 73, 76][(e.a ?? 0) % 3], { dur: 1.8, vel: 0.7, bus: 'sfx' }); }, bounce: () => { S.squish(); S.doubleJump(); }, wind: 'swish', wisp: () => { playNote('glass', 84 + Math.floor(Math.random() * 3) * 4, { dur: 0.8, vel: 0.3, bus: 'sfx' }); },
+  web: 'web', pop: 'pop', reveal: () => { S.crunch(); S.creak(); }, splash: 'splash', next: 'dialogNext', door: (e) => { if (e.kind === 'raices') { S.gate(); S.creak(); } else S.door(); }, buy: () => { S.coin(true); S.pickup(); }, sonic: 'whisper', toast: 'toast', quest: (e) => { if (e.kind === 'done') stinger('victory'); else S.questItem(); }, omen: () => { stinger('omen'); S.bossRoar(); },
   howl: 'howl', bite: 'web', shoot: 'zap', aim: 'tick', stun: 'pop', lock: 'uiSelect', unlock: 'uiBack', recenter: 'swish',
 };
 export function playEvents(list: GameEvent[], x: number, z: number): void {

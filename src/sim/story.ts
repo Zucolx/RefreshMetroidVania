@@ -22,7 +22,8 @@ const TEXT_SPEED = 42;
 export class Story {
   data: Progress;
   dialog: Dialog | null = null;
-  intro: { i: number; t: number } | null = null;
+  /** Narración: ficha, segundos de texto y segundos de toma. */
+  intro: { i: number; t: number; s: number } | null = null;
   shot: Shot | null = null;
   near: Near | null = null;
   /** Vecino con el que se habla (la cámara lo encuadra). */
@@ -127,13 +128,13 @@ export class Story {
   // --- Escenas ---
   begin(): void { if (!this.has('intro')) this.play(this.introScene()); }
   private *introScene(): Scene {
-    this.intro = { i: 0, t: 0 };
+    this.intro = { i: 0, t: 0, s: 0 };
     yield (dt, f) => {
-      const it = this.intro!; it.t += dt;
+      const it = this.intro!; it.t += dt; it.s += dt;
       if (f.pressed.pause || f.pressed.menu) { this.intro = null; return true; }
       if ((f.pressed.jump || f.pressed.attack || f.pressed.item) && it.t > 0.4) {
         if (it.t * TEXT_SPEED < INTRO[it.i][0].length) it.t = 99;
-        else if (++it.i >= INTRO.length) { this.intro = null; return true; } else { it.t = 0; this.g.emit('next', this.g.player.center); }
+        else if (++it.i >= INTRO.length) { this.intro = null; return true; } else { it.t = it.s = 0; this.g.emit('next', this.g.player.center); }
       }
       return false;
     };

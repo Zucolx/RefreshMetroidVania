@@ -1,10 +1,15 @@
 // Partida y ajustes. Clave propia: no lee ni pisa lo guardado por RE·IMAGE.
 import { CONFIG, overrides, setPath } from '../data/config.ts';
 import { controls, loadControls } from './controls.ts';
+import { readProgress, type Progress } from '../sim/progress.ts';
 // @ts-ignore — módulo JS heredado del laboratorio (Web / Android / Steam).
 import { platform } from './platform.js';
 
-const KEY = 'reimage3d.v1';
+const KEY = 'reimage3d.v1', GAME = 'reimage3d.partida';
+
+export const loadProgress = (): Progress | null => readProgress(platform.storage.getItem(GAME));
+export const saveProgress = (p: Progress): void => { platform.storage.setItem(GAME, JSON.stringify(p)); };
+export const clearProgress = (): void => { platform.storage.removeItem(GAME); };
 
 export function loadSettings(): void {
   try {
@@ -19,6 +24,7 @@ export function loadSettings(): void {
     for (const k of ['volume', 'music', 'sfx', 'voice'] as const) if (typeof d.audio?.[k] === 'number') CONFIG.audio[k] = d.audio[k];
     CONFIG.audio.muted = !!d.audio?.muted;
     if (['baja', 'media', 'alta'].includes(d.quality)) CONFIG.render.quality = d.quality;
+    CONFIG.render.auto = d.auto !== false;
     CONFIG.camera.invertY = !!d.invertY;
   } catch { /* dato roto: se empieza con los valores por defecto */ }
 }
@@ -27,6 +33,6 @@ export function saveSettings(): void {
   const { volume, music, sfx, voice, muted } = CONFIG.audio;
   platform.storage.setItem(KEY, JSON.stringify({
     controls: { keys: controls.keys, pad: controls.pad }, lab: overrides(),
-    audio: { volume, music, sfx, voice, muted }, quality: CONFIG.render.quality, invertY: CONFIG.camera.invertY,
+    audio: { volume, music, sfx, voice, muted }, quality: CONFIG.render.quality, auto: CONFIG.render.auto, invertY: CONFIG.camera.invertY,
   }));
 }

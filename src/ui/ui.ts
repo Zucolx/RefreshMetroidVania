@@ -9,15 +9,15 @@ import type { Game } from '../sim/game.ts';
 import type { Enemy } from '../sim/enemies/enemy.ts';
 import type { GameView } from '../render/view.ts';
 import { ui as snd } from '../audio/sounds.ts';
+import { button, el } from './dom.ts';
+import { StoryUI } from './story-ui.ts';
 // @ts-ignore — módulos JS.
 import { applyVolume } from '../audio/audio.js';
 // @ts-ignore
 import { platform } from '../core/platform.js';
 
 export type Screen = 'title' | 'play' | 'menu';
-type Tab = 'tecnicas' | 'viajar' | 'controles' | 'opciones';
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '', parent?: HTMLElement): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; parent?.append(e); return e; };
-const button = (text: string, cls: string, on: () => void, parent: HTMLElement) => { const b = el('button', cls, text, parent); b.type = 'button'; b.onclick = () => { snd.select(); on(); }; return b; };
+type Tab = 'mapa' | 'misiones' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
 const EYE = '<svg viewBox="0 0 32 32" fill="none" stroke="#c5a059" stroke-width="2.4"><path d="M2 16C8 7 24 7 30 16 24 25 8 25 2 16Z"/><circle cx="16" cy="16" r="5" fill="#c5a059"/></svg>';
 
 const TECHS: [string, string][] = [
@@ -43,6 +43,8 @@ const TECHS: [string, string][] = [
 export class UI {
   screen: Screen = 'title';
   lab = false;
+  /** Solo en la historia. */
+  story: StoryUI | null = null; hasSave = false; onNew = (): void => {};
   onStart = (): void => {}; onTitle = (): void => {}; onRestart = (): void => {}; onTravel = (_x: number, _z: number, _y?: number): void => {};
   private root = document.getElementById('ui')!;
   private hud: HTMLElement; private hp: HTMLElement[]; private hpText: HTMLElement; private mp: HTMLElement; private mpBar: HTMLElement; private pots: HTMLElement;
@@ -51,7 +53,7 @@ export class UI {
   private title: HTMLElement; private modal: HTMLElement; private section!: HTMLElement; private tabs = new Map<Tab, HTMLElement>(); private tab: Tab = 'tecnicas';
   private panel: HTMLElement; private touch: HTMLElement;
   private toastT = 0; private zoneT = 0; private lastZone = ''; private tipKey = ''; private device = ''; private frames: number[] = []; private cache: Record<string, string> = {};
-  private g: Game; private input: Input;
+  private g: Game; private input: Input; private slow = 0;
 
   constructor(g: Game, input: Input) {
     this.g = g; this.input = input;
@@ -63,16 +65,23 @@ export class UI {
     this.keys = el('div', 'keys', '', r); this.zone = el('div', 'zone', '<h2></h2>', r); this.tip = el('div', 'tip hide', '', r); this.toastEl = el('div', 'toast', '', r);
     this.touch = this.buildTouch(); this.fade = el('div', 'fade', '', r);
     this.panel = this.buildPanel(); this.modal = this.buildModal();
-    this.title = el('div', 'title', '<h1>RE·IMAGE<small>3D</small></h1><p>Fase 1: campo de pruebas. Muévete, pelea y ajusta la sensación del juego antes de construir el mundo.</p>', r);
+    this.title = el('div', 'title', '<h1>RE·IMAGE<small>3D</small></h1><p></p>', r);
     const m = el('div', 'menu', '', this.title);
-    button('Jugar', '', () => this.play(), m); button('Controles', '', () => this.openMenu('controles'), m); button('Opciones', '', () => this.openMenu('opciones'), m); button('Pantalla completa', '', () => platform.toggleFullscreen(), m);
+    if (g.story) {
+      const old = (this.hasSave = Object.keys(g.story.data.flags).length > 0);
+      if (old) button('Continuar', '', () => this.play(), m);
+      const fresh = button(old ? 'Nueva partida' : 'Jugar', '', () => { if (!old) { this.play(); return; } if (fresh.dataset.sure) this.onNew(); else { fresh.dataset.sure = '1'; fresh.textContent = 'Borrar y empezar: pulsa otra vez'; } }, m); fresh.onblur = () => { if (fresh.dataset.sure) { delete fresh.dataset.sure; fresh.textContent = 'Nueva partida'; } };
+      button('Campo de pruebas', '', () => { location.search = '?campo'; }, m); this.story = new StoryUI(r, this.hud, g, input, (s) => this.keysIn(s));
+    } else { button('Entrar al campo de pruebas', '', () => this.play(), m); button('Volver a la historia', '', () => { location.search = ''; }, m); }
+    this.title.querySelector('p')!.textContent = g.story ? 'El Ojo de la Calamidad. Brisaclara y el Bosque mágico.' : 'Campo de pruebas: afina la sensación con el panel de ajustes (Tab).';
+    button('Controles', '', () => this.openMenu('controles'), m); button('Opciones', '', () => this.openMenu('opciones'), m); button('Pantalla completa', '', () => platform.toggleFullscreen(), m);
     if (platform.target === 'steam' || platform.target === 'android') button('Salir', '', () => platform.quit(), m);
     this.refresh(); (m.firstChild as HTMLElement).focus();
   }
 
   // --- Pantallas ---
   play(): void { const first = this.title.parentElement && !this.title.classList.contains('hide'); this.screen = 'play'; if (first) this.onStart(); this.refresh(); this.input.clear(); (document.activeElement as HTMLElement)?.blur(); saveSettings(); }
-  openMenu(tab: Tab): void { this.returnTo = this.screen === 'title' ? 'title' : 'play'; this.screen = 'menu'; this.show(tab); this.refresh(); this.input.clear(); this.tabs.get(tab)!.focus(); }
+  openMenu(tab: Tab): void { this.returnTo = this.screen === 'title' ? 'title' : 'play'; this.screen = 'menu'; this.show(tab); this.refresh(); this.input.clear(); (this.tabs.get(tab) ?? this.section.querySelector<HTMLElement>('button:not(:disabled)') ?? this.modal.querySelector('button')!).focus(); }
   private returnTo: Screen = 'play';
   back(): void { this.input.capture = null; if (this.returnTo === 'title') { this.screen = 'title'; this.refresh(); saveSettings(); this.title.querySelector('button')!.focus(); } else this.play(); snd.back(); }
   toggleLab(): void { this.lab = !this.lab; this.refresh(); if (!this.lab) { (document.activeElement as HTMLElement)?.blur(); saveSettings(); } }
@@ -80,18 +89,18 @@ export class UI {
     const playing = this.screen === 'play', t = this.screen === 'title' || (this.screen === 'menu' && this.returnTo === 'title');
     this.title.classList.toggle('hide', !t); this.modal.classList.toggle('hide', this.screen !== 'menu');
     for (const e of [this.hud, this.keys, this.info, this.zone, this.floats]) e.classList.toggle('hide', t);
-    this.panel.classList.toggle('hide', !this.lab || !playing); this.keys.classList.toggle('hide', t || this.lab);
+    this.panel.classList.toggle('hide', !this.lab || !playing); this.keys.classList.toggle('hide', t || this.lab); this.story?.show(playing);
     this.touch.classList.toggle('hide', !playing || !platform.coarse); this.info.style.right = this.lab && playing ? '360px' : '';
   }
   /** Teclas dentro de los menús: flechas, saltar o Intro para aceptar, Esc para volver. */
   menuInput(): void {
     const i = this.input, box = this.screen === 'title' ? this.title : this.modal;
     if (this.screen === 'menu' && (i.consume('pause') || i.consume('menu') || i.consume('dash'))) { this.back(); return; }
-    const list = [...box.querySelectorAll<HTMLElement>('button, input')].filter((e) => e.offsetParent), cur = document.activeElement as HTMLElement, at = list.indexOf(cur);
+    const list = [...box.querySelectorAll<HTMLElement>('button:not(:disabled), input')].filter((e) => e.offsetParent && e.tabIndex >= 0), cur = document.activeElement as HTMLElement, at = list.indexOf(cur);
     const go = (d: number) => { const n = list[(at + d + list.length) % list.length]; n?.focus(); n?.scrollIntoView({ block: 'nearest' }); snd.move(); };
     if (i.consume('down')) go(1); if (i.consume('up')) go(at < 0 ? 0 : -1);
     if (i.consume('right') && this.screen === 'menu' && cur?.closest('nav')) { this.section.querySelector<HTMLElement>('button, input')?.focus(); snd.move(); }
-    if (i.consume('left') && this.screen === 'menu') { this.tabs.get(this.tab)!.focus(); snd.move(); }
+    if (i.consume('left') && this.screen === 'menu') { (this.tabs.get(this.tab) ?? this.modal.querySelector('button')!).focus(); snd.move(); }
     if (i.consume('jump') || i.consume('attack')) { if (at >= 0) cur.click(); else list[0]?.focus(); }
     i.clear();
   }
@@ -100,14 +109,18 @@ export class UI {
   private buildModal(): HTMLElement {
     const m = el('div', 'modal hide', '', this.root), w = el('div', 'win', '', m), n = el('nav', '', '<h2>En pausa</h2>', w); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Menú');
     button('Continuar', '', () => this.back(), n);
-    for (const [t, l] of [['tecnicas', 'Técnicas'], ['viajar', 'Viajar'], ['controles', 'Controles'], ['opciones', 'Opciones']] as const) this.tabs.set(t, button(l, '', () => this.show(t), n));
+    const extra = this.g.story ? [['mapa', 'Mapa'], ['misiones', 'Misiones']] as const : [['viajar', 'Viajar']] as const;
+    for (const [t, l] of [...extra, ['tecnicas', 'Técnicas'], ['controles', 'Controles'], ['opciones', 'Opciones']] as const) this.tabs.set(t, button(l, '', () => this.show(t), n));
     el('div', 'sep', '', n);
-    button('Empezar de nuevo', '', () => { this.returnTo = 'play'; this.onRestart(); this.play(); }, n); button('Ir a la portada', '', () => { this.screen = 'title'; this.onTitle(); this.refresh(); this.title.querySelector('button')!.focus(); }, n);
+    if (!this.g.story) button('Empezar de nuevo', '', () => { this.returnTo = 'play'; this.onRestart(); this.play(); }, n); button('Ir a la portada', '', () => { this.screen = 'title'; this.onTitle(); this.refresh(); this.title.querySelector('button')!.focus(); }, n);
     this.section = el('section', '', '', w); return m;
   }
   private show(t: Tab): void {
     this.tab = t; this.input.capture = null; for (const [k, b] of this.tabs) b.classList.toggle('on', k === t);
-    const s = this.section; s.innerHTML = ''; s.scrollTop = 0;
+    const s = this.section; s.innerHTML = ''; s.scrollTop = 0; s.classList.remove('wide'); const again = () => { this.show(t); this.section.querySelector<HTMLElement>('button:not(:disabled)')?.focus(); };
+    if (t === 'mapa') this.story!.mapTab(s, (n) => { if (this.g.story!.travel(n)) { this.returnTo = 'play'; this.resetZone(); this.play(); } });
+    if (t === 'misiones') this.story!.quests(s, again);
+    if (t === 'tienda') this.story!.shop(s, again);
     if (t === 'tecnicas') { el('h3', '', 'Técnicas del Espadachín', s); for (const [a, b] of TECHS) el('div', 'row two', `<b>${a}</b><span>${this.keysIn(b)}</span>`, s); }
     if (t === 'viajar') {
       el('h3', '', 'Viajar a una zona', s); const p = el('div', 'places', '', s), go = (n: string, x: number, z: number, y?: number) => button(n, 'btn', () => { this.returnTo = 'play'; this.onTravel(x, z, y); this.play(); }, p);
@@ -127,7 +140,8 @@ export class UI {
       for (const [k, l] of [['volume', 'Volumen general'], ['music', 'Música'], ['sfx', 'Efectos']] as const) { const r = el('div', 'row two', `<span>${l}</span>`, s), i = el('input', '', '', r); i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.05'; i.value = String(C.audio[k]); i.setAttribute('aria-label', l); i.oninput = () => { C.audio[k] = +i.value; applyVolume(); }; }
       this.choice(s, 'Silencio', [['No', false], ['Sí', true]], C.audio.muted, (v) => { C.audio.muted = v; applyVolume(); });
       el('h4', '', 'Imagen', s);
-      this.choice(s, 'Calidad', [['Baja', 'baja'], ['Media', 'media'], ['Alta', 'alta']], C.render.quality, (v) => { C.render.quality = v; });
+      this.choice(s, 'Calidad', [['Baja', 'baja'], ['Media', 'media'], ['Alta', 'alta']], C.render.quality, (v) => { C.render.quality = v; C.render.auto = false; });
+      this.choice(s, 'Bajar la calidad si va lento', [['No', false], ['Sí', true]], C.render.auto, (v) => { C.render.auto = v; });
       this.choice(s, 'Mostrar FPS y datos', [['No', false], ['Sí', true]], C.debug.showInfo, (v) => { C.debug.showInfo = v; });
       const r = el('div', 'row two', '<span>Pantalla completa</span>', s); button('Cambiar', 'btn', () => platform.toggleFullscreen(), el('div', '', '', r));
       el('h4', '', 'Cámara', s);
@@ -173,26 +187,31 @@ export class UI {
     st.onpointerdown = (e) => { st.setPointerCapture(e.pointerId); move(e); }; st.onpointermove = (e) => { if (st.hasPointerCapture(e.pointerId)) move(e); }; st.onpointerup = st.onpointercancel = end;
     const B: [Action, string, number, number, string][] = [['jump', 'Saltar', 18, 18, 'big'], ['attack', 'Atacar', 104, 22, 'big'], ['dash', 'Dash', 26, 106, ''], ['magic', 'Magia', 100, 110, ''], ['special', 'Escudo', 172, 90, ''], ['focus', 'Enfoque', 194, 20, ''], ['item', 'Usar', 170, 160, '']];
     for (const [a, l, r, b, c] of B) { const k = el('button', c, l, t); k.style.right = `max(${r}px, calc(env(safe-area-inset-right) + ${r}px))`; k.style.bottom = b + 'px'; const set = (v: boolean) => { this.input.setTouch(a, v); k.classList.toggle('on', v); }; k.onpointerdown = (e) => { k.setPointerCapture(e.pointerId); set(true); e.preventDefault(); }; k.onpointerup = k.onpointercancel = () => set(false); }
-    const sys = el('button', 'sys', '❚❚', t); sys.style.right = '14px'; sys.style.top = '14px'; sys.setAttribute('aria-label', 'Pausa'); sys.onclick = () => this.openMenu('tecnicas');
+    const sys = el('button', 'sys', '❚❚', t); sys.style.right = '14px'; sys.style.top = '14px'; sys.setAttribute('aria-label', 'Pausa'); sys.onclick = () => this.openMenu(this.g.story ? 'mapa' : 'tecnicas');
     return t;
   }
 
   private keysIn(s: string): string {
     const pad = this.input.device === 'gamepad', name = (a: Action) => (pad ? padName : keyName)(a);
+    const T: Record<string, string> = { move: 'Palanca', jump: 'Saltar', attack: 'Atacar', dash: 'Dash', magic: 'Magia', special: 'Escudo', focus: 'Enfoque', item: 'Usar', menu: '❚❚', pause: '❚❚' };
     return s.replace(/\{(\w+)\}/g, (_, k: string) => {
+      if (this.input.device === 'touch' && T[k]) return `<kbd>${T[k]}</kbd>`;
       if (k === 'move') return pad ? '<kbd>Stick</kbd>' : ['up', 'left', 'down', 'right'].map((a) => `<kbd>${controls.keys[a as Action].map(tokenName)[0] ?? '—'}</kbd>`).join('');
       return ACTION_IDS.includes(k as Action) ? `<kbd>${name(k as Action)}</kbd>` : k;
     });
   }
-  toast(s: string): void { this.toastEl.textContent = s; this.toastT = 1.8; this.toastEl.classList.add('on'); }
+  toast(s: string, t = 1.8): void { this.toastEl.textContent = s; this.toastT = t; this.toastEl.classList.add('on'); }
 
   // --- Durante la partida ---
   events(list: GameEvent[]): void {
+    this.story?.events(list);
     for (const e of list) {
       if (e.type === 'hit') this.num(e, String(Math.round(e.a ?? 0)), (e.a ?? 0) >= 20 ? 'num big' : 'num');
       else if (e.type === 'hurt') this.num(e, '−' + Math.round(e.a ?? 0), 'num me');
       else if (e.type === 'denied') { if (e.text) this.toast(e.text); }
-      else if (e.type === 'rest') this.toast(`${e.text}: descanso y punto de regreso`);
+      else if (e.type === 'toast') this.toast(e.text!, 3);
+      else if (e.type === 'banner' || e.type === 'tip' || e.type === 'quest') continue;
+      else if (e.type === 'rest') { if (!e.kind) this.toast(`${e.text}: descanso y punto de regreso`); }
       else if (e.type === 'noMana') { this.mpBar.classList.remove('low'); void this.mpBar.offsetWidth; this.mpBar.classList.add('low'); }
       else if (e.text) this.num({ ...e, y: e.y + 0.7 }, e.text, 'num txt');
     }
@@ -202,18 +221,18 @@ export class UI {
 
   update(dt: number, v: GameView): void {
     const g = this.g, p = g.player, D = this.input.device;
-    if (D !== this.device) { this.device = D; this.tipKey = '';
+    if (D !== this.device) { this.device = D; this.tipKey = ''; this.story?.redraw();
       this.keys.innerHTML = (['jump', 'attack', 'dash', 'item', 'magic', 'special', 'focus'] as Action[]).map((a) => `${this.keysIn(`{${a}}`)}<span>${{ jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', special: 'Escudo', focus: 'Enfoque' }[a as string]}</span>`).join('') + `${this.keysIn('{lab}')}<span>Ajustes</span>`; }
-    const w = `${(p.hp / p.maxHp) * 100}%`; this.set('hp', this.hp[1], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('hpl', this.hp[0], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('mp', this.mp, 'width', `calc((100% - 4px) * ${(p.mana / C.magic.maxMana).toFixed(3)})`); void w;
+    const w = `${(p.hp / p.maxHp) * 100}%`; this.set('hp', this.hp[1], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('hpl', this.hp[0], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('mp', this.mp, 'width', `calc((100% - 4px) * ${(p.mana / p.maxMana).toFixed(3)})`); void w;
     const ht = `${Math.ceil(p.hp)} / ${p.maxHp}`; if (this.hpText.textContent !== ht) this.hpText.textContent = ht;
     const ps = String(p.potions); if (this.pots.dataset.n !== ps) { this.pots.dataset.n = ps; this.pots.innerHTML = Array.from({ length: C.potion.max }, (_, i) => `<span class="${i < p.potions ? '' : 'off'}"></span>`).join(''); this.pots.setAttribute('aria-label', `${ps} pociones`); }
     this.set('vig', this.vig, 'opacity', String(p.hurtT > 0 ? 0.8 : p.hp < p.maxHp * 0.3 && !p.dead ? (0.3 + Math.sin(g.time * 4) * 0.12).toFixed(2) : 0));
     this.set('fade', this.fade, 'opacity', p.dead && p.deadT > 1.35 ? '1' : '0');
 
     // Cartel cercano, mesa o zona
-    const s = g.level.signs.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < 4.2 && Math.abs(k.y - p.pos.y) < 3), key = p.nearTable ? 'mesa' : s ? s.title : '';
+    const s = g.level.signs.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < 4.2 && Math.abs(k.y - p.pos.y) < 3), key = g.story ? '' : p.nearTable ? 'mesa' : s ? s.title : '';
     if (key !== this.tipKey) { this.tipKey = key; this.tip.classList.toggle('hide', !key); if (key) this.tip.innerHTML = p.nearTable ? `<h3>${p.nearTable.name}</h3>${this.keysIn('{item} descansar: recupera vida, maná y pociones')}` : `<h3>${s!.title}</h3>${this.keysIn(s!.text)}`; }
-    const z = g.level.zones.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < k.r); if (z && z.name !== this.lastZone) { this.lastZone = z.name; this.zone.querySelector('h2')!.textContent = z.name; this.zoneT = 2.6; this.zone.classList.add('on'); }
+    const z = g.level.zones.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < k.r && p.pos.y > (k.y ?? -99) && p.pos.y < (k.below ?? 999)), quiet = !!g.story?.busy; this.story?.update(dt, v, this.zoneT > 0); for (const e of [this.hud, this.keys, this.zone, this.toastEl, this.touch]) e.classList.toggle('dim', quiet); if (!quiet && z && z.name !== this.lastZone) { this.lastZone = z.name; this.zone.querySelector('h2')!.textContent = z.name; this.zoneT = 2.6; this.zone.classList.add('on'); }
     if (this.zoneT > 0 && (this.zoneT -= dt) <= 0) this.zone.classList.remove('on'); if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.toastEl.classList.remove('on');
 
     // Números y barras de vida
@@ -227,6 +246,8 @@ export class UI {
     this.info.classList.toggle('hide', !C.debug.showInfo || this.screen !== 'play');
   }
   frame(ms: number, v: GameView): void {
+    // Si no llega a unos 40 FPS durante varios segundos, baja un escalón de calidad.
+    if (C.render.auto && this.screen === 'play' && ms < 250 && !document.hidden) { this.slow = ms > 26 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 150) { this.slow = 0; const q = C.render.quality; if (q !== 'baja') { C.render.quality = q === 'alta' ? 'media' : 'baja'; this.toast(`Calidad ${C.render.quality}: el equipo iba justo`, 3); saveSettings(); } } }
     this.frames.push(ms); if (this.frames.length < 30) return;
     if (C.debug.showInfo) { const f = this.frames, avg = f.reduce((a, b) => a + b, 0) / f.length, worst = Math.max(...f), p = this.g.player, i = v.renderer.info.render;
       this.fps.textContent = `${Math.round(1000 / avg)} FPS · peor ${worst.toFixed(0)} ms`; this.dbg.textContent = `${i.calls} dibujos · ${Math.round(i.triangles / 1000)} mil triángulos\nposición ${p.pos.x.toFixed(1)}, ${p.pos.y.toFixed(1)}, ${p.pos.z.toFixed(1)}\nvelocidad ${p.speed.toFixed(1)} m/s`; }

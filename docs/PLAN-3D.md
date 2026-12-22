@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 y 1 construidas. La fase 1 espera tu prueba: falta decidir si moverse y pelear es divertido.
+> **Estado:** fases 0, 1 y 2 construidas. La fase 2 espera tu prueba: falta decidir si explorar engancha sin seguir la misión.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -231,6 +231,15 @@ Cada fase acaba en algo jugable.
 | **5. Mazmorras** | Volcán, castillo, teatro, barco, guarida y 7 jefes | Se reúnen los Nueve |
 | **6. Final** | La Grieta, La Calamidad, atardecer y créditos | La historia se completa |
 | **7. Salida** | Rendimiento, táctil, Android y Steam | Va fluido en los equipos objetivo |
+
+### Qué cambió en la fase 2 respecto al plan
+
+- La Maga y el Artificiero están en la taberna, pero **se unen al equipo en la fase 3**, cuando exista el relevo. Mientras, te mandan por delante al bosque.
+- «El que recuerda» es una misión nueva. Une los tres lugares grandes del bosque y da sentido al amuleto de agua; en RE·IMAGE estaba en la Gran sala sin misión.
+- El encargo del alquimista se divide: ahora los tres ingredientes del bosque, con recompensa; los dos del valle, en la fase 4.
+- La Gran sala es una hondonada a cielo abierto, no una cueva: así el mundo no tiene cortes.
+- Los tres caminos de salida (fragua, valle y claro) están cerrados con motivo dentro de la historia.
+- Quedan a la vista dos secretos para más adelante: una telaraña que pide fuego y un suelo agrietado que pide tierra.
 
 ## 10. Riesgos
 

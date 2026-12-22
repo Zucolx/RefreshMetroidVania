@@ -23,7 +23,7 @@ export const PLACES = {
 } satisfies Record<string, P2>;
 const [TX, TZ] = PLACES.tree, [MX, MZ] = PLACES.mound, [LX, LZ] = PLACES.trunk, [HX, HZ] = PLACES.hall, [WX, WZ] = PLACES.lake, [RX, RZ] = PLACES.ruins;
 
-const PATHS: P2[][] = [
+export const PATHS: P2[][] = [
   [[0, -178], [1, -150], [0, -122], [0, -86], [7, -62], [2, -42], [2, -13], [12, 6], [4, 26], [-10, 44], [-12, 66], [-8, 90], [-22, 118], [-20, 150], [-20, 182]],
   [[12, 6], [30, 2], [46, 11], [60, 13]], [[12, 6], [-20, 10], [-48, 22], [-66, 28]],
   [[-8, 90], [0, 102], [8, 106]], [[0, -122], [26, -122], [46, -122], [58, -122]],
@@ -138,8 +138,8 @@ export function buildWorld(): Level {
   build('greatTree', TX, TZ, 0, { y: 4.5 }); posts.push({ x: TX, y: 24, z: TZ, r: 5.6, h: 42, kind: 'bark' });
   const shelf = (i: number): V3 => { const a = -2.2 + i * 0.86; return { x: TX + Math.sin(a) * 8, y: 4.5 + 2.9 * (i + 1), z: TZ + Math.cos(a) * 8 }; };
   for (let i = 0; i < 9; i++) { const s = shelf(i); pillar(s.x, s.y, s.z, 2.5, 0.6, 'shelf'); }
-  const top = 33.5;
-  for (let i = 0; i < 6; i++) { const a = -2.2 + 9 * 0.86 + i * 0.86; pillar(TX + Math.sin(a) * 8.6, top - (i % 2) * 0.12, TZ + Math.cos(a) * 8.6, 4.6, 1.1, 'moss'); }
+  const top = 33.5; // cinco plataformas: el hueco deja sitio para saltar desde las últimas repisas
+  for (let i = 0; i < 5; i++) { const a = -2.2 + 9 * 0.86 + i * 0.86; pillar(TX + Math.sin(a) * 8.6, top - (i % 2) * 0.12, TZ + Math.cos(a) * 8.6, 4.6, 1.1, 'moss'); }
   const ba = -2.2 + 11.5 * 0.86, bx = Math.sin(ba), bzz = Math.cos(ba); // rama alta hacia fuera
   blocks.push({ x: TX + bx * 18, y: top - 0.5, z: TZ + bzz * 18, w: 1.9, h: 0.9, d: 14, yaw: ba, kind: 'bark' });
   pillar(TX + bx * 31, top + 1.5, TZ + bzz * 31, 3, 1.2, 'moss'); posts.push({ x: TX + bx * 31, y: 18, z: TZ + bzz * 31, r: 0.8, h: 32, kind: 'bark' }); trees.push({ x: TX + bx * 31, y: height(TX + bx * 31, TZ + bzz * 31), z: TZ + bzz * 31, s: 2.6, yaw: 1, kind: 'tall' });

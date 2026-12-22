@@ -70,7 +70,7 @@ export const CONFIG = {
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
     sensitivity: 1, invertY: false, shake: 1,
   },
-  render: { quality: 'alta' as 'baja' | 'media' | 'alta', outline: 0.022 },
+  render: { quality: 'alta' as 'baja' | 'media' | 'alta', auto: true, outline: 0.022 },
   audio: { volume: 0.8, muted: false, music: 0.55, sfx: 0.8, voice: 0.8 },
   debug: { godMode: false, infiniteMana: false, showHitboxes: false, showInfo: false },
 };

@@ -10,7 +10,9 @@ export interface Look {
   skin: string; hair: string; hairLight: string; eyes: string;
   torso: string; trim: string; belt: string; pants: string; boots: string; cuff: string; glove: string;
   cape?: string; capeIn?: string; scarf?: string; hood?: string;
-  hairStyle: 'spiky' | 'hood';
+  hairStyle: 'spiky' | 'hood' | 'short' | 'long' | 'bun' | 'messy';
+  /** Prendas opcionales. `robe`: túnica hasta los pies (0…1). */
+  hat?: { kind: 'witch' | 'baker' | 'guard'; color: string; band: string }; robe?: number; beard?: string; apron?: string; goggles?: string; vest?: string; strap?: string; old?: boolean; lashes?: boolean;
 }
 
 export interface HumanoidModel { group: THREE.Group; tilt: THREE.Group; rig: Rig; look: Look; materials: THREE.MeshToonMaterial[]; blink(v: number): void; expression(e: 'normal' | 'pain' | 'calm'): void }
@@ -46,6 +48,8 @@ function drawFace(c: CanvasRenderingContext2D, L: Look, blink: number, mood: 'no
     c.strokeStyle = L.hair; c.lineWidth = 10; c.beginPath();
     if (mood === 'pain') { c.moveTo(-42, -54); c.lineTo(40, -76); } else { c.moveTo(-40, -70); c.quadraticCurveTo(4, -86, 48, -70); }
     c.stroke();
+    if (L.lashes && open > 0.15) { c.strokeStyle = '#1b1830'; c.lineWidth = 7; c.beginPath(); c.moveTo(46, y + 22 * open); c.lineTo(66, y + 6); c.moveTo(38, y + 14 * open); c.lineTo(54, y - 8); c.stroke(); }
+    if (L.old) { c.strokeStyle = 'rgba(140,80,60,.45)'; c.lineWidth = 5; c.beginPath(); c.moveTo(-30, 74); c.quadraticCurveTo(4, 86, 40, 70); c.moveTo(56, 20); c.lineTo(72, 12); c.moveTo(56, 32); c.lineTo(74, 34); c.stroke(); }
     c.restore();
   }
   c.strokeStyle = 'rgba(150,80,60,.55)'; c.lineWidth = 5; c.beginPath(); c.moveTo(254, 338); c.lineTo(260, 346); c.stroke();
@@ -129,7 +133,7 @@ export function buildHumanoid(look: Look): HumanoidModel {
 
   // --- Pelo ---
   const H: Weight = [[B.head, 1]];
-  if (look.hairStyle === 'spiky') {
+  if (look.hairStyle !== 'hood') {
     b.add(new THREE.SphereGeometry(0.147, 22, 16), look.hair, H, { at: [0, hc + 0.012, -0.01], scale: [k, k * 1.02, k], deform: (v) => { if (v.z > 0.0 && v.y < 0.055) { v.z *= 0.35; v.x *= 0.94; } if (v.y < -0.05) { v.x *= 0.86; } } });
     const at = (a: number, y: number, rad: number): [number, number, number] => [Math.sin(a) * rad * k, hc + y, Math.cos(a) * rad * k - 0.006];
     // Flequillo: mechones que caen hacia los lados desde la raya
@@ -138,18 +142,48 @@ export function buildHumanoid(look: Look): HumanoidModel {
     }
     // Patillas
     for (const s of [1, -1]) b.strand(at(s * 1.45, 0.06, 0.135), at(s * 1.42, -0.02, 0.158), at(s * 1.25, -0.125, 0.132), [0.024, 0.026, 0.002], look.hair, H, { flat: 0.55 });
-    // Púas hacia atrás y hacia arriba
-    for (const [a, y, up, out, th] of [
+    if (look.hairStyle === 'spiky' || look.hairStyle === 'messy') for (const [a, y, up, out, th] of [
       [2.1, 0.02, -0.05, 0.25, 0.045], [2.6, 0.0, -0.075, 0.27, 0.05], [3.14, -0.01, -0.09, 0.27, 0.05], [3.7, 0.0, -0.075, 0.27, 0.05], [4.2, 0.02, -0.05, 0.25, 0.045],
       [2.2, 0.08, 0.05, 0.265, 0.045], [2.8, 0.08, 0.055, 0.29, 0.05], [3.5, 0.08, 0.055, 0.29, 0.05], [4.1, 0.08, 0.05, 0.265, 0.045],
       [1.6, 0.1, 0.1, 0.215, 0.04], [4.7, 0.1, 0.1, 0.215, 0.04], [2.5, 0.115, 0.185, 0.25, 0.05], [3.8, 0.115, 0.185, 0.25, 0.05], [3.14, 0.12, 0.22, 0.2, 0.05], [1.2, 0.12, 0.17, 0.17, 0.035], [-1.2, 0.12, 0.17, 0.17, 0.035],
     ] as const) b.strand(at(a, y, 0.085), at(a, y + (up - y) * 0.35 + 0.025, 0.19 * (out > 0.18 ? 1 : 0.75)), at(a, up, out), [th, th * 0.62, 0.0015], look.hair, H, { flat: 0.6, steps: 8 });
+    // Nuca corta, melena o moño
+    if (look.hairStyle === 'short' || look.hairStyle === 'bun') for (let i = 0; i < 7; i++) { const a = 1.7 + i * 0.48; b.strand(at(a, 0.04, 0.12), at(a, -0.04, 0.165), at(a, -0.115, 0.135), [0.04, 0.036, 0.004], look.hair, H, { flat: 0.6 }); }
+    if (look.hairStyle === 'bun') b.add(new THREE.SphereGeometry(0.075, 14, 10), look.hair, H, { at: [0, hc + 0.13, -0.11] }).add(new THREE.TorusGeometry(0.052, 0.014, 6, 14), look.trim, H, { at: [0, hc + 0.095, -0.085], rot: [0.9, 0, 0] });
+    if (look.hairStyle === 'long') {
+      const back = (t: number): Weight => (t < 0.35 ? H : [[B.head, Math.max(0, 0.75 - t)], [B.chest, 0.25 + t]]);
+      for (let i = 0; i < 11; i++) { const a = 1.5 + i * 0.328, side = Math.abs(i - 5) / 5; b.strand(at(a, 0.06, 0.11), at(a, -0.16, 0.2 - side * 0.02), [Math.sin(a) * (0.13 + side * 0.03), hc - 0.5 + side * 0.13 + (i % 2) * 0.04, Math.cos(a) * 0.12 - 0.07], [0.046, 0.05, 0.004], i % 3 === 1 ? look.hairLight : look.hair, back, { flat: 0.55, steps: 9 }); }
+      for (const s of [1, -1]) b.strand(at(s * 1.35, 0.05, 0.135), at(s * 1.2, -0.12, 0.17), [s * 0.115, hc - 0.36, 0.085], [0.026, 0.03, 0.003], look.hair, (t) => (t < 0.5 ? H : [[B.head, 0.5], [B.chest, 0.5]]), { flat: 0.5, steps: 8 });
+    }
   } else {
     // Capucha con sombra dentro
     const c = look.hood ?? look.torso;
     b.add(new THREE.SphereGeometry(0.18, 22, 16), c, H, { at: [0, hc + 0.012, -0.015], scale: [k * 0.98, k * 1.05, k], deform: (v) => { if (v.z > 0.06) { const t = Math.hypot(v.x * 1.15, v.y) / 0.18; if (t < 0.86) v.z = -0.02; } if (v.y > 0.1) v.z -= (v.y - 0.1) * 0.8; } });
     b.strand([0, hc + 0.15, -0.05], [0, hc + 0.23, -0.14], [0, hc + 0.13, -0.27], [0.09, 0.06, 0.004], c, H);
     b.tube([{ y: sY + 0.12, rx: 0.13, rz: 0.13, z: -0.01, w: mix(B.neck, B.head, 0.4) }, { y: sY + 0.03, rx: 0.2 * g, rz: 0.15, w: [[B.chest, 1]] }, { y: sY - 0.06, rx: 0.23 * g, rz: 0.17, w: [[B.chest, 1]] }], c, { capTop: false, capBottom: false, seg: 18 });
+  }
+
+  // --- Prendas ---
+  if (look.hat?.kind === 'witch') {
+    const hy = hc + 0.085; b.add(new THREE.CylinderGeometry(0.27, 0.285, 0.018, 28), look.hat.color, H, { at: [0, hy, -0.01], rot: [-0.13, 0, 0.04], deform: (v) => { v.y -= Math.cos(Math.atan2(v.x, v.z) * 2) * 0.022 * Math.hypot(v.x, v.z) / 0.28; } });
+    b.strand([0, hy - 0.01, -0.012], [0.01, hy + 0.21, -0.03], [-0.05, hy + 0.37, -0.2], [0.152, 0.085, 0.006], look.hat.color, H, { seg: 16, steps: 10 });
+    b.tube([{ y: hy + 0.045, rx: 0.146, rz: 0.146, z: -0.016, w: H }, { y: hy + 0.008, rx: 0.156, rz: 0.156, z: -0.013, w: H }], look.hat.band, { capTop: false, capBottom: false, seg: 18 }); b.add(new THREE.OctahedronGeometry(0.03), look.hat.band, H, { at: [0, hy + 0.05, 0.145] });
+  } else if (look.hat?.kind === 'baker') {
+    const hy = hc + 0.1; b.tube([{ y: hy + 0.075, rx: 0.14, rz: 0.14, z: -0.01, w: H }, { y: hy - 0.01, rx: 0.147, rz: 0.147, z: -0.01, w: H }], look.hat.band, { capTop: false, capBottom: false, seg: 18 });
+    for (let i = 0; i < 6; i++) { const a = i * 1.047; b.add(new THREE.SphereGeometry(0.085, 10, 8), look.hat.color, H, { at: [Math.sin(a) * 0.085, hy + 0.12, Math.cos(a) * 0.085 - 0.012] }); } b.add(new THREE.SphereGeometry(0.11, 12, 9), look.hat.color, H, { at: [0, hy + 0.14, -0.012] });
+  } else if (look.hat?.kind === 'guard') {
+    b.add(new THREE.SphereGeometry(0.168, 20, 14), look.hat.color, H, { at: [0, hc + 0.03, -0.012], scale: [k, k, k], deform: (v) => { if (v.y < -0.01) { v.y = -0.01 - (v.z < 0.04 ? (-v.y) * 0.6 : 0); } } }); b.add(new THREE.TorusGeometry(0.168, 0.016, 6, 24), look.hat.band, H, { at: [0, hc + 0.025, -0.012], rot: [Math.PI / 2, 0, 0] });
+    b.strand([0, hc + 0.18, 0.08], [0, hc + 0.3, -0.04], [0, hc + 0.12, -0.25], [0.02, 0.05, 0.01], look.hat.band, H, { flat: 0.5, steps: 8 });
+  }
+  if (look.goggles) { b.tube([{ y: hc + 0.098, rx: 0.151, rz: 0.15, z: -0.004, w: H }, { y: hc + 0.07, rx: 0.156, rz: 0.156, z: -0.004, w: H }], '#3a2a24', { capTop: false, capBottom: false, seg: 18 }); for (const s of [1, -1]) b.add(new THREE.CylinderGeometry(0.044, 0.047, 0.032, 14), look.goggles, H, { at: [s * 0.055, hc + 0.092, 0.15], rot: [Math.PI / 2 - 0.35, 0, 0] }).add(new THREE.CylinderGeometry(0.033, 0.033, 0.036, 12), '#9fe8ff', H, { at: [s * 0.055, hc + 0.094, 0.153], rot: [Math.PI / 2 - 0.35, 0, 0] }); }
+  if (look.beard) { b.add(new THREE.SphereGeometry(0.1, 14, 10), look.beard, H, { at: [0, hc - 0.115, 0.055], scale: [0.95, 0.75, 0.7] }); for (const x of [-0.05, 0, 0.05]) b.strand([x, hc - 0.12, 0.1], [x * 1.1, hc - 0.2, 0.125], [x * 0.6, hc - 0.27, 0.1], [0.04, 0.036, 0.004], look.beard, H, { flat: 0.6 }); for (const s of [1, -1]) b.strand([0, hc - 0.058, 0.137], [s * 0.045, hc - 0.06, 0.14], [s * 0.082, hc - 0.09, 0.11], [0.013, 0.016, 0.002], look.beard, H); }
+  if (look.apron) { b.tube([{ y: sY - 0.06, rx: 0.1, rz: 0.012, z: 0.112, w: [[B.chest, 1]] }, { y: hipY + 0.15, rx: 0.11, rz: 0.012, z: 0.105, w: mix(B.chest, B.spine, 0.7) }, { y: hipY + 0.05, rx: 0.13, rz: 0.014, z: 0.112, w: mix(B.spine, B.hips, 0.7) }, { y: hipY - 0.14, rx: 0.15, rz: 0.016, z: 0.158, w: [[B.hips, 0.6], [B.thighL, 0.2], [B.thighR, 0.2]] }, { y: hipY - 0.34, rx: 0.155, rz: 0.014, z: 0.17, w: [[B.hips, 0.4], [B.thighL, 0.3], [B.thighR, 0.3]] }], look.apron, { seg: 12 }); }
+  if (look.vest) for (const s of [1, -1]) b.tube([{ x: s * 0.085 * g, y: sY + 0.02, rx: 0.05 * g, rz: 0.095, w: chestSide(0.4) }, { x: s * 0.095 * g, y: sY - 0.1, rx: 0.068 * g, rz: 0.12, w: chestSide(0.25) }, { x: s * 0.078 * g, y: hipY + 0.11, rx: 0.055 * g, rz: 0.1, w: mix(B.spine, B.hips, 0.2) }], look.vest, { capTop: false, capBottom: false, seg: 12 });
+  if (look.strap) for (let i = 0; i < 9; i++) { const t = i / 8, x = 0.12 - t * 0.22, y = sY + 0.03 - t * 0.36; b.add(new THREE.BoxGeometry(0.05, 0.055, 0.014), look.strap, [[t < 0.6 ? B.chest : B.spine, 1]], { at: [x * g, y, 0.096 + Math.sin(t * 3.1) * 0.026], rot: [0, 0, 0.55] }); if (i % 2 && i < 8) b.add(new THREE.CylinderGeometry(0.013, 0.015, 0.05, 7), ['#7aff8a', '#ff8ad0', '#7ad8ff', '#ffd76a'][i >> 1], [[t < 0.6 ? B.chest : B.spine, 1]], { at: [x * g, y + 0.005, 0.114 + Math.sin(t * 3.1) * 0.026] }); }
+  if (look.robe) {
+    const end = m.ankle * (1.6 - look.robe), top = hipY - 0.12, leg = (x: number, a: number, s: number): Weight => { const q = THREE.MathUtils.smoothstep(x, -0.09, 0.09); return [[B.hips, 1 - a], [B.thighL, a * (1 - s) * q], [B.thighR, a * (1 - s) * (1 - q)], [B.shinL, a * s * q], [B.shinR, a * s * (1 - q)]]; };
+    const rows: Ring[] = [0, 0.25, 0.5, 0.75, 1].map((t) => ({ y: top + (end - top) * t, rx: (0.188 + 0.085 * t) * g, rz: 0.15 + 0.09 * t, w: (x: number) => leg(x, 0.45 + 0.35 * t, THREE.MathUtils.smoothstep(t, 0.4, 0.9)) }));
+    b.tube(rows, look.torso, { capTop: false, capBottom: false, seg: 24 }); const l = rows[4]; b.tube([{ ...l, y: end + 0.035, rx: l.rx * 1.005, rz: l.rz * 1.005 }, { ...l, y: end - 0.005, rx: l.rx * 1.03, rz: l.rz * 1.03 }], look.trim, { capTop: false, capBottom: false, seg: 24 });
   }
 
   // --- Bufanda ---
@@ -198,7 +232,7 @@ export function buildHumanoid(look: Look): HumanoidModel {
   const ctx = canvas.getContext('2d')!, tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   let blink = 0, mood: 'normal' | 'pain' | 'calm' = 'normal';
   const redraw = () => { drawFace(ctx, look, blink, mood); tex.needsUpdate = true; };
-  if (look.hairStyle === 'spiky') {
+  if (look.hairStyle !== 'hood') {
     redraw();
     const fg = new THREE.SphereGeometry(0.1362, 24, 20, Math.PI * 0.17, Math.PI * 0.66, Math.PI * 0.26, Math.PI * 0.56), fp = fg.getAttribute('position'), uv = fg.getAttribute('uv'), v = new THREE.Vector3();
     for (let i = 0; i < fp.count; i++) { v.fromBufferAttribute(fp, i); uv.setXY(i, 0.5 + v.x / 0.235, 0.5 + (v.y + 0.022) / 0.235); headDeform(v); v.x *= k * 0.96; v.y *= k; v.z *= k; fp.setXYZ(i, v.x, v.y, v.z); }

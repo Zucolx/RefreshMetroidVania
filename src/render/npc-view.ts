@@ -1,0 +1,64 @@
+// Vecinos y compañeros: el esqueleto común con poses propias, mirada al jugador
+// y gestos al hablar.
+import * as THREE from 'three';
+import { LOOKS } from '../data/looks.ts';
+import { clamp, dampAngle, wrap, yawOf } from '../core/math.ts';
+import type { Game } from '../sim/game.ts';
+import type { NpcDef } from '../sim/level.ts';
+import { buildHumanoid, type HumanoidModel } from './humanoid.ts';
+import { applyPose, KEYS, REST, type Pose } from './pose.ts';
+import { halo } from './props-view.ts';
+import { Chain } from './springs.ts';
+import { StaticKit } from './static-kit.ts';
+import { toon, withOutline } from './toon.ts';
+
+/** Postura de espera de cada uno. */
+const IDLE: Record<string, Partial<Pose>> = {
+  maga: { Rx: -0.2, Ry: -0.2, Rz: 0.22, Re: 0.5, bx: 0, by: 1, bz: 0.1, Lx: 0.02, Ly: -0.38, Lz: 0.12, hRoll: 0.03, sRoll: -0.03 },
+  artificiero: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.13, Ry: -0.36, Rz: 0.02, Re: 1, lx: 0.16, rx: -0.16, sPitch: -0.03, bx: 0.5, by: -0.4, bz: 0.4 },
+  alquimista: { Lx: -0.12, Ly: -0.2, Lz: 0.24, Le: 0.8, Rx: 0.04, Ry: -0.04, Rz: 0.22, Re: 0.7, nPitch: 0.12, by: 1, bz: 0.2, bx: 0 },
+  nela: { Lx: -0.12, Ly: -0.33, Lz: 0.2, Rx: 0.12, Ry: -0.33, Rz: 0.2, sPitch: 0.2, nPitch: -0.12, hy: -0.04, bx: 0.4, by: 0, bz: 0.6 },
+  panadero: { Lx: 0.1, Ly: -0.27, Lz: 0.24, Rx: -0.1, Ry: -0.27, Rz: 0.24, sPitch: -0.05, lx: 0.15, rx: -0.15, bx: 0.3, by: 0, bz: 0.7 },
+  guardia: { Rx: -0.2, Ry: -0.13, Rz: 0.18, Re: 0.8, bx: 0, by: 1, bz: 0, Lx: 0.12, Ly: -0.44, Lz: 0.02, sPitch: -0.02, lx: 0.13, rx: -0.13 },
+  lenadora: { Rx: 0.02, Ry: -0.03, Rz: 0.14, Re: 0.7, bx: -0.35, by: 0.6, bz: -0.7, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
+};
+/** Lo que llevan en la mano. */
+function held(id: string): THREE.Object3D | null {
+  const k = new StaticKit();
+  if (id === 'maga') { k.cyl(0.022, 0.028, 1.75, '#7a5a3a', [0, 0.1, 0], undefined, 8); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.add(new THREE.TorusGeometry(0.1, 0.014, 5, 10, 2), '#c5a059', [Math.sin(a) * 0.02, 1.08, Math.cos(a) * 0.02], [0, a, 0.4]); } }
+  else if (id === 'guardia') { k.cyl(0.022, 0.022, 2.3, '#6b4a35', [0, 0.25, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(0, 0.42); s.lineTo(0.09, 0.08); s.lineTo(0, 0); s.lineTo(-0.09, 0.08); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), '#cfd6e2', [0, 1.38, -0.01]); k.box(0.2, 0.05, 0.05, '#c5a059', [0, 1.38, 0]); }
+  else if (id === 'lenadora') { k.cyl(0.022, 0.026, 0.95, '#8a6243', [0, 0.2, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(-0.04, 0.09); s.lineTo(0.12, 0.13); s.quadraticCurveTo(0.2, 0, 0.12, -0.13); s.lineTo(-0.04, -0.07); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }), '#b8c2d0', [0.02, 0.6, -0.017]); }
+  else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
+  else if (id === 'nela') { k.cyl(0.02, 0.026, 1.05, '#7a5a3a', [0, -0.12, 0], undefined, 7); k.add(new THREE.TorusGeometry(0.06, 0.02, 6, 12, 3.3), '#7a5a3a', [0.06, 0.4, 0]); }
+  else return null;
+  const m = withOutline(new THREE.Mesh(k.build(), toon({ vertexColors: true, rim: 0.4 })), 0.6); m.castShadow = true; const g = new THREE.Group(), w = new THREE.Group(); g.add(m);
+  if (id === 'maga') { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.075).scale(0.8, 1.5, 0.8), new THREE.MeshBasicMaterial({ color: '#9fe8ff' })); c.position.y = 1.12; g.add(c, halo('#9fe8ff', 0.9, 0.7)); g.children[2].position.y = 1.12; }
+  // La dirección «hoja» de la mano es +z: el objeto se levanta sobre ese eje.
+  g.rotation.x = Math.PI / 2; g.position.set(0, -0.07, 0.02); w.add(g); return w;
+}
+
+class NpcView {
+  readonly m: HumanoidModel; private pose: Pose = { ...REST }; private chains: Chain[] = []; private yaw: number; private t = Math.random() * 9; private blinkT = 2; private look = 0; readonly d: NpcDef;
+  constructor(d: NpcDef) {
+    this.d = d; this.m = buildHumanoid(LOOKS[d.look as keyof typeof LOOKS]); this.yaw = d.yaw; const o = { gravity: 26, drag: 2.3, back: 0.12, flutter: 1 }, r = this.m.rig, L = this.m.look;
+    this.m.group.scale.setScalar(L.family.height); const h = held(d.look); if (h) r.bones.handR.add(h);
+    if (L.cape) this.chains.push(new Chain(r, ['capeL1', 'capeL2', 'capeL3', 'capeL4'], o), new Chain(r, ['capeR1', 'capeR2', 'capeR3', 'capeR4'], o)); if (L.scarf) this.chains.push(new Chain(r, ['scarfL1', 'scarfL2', 'scarfL3'], o), new Chain(r, ['scarfR1', 'scarfR2', 'scarfR3'], o));
+    this.m.group.position.set(d.x, d.y, d.z);
+  }
+  update(dt: number, g: Game): void {
+    const t = (this.t += dt), p = g.player.pos, d = Math.hypot(p.x - this.d.x, p.z - this.d.z), s = g.story, D = s?.dialog, talking = !!D && D.npc === this.d.id && D.shown < D.text.length, inTalk = s?.partner?.id === this.d.id || (!!s?.partner && (this.d.id === 'maga' || this.d.id === 'artificiero') && (s.partner.id === 'maga' || s.partner.id === 'artificiero'));
+    const to = yawOf(p.x - this.d.x, p.z - this.d.z); this.yaw = dampAngle(this.yaw, inTalk ? to : this.d.yaw, 5, dt);
+    this.look += ((d < 7 ? clamp(wrap(to - this.yaw), -1.1, 1.1) : 0) - this.look) * Math.min(1, dt * 5);
+    const T: Pose = { ...REST, ...IDLE[this.d.look] }, br = Math.sin(t * 1.8); T.hy += br * 0.006; T.sPitch += br * 0.012; T.nYaw += this.look; T.Ly += br * 0.005; T.nRoll = Math.sin(t * 0.5) * 0.03;
+    if (talking) { const q = Math.sin(t * 5), w = Math.sin(t * 2.3); T.nPitch += q * 0.05; T.Lx = 0.06 + w * 0.05; T.Ly = -0.2 + q * 0.04; T.Lz = 0.27; T.Le = 0.6; T.sYaw += w * 0.08; }
+    if (this.d.id === 'alquimista' && !inTalk) { T.Rx = 0.02 + Math.sin(t * 2) * 0.08; T.Rz = 0.26 + Math.cos(t * 2) * 0.05; T.nPitch = 0.3; }
+    const f = 1 - Math.exp(-8 * dt); for (const k of KEYS) this.pose[k] += (T[k] - this.pose[k]) * f;
+    this.m.group.rotation.y = this.yaw; applyPose(this.m.rig, this.pose); this.m.group.updateMatrixWorld(true); for (const c of this.chains) c.update(dt, t);
+    this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3; this.m.blink(this.blinkT < 0 ? 1 : 0);
+  }
+}
+export class NpcsView {
+  private list: NpcView[];
+  constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => new NpcView(d)); for (const n of this.list) scene.add(n.m.group); }
+  update(dt: number, g: Game): void { for (const n of this.list) { const d = Math.hypot(n.d.x - g.player.pos.x, n.d.z - g.player.pos.z); n.m.group.visible = d < 60; if (d < 60) n.update(dt, g); } }
+}

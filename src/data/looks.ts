@@ -12,4 +12,34 @@ export const LOOKS = {
     family: FAMILIES.menuda, skin: '#2a2030', hair: '#2a2030', hairLight: '#2a2030', eyes: '#ffc95c',
     torso: '#5b3f78', trim: '#c5a059', belt: '#33234a', pants: '#2c2340', boots: '#241a30', cuff: '#c5a059', glove: '#2a2030', hood: '#46305f', hairStyle: 'hood',
   },
+  // --- Compañeros (colores de RE·IMAGE) ---
+  maga: {
+    family: { ...FAMILIES.media, height: 0.97, shoulder: 0.15, girth: 0.88 }, skin: '#f6dcc0', hair: '#d9d2ff', hairLight: '#f0ebff', eyes: '#8a5cf0', lashes: true,
+    torso: '#4a3a9a', trim: '#a98bff', belt: '#ffd27a', pants: '#2a1f4a', boots: '#2a1f4a', cuff: '#4a3a9a', glove: '#f6dcc0', hairStyle: 'long', robe: 1, hat: { kind: 'witch', color: '#2e2a6a', band: '#ffd27a' },
+  },
+  artificiero: {
+    family: FAMILIES.robusta, skin: '#e8c09a', hair: '#8a3a1a', hairLight: '#b0522a', eyes: '#c9822a',
+    torso: '#7a4a2a', trim: '#ff8a3a', belt: '#2a1a10', pants: '#4a3a34', boots: '#2a2a30', cuff: '#5a3a22', glove: '#3a2a24', hairStyle: 'messy', goggles: '#c9a227', scarf: '#ff8a3a', strap: '#4a2a16',
+  },
+  alquimista: {
+    family: FAMILIES.media, skin: '#efd0ac', hair: '#5a4632', hairLight: '#7a6246', eyes: '#3fae5a',
+    torso: '#2f6b4a', trim: '#c9a24a', belt: '#1f4a34', pants: '#3a332c', boots: '#3a2a20', cuff: '#1f4a34', glove: '#5a4430', hairStyle: 'messy', goggles: '#c98a3a', robe: 0.35, strap: '#5a3a22',
+  },
+  // --- Vecinos de Brisaclara ---
+  nela: {
+    family: { ...FAMILIES.menuda, height: 0.88 }, skin: '#eccbaa', hair: '#d8d8e0', hairLight: '#f2f2f6', eyes: '#6a7a9a', old: true,
+    torso: '#a86a8a', trim: '#f2e2c8', belt: '#7a4a64', pants: '#6a5a6a', boots: '#5a4636', cuff: '#a86a8a', glove: '#eccbaa', hairStyle: 'bun', robe: 0.9, apron: '#f2e8d8',
+  },
+  panadero: {
+    family: { ...FAMILIES.robusta, girth: 1.34 }, skin: '#f0c8a0', hair: '#7a4a2a', hairLight: '#8a5a34', eyes: '#6a4a2a',
+    torso: '#c86a4a', trim: '#f6ecd8', belt: '#8a4a34', pants: '#6a5a4a', boots: '#4a3526', cuff: '#f0c8a0', glove: '#f0c8a0', hairStyle: 'short', beard: '#7a4a2a', apron: '#fbf6ea', hat: { kind: 'baker', color: '#ffffff', band: '#f2eee2' },
+  },
+  guardia: {
+    family: { ...FAMILIES.alta, girth: 1.08, shoulder: 0.185 }, skin: '#e6bd96', hair: '#4a3a34', hairLight: '#5a4a40', eyes: '#4a7a9a',
+    torso: '#5a6a8a', trim: '#c5a059', belt: '#3a2a24', pants: '#3a4256', boots: '#2f2a2e', cuff: '#8a96a8', glove: '#5a4a40', hairStyle: 'short', vest: '#8a96a8', hat: { kind: 'guard', color: '#8a96a8', band: '#7a1c33' }, cape: '#7a1c33', capeIn: '#5a1426',
+  },
+  lenadora: {
+    family: { ...FAMILIES.media, shoulder: 0.175, girth: 1.04 }, skin: '#e2b48c', hair: '#8a4a2a', hairLight: '#b0683c', eyes: '#4a9a5a', lashes: true,
+    torso: '#4a8a5a', trim: '#e8d8b0', belt: '#5a3a24', pants: '#5a4a3a', boots: '#4a3526', cuff: '#5a3a24', glove: '#7a5a3a', hairStyle: 'long', vest: '#7a5236',
+  },
 } satisfies Record<string, Look>;

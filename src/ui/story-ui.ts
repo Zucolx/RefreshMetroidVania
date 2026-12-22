@@ -1,0 +1,99 @@
+// Interfaz de la historia: diálogos, aviso de acción, misiones, mapa y tienda.
+import type { Input } from '../core/input.ts';
+import type { GameEvent } from '../sim/events.ts';
+import type { Game } from '../sim/game.ts';
+import { FOG, hearts, manaShards } from '../sim/progress.ts';
+import type { Story } from '../sim/story.ts';
+import { CONFIG as C } from '../data/config.ts';
+import { INTRO } from '../data/story.ts';
+import type { GameView } from '../render/view.ts';
+import { button, el } from './dom.ts';
+
+const MAP = 600;
+export interface MapSource { data: Uint8Array; size: number; water(x: number, z: number): boolean }
+
+export class StoryUI {
+  private g: Game; private s: Story; private input: Input; private keysIn: (s: string) => string;
+  private dlg: HTMLElement; private who: HTMLElement; private txt: HTMLElement; private opts: HTMLElement; private next: HTMLElement; private act: HTMLElement; private quest: HTMLElement; private mark: HTMLElement; private banner: HTMLElement; private hint: HTMLElement; private intro: HTMLElement; private coins: HTMLElement; private layer: HTMLElement;
+  private last = ''; private actKey = ''; private questKey = ''; private bannerT = 0; private hintT = 0; private introI = -1; private coinN = -1; private queue: string[] = [];
+  private base: HTMLCanvasElement | null = null; map: MapSource | null = null;
+
+  constructor(root: HTMLElement, hud: HTMLElement, g: Game, input: Input, keysIn: (s: string) => string) {
+    this.g = g; this.s = g.story!; this.input = input; this.keysIn = keysIn; const r = (this.layer = el('div', 'story', '', root));
+    this.quest = el('div', 'quest', '', r); this.mark = el('div', 'mark hide', '<i></i><span></span>', r); this.act = el('div', 'act hide', '', r); this.banner = el('div', 'banner', '', r); this.hint = el('div', 'tip hint hide', '', r);
+    this.dlg = el('div', 'dlg hide', '', r); this.who = el('div', 'who', '', this.dlg); this.txt = el('p', '', '', this.dlg); this.opts = el('div', 'opts', '', this.dlg); this.next = el('div', 'next', '▼', this.dlg); this.dlg.setAttribute('role', 'dialog'); this.dlg.setAttribute('aria-live', 'polite');
+    this.intro = el('div', 'intro hide', '<p></p><small></small>', r); const skip = el('button', 'skip', 'Saltar introducción', this.intro); skip.onclick = (e) => { e.stopPropagation(); input.setTouch('pause', true); setTimeout(() => input.setTouch('pause', false), 50); }; this.coins = el('div', 'coins', '<i></i><b>0</b>', hud);
+    // Tocar o hacer clic también pasa el texto.
+    const tap = () => { input.setTouch('jump', true); setTimeout(() => input.setTouch('jump', false), 50); }; this.dlg.onclick = this.intro.onclick = tap; this.act.onclick = () => { input.setTouch('item', true); setTimeout(() => input.setTouch('item', false), 50); };
+  }
+  show(on: boolean): void { this.layer.classList.toggle('hide', !on); }
+  redraw(): void { this.actKey = this.questKey = ''; }
+
+  events(list: GameEvent[]): void {
+    for (const e of list) {
+      if (e.type === 'banner') this.queue.push(e.text!);
+      else if (e.type === 'tip') { this.hint.innerHTML = this.keysIn(e.text!); this.hint.classList.remove('hide'); this.hintT = 8; }
+      else if (e.type === 'quest') { if (e.kind === 'done') this.queue.push(`${e.text}|Misión completada`); else if (this.s.has('friends')) this.queue.push(`${e.text}|Nueva misión`); this.questKey = ''; }
+    }
+  }
+
+  update(dt: number, v: GameView, zoneBusy: boolean): void {
+    const s = this.s, d = s.dialog, p = this.g.player, busy = s.busy;
+    // Narración inicial
+    this.intro.classList.toggle('hide', !s.intro); if (s.intro) { const t = INTRO[s.intro.i][0], n = Math.floor(s.intro.t * 42); if (this.introI !== s.intro.i) { this.introI = s.intro.i; this.intro.querySelector('small')!.innerHTML = this.input.device === 'touch' ? 'Toca para continuar' : this.keysIn('{jump} continuar · {pause} saltar'); } this.type(this.intro.firstElementChild as HTMLElement, t, n); }
+    // Diálogo
+    this.dlg.classList.toggle('hide', !d);
+    if (d) {
+      const key = d.who + d.text; if (key !== this.last) { this.last = key; this.who.textContent = d.who; this.who.classList.toggle('hide', !d.who); this.dlg.classList.toggle('narr', !d.who); this.opts.innerHTML = ''; d.options?.forEach((o, i) => { const b = el('button', 'btn', o, this.opts); b.onclick = (e) => { e.stopPropagation(); d.sel = i; d.shown = 1e4; this.input.setTouch('jump', true); setTimeout(() => this.input.setTouch('jump', false), 50); }; }); }
+      this.type(this.txt, d.text, Math.floor(d.shown)); const done = d.shown >= d.text.length; this.next.classList.toggle('on', done && !d.options); this.opts.classList.toggle('on', done); [...this.opts.children].forEach((b, i) => b.classList.toggle('on', i === d.sel));
+    } else this.last = '';
+    // Acción cercana
+    const n = busy || p.resting ? null : s.near, ak = n ? n.label + n.name + this.input.device : p.resting ? 'mesa' + this.input.device : ''; if (ak !== this.actKey) { this.actKey = ak; this.act.classList.toggle('hide', !ak); this.act.innerHTML = n ? `${this.keysIn('{item}')}<span>${n.label}</span><b>${n.name}</b>` : ak ? `${this.keysIn('{jump}')}<span>Levantarse</span>` : ''; }
+    // Misiones: la que se sigue, y su rumbo
+    const q = s.tracked(), all = s.quests().filter((k) => !k.done), k2 = busy ? '' : (q ? q.id + q.text : '') + all.length; if (k2 !== this.questKey) { this.questKey = k2; this.quest.innerHTML = q ? `<h4>${q.title}</h4><p>${q.text}</p>${all.length > 1 ? `<small>${all.length - 1} más en el menú</small>` : ''}` : `<small>${all.length} misiones sin seguir</small>`; }
+    this.quest.classList.toggle('hide', busy || !all.length); this.quest.classList.toggle('away', this.bannerT > 0);
+    const at = q?.at, m = this.mark; let vis = false;
+    if (at && !busy && !p.resting) { const dist = Math.hypot(at.x - p.pos.x, at.z - p.pos.z); if (dist > 9) { vis = true; const c = v.camera, dx = at.x - c.position.x, dz = at.z - c.position.z, f = c.getWorldDirection(v.tmp), front = f.x * dx + f.z * dz > 0, W = innerWidth, H = innerHeight, o = front ? v.project(at.x, at.y + 2.4, at.z) : null; let x = o ? o.x : (f.x * dz - f.z * dx > 0 ? W : 0), y = o ? o.y : H * 0.4; const cx = Math.max(46, Math.min(W - 46, x)), cy = Math.max(H * 0.14, Math.min(H * 0.66, y)); m.classList.toggle('side', !o || cx !== x); m.style.transform = `translate(${cx}px, ${cy}px)`; const t = `${Math.round(dist)} m`; if (m.lastElementChild!.textContent !== t) m.lastElementChild!.textContent = t; } } m.classList.toggle('hide', !vis);
+    // Rótulos grandes, de uno en uno
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0.5) this.banner.classList.remove('on'); } else if (this.queue.length && !zoneBusy && !d) { const [a, b] = this.queue.shift()!.split('|'); this.banner.innerHTML = `<h2>${a}</h2>${b ? `<p>${b}</p>` : ''}`; this.banner.classList.add('on'); this.bannerT = b && b.length > 60 ? 6.5 : 4; }
+    if (this.hintT > 0 && !busy && (this.hintT -= dt) <= 0) this.hint.classList.add('hide'); this.hint.classList.toggle('soft', busy || !!ak);
+    if (this.coinN !== s.data.coins) { this.coinN = s.data.coins; this.coins.lastElementChild!.textContent = String(s.data.coins); this.coins.classList.remove('pop'); void this.coins.offsetWidth; this.coins.classList.add('pop'); }
+  }
+  /** Escribe el texto poco a poco sin mover las líneas: lo que falta ocupa su sitio, invisible. */
+  private type(e: HTMLElement, t: string, n: number): void { const k = Math.min(n, t.length) + t; if (e.dataset.k === k) return; e.dataset.k = k; e.textContent = t.slice(0, n); if (n < t.length) { const r = el('span', 'rest', '', e); r.textContent = t.slice(n); } }
+
+  // --- Pestañas del menú ---
+  quests(sec: HTMLElement, again: () => void): void {
+    el('h3', '', 'Misiones', sec); const s = this.s, l = s.quests(), t = s.tracked();
+    for (const q of l.filter((k) => !k.done)) { const r = el('div', 'card' + (q.id === t?.id ? ' on' : ''), `<div><b>${q.title}</b><p>${q.text}</p></div>`, sec); button(q.id === t?.id ? 'Dejar de seguir' : 'Seguir', 'btn', () => { s.data.track = q.id === t?.id ? 'none' : q.id; again(); }, r); }
+    if (!l.some((k) => !k.done)) el('p', '', 'No tienes misiones pendientes. El bosque aún guarda secretos.', sec);
+    const done = l.filter((k) => k.done); if (done.length) { el('h4', '', 'Terminadas', sec); for (const q of done) el('div', 'row two', `<b>${q.title}</b><span>Completada</span>`, sec); }
+    el('h4', '', 'Tesoros', sec); const T = s.data.taken, n = (k: string) => Object.keys(T).filter((x) => x.startsWith(k + ':')).length, L = this.g.level.props, tot = (k: 'heart' | 'mana') => L.filter((p) => p.kind === k || p.gives === k).length;
+    for (const [a, b] of [['Fragmentos de corazón', `${hearts(s.data)} de ${tot('heart')} · cada cuatro, +10 de vida`], ['Fragmentos de maná', `${manaShards(s.data)} de ${tot('mana')} · cada uno, +1 de maná`], ['Cofres', `${n('chest')} de ${L.filter((p) => p.kind === 'chest').length}`], ['Partituras', `${n('score')} de ${L.filter((p) => p.kind === 'score').length}`], ['Monedas de plata', String(s.data.coins)]]) el('div', 'row two', `<span>${a}</span><b>${b}</b>`, sec);
+  }
+
+  private paint(): HTMLCanvasElement {
+    if (this.base) return this.base; const m = this.map!, c = (this.base = el('canvas')); c.width = c.height = MAP; const x = c.getContext('2d')!, im = x.createImageData(MAP, MAP), S = this.g.level.size, L = this.g.level;
+    // Arriba el norte (+x) y a la derecha el este (+z).
+    for (let b = 0; b < MAP; b++) for (let a = 0; a < MAP; a++) { const wz = (a / MAP - 0.5) * S, wx = (0.5 - b / MAP) * S, i = Math.min(m.size - 1, Math.floor((wx / S + 0.5) * m.size)), j = Math.min(m.size - 1, Math.floor((wz / S + 0.5) * m.size)), k = (j * m.size + i) * 4, o = (b * MAP + a) * 4, sh = 1 + Math.max(-0.45, Math.min(0.35, (L.height(wx + 1.5, wz - 1.5) - L.height(wx - 1.5, wz + 1.5)) * 0.13)), w = m.water(wx, wz); for (let q = 0; q < 3; q++) im.data[o + q] = w ? [104, 178, 200][q] : (m.data[k + q] * 0.78 + 50) * sh; im.data[o + 3] = 255; }
+    x.putImageData(im, 0, 0); x.fillStyle = '#1f5a4b'; for (const t of L.trees) { const q = this.at(t.x, t.z); x.globalAlpha = 0.34; x.beginPath(); x.arc(q.x, q.y, 2.7 * t.s, 0, 7); x.fill(); } x.globalAlpha = 1;
+    x.strokeStyle = '#3a2a24'; x.lineWidth = 1.2; for (const b of L.buildings) if (b.type === 'cottage' || b.type === 'tavern' || b.type === 'mill') { const q = this.at(b.x, b.z), w = b.type === 'tavern' ? 20 : b.type === 'mill' ? 9 : 12, h = b.type === 'tavern' ? 13 : b.type === 'mill' ? 9 : 10; x.save(); x.translate(q.x, q.y); x.rotate(Math.PI / 2 - b.yaw); x.fillStyle = b.roof ?? '#7a1c33'; x.fillRect(-w / 2, -h / 2, w, h); x.strokeRect(-w / 2, -h / 2, w, h); x.restore(); }
+    const tr = this.at(8, 62); x.fillStyle = '#7fc79a'; x.beginPath(); x.arc(tr.x, tr.y, 27, 0, 7); x.fill(); x.strokeStyle = '#2f7a66'; x.lineWidth = 3; x.stroke(); return c;
+  }
+  private at(x: number, z: number) { const S = this.g.level.size; return { x: (z / S + 0.5) * MAP, y: (0.5 - x / S) * MAP }; }
+  mapTab(sec: HTMLElement, travel: (n: string) => void): void {
+    const s = this.s, p = this.g.player, w = el('div', 'map', '', sec), c = el('canvas', '', '', w), side = el('div', 'mapside', '', sec); c.width = c.height = MAP; const x = c.getContext('2d')!; sec.classList.add('wide');
+    x.drawImage(this.paint(), 0, 0); const f = el('canvas'); f.width = f.height = FOG; const y = f.getContext('2d')!; for (let i = 0; i < FOG; i++) for (let j = 0; j < FOG; j++) if (s.data.fog[i * FOG + j] === '0') { y.fillStyle = '#e4e0d6'; y.fillRect(j, FOG - 1 - i, 1, 1); } x.filter = 'blur(7px)'; x.imageSmoothingEnabled = true; for (let k = 0; k < 3; k++) x.drawImage(f, -6, -6, MAP + 12, MAP + 12); x.filter = 'none';
+    const known = (a: number, b: number) => { const S = this.g.level.size, i = Math.floor((a / S + 0.5) * FOG), j = Math.floor((b / S + 0.5) * FOG); return s.data.fog[i * FOG + j] === '1'; };
+    x.textAlign = 'center'; x.font = '700 13px "Segoe UI", system-ui, sans-serif'; x.lineJoin = 'round'; for (const z of this.g.level.zones) if (z.r < 60 && z.y === undefined && known(z.x, z.z)) { const q = this.at(z.x, z.z); x.lineWidth = 4; x.strokeStyle = '#fffaf0e0'; const Y = q.y - Math.min(26, z.r * 0.8); x.strokeText(z.name, q.x, Y); x.fillStyle = '#3a2028'; x.fillText(z.name, q.x, Y); }
+    for (const n of this.g.level.props) if (n.kind === 'chest' && known(n.x, n.z) && !s.data.taken['chest:' + n.id]) { const q = this.at(n.x, n.z); if (s.data.rests.length > 1) { x.fillStyle = '#c5a059'; x.strokeStyle = '#3a2a24'; x.lineWidth = 1.5; x.fillRect(q.x - 4, q.y - 3, 8, 6); x.strokeRect(q.x - 4, q.y - 3, 8, 6); } }
+    const pct = (a: number, b: number) => { const q = this.at(a, b); return `left:${(q.x / MAP) * 100}%;top:${(q.y / MAP) * 100}%`; }, t = s.tracked(); if (t?.at) el('i', 'goal', '', w).setAttribute('style', pct(t.at.x, t.at.z)); const me = el('i', 'me', '', w); me.setAttribute('style', `${pct(p.pos.x, p.pos.z)};transform:translate(-50%,-50%) rotate(${Math.PI / 2 - p.yaw}rad)`);
+    el('h3', '', 'Mapa', side); const danger = this.g.inDanger(); el('p', '', danger ? 'No puedes viajar con enemigos encima.' : 'Elige una mesa para viajar hasta ella.', side);
+    for (const k of this.g.level.tables) { const on = s.data.rests.includes(k.name); if (!on) { if (known(k.x, k.z)) el('i', 'pin off', '', w).setAttribute('style', pct(k.x, k.z)); continue; } const go = () => travel(k.name), pin = button('', 'pin', go, w); pin.setAttribute('style', pct(k.x, k.z)); pin.title = k.name; pin.tabIndex = -1; const b = button(k.name, 'btn', go, side); pin.disabled = b.disabled = danger; b.onmouseenter = b.onfocus = () => pin.classList.add('on'); b.onmouseleave = b.onblur = () => pin.classList.remove('on'); }
+    if (!s.data.rests.length) el('p', '', 'Aún no te has sentado en ninguna mesa.', side); el('small', '', 'Las mesas grises están por visitar. Los rectángulos dorados son cofres sin abrir.', side);
+  }
+  shop(sec: HTMLElement, again: () => void): void {
+    const s = this.s, p = this.g.player; el('h3', '', 'Tienda de la taberna', sec); el('p', '', `Llevas <b>${s.data.coins}</b> monedas de plata.`, sec);
+    for (const [k, n, d, h] of [['potion', 'Poción de vida', 'Cura la mitad de tu vida. Se bebe con la tecla de usar.', `${p.potions} de ${C.potion.max}`], ['shard', 'Fragmento de vida', `Tu vida máxima sube ${C.shop.shardHp} puntos para siempre.`, `${s.data.shards} de ${C.shop.shardMax}`]] as const) { const r = el('div', 'card', `<i class="ic ${k}"></i><div><b>${n}</b> <small>${h}</small><p>${d}</p></div>`, sec), why = s.cannotBuy(k), b = button(why ?? `${C.shop[k]} monedas`, 'btn' + (why ? '' : ' pri'), () => { s.buy(k); again(); }, r); b.disabled = !!why; }
+  }
+}
