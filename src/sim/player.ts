@@ -36,6 +36,8 @@ export class Player extends Actor {
   shieldT = 0;
   focusT = 0; private focusUsed = false;
   invulnT = 0; hurtT = 0; deadT = 0; potionCd = 0;
+  /** Parpadeo tras un daño o al reaparecer. El parry también da invulnerabilidad, pero no parpadea. */
+  mercyT = 0;
   stillT = 0; meditating = false;
   runPhase = 0;
   /** Impacto del último aterrizaje (para el render). */
@@ -62,7 +64,7 @@ export class Player extends Actor {
   get topSpeed(): number { return C.player.runSpeed * (this.sprinting ? C.sprint.speedMult : 1); }
 
   update(dt: number, g: Game, f: InputFrame, camYaw: number): void {
-    for (const k of ['invulnT', 'hurtT', 'dashCd', 'boltCd', 'castT', 'shieldT', 'potionCd', 'landT', 'coyote', 'jumpBuf'] as const) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['invulnT', 'mercyT', 'hurtT', 'dashCd', 'boltCd', 'castT', 'shieldT', 'potionCd', 'landT', 'coyote', 'jumpBuf'] as const) this[k] = Math.max(0, this[k] - dt);
     this.kit.tick(dt, g);
     if (this.dead) { this.updateDead(dt, g); return; }
 
@@ -260,7 +262,7 @@ export class Player extends Actor {
       this.damage(hz ? C.hazards[hz.kind] : 10, g);
       g.emit('hazard', this.pos, { kind: hz?.kind });
       this.kit.cancel(g); this.kit.skate = null; this.sprinting = false; this.dashT = 0;
-      if (!this.dead) { this.pos = { ...this.safe }; this.vel = { x: 0, y: 0, z: 0 }; this.invulnT = C.player.invulnTime; g.emit('respawn', this.center); g.snapCamera = true; }
+      if (!this.dead) { this.pos = { ...this.safe }; this.vel = { x: 0, y: 0, z: 0 }; this.invulnT = this.mercyT = C.player.invulnTime; g.emit('respawn', this.center); g.snapCamera = true; }
       return;
     }
     this.safeT = this.onGround ? this.safeT + dt : 0;
@@ -284,7 +286,7 @@ export class Player extends Actor {
     if (this.kit.blocks(from)) { this.kit.onBlock(g, from); shoved(9); this.vel.x += dx / d * 3; this.vel.z += dz / d * 3; return 'blocked'; }
     if (this.invulnT > 0 || C.debug.godMode) return 'ignored';
     this.kit.cancel(g); this.highT = null; this.magicT = null; this.sprinting = false;
-    this.hurtT = 0.28; this.invulnT = C.player.invulnTime;
+    this.hurtT = 0.28; this.invulnT = this.mercyT = C.player.invulnTime;
     this.vel.x = dx / d * C.player.hurtKnockback; this.vel.z = dz / d * C.player.hurtKnockback; this.vel.y = 9; this.onGround = false; this.jumping = false;
     g.hitstop = Math.max(g.hitstop, 0.06);
     g.emit('hurt', this.center, { a: dmg });
@@ -302,7 +304,7 @@ export class Player extends Actor {
   respawn(g: Game): void {
     this.dead = false; this.hp = Math.max(1, this.maxHp * 0.5); this.mana = Math.max(this.mana, 5);
     this.pos = { ...this.checkpoint.pos }; this.vel = { x: 0, y: 0, z: 0 }; this.yaw = this.checkpoint.yaw; this.safe = { ...this.pos };
-    this.kit.cancel(g); this.kit.skate = null; this.kit.thrown = null; this.sprinting = false; this.invulnT = 1.5; this.dashT = 0; this.hurtT = 0; this.faceYaw = null;
+    this.kit.cancel(g); this.kit.skate = null; this.kit.thrown = null; this.sprinting = false; this.invulnT = this.mercyT = 1.5; this.dashT = 0; this.hurtT = 0; this.faceYaw = null;
     g.setLock(null); g.snapCamera = true;
     g.emit('respawn', this.center);
   }

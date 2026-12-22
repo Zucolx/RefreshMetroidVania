@@ -224,7 +224,7 @@ export class PlayerView {
     this.model.blink(this.blinkT < 0 ? 1 : 0); this.model.expression(mood);
     const hurt = p.hurtT > 0.15 ? 0.6 : 0;
     for (const m of this.model.materials) m.emissive.setRGB(hurt, hurt * 0.2, hurt * 0.2);
-    this.group.visible = !(p.invulnT > 0 && !p.dead && p.hurtT <= 0 && k.flip <= 0 && Math.sin(t * 45) > 0.55) && this.opacity > 0.4;
+    this.group.visible = !(p.mercyT > 0 && !p.dead && p.hurtT <= 0 && k.flip <= 0 && Math.sin(t * 45) > 0.55) && this.opacity > 0.4;
   }
   teleported(): void { for (const c of this.chains) c.reset(); this.trail.clear(); this.flipT = 1; }
 }
