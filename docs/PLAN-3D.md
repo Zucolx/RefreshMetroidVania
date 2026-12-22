@@ -87,13 +87,38 @@ cerrados que hacen que sea un metroidvania.
   y mazmorras; no levantan muros invisibles en el campo.
 - Carga por sectores de 64 m, con niveles de detalle para lo lejano.
 
+### Diseño de niveles: inspiración en Genshin Impact
+
+Se toman sus **principios** de exploración, no sus mapas, personajes ni arte.
+
+| Principio | Cómo se aplica aquí |
+|---|---|
+| Siempre se ve un destino | Cada bioma tiene un hito visible de lejos: castillo, volcán, árbol del claro, faro, mástiles del barco; y el Ojo encima de todo |
+| El relieve esconde y descubre | Colinas y crestas tapan el siguiente lugar hasta que las coronas; el camino directo siempre cruza algo interesante |
+| Subir y luego planear | Las alturas premian con vistas y con un vuelo hasta el próximo destino |
+| Puntos de descanso que revelan el mapa | Las **mesas**: al sentarte se descubre su sector y sirven de viaje rápido |
+| Pequeños retos por el campo | Campamentos, cofres, corrientes de aire, mecanismos y acertijos cortos que se resuelven en el sitio |
+| Guías sutiles | Hadas, luciérnagas o el loro de Sunny llevan hacia un secreto, sin marcadores en pantalla |
+| Dominios | Las 10 **salas de desafío** ya existentes, con puerta propia en el mundo |
+| Elementos que reaccionan | Se amplía lo que ya hay: el agua apaga el fuego, la pintura conduce la electricidad, el fuego quema zarzas |
+| Cada región con identidad | Paleta, música, relieve, enemigos y pueblo propios (ya vienen de RE·IMAGE) |
+
+Dos diferencias a propósito, para que siga siendo un metroidvania:
+
+- **No se escala todo.** Solo superficies marcadas (hiedra, redes, roca agrietada). Si se pudiera trepar
+  cualquier pared, las puertas de habilidad no servirían.
+- **El planeo se gana.** La Maga y Sunny lo tienen de serie; el amuleto de viento se lo da al resto, y
+  desde ese momento el mapa entero cambia. Es un uso nuevo del amuleto.
+
+No se incluyen gacha, energía diaria ni tareas repetitivas.
+
 ### Las puertas de habilidad en 3D
 
 | Habilidad | En 2D | En 3D |
 |---|---|---|
 | Fuego | Quema zarzas y telarañas | Igual; abre claros y cuevas selladas |
 | Tierra | Rompe suelo agrietado al caer | Igual; abre cavernas bajo el campo |
-| Viento | Corrientes que elevan | Columnas de aire para alcanzar mesetas |
+| Viento | Corrientes que elevan | Columnas de aire para alcanzar mesetas, y planeo para todo el equipo |
 | Hilos / gancho | Anclajes para balancearse | Balanceo en 3D entre árboles, mástiles y torres |
 | Mareas | Andar sobre el agua y bucear | El mar y los lagos pasan a ser terreno |
 | Slimes | Rendijas de una casilla | Tuberías, rejas y grietas |
@@ -168,7 +193,7 @@ Cada fase acaba en algo jugable.
 |---|---|---|
 | **0. Base** | pnpm, Vite, Three.js, Rapier, estructura, pruebas; retirar el 2D | Se abre una escena 3D y las pruebas pasan |
 | **1. Sensación** | Espadachín completo, cámara, tus controles, 3 enemigos, panel de ajustes, terreno gris | **Moverse y pelear es divertido.** Si no, no se sigue |
-| **2. Porción real** | Brisaclara y Bosque mágico sin cortes: aspecto final, música, vecinos, mesa, misión, guardado | Se juega el inicio de la historia |
+| **2. Porción real** | Brisaclara y Bosque mágico sin cortes: aspecto final, música, vecinos, mesa, misión, guardado | Se juega el inicio de la historia y explorar engancha sin seguir la misión |
 | **3. Sistemas** | Relevo con Maga y Artificiero, amuletos, puertas de habilidad, tiendas, mapa, editor | Funciona el ciclo de explorar y mejorar |
 | **4. Continente** | Resto de exteriores, enemigos y compañeros, bioma a bioma | Se recorre todo el mapa |
 | **5. Mazmorras** | Volcán, castillo, teatro, barco, guarida y 7 jefes | Se reúnen los Nueve |
@@ -190,7 +215,7 @@ Cada fase acaba en algo jugable.
 Propuesta por defecto; dime cuál cambiarías:
 
 1. **Cámara:** tercera persona automática (alternativa: isométrica, más fácil pero menos «mundo abierto»).
-2. **Mundo:** exterior continuo con interiores aparte.
+2. **Mundo:** exterior continuo con interiores aparte, con exploración inspirada en Genshin Impact.
 3. **Aspecto:** toon de pocos polígonos hecho por código.
 4. **Tecnología:** Three.js.
 5. **Alcance:** la historia completa, empezando por las fases 0 y 1.
