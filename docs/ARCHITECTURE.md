@@ -31,12 +31,15 @@ teclas, mando, táctil ─► core/input ─► InputFrame ─► sim/Game.step(
 
 ## El mundo
 
-El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), unidas borde con borde. Cada una vive en su archivo de `data/` (`world.ts` para Brisaclara, `valley.ts` para el Valle, `glade.ts` para el Claro, `bog.ts` para el Pantano) y `buildWorld()` las junta. `level.region(x, z)` dice en cuál estás. En cada una, el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
+El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), unidas borde con borde. Cada una vive en su archivo de `data/` (`world.ts` para Brisaclara, `valley.ts` para el Valle, `glade.ts` para el Claro, `bog.ts` para el Pantano, `slimes.ts` para el Asentamiento) y `buildWorld()` las junta. `level.region(x, z)` dice en cuál estás. En cada una, el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
 
 - **Regiones** (`RegionView` en `render/open-world.ts`): la tuya se dibuja al cargar. Las demás se preparan a trozos durante la partida: unos 900 trozos de 1 a 2 ms, y `budget()` reparte los que tocan por cuadro según lo que falte y lo deprisa que vengas y de golpe si viajas a ellas. Las que quedan lejos se ocultan.
 - **Suelo** (`render/ground.ts`): 64 sectores por región con tres niveles de detalle y el color pintado una vez en una textura. La hierba la coloca el sombreador alrededor del jugador.
 - **Árboles** (`render/trees.ts`): las copas son cartas que miran a la cámara. De lejos se usan menos y más grandes. Lo que tapa al personaje se vuelve de trama.
 - **Ambiente** (`render/open-world.ts`): luz, niebla y cielo se mezclan según la zona. El Claro usa tres (`glade`, `dim` junto a un farol sin luz y `cocoon`); su suma es el uniforme `night` del cielo (luna, estrellas y aurora) y del agua. El Pantano usa cuatro (`bog`, `mire`, `camp` y `heart`), que suman el uniforme `cover` del cielo encapotado y encienden la lluvia (`Rain` en `render/paint-view.ts`: una malla que sigue a la cámara).
+- El Asentamiento usa `jelly` y `shop`, que encienden el arcoíris (`bow`) y apagan parte del velo del Ojo: con el cielo limpio se vería demasiado.
+- **Gelatina** (`render/gel.ts`): material de cúpulas y plataformas, vidrio, líquido del matraz, pompas, cables y la banda del circuito. Todo lo que use un sombreador nuevo va también en `gelSamples()`, con los mismos atributos de geometría: si sobra o falta una normal, se compila otro en plena partida.
+- **Gelatina rápida** (`level.slick`, `slickAt` en `data/slimes.ts`): de 0 a 1 en cada punto. A pie acelera un poco; montado llena `Ride.boost`, que tarda en gastarse.
 - **Barro** (`level.mud`, `MUD` en `data/bog.ts`): de 0 a 1 en cada punto. `Player.footing` lo convierte en freno, igual que el agua que no cubre.
 - **Resplandores** (`halos` en `render/glade-buildings.ts`): los brillos fijos de una región van en una sola malla. No son luces: el charco de luz bajo cada flor está pintado en el suelo (`LAMPS`).
 
@@ -62,6 +65,15 @@ El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio
 - `Enemy.freeze` mete a cualquier enemigo en un cubo sólido que se puede pisar. A los de élite solo los frena.
 - `sim/choir.ts`: las ranas (`croaker`) cantan, escuchan y repiten. Las toca un golpe, un proyectil, una onda o un salto encima.
 - **Rendijas** (`crack`): puerta que solo cruza quien tiene `kit.soft`. Cada puerta que sella un tesoro va en `GATES` (`sim/props.ts`) y su tesoro, en `SEALED` (`data/story.ts`): de ahí saca la brújula lo que falta.
+
+## Electricidad, chatarra y el Mecha Goblin
+
+- `sim/tesla.ts`: `shock` (descarga, con la mitad más si el enemigo está manchado de pintura: `Enemy.paintT`), `numb` (paralizar, nunca a un jefe), `arcs` (rayos en cadena) y la esfera `Orb`.
+- `sim/kits/metal.ts`: el Slime Metálico. `zip`, `ball`, `wave` y `cling` son estados que mueven el cuerpo; `coil` es la esfera reabsorbida. `kit.live` abre las puertas `volt`, igual que `kit.soft` abre las rendijas.
+- `render/metal-view.ts` dibuja sus brazos elásticos fuera del esqueleto (el puño puede estar a cuatro metros) y `Bolts`, todos los rayos del juego en una sola malla. Cualquiera puede pedir uno con el suceso `zap` y su campo `to`.
+- `sim/enemies/scrap.ts`: `Mecha.habit()` clasifica cada golpe en magia, cerca o lejos; `learn()` elige la defensa y `reboot()` la quita. `note` y `speech` son lo que enseña la interfaz. Una sala con `boss` esconde el rótulo normal y usa la barra grande.
+- La máquina parada del taller es un objeto (`mecha`), no el enemigo: mientras existe el enemigo, el objeto se oculta. Los dos comparten las piezas de `render/mecha-model.ts`.
+- **Burbujas** (`bubblesOf`), **circuito** (`hoops`, tiempo en `LAP`) y **bobinas** (`coilLive`) viven en `sim/props.ts`. Si cambias `TRACK`, `tests/slimes.test.ts` da la vuelta montado y a pie y dice cuánto se tarda.
 
 ## La Calamidad
 

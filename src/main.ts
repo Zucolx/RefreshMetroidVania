@@ -41,7 +41,7 @@ async function boot(): Promise<void> {
   input.attach(canvas); applyVolume(); platform.setupNative();
 
   const S = game.story, home = S ? 'mapa' as const : 'tecnicas' as const;
-  if (S) { (view.world as OpenWorld).lit = (id) => S.has('farol:' + id); (view.world as OpenWorld).broken = (id) => S.has('bobina:' + id); if (!probar) S.onSave = (p) => saveProgress(p, trial?.id); ui.story!.map = (id) => { const m = (view.world as OpenWorld).finish(id).ground.map.image; return { data: m.data as unknown as Uint8Array, size: m.width }; }; }
+  if (S) { (view.world as OpenWorld).lit = (id) => S.has('farol:' + id); (view.world as OpenWorld).opened = () => S.has('gate:taller-puerta'); (view.world as OpenWorld).broken = (id) => S.has('bobina:' + id); if (!probar) S.onSave = (p) => saveProgress(p, trial?.id); ui.story!.map = (id) => { const m = (view.world as OpenWorld).finish(id).ground.map.image; return { data: m.data as unknown as Uint8Array, size: m.width }; }; }
   ui.onNew = () => { if (S) S.onSave = () => {}; clearProgress(trial?.id); sessionStorage.setItem('reimage3d.empezar', '1'); location.reload(); };
   ui.onStart = () => { game.player.endSprint(); ui.resetZone(); if (S) { S.save(); S.begin(); } else playMusic('lab'); };
   ui.onTitle = () => { playMusic('title'); };

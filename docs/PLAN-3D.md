@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas** y el **Pantano**, que esperan tu prueba.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano** y el **Asentamiento slime**, que esperan tu prueba.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -257,7 +257,7 @@ Cada fase acaba en algo jugable.
 | Valle del castillo | Alquimista | Hecho; falta tu prueba |
 | Claro de las hadas | Ninguno todavía (se conoce al Esgrimista) | Hecho; falta tu prueba |
 | Pantano | Slime Rosa | Hecho; falta tu prueba |
-| Asentamiento slime | Slime Metálico | Siguiente |
+| Asentamiento slime | Slime Metálico | Hecho; falta tu prueba |
 | Bosque espinoso, Pueblo de las Rosas, Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
 
 Decisiones tomadas en el Valle:
@@ -295,6 +295,16 @@ Revisión de la Calamidad y las posturas (a petición, tras el Pantano):
 - La Calamidad recupera el diseño del original, en 3D. A diario sigue siendo sutil; se muestra entera en la portada, la introducción y al cerrar cada bioma.
 - Vuelven los poseídos y la pupila en rombo de los lobos. En el original dependían de los jefes vencidos; aquí, de las salas de desafío.
 - Todas las posturas de los cinco personajes, los vecinos y los enemigos humanoides se repasaron una a una.
+
+Decisiones tomadas en el Asentamiento:
+
+- **Al cruzar el portón deja de llover** y sale el sol con arcoíris: es el contraste con el Pantano. El Ojo se ve aún menos que en otros sitios, porque el cielo está limpio.
+- **El portón lo abre la Slime Rosa** partiéndose otra vez en seis pedazos, ahora porque quiere. Cierra su historia del Pantano.
+- **Las tres bobinas** son nuevas: obligan a recorrer el bioma (farallón, isla y Trituradora) antes del jefe, en el orden que quieras y siguiendo los cables.
+- **El Mecha Goblin** es el primer jefe de verdad. Conserva todo lo del original: escaneo, tres defensas, reinicio con el piloto al descubierto, furia con dos a la vez y el Slime Metálico de pila en la espalda. Si caes, vuelve a empezar con una escena corta.
+- **El Slime Metálico** trae todo su repertorio y una habilidad de exploración nueva: las puertas galvánicas. Hay una en cada tierra anterior.
+- **Burbujas, circuito, biblioteca y vecinos con encargos** son nuevos. En RE·IMAGE el Asentamiento era un pueblo de paso con cinco vecinos, que conservan su aspecto y sus frases.
+- El baile en pareja de los dos slimes queda para más adelante.
 
 ## 10. Riesgos
 
