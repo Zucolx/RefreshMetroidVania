@@ -6,10 +6,15 @@ export const TEXTS = {
     exit: 'La senda del Claro de las hadas. Un velo de luz la cierra, tibio al tacto. No es el momento… todavía.',
   } as Record<string, string>,
   passageNames: { west: 'Camino de la fragua', north: 'Camino del valle', exit: 'Senda del claro' } as Record<string, string>,
+  castle: 'Las puertas del castillo son de hierro negro y no tienen cerradura. Dentro suena un reloj, muy despacio. No parece que hoy vaya a abrirte nadie.',
+  rust: 'Una reja comida por el óxido. No hay llave que gire ahí dentro. Un buen ácido, en cambio…',
+  veil: 'Un velo frío hecho de rostros que no terminan de formarse. La mano pasa; el resto del cuerpo, no. Habría que dejar de ser sólido.',
+  portcullis: 'El rastrillo del valle está bajado. La Guardia de la aldea tiene la orden, y la manivela.',
   rubble: 'Un derrumbe cierra el paso. Está agrietado: una buena bomba lo abriría.',
   arch: 'Un arco de piedra más viejo que la aldea, con nueve huecos tallados en forma de rombo. Uno brilla con una luz tibia. Los demás están apagados, como si esperasen a alguien.',
   nest: 'Una telaraña gruesa como un puño tapa la cueva. La espada se queda pegada. Haría falta fuego.',
   cracked: 'El suelo está agrietado y suena a hueco. Haría falta caer sobre él con mucha más fuerza.',
+  scoreValley: ['Toque de anochecer', 'Tres campanadas y un silencio. Al dorso, con otra letra: «El conde ha pedido que dejemos de tocar. Dice que el reloj del castillo se atrasa cuando nos oye».'],
   score: ['Canción del primer brote', 'Antes de que hubiera reinos, el bosque ya guardaba el agua. Los antiguos lo llamaban «el que recuerda».'],
 };
 
@@ -25,6 +30,8 @@ export const INTRO: [string, 'sky' | 'eye' | 'forest' | 'far' | 'town'][] = [
 export const INGREDIENTS: Record<string, { name: string; where: string }> = {
   seta: { name: 'Seta luminosa', where: 'el hueco del Montículo' }, flor: { name: 'Flor de hada', where: 'las copas del Gran Árbol' }, baya: { name: 'Baya dorada', where: 'la Gran sala' },
 };
+/** Los dos que faltaban, en el Valle. */
+export const VALLEY_INGREDIENTS: typeof INGREDIENTS = { raiz: { name: 'Raíz de mandrágora', where: 'las catacumbas del cementerio viejo' }, musgo: { name: 'Musgo de acueducto', where: 'el extremo roto del acueducto' } };
 export const CRYSTALS: Record<string, string> = { monticulo: 'el hueco del Montículo', copas: 'las copas del Gran Árbol', tronco: 'dentro del tronco caído' };
 
 /** Lo que dicen los vecinos: [condición, líneas]. Vale la primera que se cumple. */
@@ -40,6 +47,9 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
     [() => true, ['Pan recién hecho. En cada mesa de descanso del camino dejamos pan y zumo para los que viajan.', 'Siéntate, come, y volverás allí si algo sale mal. Es lo poco que podemos hacer por quienes se arriesgan.']],
   ],
   guardia: [
+    [(h) => h('campana_puesta'), ['La he oído. Desde aquí, con el viento a favor. Una campana en Valdecuervo, después de tanto tiempo.', 'Mi padre era de allí. No le gustaba hablar de ello. Creo que hoy habría dicho algo.']],
+    [(h) => h('gate:valle') && h('gate:cantera'), ['El paso sigue abierto y la cantera también. Al final voy a tener que aprender a dormir.', 'Los orcos no bajaban de las colinas hasta que el castillo encendió las luces. No creo que sea casualidad.']],
+    [(h) => h('gate:valle'), ['El rastrillo está arriba y así se queda. Si no volvéis, no quiero tener que explicárselo a nadie.', 'Y si os quedan bombas: una cuadrilla de enanos sigue atrapada en la cantera del sur. El sendero pasa junto al molino.']],
     [(h) => h('gate:cantera'), ['Has abierto la cantera a bombazos. Los enanos no sé si te lo perdonarán, pero yo sí.', 'Dura es de fiar. Cobra caro, pero lo que sale de su yunque no se rompe.']],
     [(h) => h('equipo'), ['Una cuadrilla de enanos de la fragua se quedó atrapada en la cantera del sur. El derrumbe tapó la entrada.', 'A golpes de espada no se abre. Si tu amigo lleva bombas de las buenas, sigue el sendero que pasa junto al molino.']],
     [(h) => h('camp:c2'), ['¿Has limpiado el camino de lobos tú solo? Entonces puede que aún quede esperanza para el valle.', 'El rastrillo sigue bajado. Órdenes. Pero cuando se levante, quiero que seas tú quien pase primero.']],
@@ -55,6 +65,9 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
 };
 
 export const TIPS: Record<string, string> = {
+  alquimista: 'Alquimista: {attack} lanza frascos en arco; mantén y suelta para dejar ácido, que también disuelve rejas oxidadas. {special}: piel de piedra. Mantén {special}: piel etérea, y los golpes te atraviesan.',
+  equipo: 'Ya sois cuatro y en el equipo caben tres. Siéntate en cualquier mesa y pulsa {special} para elegir quién viaja contigo.',
+  orco: 'El orco avisa antes de golpear: cuando su hacha brilla, un ataque a tiempo la detiene. De lejos lanza rocas; tu escudo mágico se las devuelve.',
   relevo: 'Pulsa {swap} para dar el relevo, o {char1}, {char2} y {char3} para elegir. Cada uno tiene su propia vida.',
   maga: 'Maga: {attack} lanza chispas. En el aire, {focus} + {attack} es viento para rebotar. {special} llama a dos hadas. Mantén {jump} tras el doble salto para planear.',
   artificiero: 'Artificiero: {special} lanza el gancho a anillas, muros y enemigos. En el balanceo, {jump} te suelta con impulso. Mantén {attack} y suelta: bomba.',

@@ -7,7 +7,7 @@ import type { Player } from '../player.ts';
 import type { Prop } from '../props.ts';
 
 export interface KitInput { f: InputFrame; move: { x: number; z: number }; moving: boolean; locked: boolean }
-export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop';
+export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud';
 export interface Attack { type: AttackType; t: number; dur: number; hit: Set<Enemy>; parried: Set<Enemy>; props: Set<Prop>; done: boolean }
 export interface ThrownShield { pos: V3; dir: V3; seg: number; bounces: number; t: number; back: boolean; target: Enemy | null; hit: Set<Enemy>; last: Enemy | null }
 /** Gancho del Artificiero. `pos` es la punta. */
@@ -31,6 +31,8 @@ export class Kit {
   fairies: { list: FairyPal[]; life: number } | null = null;
   trail: { n: number; spin: number; next: number } | null = null;
   flip = 0;
+  /** Alquimista: piel transmutada y tiempo que lleva bebiendo. */
+  skin: { kind: 'piedra' | 'etereo'; t: number } | null = null; drink: number | null = null;
   constructor(p: Player) { this.p = p; }
 
   update(_dt: number, _g: Game, _in: KitInput): void {}
@@ -53,6 +55,10 @@ export class Kit {
   /** Planea sin necesidad de amuleto. */
   glides = false;
   invulnerable(): boolean { return false; }
+  /** Los golpes cuerpo a cuerpo lo atraviesan. */
+  get ethereal(): boolean { return false; }
+  takenMult(): number { return 1; }
+  dmgMult(): number { return 1; }
   blocks(_from: V3): boolean { return false; }
   onBlock(_g: Game, _from: V3): void {}
   superDash(_g: Game, _yaw: number): boolean { return false; }

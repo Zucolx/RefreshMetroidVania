@@ -3,6 +3,7 @@ import type { Input } from '../core/input.ts';
 import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import { FOG, hearts, manaShards } from '../sim/progress.ts';
+import type { Region } from '../sim/level.ts';
 import type { Story } from '../sim/story.ts';
 import { CONFIG as C } from '../data/config.ts';
 import { INTRO } from '../data/story.ts';
@@ -10,13 +11,13 @@ import type { GameView } from '../render/view.ts';
 import { button, el } from './dom.ts';
 
 const MAP = 600;
-export interface MapSource { data: Uint8Array; size: number; water(x: number, z: number): boolean }
+export interface MapSource { data: Uint8Array; size: number;  }
 
 export class StoryUI {
   private g: Game; private s: Story; private input: Input; private keysIn: (s: string) => string;
   private dlg: HTMLElement; private who: HTMLElement; private txt: HTMLElement; private opts: HTMLElement; private next: HTMLElement; private act: HTMLElement; private quest: HTMLElement; private mark: HTMLElement; private banner: HTMLElement; private hint: HTMLElement; private intro: HTMLElement; private coins: HTMLElement; private layer: HTMLElement;
   private last = ''; private actKey = ''; private questKey = ''; private bannerT = 0; private hintT = 0; private introI = -1; private coinN = -1; private queue: string[] = [];
-  private base: HTMLCanvasElement | null = null; map: MapSource | null = null;
+  private bases = new Map<string, HTMLCanvasElement>(); map: ((id: string) => MapSource) | null = null;
 
   constructor(root: HTMLElement, hud: HTMLElement, g: Game, input: Input, keysIn: (s: string) => string) {
     this.g = g; this.s = g.story!; this.input = input; this.keysIn = keysIn; const r = (this.layer = el('div', 'story', '', root));
@@ -48,7 +49,7 @@ export class StoryUI {
       this.type(this.txt, d.text, Math.floor(d.shown)); const done = d.shown >= d.text.length; this.next.classList.toggle('on', done && !d.options); this.opts.classList.toggle('on', done); [...this.opts.children].forEach((b, i) => b.classList.toggle('on', i === d.sel));
     } else this.last = '';
     // Acción cercana
-    const n = busy || p.resting ? null : s.near, ak = n ? n.label + n.name + this.input.device : p.resting ? 'mesa' + this.input.device : ''; if (ak !== this.actKey) { this.actKey = ak; this.act.classList.toggle('hide', !ak); this.act.innerHTML = n ? `${this.keysIn('{item}')}<span>${n.label}</span><b>${n.name}</b>` : ak ? `${this.keysIn('{jump}')}<span>Levantarse</span>` : ''; }
+    const n = busy || p.resting ? null : s.near, ak = n ? n.label + n.name + this.input.device : p.resting ? 'mesa' + this.input.device + s.roster.length : ''; if (ak !== this.actKey) { this.actKey = ak; this.act.classList.toggle('hide', !ak); this.act.innerHTML = n ? `${this.keysIn('{item}')}<span>${n.label}</span><b>${n.name}</b>` : ak ? `${this.keysIn('{jump}')}<span>Levantarse</span>${s.roster.length > 3 ? `${this.keysIn('{special}')}<span>Cambiar equipo</span>` : ''}` : ''; }
     // Misiones: la que se sigue, y su rumbo
     const q = s.tracked(), all = s.quests().filter((k) => !k.done), k2 = busy ? '' : (q ? q.id + q.text : '') + all.length; if (k2 !== this.questKey) { this.questKey = k2; this.quest.innerHTML = q ? `<h4>${q.title}</h4><p>${q.text}</p>${all.length > 1 ? `<small>${all.length - 1} más en el menú</small>` : ''}` : `<small>${all.length === 1 ? 'Una misión' : all.length + ' misiones'} sin seguir</small>`; }
     this.quest.classList.toggle('hide', busy || !all.length); this.quest.classList.toggle('away', this.bannerT > 0);
@@ -72,25 +73,29 @@ export class StoryUI {
     for (const [a, b] of [['Fragmentos de corazón', `${hearts(s.data)} de ${tot('heart')} · cada cuatro, +10 de vida`], ['Fragmentos de maná', `${manaShards(s.data)} de ${tot('mana')} · cada uno, +1 de maná`], ['Cofres', `${n('chest')} de ${L.filter((p) => p.kind === 'chest').length}`], ['Partituras', `${n('score')} de ${L.filter((p) => p.kind === 'score').length}`], ['Gemas estelares', `${n('gem')} de ${L.filter((p) => p.kind === 'gem').length} · cada una paga una mejora`], ['Monedas de plata', String(s.data.coins)]]) el('div', 'row two', `<span>${a}</span><b>${b}</b>`, sec);
   }
 
-  private paint(): HTMLCanvasElement {
-    if (this.base) return this.base; const m = this.map!, c = (this.base = el('canvas')); c.width = c.height = MAP; const x = c.getContext('2d')!, im = x.createImageData(MAP, MAP), S = this.g.level.size, L = this.g.level;
+  /** Dibujo de una región (se guarda: solo se pinta una vez). */
+  private paint(R: Region): HTMLCanvasElement {
+    const old = this.bases.get(R.id); if (old) return old; const m = this.map!(R.id), c = el('canvas'); this.bases.set(R.id, c); c.width = c.height = MAP; const x = c.getContext('2d')!, im = x.createImageData(MAP, MAP), S = this.g.level.size, L = this.g.level, on = (o: { x: number; z: number }) => Math.abs(o.x - R.cx) < S / 2 && Math.abs(o.z - R.cz) < S / 2;
     // Arriba el norte (+x) y a la derecha el este (+z).
-    for (let b = 0; b < MAP; b++) for (let a = 0; a < MAP; a++) { const wz = (a / MAP - 0.5) * S, wx = (0.5 - b / MAP) * S, i = Math.min(m.size - 1, Math.floor((wx / S + 0.5) * m.size)), j = Math.min(m.size - 1, Math.floor((wz / S + 0.5) * m.size)), k = (j * m.size + i) * 4, o = (b * MAP + a) * 4, sh = 1 + Math.max(-0.45, Math.min(0.35, (L.height(wx + 1.5, wz - 1.5) - L.height(wx - 1.5, wz + 1.5)) * 0.13)), w = m.water(wx, wz); for (let q = 0; q < 3; q++) im.data[o + q] = w ? [104, 178, 200][q] : (m.data[k + q] * 0.78 + 50) * sh; im.data[o + 3] = 255; }
-    x.putImageData(im, 0, 0); x.fillStyle = '#1f5a4b'; for (const t of L.trees) { const q = this.at(t.x, t.z); x.globalAlpha = 0.34; x.beginPath(); x.arc(q.x, q.y, 2.7 * t.s, 0, 7); x.fill(); } x.globalAlpha = 1;
-    x.strokeStyle = '#3a2a24'; x.lineWidth = 1.2; for (const b of L.buildings) if (b.type === 'cottage' || b.type === 'tavern' || b.type === 'mill') { const q = this.at(b.x, b.z), w = b.type === 'tavern' ? 20 : b.type === 'mill' ? 9 : 12, h = b.type === 'tavern' ? 13 : b.type === 'mill' ? 9 : 10; x.save(); x.translate(q.x, q.y); x.rotate(Math.PI / 2 - b.yaw); x.fillStyle = b.roof ?? '#7a1c33'; x.fillRect(-w / 2, -h / 2, w, h); x.strokeRect(-w / 2, -h / 2, w, h); x.restore(); }
-    const tr = this.at(8, 62); x.fillStyle = '#7fc79a'; x.beginPath(); x.arc(tr.x, tr.y, 27, 0, 7); x.fill(); x.strokeStyle = '#2f7a66'; x.lineWidth = 3; x.stroke(); return c;
+    for (let b = 0; b < MAP; b++) for (let a = 0; a < MAP; a++) { const lz = (a / MAP - 0.5) * S, lx = (0.5 - b / MAP) * S, wx = lx + R.cx, wz = lz + R.cz, i = Math.min(m.size - 1, Math.floor((lx / S + 0.5) * m.size)), j = Math.min(m.size - 1, Math.floor((lz / S + 0.5) * m.size)), k = (j * m.size + i) * 4, o = (b * MAP + a) * 4, sh = 1 + Math.max(-0.45, Math.min(0.35, (R.height(wx + 1.5, wz - 1.5) - R.height(wx - 1.5, wz + 1.5)) * 0.13)), w = R.height(wx, wz) < R.water(wx, wz); for (let q = 0; q < 3; q++) im.data[o + q] = w ? [104, 178, 200][q] : (m.data[k + q] * 0.78 + 50) * sh; im.data[o + 3] = 255; }
+    x.putImageData(im, 0, 0); for (const t of L.trees) if (on(t)) { const q = this.at(R, t.x, t.z); x.fillStyle = t.kind === 'autumn' ? '#a8522a' : t.kind === 'bare' ? '#6a5a58' : '#1f5a4b'; x.globalAlpha = 0.34; x.beginPath(); x.arc(q.x, q.y, 2.7 * t.s, 0, 7); x.fill(); } x.globalAlpha = 1;
+    // Planta de los edificios: [ancho, fondo] en puntos del mapa.
+    const PLAN: Partial<Record<string, [number, number, string]>> = { cottage: [12, 10, ''], tavern: [20, 13, ''], mill: [9, 9, ''], ruinhouse: [12, 10, '#8a7a70'], belfry: [9, 9, '#5a5060'], crypt: [50, 38, '#8c868f'], castle: [54, 26, '#4a4058'], tent: [6, 7, '#8a5f44'], vault: [9, 9, '#77717c'], watchruin: [13, 13, '#8f8993'], palisade: [13, 2, '#6b4f3a'], aqueduct: [0, 5, '#a39d9f'] };
+    x.strokeStyle = '#3a2a24'; x.lineWidth = 1.2; for (const b of L.buildings) { const P = PLAN[b.type]; if (!P || !on(b)) continue; const q = this.at(R, b.x, b.z), w = P[0] || b.w! * MAP / S, h = P[1]; x.save(); x.translate(q.x, q.y); x.rotate(Math.PI / 2 - b.yaw); x.fillStyle = b.roof ?? (P[2] || '#7a1c33'); if (b.type === 'aqueduct') x.rotate(Math.PI); x.fillRect(-w / 2, -h / 2, w, h); x.strokeRect(-w / 2, -h / 2, w, h); x.restore(); }
+    if (R.id === 'brisaclara') { const tr = this.at(R, 8, 62); x.fillStyle = '#7fc79a'; x.beginPath(); x.arc(tr.x, tr.y, 27, 0, 7); x.fill(); x.strokeStyle = '#2f7a66'; x.lineWidth = 3; x.stroke(); } return c;
   }
-  private at(x: number, z: number) { const S = this.g.level.size; return { x: (z / S + 0.5) * MAP, y: (0.5 - x / S) * MAP }; }
-  mapTab(sec: HTMLElement, travel: (n: string) => void): void {
+  private at(R: Region, x: number, z: number) { const S = this.g.level.size; return { x: ((z - R.cz) / S + 0.5) * MAP, y: (0.5 - (x - R.cx) / S) * MAP }; }
+  mapTab(sec: HTMLElement, travel: (n: string) => void, shown?: string): void {
+    const L = this.g.level, R = L.regions.find((r) => r.id === shown) ?? L.region(this.g.player.pos.x, this.g.player.pos.z)!, fog = this.s.fogOf(R.id), on = (o: { x: number; z: number }) => L.region(o.x, o.z) === R;
     const s = this.s, p = this.g.player, w = el('div', 'map', '', sec), c = el('canvas', '', '', w), side = el('div', 'mapside', '', sec); c.width = c.height = MAP; const x = c.getContext('2d')!; sec.classList.add('wide');
-    x.drawImage(this.paint(), 0, 0); const f = el('canvas'); f.width = f.height = FOG; const y = f.getContext('2d')!; for (let i = 0; i < FOG; i++) for (let j = 0; j < FOG; j++) if (s.data.fog[i * FOG + j] === '0') { y.fillStyle = '#e4e0d6'; y.fillRect(j, FOG - 1 - i, 1, 1); } x.filter = 'blur(7px)'; x.imageSmoothingEnabled = true; for (let k = 0; k < 3; k++) x.drawImage(f, -6, -6, MAP + 12, MAP + 12); x.filter = 'none';
-    const known = (a: number, b: number) => { const S = this.g.level.size, i = Math.floor((a / S + 0.5) * FOG), j = Math.floor((b / S + 0.5) * FOG); return s.data.fog[i * FOG + j] === '1'; };
-    x.textAlign = 'center'; x.font = '700 13px "Segoe UI", system-ui, sans-serif'; x.lineJoin = 'round'; for (const z of this.g.level.zones) if (z.r < 60 && z.y === undefined && known(z.x, z.z)) { const q = this.at(z.x, z.z); x.lineWidth = 4; x.strokeStyle = '#fffaf0e0'; const Y = q.y - Math.min(26, z.r * 0.8); x.strokeText(z.name, q.x, Y); x.fillStyle = '#3a2028'; x.fillText(z.name, q.x, Y); }
-    for (const n of this.g.level.props) if (n.kind === 'chest' && known(n.x, n.z) && !s.data.taken['chest:' + n.id]) { const q = this.at(n.x, n.z); if (s.data.rests.length > 1) { x.fillStyle = '#c5a059'; x.strokeStyle = '#3a2a24'; x.lineWidth = 1.5; x.fillRect(q.x - 4, q.y - 3, 8, 6); x.strokeRect(q.x - 4, q.y - 3, 8, 6); } }
-    const pct = (a: number, b: number) => { const q = this.at(a, b); return `left:${(q.x / MAP) * 100}%;top:${(q.y / MAP) * 100}%`; }, t = s.tracked(); if (t?.at) el('i', 'goal', '', w).setAttribute('style', pct(t.at.x, t.at.z)); const me = el('i', 'me', '', w); me.setAttribute('style', `${pct(p.pos.x, p.pos.z)};transform:translate(-50%,-50%) rotate(${Math.PI / 2 - p.yaw}rad)`);
-    el('h3', '', 'Mapa', side); const danger = this.g.inDanger(); el('p', '', danger ? 'No puedes viajar con enemigos encima.' : 'Elige una mesa para viajar hasta ella.', side);
-    for (const k of this.g.level.tables) { const on = s.data.rests.includes(k.name); if (!on) { if (known(k.x, k.z)) el('i', 'pin off', '', w).setAttribute('style', pct(k.x, k.z)); continue; } const go = () => travel(k.name), pin = button('', 'pin', go, w); pin.setAttribute('style', pct(k.x, k.z)); pin.title = k.name; pin.tabIndex = -1; const b = button(k.name, 'btn', go, side); pin.disabled = b.disabled = danger; b.onmouseenter = b.onfocus = () => pin.classList.add('on'); b.onmouseleave = b.onblur = () => pin.classList.remove('on'); }
-    if (!s.data.rests.length) el('p', '', 'Aún no te has sentado en ninguna mesa.', side); el('small', '', 'Las mesas grises están por visitar. Los rectángulos dorados son cofres sin abrir.', side);
+    x.drawImage(this.paint(R), 0, 0); const f = el('canvas'); f.width = f.height = FOG; const y = f.getContext('2d')!; for (let i = 0; i < FOG; i++) for (let j = 0; j < FOG; j++) if (fog[i * FOG + j] === '0') { y.fillStyle = '#e4e0d6'; y.fillRect(j, FOG - 1 - i, 1, 1); } x.filter = 'blur(7px)'; x.imageSmoothingEnabled = true; for (let k = 0; k < 3; k++) x.drawImage(f, -6, -6, MAP + 12, MAP + 12); x.filter = 'none';
+    const known = (a: number, b: number) => { const S = this.g.level.size, i = Math.floor(((a - R.cx) / S + 0.5) * FOG), j = Math.floor(((b - R.cz) / S + 0.5) * FOG); return fog[i * FOG + j] === '1'; };
+    x.textAlign = 'center'; x.font = '700 13px "Segoe UI", system-ui, sans-serif'; x.lineJoin = 'round'; for (const z of this.g.level.zones) if (z.r < 60 && z.y === undefined && on(z) && known(z.x, z.z)) { const q = this.at(R, z.x, z.z); x.lineWidth = 4; x.strokeStyle = '#fffaf0e0'; const Y = q.y - Math.min(26, z.r * 0.8); x.strokeText(z.name, q.x, Y); x.fillStyle = '#3a2028'; x.fillText(z.name, q.x, Y); }
+    for (const n of this.g.level.props) if (n.kind === 'chest' && on(n) && known(n.x, n.z) && !s.data.taken['chest:' + n.id]) { const q = this.at(R, n.x, n.z); if (s.data.rests.length > 1) { x.fillStyle = '#c5a059'; x.strokeStyle = '#3a2a24'; x.lineWidth = 1.5; x.fillRect(q.x - 4, q.y - 3, 8, 6); x.strokeRect(q.x - 4, q.y - 3, 8, 6); } }
+    const pct = (a: number, b: number) => { const q = this.at(R, a, b); return `left:${(q.x / MAP) * 100}%;top:${(q.y / MAP) * 100}%`; }, t = s.tracked(); if (t?.at && on(t.at)) el('i', 'goal', '', w).setAttribute('style', pct(t.at.x, t.at.z)); if (on(p.pos)) el('i', 'me', '', w).setAttribute('style', `${pct(p.pos.x, p.pos.z)};transform:translate(-50%,-50%) rotate(${Math.PI / 2 - p.yaw}rad)`);
+    el('h3', '', R.name, side); const seen = L.regions.filter((r) => s.visited(r.id)); if (seen.length > 1) { const g = el('div', 'seg', '', side); for (const r of seen) { const b = button(r.name.split(' ')[0], 'btn' + (r === R ? ' on' : ''), () => { sec.innerHTML = ''; this.mapTab(sec, travel, r.id); }, g); b.setAttribute('aria-pressed', String(r === R)); } } const danger = this.g.inDanger(); el('p', '', danger ? 'No puedes viajar con enemigos encima.' : 'Elige una mesa para viajar hasta ella.', side);
+    for (const k of this.g.level.tables) { if (!on(k)) continue; const been = s.data.rests.includes(k.name); if (!been) { if (known(k.x, k.z)) el('i', 'pin off', '', w).setAttribute('style', pct(k.x, k.z)); continue; } const go = () => travel(k.name), pin = button('', 'pin', go, w); pin.setAttribute('style', pct(k.x, k.z)); pin.title = k.name; pin.tabIndex = -1; const b = button(k.name, 'btn', go, side); pin.disabled = b.disabled = danger; b.onmouseenter = b.onfocus = () => pin.classList.add('on'); b.onmouseleave = b.onblur = () => pin.classList.remove('on'); }
+    if (!L.tables.some((k) => on(k) && s.data.rests.includes(k.name))) el('p', '', 'Aún no te has sentado en ninguna mesa de aquí.', side); el('small', '', 'Las mesas grises están por visitar. Los rectángulos dorados son cofres sin abrir.', side);
   }
   shop(sec: HTMLElement, again: () => void): void {
     const s = this.s, p = this.g.player; el('h3', '', 'Tienda de la taberna', sec); el('p', '', `Llevas <b>${s.data.coins}</b> monedas de plata.`, sec);

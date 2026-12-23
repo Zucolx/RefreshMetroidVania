@@ -13,7 +13,7 @@ export class Explorer {
   private at(i: number, j: number): Spot[] {
     const k = i + ',' + j; let l = this.layers.get(k); if (l) return l;
     l = []; const x = i * CELL, z = j * CELL; let y = 60;
-    if (Math.max(Math.abs(x), Math.abs(z)) < this.g.level.limit) for (let n = 0; n < 8; n++) {
+    if (this.g.level.inside(x, z)) for (let n = 0; n < 8; n++) {
       const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break;
       // Suelo pisable, con sitio para estar de pie y sin peligro.
       if (h.ny > 0.62 && !this.g.physics.cast({ x, y: h.y + 0.15, z }, 0, 1, 0, 1.6) && !hazardAt(this.g.level, { x, y: h.y, z })) l.push({ x, y: h.y, z });

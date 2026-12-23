@@ -4,6 +4,7 @@ import type { Game } from '../game.ts';
 import type { Spawn } from '../level.ts';
 import { Projectile } from '../projectile.ts';
 import { Enemy } from './enemy.ts';
+import { BlackFairy, Orc, OrcChief } from './valley.ts';
 import { Fairy, Frog, Spider, Weaver, Spiderling, Treant } from './forest.ts';
 
 /** Patrullero: camina por su zona y da la vuelta en bordes y paredes. El más débil. */
@@ -190,13 +191,13 @@ export class Shooter extends Enemy {
 
 export function createEnemy(g: Game, s: Spawn): Enemy {
   const e = make(g, s);
-  if (s.elite) { e.scale = C.weaver.scale; e.hp = e.maxHp = C.weaver.hp; e.radius *= 1.6; e.height *= 1.6; }
+  if (s.elite) { const E = s.type === 'orc' ? C.orcChief : C.weaver; e.scale = E.scale; e.hp = e.maxHp = E.hp; e.radius *= E.scale * 0.85; e.height *= E.scale * 0.85; }
   return e;
 }
 function make(g: Game, s: Spawn): Enemy {
   switch (s.type) {
     case 'wolf': return new Wolf(g, s); case 'shooter': return new Shooter(g, s); case 'treant': return new Treant(g, s);
-    case 'spider': return s.elite ? new Weaver(g, s) : new Spider(g, s); case 'spiderling': return new Spiderling(g, s); case 'fairy': return new Fairy(g, s); case 'frog': return new Frog(g, s);
+    case 'spider': return s.elite ? new Weaver(g, s) : new Spider(g, s); case 'spiderling': return new Spiderling(g, s); case 'fairy': return new Fairy(g, s); case 'blackFairy': return new BlackFairy(g, s); case 'orc': return s.elite ? new OrcChief(g, s) : new Orc(g, s); case 'frog': return new Frog(g, s);
     default: return new Patroller(g, s);
   }
 }

@@ -29,6 +29,18 @@ export const LOOKS = {
     family: { ...FAMILIES.robusta, height: 0.76, girth: 1.42, head: 1.16, shoulder: 0.205 }, skin: '#eab98e', hair: '#8a4a2a', hairLight: '#a85f38', eyes: '#5a7a4a',
     torso: '#4a6a8a', trim: '#c9a227', belt: '#3a2a20', pants: '#4a3a30', boots: '#3a2a24', cuff: '#6a4a34', glove: '#eab98e', hairStyle: 'long', beard: '#8a4a2a', hat: { kind: 'guard', color: '#c9a227', band: '#7a5a1a' }, apron: '#6a4a34',
   },
+  orco: {
+    family: { ...FAMILIES.robusta, height: 1.12, girth: 1.5, head: 1.04, shoulder: 0.225 }, skin: '#8fae78', hair: '#2f2a26', hairLight: '#4a403a', eyes: '#c23a2a',
+    torso: '#6a4a34', trim: '#a08a6a', belt: '#2f221a', pants: '#4a3a2c', boots: '#33261e', cuff: '#8a7a68', glove: '#8fae78', hairStyle: 'short', vest: '#4f3726', strap: '#2f221a',
+  },
+  caudillo: {
+    family: { ...FAMILIES.robusta, height: 1.12, girth: 1.62, head: 1, shoulder: 0.245 }, skin: '#7a9a6a', hair: '#8a2a22', hairLight: '#b04430', eyes: '#ffb03a',
+    torso: '#3f3a44', trim: '#c9a227', belt: '#2a1a14', pants: '#3f2f2a', boots: '#2a2024', cuff: '#c9a227', glove: '#7a9a6a', hairStyle: 'messy', vest: '#55505c', cape: '#7a1c1c', capeIn: '#4a1010', beard: '#8a2a22',
+  },
+  elvira: {
+    family: { ...FAMILIES.alta, girth: 0.94 }, skin: '#ecc8a8', hair: '#8a8088', hairLight: '#c8c0c4', eyes: '#7a6a9a', old: true, lashes: true,
+    torso: '#5a5470', trim: '#c9b48a', belt: '#7a5a3a', pants: '#3a3448', boots: '#3a2c28', cuff: '#5a5470', glove: '#ecc8a8', hairStyle: 'bun', robe: 0.85, scarf: '#a8586a',
+  },
   // --- Vecinos de Brisaclara ---
   nela: {
     family: { ...FAMILIES.menuda, height: 0.88 }, skin: '#eccbaa', hair: '#d8d8e0', hairLight: '#f2f2f6', eyes: '#6a7a9a', old: true,

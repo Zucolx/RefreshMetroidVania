@@ -1,5 +1,5 @@
 import { CONFIG as C } from '../../data/config.ts';
-import { approach, dist2, turnTo, yawOf, type V3 } from '../../core/math.ts';
+import { approach, clamp, dist2, turnTo, yawOf, type V3 } from '../../core/math.ts';
 import { Actor } from '../actor.ts';
 import { hazardAt, hazardNear, type Spawn } from '../level.ts';
 import type { Game } from '../game.ts';
@@ -35,6 +35,8 @@ export class Enemy extends Actor {
   flying = false;
   /** Desaparece sin dejar monedas (arañitas que se cansan). */
   lost = false;
+  /** Frenado por vapores o ácido, y encantado: pelea de tu lado. */
+  slowT = 0; charmT = 0; private charmCd = 0;
   /** Lo que era antes de ser rana. */
   origin: Spawn['type'] | null = null;
   /** Camuflado: ni se fija ni atrae la puntería. */
@@ -55,13 +57,14 @@ export class Enemy extends Actor {
   berryBack(p: Projectile, g: Game): void { this.takeDamage(p.damage, { x: 0, z: 0 }, 6, g, { source: 'seed' }); }
 
   update(dt: number, g: Game): void {
+    if (this.slowT > 0) { this.slowT -= dt; dt *= 0.55; }
     this.t += dt;
     this.flash = Math.max(0, this.flash - dt); this.showHp = Math.max(0, this.showHp - dt);
     this.stunCd = Math.max(0, this.stunCd - dt); this.parryT = Math.max(0, this.parryT - dt);
     if (this.stun > 0 || C.enemies.frozen) {
       this.stun = Math.max(0, this.stun - dt);
       if (this.onGround) this.brake(dt, 30);
-    } else this.think(dt, g);
+    } else if (this.charmT > 0) this.befriend(dt, g); else this.think(dt, g);
     if (this.flying) { this.pos.x += this.vel.x * dt; this.pos.y += this.vel.y * dt; this.pos.z += this.vel.z * dt; return; }
     this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
     if (this.flung > 0) this.updateFlung(dt, g);
@@ -69,6 +72,14 @@ export class Enemy extends Actor {
     if (!this.dead && (hazardAt(g.level, this.pos) || this.pos.y < -30)) this.die(g);
   }
 
+  /** Encantado: va a por el enemigo más cercano y le pega. */
+  private befriend(dt: number, g: Game): void {
+    this.charmT -= dt; this.charmCd -= dt; this.parryT = 0; g.releaseToken(this); if (this.charmT <= 0) { this.onHurt(g); return; }
+    let t: Enemy | null = null, bd = 15; for (const e of g.enemies) { const d = dist2(e.pos, this.pos); if (e !== this && !e.dead && !e.concealed && e.charmT <= 0 && d < bd) { bd = d; t = e; } }
+    const goal = t ?? g.player, d = dist2(goal.pos, this.pos), stop = t ? t.radius + this.radius + 0.7 : 3.4, v = d > stop ? 7 : 0; this.face(goal.pos.x, goal.pos.z, 9, dt); const x = (goal.pos.x - this.pos.x) / (d || 1), z = (goal.pos.z - this.pos.z) / (d || 1);
+    if (this.flying) { this.vel = { x: x * v, y: clamp((goal.pos.y + 1 - this.pos.y) * 3, -6, 6), z: z * v }; } else { const b = v && this.onGround ? this.blocked(g, x, z, 4) : null; if (b === 'wall') this.vel.y = 19; this.steer(b === 'ledge' ? 0 : x * v, b === 'ledge' ? 0 : z * v, 40, dt); }
+    if (t && d < stop + 0.5 && this.charmCd <= 0) { this.charmCd = 0.8; t.takeDamage(C.alchemist.charmDamage, { x, z }, 8, g, { source: 'encanto' }); }
+  }
   private updateFlung(dt: number, g: Game): void {
     this.flung -= dt;
     if (this.onGround && this.flung < 0.8) this.flung = 0;

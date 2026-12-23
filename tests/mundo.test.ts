@@ -35,19 +35,19 @@ class World {
 const MEADOW: V3 = { x: 30, y: level.height(30, -66), z: -66 };
 
 /** Lo que pide una habilidad: amuletos, equipo o planeo. */
-const GATED = ['fuego', 'forja', 'dura', 'cantera', 'tierra', 'nido', 'hondo1', 'hondo2', 'hondo', 'viento', 'penon', 'torre', 'copa'], AIR = ['viento', 'penon', 'torre', 'copa'];
+const GATED = ['fuego', 'forja', 'dura', 'cantera', 'tierra', 'nido', 'hondo1', 'hondo2', 'hondo', 'viento', 'penon', 'torre', 'copa', 'vault-bodega'], AIR = ['viento', 'penon', 'torre', 'copa'];
 type SpotDef = [string, V3, number, number, string];
 const SPOTS: SpotDef[] = [
   ...level.tables.map((t): SpotDef => [t.name, t, 2.6, 1, t.name === 'Cantera' ? 'cantera' : t.name.startsWith('Peñón') ? 'penon' : '']), ...level.npcs.map((n): SpotDef => [n.name, n, 2.6, 1, n.id]),
-  ...level.props.filter((p) => !['anchor', 'rubble', 'web', 'slab'].includes(p.kind)).map((p): SpotDef => [p.kind + ' ' + p.id, p, p.kind === 'bell' ? 4 : 2.6, p.kind === 'bell' ? 6 : 2.4, p.id]),
-];
+  ...level.props.filter((p) => !['anchor', 'rubble', 'web', 'slab', 'rust', 'veil', 'portcullis'].includes(p.kind)).map((p): SpotDef => [p.kind + ' ' + p.id, p, p.kind === 'bell' ? 4 : 2.6, p.kind === 'bell' ? 6 : 2.4, p.id]),
+].filter((s) => (s as SpotDef)[1].x < 192).map((s) => (s[4] === 'vault-bodega' ? [s[0], s[1], 1.4, 1, s[4]] : s)) as SpotDef[];
 test('sin habilidades se alcanza todo lo abierto y nada de lo sellado', () => {
   const w = new World(), ex = new Explorer(w.g).run(w.p.pos);
   for (const [n, p, r, dy, id] of SPOTS) { const ok = ex.near(p, r, dy), gated = GATED.includes(id); assert.equal(ok, !gated, `${n} ${ok ? 'se alcanza sin habilidad' : 'es inalcanzable'} (${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) assert.ok(Math.abs((w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99) - o.y) < 0.3, 'flota: ' + (o as Table).name);
 });
 test('con las puertas de habilidad abiertas se llega a cantera, nido y pozos', () => {
-  const w = new World(); for (const p of w.g.props.list) if (['rubble', 'web', 'slab'].includes(p.def.kind)) w.g.props.open(p, w.g);
+  const w = new World(); for (const p of w.g.props.list) if (['rubble', 'web', 'slab', 'rust'].includes(p.def.kind)) w.g.props.open(p, w.g);
   const ex = new Explorer(w.g).run(w.p.pos); for (const [n, p, r, dy, id] of SPOTS) if (GATED.includes(id) && !AIR.includes(id)) assert.ok(ex.near(p, r, dy), `${n} es inalcanzable`);
 });
 test('los enemigos aparecen en sitio firme y no caen al vacío', () => {

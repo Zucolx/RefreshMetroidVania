@@ -7,6 +7,7 @@ import { Player } from './player.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { createEnemy } from './enemies/types.ts';
 import type { Blast, Projectile } from './projectile.ts';
+import { Zone } from './zone.ts';
 import { Arenas } from './arena.ts';
 import type { EventType, GameEvent } from './events.ts';
 import type { Progress } from './progress.ts';
@@ -15,7 +16,7 @@ import { Story } from './story.ts';
 
 export const STEP = 1 / 60;
 /** Estados de quien no te ha visto y de quien está atacando. */
-const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding']), ATTACKING = new Set(['aim', 'windup', 'bite', 'mark', 'drop']);
+const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding']), ATTACKING = new Set(['aim', 'windup', 'bite', 'mark', 'drop', 'axe', 'leap']);
 
 /** Estado completo de la partida. No sabe nada de pantalla, sonido ni teclas. */
 export class Game {
@@ -25,6 +26,8 @@ export class Game {
   player: Player;
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
+  /** Charcos de ácido y vapores. */
+  zones: Zone[] = [];
   events: GameEvent[] = [];
   props: Props; arenas: Arenas;
   /** Solo en el mundo abierto; el campo de pruebas no tiene historia. */
@@ -56,7 +59,7 @@ export class Game {
     this.player = new Player(this, { x: s.x, y: this.level.height(s.x, s.z) + 0.05, z: s.z }, s.yaw);
     if (o.progress) this.story = new Story(this, o.progress);
     this.props.close(this);
-    if (o.enemies !== false) for (const sp of this.level.spawns) if (!sp.camp || !this.story?.has('camp:' + sp.camp)) this.spawn(sp);
+    if (o.enemies !== false) for (const sp of this.level.spawns) if (!(sp.unless && this.story?.has(sp.unless)) && (!sp.camp || !this.story?.has('camp:' + sp.camp))) this.spawn(sp);
   }
 
   emit(type: EventType, at: V3, extra: Partial<GameEvent> = {}): void { this.events.push({ type, x: at.x, y: at.y, z: at.z, ...extra }); }
@@ -84,12 +87,13 @@ export class Game {
     for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);
     for (const p of this.projectiles) if (!p.dead) p.update(dt, this);
     this.projectiles = this.projectiles.filter((p) => !p.dead);
+    for (const z of this.zones) z.update(dt, this); if (this.zones.some((z) => z.dead)) this.zones = this.zones.filter((z) => !z.dead);
     this.separate();
     for (const e of this.enemies) if (e.dead) this.bury(e);
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
     for (const r of this.respawns) r.t += dt;
     const back = this.respawns.filter((r) => r.t > C.enemies.respawnDelay * (this.story ? 4 : 1) && dist2(r.spawn, this.player.pos) > (this.story ? 45 : 16));
-    if (back.length) { this.respawns = this.respawns.filter((r) => !back.includes(r)); for (const r of back) this.spawn(r.spawn); }
+    if (back.length) { this.respawns = this.respawns.filter((r) => !back.includes(r)); for (const r of back) if (!(r.spawn.unless && this.story?.has(r.spawn.unless))) this.spawn(r.spawn); }
     this.updateLock(); this.updateFocus(dt);
   }
 
@@ -181,9 +185,16 @@ export class Game {
     return { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
   }
   /** Explosión de una bomba o bola de fuego: daña, rompe lo rompible y puede impulsarte. */
-  blast(at: V3, b: Blast): void {
-    this.areaDamage(at, b.r, b.damage, b.knock, b.source, 8); this.emit('blast', at, { r: b.r, kind: b.source }); this.hitstop = Math.max(this.hitstop, 0.03);
+  blast(at: V3, b: Blast, tint?: number): void {
+    const soft = b.source === 'frasco' || b.source === 'acido'; this.areaDamage(at, b.r, b.damage, b.knock, b.source, soft && b.r < 2 ? 0 : 8); this.emit('blast', at, { r: b.r, kind: soft ? 'frasco' : b.source, a: tint }); this.hitstop = Math.max(this.hitstop, soft ? 0.015 : 0.03);
     const p = this.player, d = dist3(at, p.pos); if (b.boost && !p.dead && d < 3.4 && at.y < p.pos.y + 0.6) { p.vel.y = Math.max(p.vel.y, b.boost * (1 - d * 0.08)); p.onGround = false; p.jumping = false; p.refreshAir(); this.emit('pogo', p.pos); }
+  }
+  /** Derrama ácido en el suelo bajo un punto. */
+  spill(at: V3, a: { r: number; time: number; dps: number }): void { const y = this.physics.ground(at.x, at.y + 0.4, at.z, 12)?.y; if (y === undefined) return; const p = { x: at.x, y: y + 0.03, z: at.z }; this.zones.push(new Zone('acido', p, a.r, a.time, a.dps)); this.emit('puddle', p, { r: a.r }); }
+  /** Frasco azul: el enemigo alcanzado pelea de tu lado un rato. A los grandes solo les duele. */
+  charm(at: V3, r: number): void {
+    const e = this.nearestEnemy(at, r + 1.4, (k) => k.charmT <= 0 && !k.concealed && k.type !== 'frog'); if (!e) return;
+    if (e.spawn.elite) { e.takeDamage(C.alchemist.charmElite, { x: 0, z: 0 }, 0, this, { source: 'encanto' }); return; } e.charmT = C.alchemist.charmTime; this.releaseToken(e); if (this.lock === e) this.setLock(null); this.emit('charm', e.center, { text: '¡Encantado!' });
   }
   /** La Maga convierte a un enemigo en rana. */
   morph(e: Enemy): void {
@@ -206,7 +217,7 @@ export class Game {
     if (this.focus && (this.focus.dead || !this.lockable(this.focus, L.autoRange * 1.35))) { this.focus = null; this.focusT = 0; }
     this.focusT -= dt; if (this.focusT > 0) return; this.focusT = 0.1;
     // Participan los que ya te han visto o acaban de recibir un golpe tuyo.
-    const c = p.center, near = this.enemies.filter((e) => !e.dead && !e.concealed && !e.lost && e.type !== 'frog' && dist3(e.center, c) < L.range && (!CALM.has(e.state) || e.showHp > 1));
+    const c = p.center, near = this.enemies.filter((e) => !e.dead && !e.concealed && !e.lost && e.charmT <= 0 && e.type !== 'frog' && dist3(e.center, c) < L.range && (!CALM.has(e.state) || e.showHp > 1));
     this.threats = near.filter((e) => this.physics.sees(c, e.center) || e === this.focus);
     if (this.threats.length) this.combatT = L.linger;
     if (!L.auto) { this.focus = null; return; }
@@ -224,7 +235,7 @@ export class Game {
   isAttacking(e: Enemy): boolean { return ATTACKING.has(e.state); }
 
   // --- Fijar enemigo ---
-  private lockable(e: Enemy, range: number): boolean { return !e.dead && !e.concealed && dist3(e.center, this.player.center) < range; }
+  private lockable(e: Enemy, range: number): boolean { return !e.dead && !e.concealed && e.charmT <= 0 && dist3(e.center, this.player.center) < range; }
   setLock(e: Enemy | null): void {
     if (e === this.lock) return;
     this.lock = e;

@@ -2,39 +2,73 @@
 // y la niebla según la zona, sin cortes.
 import * as THREE from 'three';
 import { clamp, damp, smooth } from '../core/math.ts';
+import { VP } from '../data/valley.ts';
 import { PLACES } from '../data/world.ts';
-import type { Level } from '../sim/level.ts';
+import type { Level, Region } from '../sim/level.ts';
 import { Buildings } from './buildings.ts';
 import { Decor } from './decor.ts';
 import { Ground, waterMesh } from './ground.ts';
 import { Sky } from './sky.ts';
 import { buildTables } from './tables.ts';
 import { heroU } from './toon.ts';
-import { Trees } from './trees.ts';
+import { Trees, windU } from './trees.ts';
 import type { WorldLike } from './world.ts';
 
 interface Mood { fog: string; near: number; far: number; hemi: string; under: string; amb: number; sun: string; power: number; top: string; low: string }
-const MOODS: Record<'town' | 'forest' | 'hall' | 'high', Mood> = {
+type MoodId = 'town' | 'forest' | 'hall' | 'high' | 'dusk' | 'gorge' | 'crypt' | 'castle';
+const IDS: MoodId[] = ['town', 'forest', 'hall', 'high', 'dusk', 'gorge', 'crypt', 'castle'];
+const MOODS: Record<MoodId, Mood> = {
   town: { fog: '#cfe5ef', near: 70, far: 430, hemi: '#e6f1ff', under: '#d3c39c', amb: 1.4, sun: '#fff0cf', power: 2.45, top: '#4a90d8', low: '#d3e9f3' },
   forest: { fog: '#a5d3cc', near: 26, far: 260, hemi: '#cdeee6', under: '#6c9c74', amb: 1.35, sun: '#fff0c6', power: 2.35, top: '#4694c6', low: '#c2e6dd' },
   hall: { fog: '#3b7f86', near: 10, far: 120, hemi: '#8fd4da', under: '#2f5a5c', amb: 1.5, sun: '#d2f1f4', power: 1.35, top: '#3a86a8', low: '#8ccac8' },
+  // Valle: atardecer que no termina
+  dusk: { fog: '#e8b592', near: 60, far: 430, hemi: '#f2d6d8', under: '#a88a6c', amb: 1.2, sun: '#ffc487', power: 2.6, top: '#5f5a9a', low: '#f4b98c' },
+  gorge: { fog: '#b08a8c', near: 24, far: 230, hemi: '#d8c0d4', under: '#7a6670', amb: 1.25, sun: '#ffb27a', power: 1.9, top: '#54508c', low: '#e0a088' },
+  crypt: { fog: '#33425e', near: 8, far: 90, hemi: '#8fb4e0', under: '#3a3f5a', amb: 1.7, sun: '#a8c8ff', power: 0.9, top: '#2a3458', low: '#4a5c84' },
+  castle: { fog: '#8a7296', near: 45, far: 330, hemi: '#c8b4dc', under: '#5e5068', amb: 1.15, sun: '#ff9a7a', power: 2.1, top: '#3a3468', low: '#c87a80' },
   high: { fog: '#c6e4ea', near: 60, far: 420, hemi: '#e2f3ff', under: '#8fae7a', amb: 1.15, sun: '#fff0cc', power: 2.45, top: '#4590d4', low: '#d3ebf0' },
 };
 
+/** Lo que se dibuja de una región. Se construye por partes, en segundo plano. */
+class RegionView {
+  readonly group = new THREE.Group(); readonly region: Region; ready = false;
+  readonly ground: Ground; trees: Trees | null = null; readonly buildings = new Buildings(); readonly decor = new Decor(); water: THREE.ShaderMaterial | null = null; tables: ReturnType<typeof buildTables> | null = null;
+  private work: Generator<void>; private q = 'alta';
+  constructor(l: Level, r: Region) { this.region = r; this.ground = new Ground(l, r); this.work = this.build(l); }
+  private *build(l: Level): Generator<void> {
+    const R = this.region, H = l.size / 2, own = <T extends { x: number; z: number }>(a: T[]) => a.filter((o) => l.region(o.x, o.z) === R && Math.abs(o.x - R.cx) <= H && Math.abs(o.z - R.cz) <= H);
+    const part: Level = { ...l, trees: own(l.trees), buildings: own(l.buildings), pillars: own(l.pillars), blocks: own(l.blocks), tables: own(l.tables) };
+    yield* this.ground.build(l); this.group.add(this.ground.group); yield; this.trees = new Trees(part); this.group.add(this.trees.group); yield; yield* this.buildings.build(part); this.group.add(this.buildings.group); yield* this.decor.build(l, R); this.group.add(this.decor.group);
+    const w = waterMesh(l, R, this.ground.height); this.water = w.mat; this.tables = buildTables(part); this.group.add(w.group, this.tables.group); this.ready = true; this.quality(this.q);
+  }
+  /** Trabaja `ms` milisegundos (o hasta acabar). Devuelve true si ya está completa. */
+  step(ms: number): boolean { const t = performance.now(); while (!this.ready) { this.work.next(); if (performance.now() - t > ms) break; } return this.ready; }
+  quality(q: string): void { this.q = q; this.ground.quality(q); this.decor.quality(q); this.trees?.quality(q); }
+  /** Distancia del punto al cuadrado de la región (0 si está dentro). */
+  far(p: { x: number; z: number }): number { return Math.max(0, Math.abs(p.x - this.region.cx) - 192, Math.abs(p.z - this.region.cz) - 192); }
+}
+
 export class OpenWorld implements WorldLike {
   readonly sun = new THREE.DirectionalLight('#fff0cf', 2.4);
-  readonly sky = new Sky(); readonly ground: Ground; private trees: Trees; private buildings: Buildings; private decor: Decor; private water: THREE.ShaderMaterial;
+  readonly sky = new Sky(); readonly regions: RegionView[]; private scene: THREE.Scene;
   private hemi = new THREE.HemisphereLight('#e6f1ff', '#c9b98f', 1.1); private fog = new THREE.Fog('#cfe5ef', 70, 430);
-  private w = { town: 1, forest: 0, hall: 0, high: 0 }; private tables: ReturnType<typeof buildTables>; private motes: THREE.Points; private last = 0;
+  private w = Object.fromEntries(IDS.map((k) => [k, k === 'town' ? 1 : 0])) as Record<MoodId, number>; private motes: THREE.Points; private last = 0;
   /** Apertura del Ojo (la historia la cambia). */
   eye = 1;
   readonly shadowSpan = 64;
-  set windy(v: number) { this.buildings.wind += (v - this.buildings.wind) * 0.01; }
+  set windy(v: number) { for (const r of this.regions) r.buildings.wind += (v - r.buildings.wind) * 0.01; }
 
-  constructor(scene: THREE.Scene, l: Level) {
-    scene.fog = this.fog; this.ground = new Ground(l); this.trees = new Trees(l); this.buildings = new Buildings(l); this.decor = new Decor(l); const w = waterMesh(l, this.ground.height); this.water = w.mat; this.tables = buildTables(l); this.motes = this.makeMotes();
+  constructor(scene: THREE.Scene, l: Level, at: { x: number; z: number }) {
+    this.scene = scene; scene.fog = this.fog; this.motes = this.makeMotes(); this.regions = l.regions.map((r) => new RegionView(l, r)); this.finish(l.region(at.x, at.z)!.id);
     const c = this.sun.shadow.camera, s = this.shadowSpan / 2; c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 170; this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.1;
-    scene.add(this.hemi, this.sun, this.sun.target, this.sky.mesh, this.ground.group, this.trees.group, this.buildings.group, this.decor.group, w.group, this.tables.group, this.motes);
+    scene.add(this.hemi, this.sun, this.sun.target, this.sky.mesh, this.motes);
+  }
+  /** Termina ahora una región (al cargar, al viajar o al abrir su mapa). */
+  finish(id: string): RegionView { const r = this.regions.find((q) => q.region.id === id)!; if (!r.ready) { r.step(Infinity); this.scene.add(r.group); } return r; }
+  /** Avanza las regiones pendientes, primero la más cercana, sin pasarse del tiempo. */
+  private prepare(p: { x: number; z: number }): void {
+    const todo = this.regions.filter((r) => !r.ready); if (!todo.length) return; todo.sort((a, b) => a.far(p) - b.far(p)); const r = todo[0], d = r.far(p);
+    if (r.step(d === 0 ? Infinity : d < 60 ? 14 : 4)) { this.scene.add(r.group); }
   }
   /** Polen de día, luciérnagas en lo hondo: puntos que envuelven a la cámara. */
   private makeMotes(): THREE.Points {
@@ -44,18 +78,24 @@ export class OpenWorld implements WorldLike {
       fragmentShader: 'uniform vec3 k; uniform float a; varying float v; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float f = smoothstep(1.0, 0.0, d); gl_FragColor = vec4(mix(k, vec3(1.0), f * f * 0.6), (f * f * 0.8 + smoothstep(0.35, 0.2, d) * 0.5) * v * a); }' });
     const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 3; return o;
   }
-  quality(q: string): void { this.ground.quality(q); this.decor.quality(q); this.trees.quality(q); this.motes.visible = q !== 'baja'; }
+  quality(q: string): void { for (const r of this.regions) r.quality(q); this.motes.visible = q !== 'baja'; }
 
+  /** Cuánto pesa cada ambiente en un punto. */
+  private weigh(p: THREE.Vector3): Record<MoodId, number> {
+    const k = (v: number) => smooth(clamp(v, 0, 1)), dh = Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]), valley = k((p.x - 176) / 40), home = 1 - valley;
+    const hall = k((29 - dh) / 7) * k((3 - p.y) / 7) * home, high = k((p.y - 18) / 10) * (p.z > 0 ? 1 : 0) * home * (1 - hall), forest = k((p.z + 14) / 34) * (home - hall - high);
+    const [cx, cz] = VP.crypt, [dx, dz] = VP.castle, crypt = valley * k((15 - Math.max(Math.abs(p.x - cx), Math.abs(p.z - cz) * 1.3)) / 3) * k((7 - p.y) / 2.5), gorge = (valley - crypt) * k((3 - p.y) / 6) * k((20 - Math.abs(p.x - 422)) / 5), castle = (valley - crypt - gorge) * k((95 - Math.hypot(p.x - dx, p.z - dz)) / 45);
+    return { hall, high, forest: Math.max(0, forest), town: Math.max(0, home - hall - high - forest), crypt, gorge, castle, dusk: Math.max(0, valley - crypt - gorge - castle) };
+  }
   update(t: number, focus: THREE.Vector3, cam: THREE.Vector3, dir?: THREE.Vector3): void {
-    const dt = clamp(t - this.last, 0, 0.1); this.last = t; const p = focus, dh = Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]);
-    const hall = smooth(clamp((29 - dh) / 7, 0, 1)) * smooth(clamp((3 - p.y) / 7, 0, 1)), high = smooth(clamp((p.y - 18) / 10, 0, 1)) * (p.z > 0 ? 1 : 0), forest = smooth(clamp((p.z + 14) / 34, 0, 1)) * (1 - hall) * (1 - high);
-    const to = { hall, high: high * (1 - hall), forest, town: 0 }; to.town = Math.max(0, 1 - to.hall - to.high - to.forest);
-    const jump = this.sky.mesh.position.distanceTo(cam) > 12, mix = (f: (m: Mood) => string, out: THREE.Color) => { out.setRGB(0, 0, 0); for (const k of ['town', 'forest', 'hall', 'high'] as const) { A.set(f(MOODS[k])); out.r += A.r * this.w[k]; out.g += A.g * this.w[k]; out.b += A.b * this.w[k]; } }, num = (f: (m: Mood) => number) => (['town', 'forest', 'hall', 'high'] as const).reduce((a, k) => a + f(MOODS[k]) * this.w[k], 0);
-    for (const k of ['town', 'forest', 'hall', 'high'] as const) this.w[k] = jump ? to[k] : damp(this.w[k], to[k], 1.4, dt);
+    const dt = clamp(t - this.last, 0, 0.1); this.last = t; const p = focus, to = this.weigh(p); this.prepare(p);
+    const jump = this.sky.mesh.position.distanceTo(cam) > 12, mix = (f: (m: Mood) => string, out: THREE.Color) => { out.setRGB(0, 0, 0); for (const k of IDS) if (this.w[k] > 0.001) { A.set(f(MOODS[k])); out.r += A.r * this.w[k]; out.g += A.g * this.w[k]; out.b += A.b * this.w[k]; } }, num = (f: (m: Mood) => number) => IDS.reduce((a, k) => a + f(MOODS[k]) * this.w[k], 0);
+    for (const k of IDS) this.w[k] = jump ? to[k] : damp(this.w[k], to[k], 1.4, dt);
     mix((m) => m.fog, this.fog.color); this.fog.near = num((m) => m.near); this.fog.far = num((m) => m.far); mix((m) => m.hemi, this.hemi.color); mix((m) => m.under, this.hemi.groundColor); this.hemi.intensity = num((m) => m.amb); mix((m) => m.sun, this.sun.color); this.sun.intensity = num((m) => m.power);
     const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; const b = (t % 19) / 0.35; u.open.value = damp(u.open.value, (b < 2 ? Math.abs(1 - b) : 1) * this.eye, 12, dt); this.sky.mesh.position.copy(cam);
-    this.ground.update(t, cam, p); heroU.value.set(p.x, p.y + 0.95, p.z); this.trees.update(t, cam, this.fog.far, dir); this.decor.update(t, cam); this.buildings.update(t); this.tables.update(t, cam); this.water.uniforms.t.value = t; this.water.uniforms.glow.value = this.w.hall * 0.45;
-    const mu = (this.motes.material as THREE.ShaderMaterial).uniforms; mu.t.value = t; mu.c.value.copy(cam); mu.s.value = this.w.hall * 1.5 + this.w.forest * 1.15 + this.w.town * 0.6 + this.w.high * 0.7; mu.a.value = 0.35 + this.w.forest * 0.3 + this.w.hall * 0.65; mu.k.value.set('#fff3c0').lerp(A.set('#8ffff0'), this.w.hall);
+    heroU.value.set(p.x, p.y + 0.95, p.z); windU.value = t; const reach = this.fog.far + 30;
+    for (const r of this.regions) { if (!r.ready) continue; r.group.visible = r.far(cam) < reach; if (!r.group.visible) continue; r.ground.update(t, cam, p); r.trees!.update(t, cam, this.fog.far, dir); r.decor.update(t, cam); r.buildings.update(t); r.tables!.update(t, cam); r.water!.uniforms.t.value = t; r.water!.uniforms.glow.value = this.w.hall * 0.45; }
+    const mu = (this.motes.material as THREE.ShaderMaterial).uniforms; mu.t.value = t; mu.c.value.copy(cam); mu.s.value = this.w.hall * 1.5 + this.w.forest * 1.15 + this.w.town * 0.6 + this.w.high * 0.7 + (this.w.dusk + this.w.castle) * 0.8 + this.w.crypt * 1.3; mu.a.value = 0.35 + this.w.forest * 0.3 + this.w.hall * 0.65; mu.k.value.set('#fff3c0').lerp(A.set('#8ffff0'), this.w.hall).lerp(A.set('#ffcf8a'), this.w.dusk).lerp(A.set('#9fd0ff'), this.w.crypt);
     // La sombra sigue al jugador a saltos de texel, para que no tiemble.
     const s = this.shadowSpan / this.sun.shadow.mapSize.x * 4, q = (v: number) => Math.round(v / s) * s; this.sun.target.position.set(q(p.x), q(p.y), q(p.z)); this.sun.position.set(q(p.x) + 38, q(p.y) + 74, q(p.z) - 46);
   }

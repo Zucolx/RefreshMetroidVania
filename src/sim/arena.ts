@@ -26,7 +26,7 @@ export class Arena {
   }
   private next(g: Game): void {
     const d = this.def; this.wave++; this.state = 'fight'; this.t = 0;
-    this.foes = d.waves[this.wave].map((w) => { const e = g.spawn({ type: w.type, x: d.x + w.x, z: d.z + w.z, y: w.y !== undefined ? d.y + w.y : undefined, elite: w.elite, arena: d.id, summoned: true }); if (e.state === 'idle' && e.type !== 'fairy') e.onHurt(g); g.emit('wave', e.center); return e; });
+    this.foes = d.waves[this.wave].map((w) => { const e = g.spawn({ type: w.type, x: d.x + w.x, z: d.z + w.z, y: w.y !== undefined ? d.y + w.y : undefined, elite: w.elite, arena: d.id, summoned: true }); if (e.state === 'idle' && e.type !== 'fairy' && e.type !== 'blackFairy') e.onHurt(g); g.emit('wave', e.center); return e; });
     g.emit('toast', g.player.center, { text: `Oleada ${this.wave + 1} de ${d.waves.length}` });
   }
   private unlock(g: Game): void { for (const f of this.open) f(); this.open = []; g.physics.commit(); }

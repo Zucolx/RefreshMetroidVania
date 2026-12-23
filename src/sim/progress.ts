@@ -8,12 +8,12 @@ export interface Progress {
   coins: number; potions: number; shards: number;
   /** Mesas visitadas y la última (donde se continúa). */
   rests: string[]; last: string | null;
-  /** Mapa descubierto: FOG × FOG casillas de '0' y '1'. */
-  fog: string; track: string | null; time: number;
+  /** Mapa descubierto: FOG × FOG casillas de '0' y '1'. `fog` es Brisaclara; `fogs`, las demás regiones. */
+  fog: string; fogs: Record<string, string>; track: string | null; time: number;
   /** Quién va delante, estrellas de cada uno, gemas gastadas y amuletos guardados sin equipar. */
-  who: string; stars: Record<string, number>; gems: number; off: string[];
+  who: string; team: string[]; stars: Record<string, number>; gems: number; off: string[];
 }
-export const newProgress = (): Progress => ({ v: 1, flags: {}, taken: {}, coins: 0, potions: 2, shards: 0, rests: [], last: null, fog: '0'.repeat(FOG * FOG), track: null, time: 0, who: 'espadachin', stars: {}, gems: 0, off: [] });
+export const newProgress = (): Progress => ({ v: 1, flags: {}, taken: {}, coins: 0, potions: 2, shards: 0, rests: [], last: null, fog: '0'.repeat(FOG * FOG), fogs: {}, track: null, time: 0, who: 'espadachin', team: [], stars: {}, gems: 0, off: [] });
 
 /** Valida lo leído del disco: un dato roto no debe impedir jugar. */
 export function readProgress(raw: string | null): Progress | null {
@@ -26,6 +26,8 @@ export function readProgress(raw: string | null): Progress | null {
     if (Array.isArray(d.rests)) p.rests = d.rests.filter((r: unknown) => typeof r === 'string');
     if (typeof d.last === 'string') p.last = d.last;
     if (typeof d.fog === 'string' && d.fog.length === FOG * FOG) p.fog = d.fog;
+    if (d.fogs && typeof d.fogs === 'object') for (const [k, v] of Object.entries(d.fogs)) if (typeof v === 'string' && v.length === FOG * FOG && /^[a-z]{1,20}$/.test(k)) p.fogs[k] = v;
+    if (Array.isArray(d.team)) p.team = [...new Set(d.team.filter((c: unknown) => typeof c === 'string' && c in CHARS))].slice(0, 3) as string[];
     if (typeof d.track === 'string') p.track = d.track;
     p.time = num(d.time, 1e9);
     if (typeof d.who === 'string' && d.who in CHARS) p.who = d.who;

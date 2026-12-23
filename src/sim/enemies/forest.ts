@@ -155,13 +155,14 @@ export class Fairy extends Enemy {
   private a: number; private w: number; private r = 4; private wave = 1; private dodgeCd = 0;
   angry = 0;
   constructor(g: Game, s: Spawn) { super(g, s, 0.4, 1, C.fairy.hp); this.type = 'fairy'; this.flying = true; this.a = g.rng.range(0, 6); this.w = g.rng.chance(0.5) ? 1.3 : -1.3; if (s.y === undefined) { this.pos.y += 1.8; this.home.y += 1.8; } }
+  get stats(): { range: number; drain: number; waveDamage: number; waveCooldown: number; dodgeChance: number } { return C.fairy; }
   private dodge(g: Game): void { this.dodgeCd = 1.2; this.a += this.w > 0 ? 1.1 : -1.1; this.r = 5.5; this.vel.y = 5; g.emit('fizzle', this.center, { text: '¡Esquiva!', color: '#cfeaff' }); }
   takeDamage(d: number, dir: { x: number; z: number }, k: number, g: Game, o: DamageOpts): void {
-    if (this.dodgeCd <= 0 && o.source !== 'explosion' && o.source !== 'shockwave' && g.rng.chance(C.fairy.dodgeChance)) { this.dodge(g); return; }
+    if (this.dodgeCd <= 0 && o.source !== 'explosion' && o.source !== 'shockwave' && g.rng.chance(this.stats.dodgeChance)) { this.dodge(g); return; }
     super.takeDamage(d, dir, k, g, o);
   }
   think(dt: number, g: Game): void {
-    const F = C.fairy, p = g.player, c = p.center, d = dist3(c, this.center); this.wave -= dt; this.dodgeCd -= dt;
+    const F = this.stats, p = g.player, c = p.center, d = dist3(c, this.center); this.wave -= dt; this.dodgeCd -= dt;
     if (this.state === 'idle') {
       const x = this.home.x + Math.sin(this.t * 0.7) * 1.6, z = this.home.z + Math.cos(this.t * 0.5) * 1.6;
       this.vel = { x: (x - this.pos.x) * 2, y: (this.home.y + Math.sin(this.t * 1.7) * 0.4 - this.pos.y) * 2, z: (z - this.pos.z) * 2 }; this.yaw = this.t * 0.7;

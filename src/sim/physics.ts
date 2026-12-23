@@ -38,10 +38,10 @@ export class Physics {
   }
 
   /** heights[ix][iz] sobre una rejilla de n × n celdas que ocupa size × size metros. */
-  heightfield(n: number, size: number, h: (ix: number, iz: number) => number): void {
+  heightfield(n: number, size: number, h: (ix: number, iz: number) => number, cx = 0, cz = 0): void {
     const a = new Float32Array((n + 1) ** 2);
     for (let ix = 0; ix <= n; ix++) for (let iz = 0; iz <= n; iz++) a[ix * (n + 1) + iz] = h(ix, iz);
-    this.world.createCollider(RAPIER.ColliderDesc.heightfield(n, n, a, { x: size, y: 1, z: size }).setCollisionGroups(STATIC));
+    this.world.createCollider(RAPIER.ColliderDesc.heightfield(n, n, a, { x: size, y: 1, z: size }).setTranslation(cx, 0, cz).setCollisionGroups(STATIC));
   }
   box(c: V3, w: number, h: number, d: number, yaw = 0, pitch = 0, roll = 0): void {
     // Giro: ladeo (eje z), inclinación (eje x) y rumbo (eje y), en ese orden.

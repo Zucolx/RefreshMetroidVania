@@ -1,20 +1,11 @@
 // Brisaclara, la pradera y el Bosque mágico: un solo terreno sin cortes.
 // Orientación: +z es el este (hacia el bosque y el Ojo) y +x es el norte.
 import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
-import { disc, PLAIN, type ArenaDef, type Block, type Building, type Kind, type Level, type NpcDef, type Paint, type Pillar, type PropDef, type Spawn, type Tree, type TreeKind } from '../sim/level.ts';
+import { disc, PLAIN, type Block, type Level, type Paint, type Region, type TreeKind } from '../sim/level.ts';
+import { bakeHeights, CELLS, distTo, emptyParts, fbm, HALF, hash, noise, placer, ridge, segDist, SIZE, type P2, type Parts } from './terrain.ts';
+import { VALLEY, valleyRegion } from './valley.ts';
+export { hash, noise } from './terrain.ts';
 import { TEXTS } from './story.ts';
-
-export const SIZE = 384, CELLS = 256;
-const CELL = SIZE / CELLS, HALF = SIZE / 2;
-type P2 = [number, number];
-
-// --- Ruido ---
-export function hash(x: number, z: number): number { let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
-export function noise(x: number, z: number): number {
-  const ix = Math.floor(x), iz = Math.floor(z), u = smooth(x - ix), v = smooth(z - iz);
-  return lerp(lerp(hash(ix, iz), hash(ix + 1, iz), u), lerp(hash(ix, iz + 1), hash(ix + 1, iz + 1), u), v);
-}
-const fbm = (x: number, z: number) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.3 + noise(x * 4.3, z * 4.3 + 3) * 0.15;
 
 // --- Lugares ---
 export const PLACES = {
@@ -29,19 +20,11 @@ export const PATHS: P2[][] = [
   [[0, -178], [1, -150], [0, -122], [0, -86], [7, -62], [2, -42], [2, -13], [12, 6], [4, 26], [-10, 44], [-12, 66], [-8, 90], [-22, 118], [-20, 150], [-20, 182]],
   [[12, 6], [30, 2], [46, 11], [60, 13]], [[12, 6], [-20, 10], [-48, 22], [-66, 28]],
   [[-8, 90], [0, 102], [8, 106]], [[0, -122], [26, -122], [46, -122], [58, -122]],
-  [[26, -122], [40, -106], [76, -102], [120, -108], [180, -108]], [[-22, 118], [-40, 130], [-52, 133]],
+  [[26, -122], [40, -106], [76, -102], [120, -108], [180, -108], [200, -108]], [[-22, 118], [-40, 130], [-52, 133]],
   [[-12, 66], [-36, 74], [-62, 86]],
   [[0, -122], [-12, -127], [-30, -121], [-62, -112], [-88, -116], [-112, -117]], [[-62, -112], [-70, -128], [-76, -141]], [[-66, 28], [-86, 38], [-102, 43], [-122, 42]],
 ];
-function segDist(x: number, z: number, a: P2, b: P2): { d: number; t: number } {
-  const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
-  return { d: Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), t };
-}
-export function pathDist(x: number, z: number): number {
-  let best = 99;
-  for (const p of PATHS) for (let i = 1; i < p.length; i++) best = Math.min(best, segDist(x, z, p[i - 1], p[i]).d);
-  return best;
-}
+export const pathDist = distTo(PATHS);
 export const riverZ = (x: number) => -31.3 + 9 * Math.sin(x * 0.035) + 4 * Math.sin(x * 0.09 + 1);
 export const WATER = { river: -0.5, lake: 2, hall: -9.7 };
 
@@ -57,7 +40,7 @@ function terrain(x: number, z: number): number {
   const e = Math.max(Math.abs(x), Math.abs(z)) + (noise(x / 18, z / 18) - 0.5) * 12;
   const pass = Math.max(z < -140 ? clamp((13 - Math.abs(x)) / 7, 0, 1) : 0, x > 130 ? clamp((13 - Math.abs(z + 108)) / 7, 0, 1) : 0, z > 140 ? clamp((13 - Math.abs(x + 20)) / 7, 0, 1) : 0);
   // Un pie suave y, encima, pared de roca: no se escala.
-  h += (4 * smooth(clamp((e - 148) / 12, 0, 1)) + 26 * smooth(clamp((e - 160) / 6, 0, 1)) + 8 * clamp((e - 166) / 20, 0, 1) * noise(x / 14, z / 14)) * (0.85 + 0.3 * noise(x / 24, z / 24)) * (1 - smooth(pass));
+  h += ridge(x, z, e) * (1 - smooth(pass));
   h = lerp(h, 8, disc(x, z, 0, -126, 47, 13));
   h = lerp(h, 16, disc(x, z, 62, -122, 9, 24)); h = lerp(h, 13, disc(x, z, -46, -138, 7, 18));
   // Cantera, peñón, nido y pozos (fase 3)
@@ -94,29 +77,20 @@ function paint(x: number, z: number): Paint {
   return { path: Math.max(path, dig * (0.72 + n * 0.28)), stone, forest: forest * (1 - dig), grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.72 + n * 0.5), 0, 1) };
 }
 
-export function buildWorld(): Level {
-  const heights = new Float32Array((CELLS + 1) ** 2);
-  for (let i = 0; i <= CELLS; i++) for (let j = 0; j <= CELLS; j++) heights[i * (CELLS + 1) + j] = terrain(i * CELL - HALF, j * CELL - HALF);
-  const node = (i: number, j: number) => heights[i * (CELLS + 1) + j];
-  const height = (x: number, z: number) => {
-    const fx = clamp((x + HALF) / CELL, 0, CELLS - 0.001), fz = clamp((z + HALF) / CELL, 0, CELLS - 0.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    return (node(i, j) * (1 - u) + node(i + 1, j) * u) * (1 - v) + (node(i, j + 1) * (1 - u) + node(i + 1, j + 1) * u) * v;
-  };
-  const blocks: Block[] = [], pillars: Pillar[] = [], solids: Block[] = [], posts: Level['posts'] = [], buildings: Building[] = [], props: PropDef[] = [], npcs: NpcDef[] = [], trees: Tree[] = [], spawns: Spawn[] = [], arenas: ArenaDef[] = [];
+/** Altura del agua en un punto, o -99. */
+const water = (x: number, z: number) => Math.abs(z + 31) < 26 ? WATER.river : Math.hypot(x - WX, z - WZ) < 24 ? WATER.lake : Math.hypot(x - HX, z - HZ) < 24 ? WATER.hall : -99;
 
-  // --- Colocación ---
-  const local = (b: Building, x: number, y: number, z: number): V3 => ({ x: b.x + x * Math.cos(b.yaw) + z * Math.sin(b.yaw), y: b.y + y, z: b.z - x * Math.sin(b.yaw) + z * Math.cos(b.yaw) });
-  const wall = (b: Building, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) => solids.push({ ...local(b, x, y + h / 2, z), w, h, d, yaw: b.yaw + yaw, kind: 'stone' });
-  const build = (type: Building['type'], x: number, z: number, yaw = 0, o: Partial<Building> = {}): Building => { const b = { type, x, y: height(x, z), z, yaw, ...o }; buildings.push(b); return b; };
+/** Brisaclara, la pradera y el Bosque mágico. */
+function homeRegion(o: Parts): Region {
+  const { node, height } = bakeHeights(0, 0, terrain);
+  const { blocks, solids, posts, props, trees, spawns, arenas, tables } = o;
+  const { local, wall, build, prop, pillar, chest, ring, bounce, table, npc, foe, vault } = placer(height, o);
   const cottage = (x: number, z: number, yaw: number, color: string, roof: string) => { const b = build('cottage', x, z, yaw, { color, roof }); wall(b, 0, -1, 0, 7.4, 4.6, 6.2); roofSolid(b, 8.4, 7.4, 3.4, 2.9); return b; };
   /** Tejado a dos aguas (cumbrera a lo largo de x). */
-  const roofSolid = (b: Building, w: number, d: number, y: number, rise: number) => {
+  const roofSolid = (b: Parameters<typeof local>[0], w: number, d: number, y: number, rise: number) => {
     const a = Math.atan2(rise, d / 2), len = Math.hypot(rise, d / 2);
     for (const s of [1, -1]) { const p = local(b, 0, y + rise / 2, (s * d) / 4); solids.push({ ...p, w, h: 0.3, d: len, yaw: b.yaw + (s < 0 ? Math.PI : 0), pitch: a, kind: 'stone' }); }
   };
-  const prop = (kind: PropDef['kind'], id: string, x: number, z: number, o: Partial<PropDef> = {}) => { props.push({ kind, id, x, y: height(x, z), z, ...o }); };
-  const pillar = (x: number, y: number, z: number, r: number, h: number, kind: Kind) => pillars.push({ x, y: y - h / 2, z, r, h, kind });
-  const chest = (id: string, x: number, z: number, yaw: number, o: Partial<PropDef> = {}) => { prop('chest', id, x, z, { yaw, ...o }); const p = props[props.length - 1]; posts.push({ x, y: p.y + 0.4, z, r: 0.55, h: 0.8, kind: 'wood', thin: true }); };
 
   // ================= Brisaclara =================
   cottage(13, -160, -Math.PI / 2, '#efe0c4', '#8d4a3c'); cottage(-15, -156, Math.PI / 2, '#dfe3cf', '#4f6d86'); cottage(-25, -135, Math.PI / 2, '#f0d9b8', '#7a1c33');
@@ -133,7 +107,9 @@ export function buildWorld(): Level {
   for (const [x, z, y, len] of [[6.5, -78, 1.35, 9], [-3, -78, 1.75, 9], [-12, -90, 0.35, 10], [14, -84, 2.7, 9], [-31, -148, 0.1, 9], [30, -133, 0.5, 8], [44, -113, 0.35, 10], [-34, -110, 1.5, 9]] as const) { const b = build('fence', x, z, y, { len }); wall(b, 0, -0.4, 0, len, 1.5, 0.2); }
   // Pasos del borde
   for (const [id, p, y] of [['west', PLACES.west, 0], ['north', PLACES.north, -Math.PI / 2], ['exit', PLACES.exit, Math.PI]] as [string, P2, number][]) {
-    const b = build('passage', p[0], p[1], y, { sign: id }); wall(b, 0, -2, -1.5, 26, 16, 2.5);
+    const b = build('passage', p[0], p[1], y, { sign: id });
+    if (id === 'north') { for (const s of [-1, 1]) wall(b, s * 9.6, -2, -1.6, 13.2, 16, 3.2); wall(b, 0, 7.8, -1.6, 6, 4, 3.2); props.push({ kind: 'portcullis', id: 'valle', ...local(b, 0, 0, -1.2), yaw: y, r: 3, h: 8 }); continue; }
+    wall(b, 0, -2, -1.5, 26, 16, 2.5);
     prop('inspect', 'paso-' + id, p[0] + Math.sin(y) * 3, p[1] + Math.cos(y) * 3, { text: TEXTS.passages[id], name: TEXTS.passageNames[id], r: 4 });
   }
   prop('inspect', 'arco', arch.x - 2.4, arch.z, { text: TEXTS.arch, name: 'Arco viejo', r: 3 });
@@ -170,7 +146,6 @@ export function buildWorld(): Level {
   // Gran sala: raíces gigantes por encima
   for (const [a, s] of [[0.5, 1], [1.7, 1.15], [2.9, 0.95]] as const) build('roots', HX, HZ, a, { y: -9, s: s * 5.2 });
   // ================= Fase 3 =================
-  const ring = (id: string, x: number, y: number, z: number) => props.push({ kind: 'anchor', id, x, y, z });
   // Cantera: derrumbe (bombas), yunque de Dura y Forja fría
   build('quarry', QX, QZ); prop('rubble', 'cantera', -104.5, -117, { yaw: Math.PI / 2, r: 5.4, h: 8 }); prop('anvil', 'dura', -111.6, -108.6, { yaw: 2.2 }); posts.push({ x: -111.6, y: 8.5, z: -108.6, r: 0.7, h: 1.2, kind: 'stone', thin: true });
   arenas.push({ id: 'forja', name: 'La Forja fría', x: -134.5, y: 8, z: -120, r: 12.5, waves: [
@@ -200,15 +175,13 @@ export function buildWorld(): Level {
   const [CX, CZ] = PLACES.perch; pillar(CX, 21, CZ, 3.2, 1.2, 'moss'); posts.push({ x: CX, y: 12, z: CZ, r: 0.8, h: 17, kind: 'bark' }); trees.push({ x: CX, y: height(CX, CZ), z: CZ, s: 1.75, yaw: 2, kind: 'tall' }); props.push({ kind: 'chest', id: 'copa', x: CX + 1.4, y: 21, z: CZ, yaw: -1.57, gives: 'mana' }); posts.push({ x: CX + 1.4, y: 21.4, z: CZ, r: 0.55, h: 0.8, kind: 'wood', thin: true });
 
   // --- Setas saltarinas y corrientes ---
-  const bounce = (id: string, x: number, z: number, v: number, y = height(x, z)) => { props.push({ kind: 'bounce', id, x, y, z, v }); posts.push({ x, y: y + 0.45, z, r: 1.05, h: 0.9, kind: 'shelf', thin: true }); };
   bounce('b1', PX - 12.5, PZ - 1.5, 37); bounce('b2', PX - 7.6, PZ + 2.8, 37, py + 9); bounce('b3', MX + 5.4, MZ - 3.4, 45); bounce('b4', TX - 15, TZ - 9, 40); bounce('b5', 26, -4, 36); bounce('b6', -58, 118, 38);
   prop('wind', 'v1', HX + 14.5, HZ + 12, { r: 2.4, h: 23, needs: 'sala' });
 
   // --- Mesas ---
-  const table = (name: string, x: number, z: number, yaw: number, y = height(x, z)) => ({ name, x, y, z, yaw });
   const dk = (k: number, r = 8.6) => { const a = -2.2 + (9 + k) * 0.86; return { x: TX + Math.sin(a) * r, z: TZ + Math.cos(a) * r }; };
   const t2 = dk(4), k2 = dk(2.6, 10), f2 = dk(0.4, 11);
-  const tables = [table('Taberna de Brisaclara', 13.5, -127.5, -1.2), table('Puente del río', 9, -45, 0.4), table('Entrada del bosque', 19, 9, 2.2), table('Copas', t2.x, t2.z, 1, top), table('Gran sala', HX - 17.5, HZ + 6, 0.8), table('Salida del bosque', -13, 154, 0.5), table('Cantera', -115, -127, 0.6), table('Peñón del Viento', VX + 2.4, VZ + 2, 2, 40)];
+  table('Taberna de Brisaclara', 13.5, -127.5, -1.2); table('Puente del río', 9, -45, 0.4); table('Entrada del bosque', 19, 9, 2.2); table('Copas', t2.x, t2.z, 1, top); table('Gran sala', HX - 17.5, HZ + 6, 0.8); table('Salida del bosque', -13, 154, 0.5); table('Cantera', -115, -127, 0.6); table('Peñón del Viento', VX + 2.4, VZ + 2, 2, 40);
 
   // --- Misión y secretos ---
   prop('crystal', 'monticulo', MX - 2, MZ + 2); props.push({ kind: 'crystal', id: 'copas', x: k2.x, y: top, z: k2.z }); prop('crystal', 'tronco', LX + 1, LZ + 1.4);
@@ -226,15 +199,16 @@ export function buildWorld(): Level {
   for (const [i, a, h] of [[0, 0.9, 3.4], [1, 2.9, 2], [2, 5, 4.6]] as const) props.push({ kind: 'bell', id: 'campana' + i, group: 'ruinas', x: RX + Math.sin(a) * 8.6, y: height(RX, RZ) + h, z: RZ + Math.cos(a) * 8.6 });
   prop('magicDoor', 'puerta', 19.6, -129.2, { yaw: -Math.PI / 2 }); prop('shop', 'tienda', counter.x - 1.3, counter.z - 0.3, { name: 'Tienda', r: 2.4 });
 
+  // Bodega sellada con una reja oxidada (la abre el ácido del Alquimista)
+  vault('bodega', 58, -90, 2.4, 'rust', { gives: 'mana', coins: 40 });
+
   // --- Vecinos ---
-  const npc = (id: string, name: string, look: string, x: number, z: number, yaw: number, voice = 'villager') => npcs.push({ id, name, look, x, y: height(x, z), z, yaw, voice });
   npc('nela', 'Abuela Nela', 'nela', 8, -152, -2.2); npc('panadero', 'Panadero', 'panadero', -16.2, -119.2, 1.45); npc('guardia', 'Guardia', 'guardia', 34, -109.5, -2); npc('lenadora', 'Leñadora', 'lenadora', 4.5, -90, -2.6);
   npc('maga', 'Maga', 'maga', 14.2, -118.6, -1.9, 'mage'); npc('artificiero', 'Artificiero', 'artificiero', 13.8, -121.4, -1.3, 'artificer'); npc('alquimista', 'Alquimista', 'alquimista', -9.4, -101.2, 0.3, 'alchemist');
 
   npc('dura', 'Dura la minera', 'dura', -112.6, -110.4, 1.2, 'dwarf');
 
   // --- Enemigos ---
-  const foe = (type: Spawn['type'], x: number, z: number, o: Partial<Spawn> = {}) => spawns.push({ type, x, z, ...o });
   foe('patroller', 45, -61, { camp: 'c1' }); foe('patroller', 53, -62, { camp: 'c1' }); foe('patroller', 49, -56, { camp: 'c1' }); foe('patroller', -20, -66); foe('patroller', -30, -72); foe('patroller', 22, -52);
   foe('wolf', 110, -74, { camp: 'c2' }); foe('wolf', 116, -68, { camp: 'c2' }); foe('wolf', 120, -80, { camp: 'c2' });
   foe('treant', -4, 14); foe('treant', 34, 12); foe('treant', -34, 6); foe('treant', -22, 50); foe('treant', 20, 92); foe('treant', -30, 108); foe('treant', -8, 134); foe('treant', HX - 6, HZ + 19); foe('treant', RX + 4, RZ - 6);
@@ -263,17 +237,31 @@ export function buildWorld(): Level {
   }
   for (const t of trees) if (Math.max(Math.abs(t.x), Math.abs(t.z)) < 180 && t.s < 2) posts.push({ x: t.x, y: t.y + 3, z: t.z, r: (t.kind === 'tall' ? 0.42 : 0.38) * t.s, h: 7, kind: 'bark', thin: true });
 
+  return { id: 'brisaclara', name: 'Brisaclara y su bosque', cx: 0, cz: 0, node, height, paint, water };
+}
+
+/** Todo el exterior: las regiones comparten borde, sin cortes ni cargas. */
+export function buildWorld(): Level {
+  const o = emptyParts(), home = homeRegion(o), regions = [home, valleyRegion(o, { terrain, paint, height: home.height })];
+  const G = 9, grid: (Region | undefined)[] = new Array(G * G); for (const r of regions) grid[(Math.round(r.cx / SIZE) + 4) * G + Math.round(r.cz / SIZE) + 4] = r;
+  /** Región de un punto; fuera del continente, la más cercana. */
+  const at = (x: number, z: number): Region => {
+    const r = grid[(clamp(Math.round(x / SIZE), -4, 4) + 4) * G + clamp(Math.round(z / SIZE), -4, 4) + 4]; if (r) return r;
+    let best = regions[0], bd = Infinity; for (const q of regions) { const d = Math.max(Math.abs(x - q.cx), Math.abs(z - q.cz)); if (d < bd) { bd = d; best = q; } } return best;
+  };
   return {
-    ...PLAIN, name: 'Brisaclara y el Bosque mágico', style: 'mundo', size: SIZE, cells: CELLS, limit: 186, height, node, paint,
-    blocks, pillars, solids, posts, trees, buildings, props, npcs, spawns, tables, arenas, signs: [],
+    ...PLAIN, ...o, name: 'Continente', style: 'mundo', size: SIZE, cells: CELLS, limit: 186, regions, region: at, signs: [],
+    height: (x, z) => at(x, z).height(x, z), node: home.node, paint: (x, z) => at(x, z).paint(x, z), water: (x, z) => at(x, z).water(x, z),
+    inside: (x, z) => { const r = at(x, z), L = 186, dx = x - r.cx, dz = z - r.cz, open = (i: number, j: number) => !!grid[(Math.round(r.cx / SIZE) + i + 4) * G + Math.round(r.cz / SIZE) + j + 4]; return !(dx > L && !open(1, 0) || dx < -L && !open(-1, 0) || dz > L && !open(0, 1) || dz < -L && !open(0, -1)); },
     hazards: [
-      { kind: 'water', x: 0, z: -31, w: SIZE, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall },
+      { kind: 'water', x: 0, z: -31, w: SIZE, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall }, ...VALLEY.water,
     ],
     zones: [
-      { name: 'Cantera', x: QX, z: QZ, r: 24 }, { name: 'Peñón del Viento', x: VX, z: VZ, r: 14 }, { name: 'Nido de la Tejedora', x: NX, z: NZ, r: 22 }, { name: 'Torre del río', x: AX, z: AZ, r: 10 },
+      { name: 'Cantera', x: QX, z: QZ, r: 24 }, { name: 'Peñón del Viento', x: VX, z: VZ, r: 14 }, { name: 'Nido de la Tejedora', x: NX, z: NZ, r: 22 }, { name: 'Torre del río', x: PLACES.tower[0], z: PLACES.tower[1], r: 10 },
+      ...VALLEY.zones,
       { name: 'Copas del bosque', x: TX, z: TZ, r: 40, y: 26 }, { name: 'Gran Árbol', x: TX, z: TZ, r: 22 }, { name: 'Gran sala', x: HX, z: HZ, r: 27, below: 3 }, { name: 'Mirador del arco', x: 62, z: -122, r: 16 }, { name: 'Molino de la brisa', x: -46, z: -138, r: 15 },
       { name: 'Aldea de Brisaclara', x: 0, z: -124, r: 48 }, { name: 'Montículo', x: MX, z: MZ, r: 26 }, { name: 'Claro del tronco caído', x: LX, z: LZ, r: 27 }, { name: 'Laguna callada', x: WX, z: WZ, r: 27 }, { name: 'Ruinas de las campanas', x: RX, z: RZ, r: 18 },
-      { name: 'Pilar de las setas', x: PX, z: PZ, r: 18 }, { name: 'Senda de salida', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },
+      { name: 'Pilar de las setas', x: PLACES.pillar[0], z: PLACES.pillar[1], r: 18 }, { name: 'Senda de salida', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },
     ],
     start: { x: 2, y: 8, z: -156, yaw: 0 },
   };

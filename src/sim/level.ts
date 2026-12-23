@@ -7,9 +7,10 @@ export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light' | 'shelf' | 'moss
 export interface Block { x: number; y: number; z: number; w: number; h: number; d: number; yaw?: number; pitch?: number; roll?: number; kind: Kind }
 export interface Pillar { x: number; y: number; z: number; r: number; h: number; kind: Kind }
 export interface Hazard { kind: 'spike' | 'lava' | 'water'; x: number; z: number; w: number; d: number; y: number }
-export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy' | 'frog';
+export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy' | 'frog' | 'blackFairy' | 'orc';
 /** `camp`: grupo que, al vencerlo entero, no vuelve y abre su cofre. */
 export interface Spawn { type: EnemyType; x: number; z: number; y?: number; camp?: string; summoned?: boolean;
+  /** No aparece si la partida ya tiene esta marca. */ unless?: string;
   /** Versión enorme; `arena`: lo ha traído una sala de desafío. */ elite?: boolean; arena?: string }
 /** Sala de desafío: al entrar se cierra y llegan oleadas. */
 export interface ArenaDef { id: string; name: string; x: number; y: number; z: number; r: number; waves: { type: EnemyType; x: number; z: number; y?: number; elite?: boolean }[][]; needs?: string }
@@ -17,18 +18,26 @@ export interface Table { name: string; x: number; y: number; z: number; yaw: num
 export interface Sign { x: number; y: number; z: number; title: string; text: string }
 /** `y`: solo por encima de esa altura (copas…). */
 export interface Zone { name: string; x: number; z: number; r: number; y?: number; below?: number }
-export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom';
+export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom' | 'autumn' | 'cypress' | 'bare';
 export interface Tree { x: number; y: number; z: number; s: number; yaw: number; kind: TreeKind }
-export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost';
+export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost' | 'vault' | 'ruinhouse' | 'belfry' | 'well' | 'aqueduct' | 'crypt' | 'grave' | 'palisade' | 'watchtower' | 'tent' | 'bonfire' | 'totem' | 'castle' | 'watchruin' | 'hay' | 'scarecrow' | 'cart' | 'brokenbridge';
 export interface Building { type: BuildingType; x: number; y: number; z: number; yaw: number; s?: number; color?: string; roof?: string; len?: number; sign?: string; w?: number; h?: number; d?: number }
 export interface PropDef {
-  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem';
+  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem' | 'rust' | 'veil' | 'portcullis' | 'relic' | 'townbell';
   id: string; x: number; y: number; z: number; yaw?: number;
   coins?: number; gives?: 'heart' | 'mana'; lock?: string; group?: string; v?: number; r?: number; h?: number; path?: V3[]; text?: string; name?: string; needs?: string; color?: string;
 }
 export interface NpcDef { id: string; name: string; look: string; x: number; y: number; z: number; yaw: number; voice?: string }
 /** Qué hay pintado en el suelo (0…1). */
 export interface Paint { path: number; stone: number; grass: number; forest: number }
+
+/** Trozo de continente de 384 m con su propio relieve. Las vecinas coinciden en el borde. */
+export interface Region {
+  id: string; name: string; cx: number; cz: number;
+  node(ix: number, iz: number): number; height(x: number, z: number): number; paint(x: number, z: number): Paint;
+  /** Altura del agua en ese punto, o -99. */
+  water(x: number, z: number): number;
+}
 
 export interface Level {
   name: string; size: number; cells: number;
@@ -46,8 +55,12 @@ export interface Level {
   trees: Tree[]; buildings: Building[]; props: PropDef[]; npcs: NpcDef[];
   arenas: ArenaDef[];
   paint(x: number, z: number): Paint;
+  /** Regiones del continente (vacío en el campo de pruebas). */
+  regions: Region[]; region(x: number, z: number): Region | null; water(x: number, z: number): number;
+  /** ¿Está dentro de los límites del mundo? */
+  inside(x: number, z: number): boolean;
 }
-export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }) };
+export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }), regions: [], region: () => null, water: () => -99, inside: (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 92 };
 
 const SIZE = 192, CELLS = 128, CELL = SIZE / CELLS;
 /** 1 dentro del círculo, 0 fuera, con borde suave. */
@@ -155,14 +168,16 @@ export function buildTestLevel(): Level {
 }
 
 export function addToPhysics(l: Level, ph: Physics): void {
-  ph.heightfield(l.cells, l.size, l.node);
+  if (l.regions.length) for (const r of l.regions) ph.heightfield(l.cells, l.size, r.node, r.cx, r.cz); else ph.heightfield(l.cells, l.size, l.node);
   for (const b of l.blocks) ph.box(b, b.w, b.h, b.d, b.yaw, b.pitch);
   for (const p of l.pillars) ph.cylinder(p, p.r, p.h);
   for (const b of l.solids) ph.box(b, b.w, b.h, b.d, b.yaw, b.pitch, b.roll);
   for (const p of l.posts) ph.cylinder(p, p.r, p.h, p.thin);
-  for (const s of [-1, 1]) {
-    ph.box({ x: s * (l.limit + 1), y: 40, z: 0 }, 2, 160, l.size);
-    ph.box({ x: 0, y: 40, z: s * (l.limit + 1) }, l.size, 160, 2);
+  // Muros invisibles donde se acaba el continente.
+  const E = l.limit + 1, all = l.regions.length ? l.regions : [{ cx: 0, cz: 0 }], next = (x: number, z: number) => all.some((q) => q.cx === x && q.cz === z);
+  for (const r of all) for (const s of [-1, 1]) {
+    if (!next(r.cx + s * l.size, r.cz)) ph.box({ x: r.cx + s * E, y: 40, z: r.cz }, 2, 160, l.size);
+    if (!next(r.cx, r.cz + s * l.size)) ph.box({ x: r.cx, y: 40, z: r.cz + s * E }, l.size, 160, 2);
   }
   ph.commit();
 }

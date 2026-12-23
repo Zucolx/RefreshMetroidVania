@@ -36,6 +36,8 @@ export class Coin {
   }
 }
 
+/** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis']);
 export class Props {
   list: Prop[];
   coins: Coin[] = [];
@@ -47,7 +49,7 @@ export class Props {
   private gates = new Map<Prop, () => void>();
   close(g: Game): void {
     for (const p of this.list) {
-      const d = p.def; if (d.kind !== 'rubble' && d.kind !== 'web' && d.kind !== 'slab') continue;
+      const d = p.def; if (!GATES.has(d.kind)) continue;
       if (g.story?.has('gate:' + d.id)) { p.on = true; continue; }
       const w = d.r! * 2; this.gates.set(p, d.kind === 'slab' ? g.physics.gate({ ...p.pos, y: p.pos.y - 0.3 }, w, 0.6, w, 0, true) : g.physics.gate({ ...p.pos, y: p.pos.y + d.h! / 2 - 1 }, w, d.h! + 2, 1.6, d.yaw ?? 0));
     }
@@ -57,9 +59,9 @@ export class Props {
   /** Una explosión alcanza lo que puede romper; con lo demás, avisa. */
   blast(g: Game, at: V3, r: number, source: string): void {
     for (const p of this.list) {
-      const k = p.def.kind; if (p.on || (k !== 'rubble' && k !== 'web' && k !== 'slab')) continue;
+      const k = p.def.kind; if (p.on || !GATES.has(k) || k === 'portcullis') continue;
       const near = dist2(p.pos, at) < r + p.def.r! * (k === 'slab' ? 0.9 : 0.75) && Math.abs(at.y - p.pos.y) < r + (p.def.h ?? 1); if (!near) continue;
-      if ((k === 'rubble' && source === 'bomba') || (k === 'web' && source === 'fuego') || (k === 'slab' && source === 'tierra')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
+      if ((k === 'rubble' && source === 'bomba') || (k === 'web' && source === 'fuego') || (k === 'slab' && source === 'tierra') || (k === 'rust' && source === 'acido')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : k === 'rust' ? 'puddle' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
       else p.since = 0;
     }
   }
@@ -94,6 +96,9 @@ export class Props {
           p.vel.y = Math.min(15, p.vel.y + (C.physics.gravity + 55) * dt); p.onGround = false; p.jumping = false; p.refreshAir();
           if (Math.floor(o.t * 2) !== Math.floor((o.t - dt) * 2)) g.emit('wind', p.pos);
         }
+      } else if (d.kind === 'veil') {
+        // Solo cede ante quien no es del todo sólido.
+        if (!o.on && p.kit.ethereal && dist2(o.pos, p.pos) < d.r! + 1.3 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('fizzle', { ...o.pos, y: o.pos.y + 1.4 }, { kind: 'velo', color: '#bfe4ff' }); g.story?.gateOpened(o); }
       } else if (d.kind === 'bell') {
         if (o.left > 0 && !g.story?.has('bell:' + d.group)) { o.left -= dt; if (o.left <= 0) o.set(false); }
       } else if (d.kind === 'wisp') this.wisp(o, dt, g);

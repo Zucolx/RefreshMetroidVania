@@ -33,6 +33,7 @@ interface Body { model: HumanoidModel; pose: Pose; chains: Chain[] }
 const STAND: Record<CharId, Partial<Pose>> = {
   espadachin: {}, maga: { Rx: -0.2, Ry: -0.2, Rz: 0.2, Re: 0.5, bx: 0, by: 1, bz: 0.12, Lx: 0.06, Ly: -0.4, Lz: 0.1, hYaw: -0.1, sYaw: 0.05 },
   artificiero: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.12, Ry: -0.38, Rz: 0.1, Re: 0.7, lx: 0.15, rx: -0.15, sPitch: 0.02 },
+  alquimista: { hy: -0.06, sPitch: 0.16, nPitch: -0.12, Lx: 0.06, Ly: -0.34, Lz: -0.18, Le: 0.8, Rx: -0.08, Ry: -0.14, Rz: 0.26, Re: 0.7, lx: 0.1, rx: -0.1 },
 };
 
 export class PlayerView {
@@ -53,7 +54,7 @@ export class PlayerView {
   private air = 0;
   private base = new THREE.Vector3(); private tip = new THREE.Vector3();
   private shadowBlend = 0;
-  opacity = 1;
+  opacity = 1; private skin = '';
 
   constructor(scene: THREE.Scene) {
     const o = { gravity: 26, drag: 2.3, back: 0.12, flutter: 1 }, so = { ...o, gravity: 16, back: 0.3, flutter: 1.5 };
@@ -151,6 +152,11 @@ export class PlayerView {
     }
     if (k.atk && me !== 'espadachin') this.others(k.atk, set, p.onGround, sp);
     if (me === 'maga' && k.charging) { const c = clamp((k.charge - 0.3) / 0.9, 0, 1); set({ hYaw: -0.3, sYaw: -0.2, nYaw: 0.4, sPitch: -0.05, Rx: -0.1, Ry: 0.16 + 0.1 * c, Rz: 0.12, Re: 0.6, bx: 0.1, by: 1, bz: 0.15, Lx: 0.05, Ly: -0.12, Lz: 0.34, Le: 0.7 }); rate = 16; }
+    if (me === 'alquimista') {
+      if (k.charging) { set({ hYaw: -0.45, sYaw: -0.4, nYaw: 0.75, sPitch: 0.02, Rx: -0.22, Ry: 0.24 + Math.sin(t * 34) * 0.012, Rz: -0.14, Re: 0.8, Lx: 0, Ly: -0.05, Lz: 0.42, Le: 0.5 }); if (p.onGround && sp < 0.8) set({ lz: 0.24, rz: -0.22 }); rate = 18; }
+      if (k.drink !== null) { set({ sPitch: -0.14, nPitch: -0.45, Rx: -0.03, Ry: 0.16, Rz: 0.17, Re: 0.9, Lx: 0.14, Ly: -0.3, Lz: 0.05 }); rate = 22; }
+      if (k.skin?.kind === 'piedra' && !k.atk && !k.charging) { T.sPitch *= 0.3; T.nPitch = 0; }
+    }
     if (me === 'artificiero' && k.charging) { set({ hYaw: -0.5, sYaw: -0.4, nYaw: 0.8, sPitch: 0.08, hy: T.hy - 0.08, Rx: -0.2, Ry: 0.16, Rz: -0.2, Re: 0.9, Lx: -0.04, Ly: -0.05, Lz: 0.42, Le: 0.5 }); if (p.onGround && sp < 0.8) set({ lz: 0.24, rz: -0.22 }); rate = 18; }
     if (k.hook) {
       const h = k.hook, dy = h.pos.y - p.pos.y - 1.3, dh = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), el = Math.atan2(dy, dh);
@@ -267,6 +273,8 @@ export class PlayerView {
     (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
 
     this.sword.group.visible = this.staff.group.visible = !p.resting;
+    // Pieles del Alquimista
+    if (me === 'alquimista') { const kind = k.skin?.kind ?? ''; if (kind !== this.skin) { this.skin = kind; for (const m of this.model.materials) { m.emissive.set(kind === 'piedra' ? '#5e5e68' : kind === 'etereo' ? '#1f9a92' : '#000000'); m.color.set(kind === 'piedra' ? '#6a6a72' : '#ffffff'); } } if (kind === 'etereo') for (const m of this.model.materials) m.emissiveIntensity = 0.8 + Math.sin(t * 7) * 0.3; }
     // Cadena del Artificiero
     const lash = me === 'artificiero' && k.atk && (k.atk.type.startsWith('whip') || k.atk.type === 'lasso');
     if (k.hook || lash) { rig.bones.handR.getWorldPosition(this.base); if (k.hook) this.links.hook(k.hook, this.base, t); else this.links.whip(k.atk!, this.base, p.faceYaw ?? p.yaw, C.artificer.whipRange); } else this.links.hide();
@@ -288,6 +296,8 @@ export class PlayerView {
     else if (a.type === 'whip2') set({ Rx: 0, Ry: lerp(0.44, -0.12, s), Rz: lerp(-0.12, 0.44, s), Re: 0.4, sPitch: lerp(-0.25, 0.35, s), hYaw: -0.15, Lx: 0.2, Ly: -0.2, Lz: -0.1, hy: lerp(0, -0.14, s) });
     else if (a.type === 'whip1' || a.type === 'whip3') { const m = a.type === 'whip1' ? 1 : -1, an = lerp(-1.5 * m, 1 * m, s); set({ ...reach(an, a.type === 'whip3' ? lerp(-0.25, 0.2, s) : -0.02, 0.45), Re: 0.6, hYaw: lerp(-0.5 * m, 0.3 * m, s), sYaw: lerp(-0.5 * m, 0.45 * m, s), nYaw: lerp(0.5 * m, -0.3 * m, s), sPitch: 0.14, hy: -0.1, Lx: 0.22, Ly: -0.22, Lz: lerp(0.2, -0.2, s), Le: 0.7 }); }
     else if (a.type === 'toss') set({ Rx: 0.04, Ry: lerp(0.3, -0.1, s), Rz: lerp(-0.2, 0.46, s), Re: 0.5, hYaw: lerp(-0.4, 0.3, s), sYaw: lerp(-0.4, 0.4, s), sPitch: lerp(-0.1, 0.3, s), Lx: 0.2, Ly: -0.2, Lz: -0.2 });
+    else if (a.type === 'flask1' || a.type === 'flask2' || a.type === 'flask3' || a.type === 'flaskBig') { const L = a.type === 'flask2', big = a.type === 'flask3' || a.type === 'flaskBig', m = L ? 1 : -1, q = { x: 0.06 * m, y: lerp(big ? 0.44 : 0.32, -0.14, s), z: lerp(-0.22, 0.46, s) }; set({ hYaw: lerp(0.4 * m, -0.3 * m, s), sYaw: lerp(0.45 * m, -0.4 * m, s), nYaw: lerp(-0.6 * m, 0.3 * m, s), sPitch: lerp(-0.14, 0.32, s), hy: -0.07, ...(L ? { Lx: q.x, Ly: q.y, Lz: q.z, Le: 0.5, Rx: -0.2, Ry: -0.2, Rz: -0.2 } : { Rx: q.x, Ry: q.y, Rz: q.z, Re: 0.5, Lx: 0.2, Ly: -0.2, Lz: -0.2 }) }); }
+    else if (a.type === 'cloud') set({ hy: lerp(0, -0.26, s), sPitch: lerp(-0.1, 0.5, s), Rx: -0.06, Ry: lerp(0.44, -0.4, s), Rz: 0.26, Lx: 0.34, Ly: lerp(0.2, -0.05, s), Lz: 0.05 });
     else if (a.type === 'drop') set({ Rx: 0, Ry: lerp(0, -0.42, s), Rz: 0.16, sPitch: 0.35, nPitch: 0.4, ly: 0.4, ry: 0.4, lp: 0.8, rp: 0.9, Lx: 0.3, Ly: 0.05, Lz: 0 });
     if (step && a.type !== 'gust' && a.type !== 'lasso') set({ lz: 0.24, rz: -0.24, rp: 0.4 * s });
   }

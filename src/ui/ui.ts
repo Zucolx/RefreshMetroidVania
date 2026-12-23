@@ -20,7 +20,7 @@ import { applyVolume } from '../audio/audio.js';
 import { platform } from '../core/platform.js';
 
 export type Screen = 'title' | 'play' | 'menu';
-type Tab = 'mapa' | 'misiones' | 'amuletos' | 'yunque' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
+type Tab = 'mapa' | 'misiones' | 'amuletos' | 'equipo' | 'yunque' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
 const EYE = '<svg viewBox="0 0 32 32" fill="none" stroke="#c5a059" stroke-width="2.4"><path d="M2 16C8 7 24 7 30 16 24 25 8 25 2 16Z"/><circle cx="16" cy="16" r="5" fill="#c5a059"/></svg>';
 
 export class UI {
@@ -95,7 +95,7 @@ export class UI {
   private buildModal(): HTMLElement {
     const m = el('div', 'modal hide', '', this.root), w = el('div', 'win', '', m), n = el('nav', '', '<h2>En pausa</h2>', w); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Menú');
     button('Continuar', '', () => this.back(), n);
-    const extra = this.g.story ? [['mapa', 'Mapa'], ['misiones', 'Misiones'], ['amuletos', 'Amuletos']] as const : [['viajar', 'Viajar']] as const;
+    const extra = this.g.story ? [['mapa', 'Mapa'], ['misiones', 'Misiones'], ['amuletos', 'Amuletos'], ['equipo', 'Equipo']] as const : [['viajar', 'Viajar']] as const;
     for (const [t, l] of [...extra, ['tecnicas', 'Técnicas'], ['controles', 'Controles'], ['opciones', 'Opciones']] as const) this.tabs.set(t, button(l, '', () => this.show(t), n));
     el('div', 'sep', '', n);
     if (!this.g.story) button('Empezar de nuevo', '', () => { this.returnTo = 'play'; this.onRestart(); this.play(); }, n); button('Ir a la portada', '', () => { this.screen = 'title'; this.onTitle(); this.refresh(); this.title.querySelector('button')!.focus(); }, n);
@@ -109,6 +109,7 @@ export class UI {
     if (t === 'tienda') this.story!.shop(s, again);
     if (t === 'tecnicas') this.party.techs(s, (x) => this.keysIn(x), this.techWho ?? this.g.player.who, (id) => { this.techWho = id; this.show(t); this.section.querySelector<HTMLElement>('.picks .on')?.focus(); });
     if (t === 'amuletos') this.party.amulets(s, again);
+    if (t === 'equipo') this.party.roster(s, again);
     if (t === 'yunque') this.party.anvil(s, again);
     if (t === 'viajar') {
       el('h3', '', 'Viajar a una zona', s); const p = el('div', 'places', '', s), go = (n: string, x: number, z: number, y?: number) => button(n, 'btn', () => { this.returnTo = 'play'; this.onTravel(x, z, y); this.play(); }, p);

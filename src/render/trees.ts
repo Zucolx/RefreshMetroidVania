@@ -57,7 +57,9 @@ export function leafDepth(): THREE.MeshDepthMaterial { const d = new THREE.MeshD
 export const strip = (g: THREE.BufferGeometry): THREE.BufferGeometry => { g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); return g; };
 
 type Def = { trunk: THREE.BufferGeometry; pole: THREE.BufferGeometry; near: THREE.BufferGeometry; far: THREE.BufferGeometry; tint: [number, number, number][] };
-function archetypes(): Record<TreeKind, Def> {
+let kinds: Record<TreeKind, Def> | null = null;
+function archetypes(): Record<TreeKind, Def> { return (kinds ??= grow()); }
+function grow(): Record<TreeKind, Def> {
   const bark = '#7a5a44', deep = '#5d4650', H = (h: number) => new THREE.Color(h).toArray() as [number, number, number];
   const oak = new MeshBuilder().strand([0, -0.4, 0], [0.12, 1.6, 0.05], [0.05, 3.4, 0], [0.46, 0.27, 0.17], bark, W, { seg: 8, steps: 5 }).strand([0.08, 2.1, 0], [0.7, 2.9, 0.2], [1.2, 3.7, 0.35], [0.14, 0.1, 0.05], bark, W, { seg: 6, steps: 3 }).strand([0.05, 2.4, 0], [-0.6, 3.1, -0.2], [-1.1, 3.9, -0.3], [0.13, 0.09, 0.05], bark, W, { seg: 6, steps: 3 });
   for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.3; oak.strand([Math.sin(a) * 0.2, 0.55, Math.cos(a) * 0.2], [Math.sin(a) * 0.5, 0.12, Math.cos(a) * 0.5], [Math.sin(a) * 0.95, -0.25, Math.cos(a) * 0.95], [0.16, 0.13, 0.03], bark, W, { seg: 4, steps: 2 }); }
@@ -69,12 +71,17 @@ function archetypes(): Record<TreeKind, Def> {
   const tb: Blob[] = [{ x: 0, y: 10, z: 0, r: 2.3 }, { x: 1.9, y: 8.3, z: 0.6, r: 1.6 }, { x: -1.7, y: 9, z: -0.8, r: 1.7 }, { x: 0.4, y: 8.6, z: 1.7, r: 1.4 }, { x: 0, y: 8.8, z: -1.7, r: 1.4 }];
   // De lejos basta un poste de cinco caras.
   const pole = (h: number, r: number, c: string) => strip(new MeshBuilder().strand([0, -0.4, 0], [0.1, h / 2, 0], [0, h, 0], [r, r * 0.65, r * 0.4], c, W, { seg: 5, steps: 2 }).build()), PO = pole(3.6, 0.42, bark), PT = pole(9, 0.5, deep), PP = pole(8, 0.32, '#5a4238');
+  const dead = '#6a5a58', cypress = new MeshBuilder().strand([0, -0.5, 0], [0, 3, 0], [0, 9, 0], [0.24, 0.16, 0.03], '#5a4640', W, { seg: 6, steps: 4 }), PC = pole(8, 0.24, '#5a4640'), PB = pole(4.6, 0.3, dead);
+  const bare = new MeshBuilder().strand([0, -0.4, 0], [0.3, 1.9, 0.1], [-0.15, 4.6, 0], [0.36, 0.22, 0.05], dead, W, { seg: 7, steps: 6 }); for (const [a, y, l] of [[0.4, 1.9, 1.7], [2.6, 2.4, 1.5], [4.4, 2.9, 1.3], [1.5, 3.3, 1], [5.6, 3.7, 0.8]]) { const X = Math.sin(a), Z = Math.cos(a); bare.strand([X * 0.1, y, Z * 0.1], [X * l * 0.6, y + 0.5, Z * l * 0.6], [X * l, y + 1.5, Z * l], [0.13, 0.08, 0.02], dead, W, { seg: 5, steps: 4 }).strand([X * l * 0.6, y + 0.5, Z * l * 0.6], [X * l * 0.9 + Z * 0.3, y + 0.7, Z * l * 0.9 - X * 0.3], [X * l * 1.1 + Z * 0.6, y + 1.2, Z * l * 1.1 - X * 0.6], [0.06, 0.04, 0.01], dead, W, { seg: 4, steps: 3 }); }
   const mk = (P: THREE.BufferGeometry, t: MeshBuilder, b: Blob[], n: number, s: number, d: string, l: string, tint: Def['tint'], seed: number): Def => ({ trunk: strip(t.build()), pole: P, near: foliage(b, n, s, d, l, seed), far: foliage(b, Math.round(n * 0.34), s * 1.55, d, l, seed), tint });
   return {
     oak: mk(PO, oak, ob, 66, 0.9, '#3f7f4a', '#b4d667', [H(0xffffff), H(0xf0ffe0), H(0xfff2c8), H(0xd8f5e4)], 1),
     tall: mk(PT, tall, tb, 74, 1.05, '#24696c', '#8fd39a', [H(0xffffff), H(0xe2ffff), H(0xfff6d8), H(0xe8dcff)], 2),
     pine: mk(PP, pine, pineBlobs, 62, 0.8, '#1f5a57', '#6fae7c', [H(0xffffff), H(0xe6fff4), H(0xf2f6d8)], 3),
     blossom: mk(PO, oak, ob, 66, 0.9, '#c9607f', '#ffdbe2', [H(0xffffff), H(0xfff0f4), H(0xffe6d8)], 4),
+    autumn: mk(PO, oak, ob, 62, 0.9, '#a8452a', '#f2b04a', [H(0xffffff), H(0xffe2c0), H(0xffd0c0), H(0xfff6c8)], 5),
+    cypress: mk(PC, cypress, Array.from({ length: 7 }, (_, i) => ({ x: 0, y: 1.6 + i * 1.25, z: 0, r: 0.95 - Math.abs(i - 2) * 0.13 })), 58, 0.62, '#2a4a3c', '#7a9a5c', [H(0xffffff), H(0xf0ffe8)], 6),
+    bare: mk(PB, bare, [{ x: 1.1, y: 3.7, z: 0.2, r: 0.5 }, { x: -1.0, y: 4.4, z: -0.3, r: 0.45 }], 7, 0.45, '#7a4a34', '#c98a4a', [H(0xffffff), H(0xe8dcd0)], 7),
   };
 }
 
@@ -83,7 +90,7 @@ interface Cell { kind: TreeKind; x: number; z: number; leaves: THREE.InstancedMe
 export class Trees {
   readonly group = new THREE.Group();
   private cells: Cell[] = []; private far = new Map<TreeKind, { leaves: THREE.InstancedMesh; trunks: THREE.InstancedMesh }>(); private reach = 1; private key = '';
-  constructor(l: Level) {
+  constructor(l: { trees: Level['trees'] }) {
     const A = archetypes(), mat = leafMaterial(), depth = leafDepth(), bark = toon({ vertexColors: true, rim: 0.25, key: 'tronco', patch: (s) => seeThrough(s, '#include <color_fragment>') }), S = 48, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), by = new Map<string, Level['trees']>(), total = new Map<TreeKind, number>();
     for (const t of l.trees) { const k = `${t.kind}|${Math.floor(t.x / S)}|${Math.floor(t.z / S)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(t); total.set(t.kind, (total.get(t.kind) ?? 0) + 1); }
     for (const [k, list] of by) {
@@ -100,7 +107,7 @@ export class Trees {
   }
   quality(q: string): void { this.reach = q === 'baja' ? 0.72 : 1; this.key = ''; }
   update(t: number, cam: THREE.Vector3, limit = 1e9, dir?: THREE.Vector3): void {
-    windU.value = t; const N = 58 * this.reach, max = limit + 34; let key = '';
+    void t; const N = 58 * this.reach, max = limit + 34; let key = '';
     // Rumbo de la cámara a saltos de 20°: lo que queda claramente a la espalda no entra en las mallas lejanas.
     const q = dir ? Math.round(Math.atan2(dir.x, dir.z) / 0.35) * 0.35 : 0, sx = Math.sin(q), sz = Math.cos(q), flat = !!dir && Math.abs(dir.y) < 0.6;
     for (const c of this.cells) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)); c.near = d < (c.near ? N + 4 : N); c.leaves.visible = c.trunks.visible = c.near; const ex = c.x - cam.x, ez = c.z - cam.z, back = flat && (ex * sx + ez * sz) < -0.2 * Math.hypot(ex, ez); key += c.near ? '1' : d < max && !back ? '0' : '-'; }

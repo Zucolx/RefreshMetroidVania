@@ -7,7 +7,9 @@ import { Butterfly, WING_COLORS } from './pals.ts';
 
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; g: number; drag: number; c: THREE.Color; grow: number; shape: number }
 const MAX = 700;
-const CHAR: Record<string, string> = { espadachin: '#ff5a5f', maga: '#c08bff', artificiero: '#ffb35a' };
+/** Líquidos del Alquimista: verde, violeta, ámbar, azul que encanta y ácido. */
+const LIQUID = ['#7aff8a', '#c08bff', '#ffb35a', '#5fb8ff', '#a8ff5a'];
+const CHAR: Record<string, string> = { alquimista: '#7aff8a', espadachin: '#ff5a5f', maga: '#c08bff', artificiero: '#ffb35a' };
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class Effects {
@@ -118,7 +120,12 @@ export class Effects {
       case 'glide': this.burst(e, 8, ['#e0fff4', '#ffffff'], { speed: 3, size: 0.09, shape: 1, life: 0.5, spread: 0.5 }); break;
       case 'fairies': this.ring(e.x, e.y, e.z, 2, '#fff2a8', 0.5); this.burst(e, 26, ['#9fffb0', '#fff2a8', '#ffffff'], { speed: 5, up: 2, size: 0.11, shape: 1, life: 0.8 }); break;
       case 'bomb': this.burst(e, 5, ['#ffd27a', '#ff8a3a'], { speed: 3, size: 0.09, shape: 1, life: 0.3 }); break;
-      case 'blast': { const r = e.r ?? 3, hot = ['#ffd76a', '#ff8a2a', '#ffffff', '#ff5a1a']; this.spark(e.x, e.y + 0.3, e.z, r * 0.75, '#ffb84a', 0.22); this.ring(e.x, e.y - 0.2, e.z, r, '#ff9a3a', 0.4); this.burst(e, Math.round(14 + r * 5), hot, { speed: 4 + r * 2.4, up: 2, size: 0.2, shape: 1, g: 12, life: 0.55 }); this.burst(e, Math.round(6 + r * 3), ['#6a6068', '#8a8088', '#4a4248'], { speed: 1 + r * 0.8, up: 1.6, size: 0.55, life: 0.9, grow: 0.8, spread: r * 0.2 }); break; }
+      case 'skin': { const s = e.kind === 'piedra', c = s ? ['#9a9aa2', '#c8c8d0', '#6c6c74'] : e.kind === 'etereo' ? ['#7fffe0', '#ffffff', '#bfffee'] : ['#7aff8a', '#ffffff', '#7aff8a']; this.ring(e.x, e.y - 0.8, e.z, 2, c[0], 0.45); this.burst(e, e.kind === 'fin' ? 10 : 26, c, { speed: 5, up: s ? 0 : 3, size: 0.15, shape: s ? 0 : 1, g: s ? 20 : -2, life: 0.6, spread: 0.4 }); break; }
+      case 'charm': this.burst(e, 24, ['#5fb8ff', '#e8f6ff', '#ff9ad8'], { speed: 3, up: 4, size: 0.14, shape: 1, life: 0.9 }); this.ring(e.x, e.y, e.z, 1.8, '#5fb8ff', 0.5); break;
+      case 'puddle': this.burst({ ...e, y: e.y + 0.2 }, 22, ['#7aff8a', '#c8ffb0', '#3fc060'], { speed: 4, up: 4, size: 0.15, g: 18, life: 0.6, spread: (e.r ?? 2) * 0.4 }); break;
+      case 'relic': this.ring(e.x, e.y - 1, e.z, 4, '#ffd98a', 0.9); this.burst(e, 40, ['#ffd98a', '#ffffff', '#c98f3a'], { speed: 5, up: 3, size: 0.14, shape: 1, life: 1.1 }); break;
+      case 'toll': for (let i = 0; i < 3; i++) this.ring(e.x, e.y - 1 - i * 0.02, e.z, (e.r ?? 20) * (0.4 + i * 0.3), '#ffe2a0', 1.2 + i * 0.4); this.burst(e, 30, ['#ffe2a0', '#ffffff'], { speed: 10, size: 0.16, shape: 1, life: 1.2 }); break;
+      case 'blast': { if (e.kind === 'frasco') { const c = LIQUID[e.a ?? 0] ?? LIQUID[0], r = e.r ?? 2; this.spark(e.x, e.y + 0.1, e.z, r * 0.6, c, 0.16); this.ring(e.x, e.y - 0.1, e.z, r, c, 0.32); this.burst(e, Math.round(8 + r * 5), [c, '#ffffff', c], { speed: 3 + r * 1.8, up: 2, size: 0.14, g: 16, life: 0.45 }); this.burst(e, Math.round(3 + r * 2.4), [c, c, '#e8ffe8'], { speed: 1 + r * 0.6, up: 1.4, size: 0.42, life: 0.8, grow: 0.7, spread: r * 0.25 }); break; } const r = e.r ?? 3, hot = ['#ffd76a', '#ff8a2a', '#ffffff', '#ff5a1a']; this.spark(e.x, e.y + 0.3, e.z, r * 0.75, '#ffb84a', 0.22); this.ring(e.x, e.y - 0.2, e.z, r, '#ff9a3a', 0.4); this.burst(e, Math.round(14 + r * 5), hot, { speed: 4 + r * 2.4, up: 2, size: 0.2, shape: 1, g: 12, life: 0.55 }); this.burst(e, Math.round(6 + r * 3), ['#6a6068', '#8a8088', '#4a4248'], { speed: 1 + r * 0.8, up: 1.6, size: 0.55, life: 0.9, grow: 0.8, spread: r * 0.2 }); break; }
       case 'fire': this.ring(e.x, e.y - 0.6, e.z, 2.4, '#ff8a2a', 0.35); this.burst(e, 22, ['#ffd76a', '#ff7a2a', '#ffffff'], { speed: 7, up: 2, size: 0.16, shape: 1, life: 0.5 }); break;
       case 'latch': this.spark(e.x, e.y, e.z, 0.9, '#ffe2a0', 0.14); this.burst(e, 8, ['#ffe2a0', '#ffffff'], { speed: 6, size: 0.1, shape: 1, g: 10, life: 0.35 }); break;
       case 'rocket': this.ring(e.x, e.y, e.z, 2.4, '#ff8a2a', 0.35); this.burst({ ...e, y: e.y + 0.5 }, 24, ['#ffd76a', '#ff6a2a', '#8a8088'], { speed: 8, size: 0.26, life: 0.5 }); break;
@@ -132,6 +139,11 @@ export class Effects {
     }
   }
 
+  private pools: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
+  private pool(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+    const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { t: { value: 0 }, a: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 u; uniform float t, a; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); } void main(){ float r = length(u), q = atan(u.y, u.x), e = 0.86 + 0.07 * sin(q * 5.0 + t) + 0.05 * sin(q * 9.0 - t * 1.3); if (r > e) discard; vec3 c = mix(vec3(0.36, 0.85, 0.3), vec3(0.72, 1.0, 0.5), smoothstep(e - 0.16, e - 0.06, r)); vec2 g = u * 5.0, i = floor(g); float s = h(i), k = fract(t * (0.5 + s) + s * 7.0); float b = length(fract(g) - 0.5 - (vec2(h(i + 3.0), h(i + 9.0)) - 0.5) * 0.5); c += vec3(0.25) * smoothstep(0.05, 0.0, abs(b - k * 0.28)) * (1.0 - k) * step(0.45, s); gl_FragColor = vec4(c, 0.8 * a); }' })); m.renderOrder = 2; this.scene.add(m); this.pools.push(m); return m;
+  }
   /** Un modelo por tipo de proyectil; cada disparo es una copia que comparte geometría y material. */
   private molds = new Map<string, THREE.Group>();
   private shot(p: Projectile): THREE.Group {
@@ -140,7 +152,7 @@ export class Effects {
   }
   /** Una muestra de cada proyectil, para preparar sus sombreadores al cargar. */
   samples(): THREE.Group {
-    const g = new THREE.Group(); for (const kind of ['bolt', 'charged', 'crescent', 'web', 'egg', 'berry', 'sonic', 'spark', 'butterfly', 'star', 'bomb', 'fire'] as const) { const p = { kind, owner: 'player', o: {}, radius: 0.4, damage: 9, water: false } as unknown as Projectile; g.add(this.build(p)); this.flutter.delete(p); } return g;
+    const g = new THREE.Group(); for (const kind of ['bolt', 'charged', 'crescent', 'web', 'egg', 'berry', 'sonic', 'spark', 'butterfly', 'star', 'bomb', 'fire', 'flask', 'rock'] as const) { const p = { kind, owner: 'player', o: {}, radius: 0.4, damage: 9, water: false } as unknown as Projectile; g.add(this.build(p)); this.flutter.delete(p); } return g;
   }
   private build(p: Projectile): THREE.Group {
     const g = new THREE.Group(), mat = (c: string, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1 });
@@ -157,6 +169,8 @@ export class Effects {
     else if (p.kind === 'butterfly') { const b = new Butterfly(WING_COLORS[(p.o.tint ?? 0) % WING_COLORS.length], p.damage > 12 ? 1.5 : 1.1); this.flutter.set(p, b); g.add(b.g); }
     else if (p.kind === 'star') { const c = p.o.tint ? '#9fffb0' : '#ffe14a'; g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.13), mat('#ffffff')), new THREE.Mesh(new THREE.OctahedronGeometry(0.24), mat(c, 0.55))); }
     else if (p.kind === 'bomb' || p.kind === 'bouncer') { const r = p.kind === 'bomb' ? 0.24 : 0.3; g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat('#26222c')), new THREE.Mesh(new THREE.SphereGeometry(r * 0.35, 8, 6).translate(-r * 0.4, r * 0.45, r * 0.55), mat('#8a8896')), new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.16, 6, 18), mat('#ff8a3a')), new THREE.Mesh(new THREE.OctahedronGeometry(0.12).translate(0, r + 0.12, 0), mat('#ffe27a'))); }
+    else if (p.kind === 'flask') { const c = LIQUID[p.o.tint ?? 0], r = p.radius * 0.8; g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(c)), new THREE.Mesh(new THREE.SphereGeometry(r * 1.22, 14, 10), mat('#eaffff', 0.35)), new THREE.Mesh(new THREE.CylinderGeometry(r * 0.32, r * 0.4, r * 0.9, 8).translate(0, r * 1.45, 0), mat('#eaffff', 0.6)), new THREE.Mesh(new THREE.CylinderGeometry(r * 0.36, r * 0.36, r * 0.34, 8).translate(0, r * 2, 0), mat('#8a5a34'))); }
+    else if (p.kind === 'rock') g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(p.radius * 1.1), mat('#8a8278')), new THREE.Mesh(new THREE.DodecahedronGeometry(p.radius * 0.8).translate(p.radius * 0.2, p.radius * 0.4, 0), mat('#a39a8c')));
     else if (p.kind === 'fire') g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 1), mat('#fff2a8')), new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), mat('#ff8a1a', 0.55)), new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.5, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.7), mat('#ff5a1a', 0.4)));
     else if (p.kind === 'sonic') { for (const q of [0.35, 0.6, 0.85]) { const m = new THREE.Mesh(new THREE.TorusGeometry(q * 0.75, 0.05, 6, 22), mat('#8aa8ff', 0.8)); m.position.z = -q * 0.7; g.add(m); } }
     else {
@@ -172,10 +186,19 @@ export class Effects {
     for (const [p, m] of this.shots) if (p.dead || !g.projectiles.includes(p)) { this.scene.remove(m); this.shots.delete(p); this.flutter.delete(p); }
     for (const p of g.projectiles) {
       let m = this.shots.get(p); if (!m) this.shots.set(p, (m = this.shot(p)));
-      m.position.set(p.pos.x, p.pos.y, p.pos.z); m.rotation.y = Math.atan2(p.vel.x, p.vel.z); this.flutter.get(p)?.flap(this.t + p.t); if (p.kind === 'berry' || p.kind === 'bouncer') m.rotation.x = p.t * 9; else if (p.kind !== 'crescent') m.rotation.x = -Math.atan2(p.vel.y, Math.hypot(p.vel.x, p.vel.z)); m.rotation.order = 'YXZ';
-      if (Math.random() < dt * 50) this.add(p.pos.x + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), p.pos.y + rnd(-0.1, 0.1), p.pos.z + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), { size: 0.08, life: 0.3, color: p.kind === 'berry' || p.kind === 'bouncer' || p.kind === 'bomb' ? '#ffd76a' : p.kind === 'fire' ? (Math.random() < 0.5 ? '#ff8a2a' : '#ffd76a') : p.kind === 'spark' || p.kind === 'butterfly' ? '#d8c0ff' : p.kind === 'star' ? '#fff2a8' : p.kind === 'web' || p.kind === 'egg' ? '#ffffff' : p.owner === 'enemy' ? '#c77dff' : '#9fd8ff', vx: p.vel.x * 0.1, vy: p.vel.y * 0.1, vz: p.vel.z * 0.1 });
+      m.position.set(p.pos.x, p.pos.y, p.pos.z); m.rotation.y = Math.atan2(p.vel.x, p.vel.z); this.flutter.get(p)?.flap(this.t + p.t); if (p.kind === 'berry' || p.kind === 'bouncer' || p.kind === 'flask' || p.kind === 'rock') m.rotation.x = p.t * 9; else if (p.kind !== 'crescent') m.rotation.x = -Math.atan2(p.vel.y, Math.hypot(p.vel.x, p.vel.z)); m.rotation.order = 'YXZ';
+      if (Math.random() < dt * 50) this.add(p.pos.x + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), p.pos.y + rnd(-0.1, 0.1), p.pos.z + rnd(-0.1, 0.1) * (p.kind === 'crescent' ? 10 : 1), { size: 0.08, life: 0.3, color: p.kind === 'flask' ? LIQUID[p.o.tint ?? 0] : p.kind === 'rock' ? '#a39a8c' : p.kind === 'berry' || p.kind === 'bouncer' || p.kind === 'bomb' ? '#ffd76a' : p.kind === 'fire' ? (Math.random() < 0.5 ? '#ff8a2a' : '#ffd76a') : p.kind === 'spark' || p.kind === 'butterfly' ? '#d8c0ff' : p.kind === 'star' ? '#fff2a8' : p.kind === 'web' || p.kind === 'egg' ? '#ffffff' : p.owner === 'enemy' ? '#c77dff' : '#9fd8ff', vx: p.vel.x * 0.1, vy: p.vel.y * 0.1, vz: p.vel.z * 0.1 });
     }
+    // Charcos de ácido y vapores
+    let q = 0; for (const z of g.zones) {
+      if (z.kind === 'vapor') { if (Math.random() < dt * 9) this.add(z.pos.x + rnd(-0.7, 0.7) * z.r, z.pos.y + rnd(0.1, 0.8), z.pos.z + rnd(-0.7, 0.7) * z.r, { vy: rnd(0.3, 1), size: rnd(0.3, 0.6), life: 0.9, grow: 0.5, color: Math.random() < 0.5 ? '#9aff9a' : '#c8ffb0' }); continue; }
+      const m = this.pools[q] ?? this.pool(); q++; m.visible = true; m.position.set(z.pos.x, z.pos.y + 0.03, z.pos.z); const k = Math.min(1, (z.total - z.life) * 5, z.life * 1.6); m.scale.setScalar(z.r * (0.4 + 0.6 * k)); m.material.uniforms.t.value = this.t; m.material.uniforms.a.value = k;
+      if (Math.random() < dt * 8) this.add(z.pos.x + rnd(-0.6, 0.6) * z.r, z.pos.y + 0.1, z.pos.z + rnd(-0.6, 0.6) * z.r, { vy: rnd(1, 2.4), size: 0.1, life: 0.6, color: '#c8ffb0' });
+    }
+    for (; q < this.pools.length; q++) this.pools[q].visible = false;
+    for (const e of g.enemies) if (e.charmT > 0 && Math.random() < dt * 10) this.add(e.pos.x + rnd(-0.5, 0.5), e.pos.y + e.height * e.scale + 0.3, e.pos.z + rnd(-0.5, 0.5), { vy: 1.4, size: 0.12, life: 0.6, shape: 1, color: Math.random() < 0.5 ? '#5fb8ff' : '#ff9ad8' });
     const p = g.player, c = p.center;
+    if (p.kit.skin && Math.random() < dt * 16) this.add(c.x + rnd(-0.5, 0.5), c.y + rnd(-0.8, 0.8), c.z + rnd(-0.5, 0.5), { vy: 1.2, size: 0.08, life: 0.5, shape: 1, color: p.kit.skin.kind === 'piedra' ? '#c8c8d0' : '#7fffe0' });
     if (p.webT > 0 && Math.random() < dt * 40) { const a = rnd(0, 6.28); this.add(c.x + Math.sin(a) * 0.4, c.y + rnd(-0.8, 0.7), c.z + Math.cos(a) * 0.4, { size: 0.13, life: 0.35, shape: 1, color: '#f4f0ff', vx: rnd(-1, 1), vz: rnd(-1, 1), vy: rnd(-1, 1) }); }
     for (const e of g.enemies) if (e.type === 'fairy' && e.state === 'chase' && p.drainT > 0 && p.mana >= 1 && Math.random() < dt * 16) { const f = e.center; this.add(c.x, c.y + 0.3, c.z, { vx: (f.x - c.x) * 1.9, vy: (f.y - c.y) * 1.9, vz: (f.z - c.z) * 1.9, size: 0.09, life: 0.5, drag: 0, shape: 1, color: '#7fc6ff' }); }
     this.bubble.visible = p.shieldT > 0; if (this.bubble.visible) { this.bubble.position.set(c.x, c.y, c.z); this.bubble.scale.setScalar(1.35 + Math.sin(this.t * 5) * 0.02); this.bubble.material.uniforms.t.value = this.t * 1.5; this.bubble.material.uniforms.a.value = p.shieldT < 1 ? 0.5 + 0.5 * Math.sin(this.t * 24) : 1; }

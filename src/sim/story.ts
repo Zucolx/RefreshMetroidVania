@@ -4,10 +4,10 @@
 import { CONFIG as C } from '../data/config.ts';
 import type { InputFrame } from '../core/input.ts';
 import { dist2, dist3, yawOf, type V3 } from '../core/math.ts';
-import { CRYSTALS, INGREDIENTS, INTRO, TEXTS, TIPS, VILLAGERS } from '../data/story.ts';
+import { CRYSTALS, INGREDIENTS, INTRO, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
 import type { Game } from './game.ts';
 import type { ArenaDef, NpcDef, Table } from './level.ts';
-import { AMULET_IDS, AMULETS, CHAR_IDS, CHARS, type AmuletId, type CharId } from '../data/characters.ts';
+import { AMULET_IDS, AMULETS, type AmuletId, type CharId } from '../data/characters.ts';
 import { bonusHp, FOG, gemsLeft, maxMana, type Progress } from './progress.ts';
 import type { Prop } from './props.ts';
 
@@ -30,7 +30,7 @@ export class Story {
   /** Vecino con el que se habla (la cámara lo encuadra). */
   partner: NpcDef | null = null;
   /** Ventana que la partida pide abrir. */
-  request: 'shop' | 'map' | 'anvil' | null = null;
+  request: 'shop' | 'map' | 'anvil' | 'team' | null = null;
   onSave = (_p: Progress): void => {};
   private g: Game;
   private scene: Scene | null = null; private step: Step | null = null;
@@ -38,13 +38,13 @@ export class Story {
   private choice = 0;
 
   constructor(g: Game, data: Progress) {
-    this.g = g; this.data = data; if (this.has('equipo')) { g.player.team = [...CHAR_IDS]; if (data.who in CHARS) g.player.setWho(data.who as CharId); } this.apply();
+    this.g = g; this.data = data; if (this.has('equipo')) { const T = (data.team as CharId[]).filter((c) => this.roster.includes(c)); g.player.team = T.length === 3 ? T : this.roster.slice(0, 3); g.player.setWho(g.player.team.includes(data.who as CharId) ? (data.who as CharId) : g.player.team[0]); } this.apply();
     g.player.hp = g.player.maxHp; g.player.mana = g.player.maxMana; g.player.potions = data.potions;
     for (const c of g.props.of('crystal')) c.on = this.has('crystal_' + c.def.id);
     for (const b of g.props.of('bell')) b.on = this.has('bell:' + b.def.group);
     for (const k of ['chest', 'heart', 'mana', 'score', 'gem'] as const) for (const p of g.props.of(k)) p.on = !!data.taken[k + ':' + p.def.id];
     for (const p of g.props.of('ingredient')) p.on = this.has('ing_' + p.def.id);
-    for (const p of g.props.of('amulet')) p.on = this.has('amulet_' + p.def.id);
+    for (const p of g.props.of('amulet')) p.on = this.has('amulet_' + p.def.id); for (const p of g.props.of('relic')) p.on = this.has(p.def.id);
     for (const q of this.quests()) if (!q.done) this.known.add(q.id);
     const last = g.level.tables.find((t) => t.name === data.last);
     if (last) this.toTable(last);
@@ -55,8 +55,14 @@ export class Story {
   flag(f: string): boolean { if (this.has(f)) return false; this.data.flags[f] = true; return true; }
   count(prefix: string): number { return Object.keys(this.data.flags).filter((k) => k.startsWith(prefix)).length; }
   get busy(): boolean { return !!this.scene || !!this.intro; }
-  save(): void { this.data.potions = this.g.player.potions; this.data.who = this.g.player.who; this.onSave(this.data); }
+  save(): void { this.data.potions = this.g.player.potions; this.data.who = this.g.player.who; this.data.team = [...this.g.player.team]; this.onSave(this.data); }
   apply(): void { const p = this.g.player; p.bonusHp = bonusHp(this.data); p.maxHp = p.maxHpOf(p.who); p.maxMana = maxMana(this.data); p.stars = { ...this.data.stars }; p.amulets = new Set(AMULET_IDS.filter((a) => this.has('amulet_' + a) && !this.data.off.includes(a))); p.hp = Math.min(p.hp, p.maxHp); }
+  /** Todos los que se han unido (en el equipo caben tres). */
+  get roster(): CharId[] { return this.has('equipo') ? ['espadachin', 'maga', 'artificiero', ...(this.has('alq_une') ? ['alquimista' as const] : [])] : ['espadachin']; }
+  /** El equipo se cambia sentado a una mesa, o de pie junto a ella. */
+  get canPick(): boolean { const p = this.g.player; return !!(p.resting || p.nearTable) && !this.g.inDanger(); }
+  pickTeam(ids: CharId[]): void { if (!this.canPick || ids.length !== 3 || new Set(ids).size !== 3 || ids.some((c) => !this.roster.includes(c))) return; this.g.player.setTeam(ids); this.apply(); this.g.emit('buy', this.g.player.center); this.save(); }
+  private ing(list: Record<string, unknown>): number { return Object.keys(list).filter((k) => this.has('ing_' + k)).length; }
   get owned(): AmuletId[] { return AMULET_IDS.filter((a) => this.has('amulet_' + a)); }
   /** Pone o quita un amuleto de su pétalo (cada pétalo admite uno). */
   toggleAmulet(id: AmuletId): void {
@@ -65,7 +71,7 @@ export class Story {
     this.data.off = [...off]; this.apply(); this.save();
   }
   /** ¿Está este vecino en su sitio? Los compañeros dejan la taberna al unirse. */
-  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
+  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
   // --- Yunque de Dura ---
   starsOf(id: CharId): number { return this.data.stars[id] ?? 1; }
   cannotForge(id: CharId): string | null { const s = this.starsOf(id); if (s >= 3) return 'Al máximo'; if (gemsLeft(this.data)) return null; const m = C.stars.cost[s - 1] - this.data.coins; return m > 0 ? `Te faltan ${m} monedas` : null; }
@@ -78,7 +84,7 @@ export class Story {
   // --- Misiones ---
   quests(): Quest[] {
     const L = this.g.level, h = this.has, npc = (id: string): V3 | null => L.npcs.find((n) => n.id === id) ?? null, near = (list: Prop[]) => list.sort((a, b) => dist2(a.pos, this.g.player.pos) - dist2(b.pos, this.g.player.pos))[0]?.pos ?? null;
-    const out: Quest[] = [], cr = this.count('crystal_'), ing = this.count('ing_');
+    const out: Quest[] = [], cr = this.count('crystal_'), ing = this.ing(INGREDIENTS), ing2 = this.ing(VALLEY_INGREDIENTS);
     out.push({ id: 'amigos', title: 'Los amigos de la taberna', text: 'Busca a la Maga y al Artificiero en la taberna', at: npc('maga'), done: h('friends') });
     if (h('friends')) {
       const dark = this.g.props.of('crystal').filter((c) => !c.on);
@@ -88,7 +94,7 @@ export class Story {
     }
     if (h('q_alquimista')) out.push({ id: 'alquimista', title: 'El encargo del alquimista', done: h('alch_done'),
       text: ing >= 3 ? 'Lleva los ingredientes al Alquimista' : `Ingredientes del bosque: ${ing}/3 (${Object.entries(INGREDIENTS).filter(([k]) => !h('ing_' + k)).map(([, v]) => v.name.toLowerCase()).join(', ')})`,
-      at: ing >= 3 ? npc('alquimista') : near(this.g.props.of('ingredient').filter((p) => !p.on)) });
+      at: ing >= 3 ? npc('alquimista') : near(this.g.props.of('ingredient').filter((p) => !p.on && p.def.id in INGREDIENTS)) });
     // --- Fase 3: con el equipo completo ---
     if (h('equipo')) {
       const pr = (kind: string, id: string) => this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)?.pos ?? null;
@@ -96,6 +102,14 @@ export class Story {
       if (h('q_cantera') || h('gate:cantera')) out.push({ id: 'cantera', title: 'La cantera muda', done: h('amulet_fuego'), text: !h('gate:cantera') ? 'Abre el derrumbe de la cantera con una bomba del Artificiero' : !h('arena:forja') ? 'Entra en la Forja fría y sobrevive' : 'Recoge el amuleto de fuego', at: !h('gate:cantera') ? pr('rubble', 'cantera') : pr('amulet', 'fuego') });
       if (h('amulet_fuego')) out.push({ id: 'nido', title: 'Lo que teje la oscuridad', done: h('amulet_tierra'), text: !h('gate:nido') ? 'Quema la telaraña gruesa que hay tras el tronco caído' : !h('arena:nido') ? 'Vence a la Tejedora en su nido' : 'Recoge el amuleto de tierra', at: !h('gate:nido') ? pr('web', 'nido') : pr('amulet', 'tierra') });
       if (h('amulet_tierra')) out.push({ id: 'hondo', title: 'Suelo hueco', done: h('fase3'), text: `Rompe los suelos agrietados cayendo desde muy alto: ${this.count('gate:hondo')}/2`, at: near(this.g.props.of('slab').filter((p) => !p.on)) });
+    }
+    // --- Valle del castillo ---
+    if (h('equipo')) {
+      const pr = (kind: string, id: string) => this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)?.pos ?? null, open = h('gate:valle');
+      out.push({ id: 'valle', title: 'El paso del norte', done: open, text: 'Pide a la Guardia que levante el rastrillo del valle', at: npc('guardia') });
+      if (open && (h('alch_done') || ing2 > 0)) out.push({ id: 'caldero', title: 'Lo que falta en el caldero', done: h('alq_une'), text: ing2 < 2 ? `Ingredientes del valle: ${ing2}/2 (${Object.entries(VALLEY_INGREDIENTS).filter(([k]) => !h('ing_' + k)).map(([, v]) => `${v.name.toLowerCase()}, en ${v.where}`).join('; ')})` : 'Lleva la raíz y el musgo al Alquimista', at: ing2 < 2 ? near(this.g.props.of('ingredient').filter((p) => !p.on && p.def.id in VALLEY_INGREDIENTS)) : npc('alquimista') });
+      if (h('q_campana') || h('campana')) out.push({ id: 'campana', title: 'La campana de Valdecuervo', done: h('campana_puesta'), text: h('campana') ? 'Devuelve la campana a Elvira' : h('arena:cuartel') ? 'Recoge la campana' : 'La campana está en la Fortaleza orca, al otro lado del barranco: vence al Caudillo', at: h('campana') ? npc('elvira') : pr('relic', 'campana') });
+      if (h('alq_une')) out.push({ id: 'velo', title: 'Los que no descansan', done: h('gate:cripta'), text: 'Cruza el velo de ánimas de las catacumbas con la piel etérea del Alquimista', at: pr('veil', 'cripta') });
     }
     return out;
   }
@@ -199,27 +213,84 @@ export class Story {
   /** La Maga y el Artificiero se unen: a partir de aquí, relevo. */
   private *join(): Scene {
     yield this.smith('Bueno, jefe. Tú dirás quién va delante.');
-    this.flag('equipo'); const p = this.g.player; p.team = [...CHAR_IDS]; this.g.emit('swap', p.center, { kind: 'equipo' });
+    this.flag('equipo'); const p = this.g.player; p.team = this.roster.slice(0, 3); this.g.emit('swap', p.center, { kind: 'equipo' });
     this.say('banner', 'Equipo completo|La Maga y el Artificiero se unen a la expedición'); yield this.wait(0.8);
     yield this.mage('En la aldea hay gente que necesita ayuda. El Panadero mira al molino como si fuera un enfermo, y la Guardia no pega ojo por la cantera.');
     this.tip('relevo');
   }
   private *alchemist(): Scene {
-    const n = this.count('ing_');
-    if (this.has('alch_done')) { yield this.alch('El caldero ya huele a esperanza. O a azufre. Me faltan la raíz de mandrágora y el musgo del acueducto: el valle, cuando abran el paso.'); return; }
+    const n = this.ing(INGREDIENTS);
+    if (this.has('alch_done')) { if (this.ing(VALLEY_INGREDIENTS) >= 2) { yield* this.alchemistJoins(); return; } yield this.alch(this.has('gate:valle') ? 'Mandrágora y musgo. La raíz crece donde se entierra a la gente; el musgo, donde ya no corre el agua. Las catacumbas del cementerio y el acueducto, para entendernos.' : 'El caldero ya huele a esperanza. O a azufre. Me faltan la raíz de mandrágora y el musgo del acueducto: el valle, cuando abran el paso.'); return; }
     if (!this.has('q_alquimista')) {
       yield this.alch('Viajero. Bien. Estoy a un caldero de un remedio contra la mirada del Ojo… o de algo parecido.');
       yield this.alch('Me faltan cinco ingredientes. Dos crecen en el valle, así que tendrán que esperar. Los otros tres están en el bosque: seta luminosa, flor de hada y baya dorada.');
       yield this.ask('Alquimista', 'La seta, en un hueco húmedo; la flor, muy arriba; la baya, muy abajo. ¿Me los traerás?', ['Cuenta con ello', 'Ahora no'], 'alchemist', 'alquimista');
       if (this.choice === 1) { yield this.alch('Lo entiendo. El caldero no se va a ningún sitio.'); return; }
       this.flag('q_alquimista'); yield this.alch('Entonces no pises nada que brille. Salvo que brille en dorado.');
-      if (this.count('ing_') < 3) return;
+      if (this.ing(INGREDIENTS) < 3) return;
     } else if (n < 3) { yield this.alch(`Llevas ${n} de 3. Te faltan: ${Object.entries(INGREDIENTS).filter(([k]) => !this.has('ing_' + k)).map(([, v]) => `${v.name.toLowerCase()} (${v.where})`).join(', ')}.`); return; }
     yield this.alch('Seta, flor y baya. Déjame… una pizca de esto… y…');
     this.g.emit('explosion', { ...this.g.level.npcs.find((k) => k.id === 'alquimista')!, y: this.g.player.pos.y + 1 }, { r: 2, kind: 'verde' }); yield this.wait(0.8);
     yield this.alch('Funciona. A medias, como todo lo bueno. Toma: con esto tu cuerpo aguantará mejor la mirada.');
     this.flag('alch_done'); this.data.shards = Math.min(C.shop.shardMax, this.data.shards + 2); this.data.coins += 50; this.apply(); this.g.player.hp = this.g.player.maxHp; this.g.player.potions = C.potion.max;
     this.say('banner', `Vida máxima +${2 * C.shop.shardHp}|Pociones llenas y 50 monedas de plata`);
+  }
+  /** Con los cinco ingredientes, el Alquimista deja el caldero y se une. */
+  private *alchemistJoins(): Scene {
+    yield this.alch('Raíz… y musgo. No esperaba volver a olerlos juntos. Apartaos un poco.');
+    this.g.emit('explosion', { ...this.g.level.npcs.find((k) => k.id === 'alquimista')!, y: this.g.player.pos.y + 1 }, { r: 2, kind: 'verde' }); yield this.wait(0.9);
+    yield this.alch('Ya está. No cierra la mirada del Ojo, pero quien lo beba no se perderá en ella. Lo repartiré por la aldea esta noche.');
+    yield this.hero('¿Y tú?');
+    yield this.alch('Yo tuve un taller en Valdecuervo. Salí a comprar azogue y, cuando volví, no quedaba nadie a quien contárselo.');
+    yield this.alch('Una promesa es una promesa. Viajaré con vosotros. Mis frascos deshacen el óxido, y sé una forma de cruzar ciertas puertas que no están hechas para los vivos.');
+    this.flag('alq_une'); this.g.emit('swap', this.g.player.center, { kind: 'alquimista' }); this.say('banner', 'El Alquimista se une|Elige tu equipo de tres en cualquier mesa'); yield this.wait(0.8);
+    this.tip('equipo'); this.finishValley();
+  }
+  private elvira = (text: string) => this.line('Elvira, la campanera', text, 'villager', 'elvira');
+  /** La Guardia levanta el rastrillo. */
+  private *guard(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, n.voice, n.id), G = this.g.props.get('portcullis', 'valle')!;
+    yield say('Así que sois vosotros los del bosque. Dicen que habéis devuelto el agua. Y que vais juntos.');
+    yield say('Tengo orden de no dejar pasar a nadie. La firmó un capitán que cruzó ese paso hace un mes y no ha vuelto.');
+    yield this.smith('Entonces es una orden sin capitán.');
+    yield say('Al otro lado está Valdecuervo. O lo que quede. Si encontráis a alguien, decidle que el paso está abierto.');
+    this.partner = null; const p = G.pos; this.shot = { pos: { x: p.x - 13, y: p.y + 4.5, z: p.z + 6 }, look: { x: p.x, y: p.y + 4, z: p.z }, cut: true }; yield this.wait(0.7);
+    this.g.props.open(G, this.g); this.flag('gate:valle'); this.g.emit('door', p, { kind: 'raices' }); yield this.wait(2.6); this.shot = null;
+    this.say('banner', 'El paso del valle está abierto|Al norte espera el Valle del castillo'); if (!this.has('q_cantera')) { this.flag('q_cantera'); }
+  }
+  private *bellringer(): Scene {
+    const h = this.has;
+    if (h('campana_puesta')) { yield this.elvira(h('gate:cripta') ? 'Anoche no oí voces en el cementerio. Solo el viento. Había olvidado cómo suena solo.' : 'Toca tres veces al anochecer. Una por los que se fueron, otra por los que se quedaron y otra por si alguien la oye y quiere volver.'); return; }
+    if (h('campana')) {
+      yield this.elvira('Esa sombra que cargáis… No. No me digáis que es ella.');
+      yield this.smith('Pesa como un buey. ¿Dónde la ponemos?');
+      yield this.elvira('Donde siempre ha estado. Yo tiraré de la cuerda. Llevo dos inviernos sin hacerlo y aún me duelen las manos por la costumbre.');
+      const b = this.g.props.get('townbell', 'valdecuervo')!, p = b.pos; this.partner = null; yield this.wait(0.5); this.shot = { pos: { x: p.x + 15, y: p.y - 5, z: p.z + 17 }, look: { x: p.x, y: p.y - 1, z: p.z }, cut: true };
+      this.flag('campana_puesta'); b.since = 0; for (let i = 0; i < 3; i++) { this.g.emit('toll', p, { r: 26, a: i }); yield this.wait(1.9); }
+      for (const e of this.g.enemies) if (e.spawn.unless === 'campana_puesta' && !e.dead) { e.dead = e.lost = true; this.g.emit('fizzle', e.center, { color: '#bfe4ff' }); }
+      this.shot = null; this.partner = this.g.level.npcs.find((n) => n.id === 'elvira')!;
+      yield this.elvira('¿Lo oís? No hay ecos. Se han callado para escucharla.');
+      yield this.elvira('Tomad. Era para arreglar el campanario. Ya no hace falta: está entero desde hace un momento.');
+      this.data.coins += 120; this.data.shards = Math.min(C.shop.shardMax, this.data.shards + 1); this.apply(); this.g.player.hp = this.g.player.maxHp; this.say('banner', `Valdecuervo respira|120 monedas y vida máxima +${C.shop.shardHp}`); this.finishValley(); return;
+    }
+    if (h('q_campana')) { yield this.elvira(h('arena:cuartel') ? 'He oído caer algo muy grande al otro lado del barranco. Decidme que era el Caudillo.' : 'La fortaleza está cruzando el barranco. El puente cayó, pero hay una bajada al este y otra subida enfrente. O volad, si sabéis.'); return; }
+    yield this.elvira('Quietos ahí. Si sois ánimas, os advierto que ya no me queda nada que podáis llevaros.');
+    yield this.hero('Venimos de Brisaclara. El paso está abierto.');
+    yield this.elvira('De Brisaclara… Entonces sois lo primero vivo que cruza ese camino en dos inviernos.');
+    yield this.elvira('Soy Elvira, la campanera. Aquí la campana se tocaba al caer el sol, para que los del cementerio supieran que era hora de dormir. Los orcos la bajaron para fundirla.');
+    yield this.elvira('Desde entonces no duerme nadie. Ni ellos, ni yo. Los vecinos aguantaron una semana.');
+    yield this.ask('Elvira, la campanera', 'Está en la fortaleza, al otro lado del barranco. No la han fundido: al Caudillo le gusta golpearla. ¿Me la traeríais?', ['La traeremos', 'Ahora no'], 'villager', 'elvira');
+    if (this.choice === 1) { yield this.elvira('Lo entiendo. Yo tampoco iría.'); return; }
+    this.flag('q_campana'); yield this.elvira('Bajad al barranco por el camino del este. Y si el suelo tiembla, saltad.');
+  }
+  private *takeBell(o: Prop): Scene {
+    o.set(true); this.flag('campana'); this.g.emit('relic', { ...o.pos, y: o.pos.y + 1.4 }); yield this.wait(1); this.say('banner', 'La campana de Valdecuervo|Tiene marcas de hacha, pero el bronce aguanta');
+    yield this.hero('Está fría. Y vibra, como si alguien acabara de tocarla.'); this.flag('q_campana');
+  }
+  /** El bioma queda cerrado cuando hay campana, compañero y paz en la cripta. */
+  private finishValley(): void {
+    if (!(this.has('campana_puesta') && this.has('alq_une') && this.has('gate:cripta')) || !this.flag('valle_fin')) return;
+    this.say('banner', 'Valle del castillo: en paz|En lo alto, las luces del castillo siguen encendidas. Alguien os ha visto.'); this.g.emit('omen', this.g.player.center); this.save();
   }
   private *chat(n: NpcDef): Scene {
     const l = VILLAGERS[n.id].find(([ok]) => ok(this.has))![1];
@@ -266,7 +337,7 @@ export class Story {
   private talk(n: NpcDef): void {
     const p = this.g.player; this.partner = n; p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); p.faceYaw = null;
     const friend = n.id === 'maga' || n.id === 'artificiero';
-    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : this.chat(n));
+    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
   }
   private updateNear(): void {
     const g = this.g, p = g.player; this.near = null;
@@ -283,6 +354,9 @@ export class Story {
       else if (d.kind === 'rubble' && !o.on) offer(o.pos, d.r! + 1.6, { label: 'Examinar', name: 'Derrumbe', act: () => this.play(this.inspect(TEXTS.rubble)) });
       else if (d.kind === 'web' && !o.on) offer(o.pos, d.r! + 1.6, { label: 'Examinar', name: 'Telaraña gruesa', act: () => this.play(this.inspect(TEXTS.nest)) });
       else if (d.kind === 'slab' && !o.on) offer(o.pos, 3, { label: 'Examinar', name: 'Suelo agrietado', act: () => this.play(this.inspect(TEXTS.cracked)) });
+      else if (d.kind === 'rust' && !o.on) offer(o.pos, 2.6, { label: 'Examinar', name: 'Reja oxidada', act: () => this.play(this.inspect(TEXTS.rust)) });
+      else if (d.kind === 'veil' && !o.on) offer(o.pos, 2.8, { label: 'Examinar', name: 'Velo de ánimas', act: () => this.play(this.inspect(TEXTS.veil)) });
+      else if (d.kind === 'portcullis' && !o.on) offer(o.pos, 4.5, { label: 'Examinar', name: 'Rastrillo', act: () => this.play(this.inspect(TEXTS.portcullis)) });
       else if (d.kind === 'anvil' && this.has('dura')) offer(o.pos, 2.4, { label: 'Mejorar armas', name: 'Yunque de Dura', act: () => { this.request = 'anvil'; } });
       else if (d.kind === 'amulet' && d.id === 'agua' && !o.on && !this.has('sala')) offer(o.pos, 3, { label: 'Examinar', name: 'Jaula de raíces', act: () => this.play(this.inspect(`Las raíces se cierran alrededor de algo que late. ${3 - this.count('crystal_') === 1 ? 'Falta una raíz de luz' : `Faltan ${3 - this.count('crystal_')} raíces de luz`} por despertar.`)) });
     }
@@ -293,7 +367,7 @@ export class Story {
   private openChest(o: Prop): void {
     const d = o.def, g = this.g;
     if (d.lock && !this.has(d.lock)) {
-      const k = d.lock.split(':')[0]; g.emit('denied', o.pos, { text: k === 'camp' ? 'Cerrado: vence a los enemigos que lo guardan' : k === 'bell' ? 'Cerrado: las tres campanas deben sonar juntas' : 'Cerrado: una luz perdida lo abriría' }); return;
+      const k = d.lock.split(':')[0]; g.emit('denied', o.pos, { text: k === 'camp' ? 'Cerrado: vence a los enemigos que lo guardan' : k === 'bell' ? 'Cerrado: las tres campanas deben sonar juntas' : k === 'arena' ? 'Cerrado: supera antes la sala' : 'Cerrado: una luz perdida lo abriría' }); return;
     }
     o.set(true); this.data.taken['chest:' + d.id] = true; g.emit('chest', o.pos, { kind: 'open' });
     if (d.coins) g.props.drop(g, { x: o.pos.x, y: o.pos.y + 0.9, z: o.pos.z }, d.coins);
@@ -310,18 +384,19 @@ export class Story {
   private pick(): void {
     const g = this.g, p = g.player; if (p.dead) return;
     for (const o of g.props.list) {
-      const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem')) continue;
-      if (dist3(p.center, { ...o.pos, y: o.pos.y + 0.9 }) > (k === 'amulet' ? 1.7 : 1.35)) continue;
+      const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem' && k !== 'relic')) continue;
+      if (dist3(p.center, { ...o.pos, y: o.pos.y + 0.9 }) > (k === 'amulet' || k === 'relic' ? 1.7 : 1.35)) continue;
+      if (k === 'relic') { if (this.has(o.def.needs ?? 'intro')) { this.play(this.takeBell(o)); return; } continue; }
       if (k === 'amulet') { if (this.has(o.def.id === 'agua' ? 'sala' : o.def.needs ?? 'intro')) { this.play(this.takeAmulet(o)); return; } continue; }
       o.set(true); g.emit('pickup', { ...o.pos, y: o.pos.y + 0.8 }, { kind: k });
-      if (k === 'ingredient') { this.flag('ing_' + o.def.id); const n = this.count('ing_'); this.say('toast', `${INGREDIENTS[o.def.id].name} (${n}/3)${n >= 3 ? ' · Están todos' : ''}`); }
-      else if (k === 'score') { this.data.taken['score:' + o.def.id] = true; this.play(this.readScore()); }
+      if (k === 'ingredient') { this.flag('ing_' + o.def.id); const L = o.def.id in INGREDIENTS ? INGREDIENTS : VALLEY_INGREDIENTS, n = this.ing(L), m = Object.keys(L).length; this.say('toast', `${L[o.def.id].name} (${n}/${m})${n >= m ? ' · Están todos' : ''}`); }
+      else if (k === 'score') { this.data.taken['score:' + o.def.id] = true; this.play(this.readScore(o.def.id)); }
       else if (k === 'gem') { this.data.taken['gem:' + o.def.id] = true; this.say('banner', 'Gema estelar|Paga una mejora entera en el yunque de Dura'); }
       else this.treasure(k, o.def.id);
       this.save(); if (this.scene) return;
     }
   }
-  private *readScore(): Scene { yield this.narr(`Partitura: «${TEXTS.score[0]}».`); yield this.narr(TEXTS.score[1]); }
+  private *readScore(id: string): Scene { const s = id === 'valle' ? TEXTS.scoreValley : TEXTS.score; yield this.narr(`Partitura: «${s[0]}».`); yield this.narr(s[1]); }
   wake(c: Prop): void {
     c.set(true); this.flag('crystal_' + c.def.id); this.g.emit('crystal', { ...c.pos, y: c.pos.y + 1 }); const n = this.count('crystal_');
     this.g.player.mana = this.g.player.maxMana;
@@ -343,10 +418,16 @@ export class Story {
     if (!t || !this.data.rests.includes(name) || this.g.inDanger()) return false;
     this.g.player.halt(this.g); this.g.setLock(null); this.g.projectiles = []; this.toTable(t); this.data.last = name; this.g.emit('respawn', this.g.player.center); this.save(); return true;
   }
+  fogOf(id: string): string { return id === 'brisaclara' ? this.data.fog : this.data.fogs[id] ?? '0'.repeat(FOG * FOG); }
+  /** ¿Se ha pisado ya esta región? */
+  visited(id: string): boolean { return this.fogOf(id).includes('1'); }
   private reveal(at: { x: number; z: number }, r: number): void {
-    const S = this.g.level.size, c = S / FOG, f = [...this.data.fog]; let ch = false;
-    for (let i = 0; i < FOG; i++) for (let j = 0; j < FOG; j++) if (f[i * FOG + j] === '0' && Math.hypot((i + 0.5) * c - S / 2 - at.x, (j + 0.5) * c - S / 2 - at.z) < r) { f[i * FOG + j] = '1'; ch = true; }
-    if (ch) this.data.fog = f.join('');
+    const S = this.g.level.size, c = S / FOG;
+    for (const q of this.g.level.regions) {
+      if (Math.max(Math.abs(at.x - q.cx), Math.abs(at.z - q.cz)) > S / 2 + r) continue; const f = [...this.fogOf(q.id)]; let ch = false;
+      for (let i = 0; i < FOG; i++) for (let j = 0; j < FOG; j++) if (f[i * FOG + j] === '0' && Math.hypot((i + 0.5) * c - S / 2 + q.cx - at.x, (j + 0.5) * c - S / 2 + q.cz - at.z) < r) { f[i * FOG + j] = '1'; ch = true; }
+      if (!ch) continue; if (q.id === 'brisaclara') this.data.fog = f.join(''); else this.data.fogs[q.id] = f.join('');
+    }
   }
   buy(what: 'potion' | 'shard'): string | null {
     const why = this.cannotBuy(what); if (why) return why;
@@ -359,7 +440,7 @@ export class Story {
     const m = C.shop[what] - this.data.coins; return m > 0 ? `Te faltan ${m} monedas` : null;
   }
   gateOpened(p: Prop): void {
-    this.flag('gate:' + p.def.id); this.say('toast', p.def.kind === 'rubble' ? 'El derrumbe salta por los aires' : p.def.kind === 'web' ? 'La telaraña arde' : 'El suelo se hunde'); this.save(); this.checkQuests();
+    this.flag('gate:' + p.def.id); this.say('toast', ({ rubble: 'El derrumbe salta por los aires', web: 'La telaraña arde', rust: 'El ácido se come la reja', veil: 'El velo se deshace a tu paso' } as Record<string, string>)[p.def.kind] ?? 'El suelo se hunde'); this.finishValley(); this.save(); this.checkQuests();
     if (p.def.kind === 'slab' && this.count('gate:hondo') >= 2 && this.flag('fase3')) { this.checkQuests(); this.say('banner', 'Fin de la fase 3|El Ojo sigue abierto, pero Brisaclara y su bosque ya no guardan secretos para ti… o casi.'); this.save(); }
   }
   arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); }

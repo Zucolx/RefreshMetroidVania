@@ -1,0 +1,61 @@
+// Herramientas comunes para dibujar terreno y colocar cosas en cualquier región.
+import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
+import type { ArenaDef, Block, Building, Kind, Level, NpcDef, Pillar, PropDef, Spawn, Table, Tree } from '../sim/level.ts';
+
+/** Lado de una región (m) y casillas de su malla. */
+export const SIZE = 384, CELLS = 256, CELL = SIZE / CELLS, HALF = SIZE / 2;
+export type P2 = [number, number];
+
+export function hash(x: number, z: number): number { let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+export function noise(x: number, z: number): number {
+  const ix = Math.floor(x), iz = Math.floor(z), u = smooth(x - ix), v = smooth(z - iz);
+  return lerp(lerp(hash(ix, iz), hash(ix + 1, iz), u), lerp(hash(ix, iz + 1), hash(ix + 1, iz + 1), u), v);
+}
+export const fbm = (x: number, z: number) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.3 + noise(x * 4.3, z * 4.3 + 3) * 0.15;
+export function segDist(x: number, z: number, a: P2, b: P2): { d: number; t: number } {
+  const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
+  return { d: Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), t };
+}
+export const distTo = (paths: P2[][]) => (x: number, z: number): number => { let best = 99; for (const p of paths) for (let i = 1; i < p.length; i++) best = Math.min(best, segDist(x, z, p[i - 1], p[i]).d); return best; };
+/** Montañas del borde de una región: un pie suave y, encima, pared de roca que no se escala. */
+export const ridge = (x: number, z: number, e: number) => (4 * smooth(clamp((e - 148) / 12, 0, 1)) + 26 * smooth(clamp((e - 160) / 6, 0, 1)) + 8 * clamp((e - 166) / 20, 0, 1) * noise(x / 14, z / 14)) * (0.85 + 0.3 * noise(x / 24, z / 24));
+
+/** Alturas de una región calculadas una vez, y su valor en cualquier punto. */
+export function bakeHeights(cx: number, cz: number, terrain: (x: number, z: number) => number) {
+  const h = new Float32Array((CELLS + 1) ** 2), W = CELLS + 1;
+  for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) h[i * W + j] = terrain(cx - HALF + i * CELL, cz - HALF + j * CELL);
+  return {
+    node: (i: number, j: number) => h[i * W + j],
+    height: (x: number, z: number) => {
+      const fx = clamp((x - cx + HALF) / CELL, 0, CELLS - 0.001), fz = clamp((z - cz + HALF) / CELL, 0, CELLS - 0.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = i * W + j;
+      return (h[k] * (1 - u) + h[k + W] * u) * (1 - v) + (h[k + 1] * (1 - u) + h[k + W + 1] * u) * v;
+    },
+  };
+}
+
+/** Listas donde cada región deja sus piezas. */
+export interface Parts { blocks: Block[]; pillars: Pillar[]; solids: Block[]; posts: Level['posts']; buildings: Building[]; props: PropDef[]; npcs: NpcDef[]; trees: Tree[]; spawns: Spawn[]; arenas: ArenaDef[]; tables: Table[] }
+export const emptyParts = (): Parts => ({ blocks: [], pillars: [], solids: [], posts: [], buildings: [], props: [], npcs: [], trees: [], spawns: [], arenas: [], tables: [] });
+/** Ayudas para colocar piezas sobre el terreno. */
+export function placer(height: (x: number, z: number) => number, o: Parts) {
+  const local = (b: Building, x: number, y: number, z: number): V3 => ({ x: b.x + x * Math.cos(b.yaw) + z * Math.sin(b.yaw), y: b.y + y, z: b.z - x * Math.sin(b.yaw) + z * Math.cos(b.yaw) });
+  const wall = (b: Building, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) => o.solids.push({ ...local(b, x, y + h / 2, z), w, h, d, yaw: b.yaw + yaw, kind: 'stone' });
+  const build = (type: Building['type'], x: number, z: number, yaw = 0, q: Partial<Building> = {}): Building => { const b = { type, x, y: height(x, z), z, yaw, ...q }; o.buildings.push(b); return b; };
+  const prop = (kind: PropDef['kind'], id: string, x: number, z: number, q: Partial<PropDef> = {}) => { o.props.push({ kind, id, x, y: height(x, z), z, ...q }); };
+  const post = (x: number, y: number, z: number, r: number, h: number, thin = true, kind: Kind = 'stone') => o.posts.push({ x, y: y + h / 2, z, r, h, kind, thin });
+  return {
+    local, wall, build, prop, post,
+    pillar: (x: number, y: number, z: number, r: number, h: number, kind: Kind) => o.pillars.push({ x, y: y - h / 2, z, r, h, kind }),
+    chest: (id: string, x: number, z: number, yaw: number, q: Partial<PropDef> = {}) => { prop('chest', id, x, z, { yaw, ...q }); post(x, o.props[o.props.length - 1].y, z, 0.55, 0.8); },
+    ring: (id: string, x: number, y: number, z: number) => o.props.push({ kind: 'anchor', id, x, y, z }),
+    bounce: (id: string, x: number, z: number, v: number, y = height(x, z)) => { o.props.push({ kind: 'bounce', id, x, y, z, v }); post(x, y, z, 1.05, 0.9, true, 'shelf'); },
+    table: (name: string, x: number, z: number, yaw: number, y = height(x, z)) => o.tables.push({ name, x, y, z, yaw }),
+    npc: (id: string, name: string, look: string, x: number, z: number, yaw: number, voice = 'villager') => o.npcs.push({ id, name, look, x, y: height(x, z), z, yaw, voice }),
+    foe: (type: Spawn['type'], x: number, z: number, q: Partial<Spawn> = {}) => o.spawns.push({ type, x, z, ...q }),
+    /** Caseta de piedra con un tesoro y una puerta de habilidad. */
+    vault: (id: string, x: number, z: number, yaw: number, gate: 'rust' | 'veil', inside: Partial<PropDef>) => {
+      const b = build('vault', x, z, yaw), D = 2.5; wall(b, 0, -1, -D, 5.6, 4.6, 0.6); for (const s of [-1, 1]) { wall(b, s * D, -1, 0, 0.6, 4.6, 5); wall(b, s * 1.9, -1, D, 1.8, 4.6, 0.6); } wall(b, 0, 2.6, D, 2.2, 1, 0.6); wall(b, 0, 3.6, 0, 6.2, 0.5, 6.2);
+      const p = local(b, 0, 0, D), c = local(b, 0, 0, -0.9); o.props.push({ kind: gate, id, ...p, yaw, r: 1, h: 2.6 }); o.props.push({ kind: 'chest', id: 'vault-' + id, x: c.x, y: height(c.x, c.z) + 0.02, z: c.z, yaw, ...inside }); post(c.x, height(c.x, c.z), c.z, 0.55, 0.8);
+    },
+  };
+}

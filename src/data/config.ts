@@ -55,7 +55,7 @@ export const CONFIG = {
     windDash: 1.25, windTime: 1.15, windSprint: 1.5, glideFall: 3.4,
   },
   // Relevo del equipo (S) y mejoras de estrellas
-  swap: { cooldown: 3, benchRegen: 2, invuln: 0.7, quakeRadius: 7.5, quakeDamage: 22, tornadoDamage: 10, tornadoRadius: 5.5, bombDamage: 20, bombRadius: 3.4 },
+  swap: { cooldown: 3, benchRegen: 2, invuln: 0.7, quakeRadius: 7.5, quakeDamage: 22, tornadoDamage: 10, tornadoRadius: 5.5, bombDamage: 20, bombRadius: 3.4, flaskDamage: 13, flaskRadius: 3 },
   stars: { damage: [1, 1.2, 1.45], pace: [1, 0.92, 0.84], cost: [100, 200] },
   mage: {
     sparkDamage: 9, sparkFinalDamage: 15, sparkSpeed: 28, sparkRange: 17, castTime: 0.24, comboWindow: 0.45, sparkRadius: 0.42, sparkSeek: 3.6, morphChance: 0.05,
@@ -70,6 +70,12 @@ export const CONFIG = {
     hookRange: 19, hookSpeed: 78, hookCooldown: 0.18, zipSpeed: 40, pullSpeed: 40, assaultSpeed: 46, assaultDamage: 28, assaultSplash: 18, grabDamage: 18,
     swingLength: 3.4, swingPump: 34, swingMax: 30, swingBoost: 1.15, swingLift: 17, hangTime: 0.6,
     rocketSpeed: 29, rocketTurn: 1.5, rocketDamage: 30, rocketRadius: 4.2,
+  },
+  alchemist: {
+    damage: 9, radius: 1.7, bigDamage: 15, bigRadius: 2.6, castTime: 0.27, comboWindow: 0.45, range: 16, speed: 19, gravity: 34, charmChance: 0.05, charmTime: 8, charmDamage: 14, charmElite: 25,
+    chargeDelay: 0.3, chargeTime: 0.7, acidDamage: 16, puddle: 2.7, puddleTime: 5, puddleDps: 12,
+    dropDamage: 14, boost: 29, dropCooldown: 0.35, cloudRadius: 3.6, cloudDamage: 10,
+    skinTime: 4.5, skinCooldown: 5, holdTime: 0.4, stoneTaken: 0.5, etherDamage: 1.5, vaporEvery: 0.09, vaporRadius: 1.1, vaporTime: 1.8, vaporDps: 8,
   },
   hazards: { spike: 15, lava: 25, water: 0 },
   /** `auto`: el enfoque elige solo al enemigo que importa y la cámara lo encuadra. */
@@ -86,8 +92,12 @@ export const CONFIG = {
   spider: { hp: 35, range: 15, webCooldown: 3.2, eggCooldown: 2.2, webTime: 2, hideTime: 9, contactDamage: 10 },
   spiderling: { hp: 8, speed: 6.2, contactDamage: 5, max: 6, life: 25 },
   fairy: { hp: 1, range: 12.5, drain: 1.5, waveDamage: 10, waveCooldown: 1.6, dodgeChance: 0.15 },
+  // Valle del castillo
+  blackFairy: { hp: 1, range: 14, drain: 3.4, waveDamage: 14, waveCooldown: 1.2, dodgeChance: 0.4 },
+  orc: { hp: 130, speed: 4.4, range: 20, leash: 34, axeRange: 2.3, axeDamage: 18, axeCooldown: 1, windup: 0.5, rockDamage: 14, rockCooldown: 2.8, callChance: 0.18 },
+  orcChief: { hp: 680, scale: 1.55, axeDamage: 20, leapDamage: 24, leapRadius: 4.8, leapCooldown: 6.5, leapRest: 1.3 },
   weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
-  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4] } as Record<string, [number, number]>,
+  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], orc: [8, 14] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -150,6 +160,9 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['artificer.whip1', 'Cadena: daño', 1, 40, 1], ['artificer.whipTime', 'Cadena: ritmo (s)', 0.15, 0.8, 0.02], ['artificer.hookRange', 'Gancho: alcance', 8, 40, 1], ['artificer.zipSpeed', 'Gancho: velocidad', 10, 80, 1],
     ['artificer.swingPump', 'Balanceo: impulso', 0, 80, 2], ['artificer.swingLift', 'Balanceo: salto', 5, 35, 1], ['artificer.rocketSpeed', 'Carrera cohete', 12, 45, 1],
   ] },
+  { group: 'Alquimista', items: [
+    ['alchemist.damage', 'Frasco: daño', 1, 40, 1], ['alchemist.castTime', 'Frasco: ritmo (s)', 0.1, 0.8, 0.02], ['alchemist.puddleDps', 'Ácido: daño por segundo', 0, 40, 1], ['alchemist.skinTime', 'Transmutación (s)', 1, 15, 0.5], ['alchemist.boost', 'Frasco inestable: impulso', 10, 45, 1],
+  ] },
   { group: 'Equipo y amuletos', items: [['swap.cooldown', 'Espera del relevo (s)', 0, 10, 0.5], ['amulets.glideFall', 'Planeo: caída (m/s)', 1, 10, 0.2]] },
   { group: 'Cámara', items: [
     ['camera.distance', 'Distancia', 3, 14, 0.2], ['camera.height', 'Altura', 0.5, 3, 0.05], ['camera.pitch', 'Inclinación', -0.1, 0.9, 0.02],
@@ -161,6 +174,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
     ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
+    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20],
     ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];

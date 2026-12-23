@@ -7,12 +7,14 @@ import { hazardAt, hazardNear, type Table } from './level.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { Projectile } from './projectile.ts';
 import { CHARS, type AmuletId, type CharId } from '../data/characters.ts';
+import { Alchemist } from './kits/alchemist.ts';
 import { Artificer } from './kits/artificer.ts';
 import type { Kit, KitInput } from './kits/kit.ts';
 import { Mage } from './kits/mage.ts';
 import { Swordsman } from './kits/swordsman.ts';
 
-const DIRECT = [['char1', 'espadachin'], ['char2', 'maga'], ['char3', 'artificiero']] as const;
+/** Las teclas 1, 2 y 3 son los puestos del equipo. */
+const DIRECT = ['char1', 'char2', 'char3'] as const;
 export type HurtResult = 'ignored' | 'blocked' | 'hit';
 
 /** Movimiento, magia, daño y estados comunes a todos los personajes. */
@@ -20,7 +22,7 @@ export class Player extends Actor {
   // --- Equipo ---
   who: CharId = 'espadachin';
   team: CharId[] = ['espadachin'];
-  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this) };
+  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this) };
   kit: Kit = this.kits.espadachin;
   /** Vida de los que descansan y quiénes han caído. */
   bench: Partial<Record<CharId, number>> = {}; ko = new Set<CharId>();
@@ -34,7 +36,7 @@ export class Player extends Actor {
   maxMana = C.magic.maxMana;
   /** Amuleto de agua: la magia cargada es de agua. */
   get water(): boolean { return this.amulets.has('agua'); }
-  get power(): number { return C.stars.damage[(this.stars[this.who] ?? 1) - 1]; }
+  get power(): number { return C.stars.damage[(this.stars[this.who] ?? 1) - 1] * this.kit.dmgMult(); }
   get pace(): number { return C.stars.pace[(this.stars[this.who] ?? 1) - 1]; }
   hp = this.maxHp;
   mana = C.magic.maxMana;
@@ -96,9 +98,14 @@ export class Player extends Actor {
     for (let k = 1; k < n; k++) { const id = this.team[(i + dir * k + n * k) % n]; if (!this.ko.has(id)) { if (this.swapCd > 0) { g.emit('denied', this.center, { text: `Relevo en ${Math.ceil(this.swapCd)} s` }); return false; } this.enter(id, g); this.swapCd = C.swap.cooldown; return true; } }
     g.emit('denied', this.center, { text: n > 1 ? 'Nadie puede relevarte' : 'Aún viajas solo' }); return false;
   }
+  /** Cambia los puestos del equipo (en las mesas). Si quien va delante se queda, pasa el primero. */
+  setTeam(ids: CharId[]): void {
+    this.bench[this.who] = this.hp; const was = this.team; this.team = [...ids]; for (const id of ids) if (!was.includes(id)) { this.ko.delete(id); this.bench[id] = this.maxHpOf(id); } for (const id of was) if (!ids.includes(id)) { delete this.bench[id]; this.ko.delete(id); }
+    const next = ids.includes(this.who) && !this.ko.has(this.who) ? this.who : ids.find((i) => !this.ko.has(i)) ?? ids[0]; this.setWho(next);
+  }
   /** Relevo directo a un compañero (teclas 1, 2 y 3). */
   swapTo(g: Game, id: CharId): boolean {
-    if (id === this.who) return false; if (!this.team.includes(id)) { g.emit('denied', this.center, { text: 'Aún viajas solo' }); return false; }
+    if (id === this.who || !this.team.includes(id)) return false;
     if (this.ko.has(id)) { g.emit('denied', this.center, { text: `${CHARS[id].name} está fuera de combate` }); return false; }
     if (this.swapCd > 0) { g.emit('denied', this.center, { text: `Relevo en ${Math.ceil(this.swapCd)} s` }); return false; }
     this.enter(id, g); this.swapCd = C.swap.cooldown; return true;
@@ -137,7 +144,7 @@ export class Player extends Actor {
     if (f.plunge && f.pressed.attack && !f.held.focus && !this.onGround && this.below(g)) { f = { ...f, held: { ...f.held, focus: true } }; this.focusUsed = true; }
     this.updateFocus(dt, g, f);
     if (f.pressed.swap && g.story !== null || f.pressed.swap && this.team.length > 1) { if (f.held.focus) this.focusUsed = true; this.swap(g, f.held.focus ? -1 : 1); }
-    for (const [k, id] of DIRECT) if (f.pressed[k]) this.swapTo(g, id);
+    DIRECT.forEach((k, i) => { if (f.pressed[k]) { if (this.team[i]) this.swapTo(g, this.team[i]); else g.emit('denied', this.center, { text: 'Aún viajas solo' }); } });
     const free = this.hurtT <= 0;
     const inp: KitInput = { f, move: this.move, moving, locked: !!g.lock };
     if (free && this.entryT <= 0.3) {
@@ -279,6 +286,7 @@ export class Player extends Actor {
   private updateRest(dt: number, g: Game, f: InputFrame): void {
     this.restT += dt; this.hp = Math.min(this.maxHp, this.hp + C.rest.regen * dt); this.mana = this.maxMana; this.vel = { x: 0, y: 0, z: 0 };
     if (this.restT < 0.5 || !(Math.hypot(f.mx, f.my) > 0.4 || f.pressed.jump || f.pressed.attack || f.pressed.dash || f.pressed.item || f.pressed.special)) return;
+    if (f.pressed.special && g.story && g.story.roster.length > 3) { g.story.request = 'team'; return; }
     const p = g.standBy(this.resting!); this.resting = null; this.pos = p; this.safe = { ...p };
   }
 
@@ -378,7 +386,8 @@ export class Player extends Actor {
   }
 
   hurt(dmg: number, from: V3, g: Game, o: { projectile?: boolean; attacker?: Enemy } = {}): HurtResult {
-    if (this.dead || this.dashT > 0 || this.kit.invulnerable()) return 'ignored';
+    if (this.dead || this.dashT > 0 || this.kit.invulnerable() || o.attacker && (this.kit.ethereal || o.attacker.charmT > 0)) return 'ignored';
+    dmg = Math.max(1, Math.round(dmg * this.kit.takenMult()));
     const dx = this.pos.x - from.x, dz = this.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
     const shoved = (v: number) => { if (o.attacker) { o.attacker.vel.x -= dx / d * v; o.attacker.vel.z -= dz / d * v; } };
     if (this.shieldT > 0) { shoved(10); g.emit('block', from); return 'blocked'; }

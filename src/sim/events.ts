@@ -9,5 +9,6 @@ export type EventType =
   | 'alert' | 'howl' | 'bite' | 'aim' | 'shoot' | 'enemySpawn' | 'stun' | 'lock' | 'unlock' | 'text' | 'recenter'
   | 'coin' | 'pickup' | 'chest' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'web' | 'pop' | 'splash' | 'talk' | 'next' | 'door' | 'buy' | 'sonic' | 'reveal'
   | 'swap' | 'entry' | 'relay' | 'spark' | 'burst' | 'gust' | 'glide' | 'fairies' | 'whip' | 'bomb' | 'blast' | 'hook' | 'latch' | 'release' | 'rocket' | 'fire' | 'burn' | 'break' | 'quake' | 'morph' | 'arena' | 'wave' | 'star'
+  | 'skin' | 'charm' | 'puddle' | 'relic' | 'toll'
   | 'toast' | 'banner' | 'tip' | 'quest' | 'omen';
 export interface GameEvent { type: EventType; x: number; y: number; z: number; a?: number; r?: number; text?: string; color?: string; kind?: string }

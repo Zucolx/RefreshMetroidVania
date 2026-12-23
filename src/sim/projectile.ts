@@ -3,13 +3,14 @@ import { clamp, dist3, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { Enemy } from './enemies/enemy.ts';
 
-export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire';
+export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire' | 'flask' | 'rock';
 export interface Blast { r: number; damage: number; knock: number; source: string; /** Impulso si estalla junto a sus pies. */ boost?: number }
 export interface ProjectileOptions {
   kind: ProjectileKind; owner: 'player' | 'enemy'; pos: V3; vel: V3; radius: number; damage: number; range: number;
   pierce?: boolean; target?: Enemy | null; gravity?: number; bounces?: number; source?: Enemy; water?: boolean; ghost?: boolean;
   /** Busca al enemigo más cercano a esta distancia, pasados `wait` segundos. */ seek?: number; wait?: number; to?: V3 | null;
   fuse?: number; blast?: Blast; tint?: number; mana?: number; morph?: number;
+  /** Frascos: charco que dejan y si encantan al alcanzado. */ acid?: { r: number; time: number; dps: number }; charm?: boolean;
 }
 
 /** Proyectil esférico. `owner` decide a quién daña; reflejarlo lo cambia. */
@@ -86,9 +87,9 @@ export class Projectile {
   private end(g: Game, burst: boolean): void {
     if (this.dead) return;
     this.dead = true;
-    if (this.o.blast && this.owner === 'player') { g.blast(this.pos, this.o.blast); return; }
+    if (this.o.blast && this.owner === 'player') { g.blast(this.pos, this.o.blast, this.o.tint); if (this.o.acid) g.spill(this.pos, this.o.acid); if (this.o.charm) g.charm(this.pos, this.o.blast.r); return; }
     if (this.kind === 'egg') { if (burst) g.hatch(this.pos); return; }
-    g.emit(this.kind === 'berry' ? 'pop' : 'fizzle', this.pos, { kind: this.kind, r: 1.4, color: this.kind === 'butterfly' || this.kind === 'spark' ? '#d8b8ff' : undefined });
+    g.emit(this.kind === 'berry' || this.kind === 'rock' ? 'pop' : 'fizzle', this.pos, { kind: this.kind, r: 1.4, color: this.kind === 'butterfly' || this.kind === 'spark' ? '#d8b8ff' : undefined });
     // Las bayas estallan: también dañan si caen cerca.
     if (this.kind === 'berry' && this.owner === 'enemy' && dist3(g.player.center, this.pos) < 1.7) g.player.hurt(this.damage, this.pos, g, { projectile: true });
   }

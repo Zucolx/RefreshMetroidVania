@@ -41,7 +41,7 @@ export class GameView {
   constructor(canvas: HTMLCanvasElement, g: Game) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(FOG);
-    this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level) : new WorldView(this.scene, g.level);
+    this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level, g.player.pos) : new WorldView(this.scene, g.level);
     this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene);
     this.fx = new Effects(this.scene);
     this.reticle = this.makeReticle(); this.scene.add(this.reticle);
@@ -173,7 +173,7 @@ export class GameView {
    * lo que aún no se ha visto. Sin esto, el primer enemigo o la primera magia dan un tirón.
    */
   async warm(g: Game): Promise<void> {
-    this.applyQuality(); const extra = new THREE.Group(), kinds: EnemyType[] = ['patroller', 'wolf', 'shooter', 'treant', 'spider', 'spiderling', 'fairy', 'frog'], p = g.player.pos;
+    this.applyQuality(); const extra = new THREE.Group(), kinds: EnemyType[] = ['patroller', 'wolf', 'shooter', 'treant', 'spider', 'spiderling', 'fairy', 'frog', 'blackFairy', 'orc'], p = g.player.pos;
     for (const k of kinds) { const e = createEnemy(g, { type: k, x: p.x, z: p.z }); extra.add(enemyView(e).group); g.physics.remove(e.capsule); } extra.add(this.fx.samples()); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
     const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
     this.camera.position.set(p.x, p.y + 2, p.z - 5); this.camera.lookAt(p.x, p.y + 1, p.z); this.camera.updateMatrixWorld();

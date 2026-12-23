@@ -22,6 +22,7 @@ const IDLE: Record<string, Partial<Pose>> = {
   panadero: { Lx: 0.1, Ly: -0.27, Lz: 0.24, Rx: -0.1, Ry: -0.27, Rz: 0.24, sPitch: -0.05, lx: 0.15, rx: -0.15, bx: 0.3, by: 0, bz: 0.7 },
   guardia: { Rx: -0.2, Ry: -0.13, Rz: 0.18, Re: 0.8, bx: 0, by: 1, bz: 0, Lx: 0.12, Ly: -0.44, Lz: 0.02, sPitch: -0.02, lx: 0.13, rx: -0.13 },
   dura: { Rx: -0.14, Ry: -0.2, Rz: 0.2, Re: 0.8, bx: 0.2, by: 0.9, bz: 0.3, Lx: 0.13, Ly: -0.34, Lz: 0.02, Le: 1, lx: 0.14, rx: -0.14 },
+  elvira: { Lx: -0.1, Ly: -0.1, Lz: 0.2, Le: 0.8, Rx: 0.1, Ry: -0.12, Rz: 0.2, Re: 0.8, sPitch: 0.06, nPitch: 0.08, hy: -0.02, bx: 0, by: 1, bz: 0 },
   lenadora: { Rx: 0.02, Ry: -0.03, Rz: 0.14, Re: 0.7, bx: -0.35, by: 0.6, bz: -0.7, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
 };
 /** Lo que llevan en la mano. */

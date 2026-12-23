@@ -2,8 +2,9 @@
 // pintado una sola vez en una textura, hierba y flores que rodean al jugador.
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/math.ts';
-import { noise, PLACES, WATER } from '../data/world.ts';
-import type { Level } from '../sim/level.ts';
+import { noise } from '../data/terrain.ts';
+import { PLACES } from '../data/world.ts';
+import type { Level, Paint, Region } from '../sim/level.ts';
 import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 import { toon } from './toon.ts';
 
@@ -13,56 +14,78 @@ const rgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3
 const mixc = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const PAL = { town: rgb('#92b652'), townHi: rgb('#b9cb62'), wood: rgb('#4c9460'), woodHi: rgb('#7fb05a'), woodLow: rgb('#2f7a66'), dirt: rgb('#cbab7c'), dirtWood: rgb('#9a8560'), plaza: rgb('#d3c5ab'), sand: rgb('#d9caa0'), hall: rgb('#3d716c'), ruin: rgb('#93a081'), bed: rgb('#6d8a7c') };
 
+type Shade = (x: number, z: number, p: Paint, h: number, n: number, n2: number) => RGB;
+const V = { dry: rgb('#a89a4a'), gold: rgb('#d3b65a'), shade: rgb('#7f8a4c'), dirt: rgb('#a58560'), stone: rgb('#a29a98'), wheat: rgb('#ddb04a'), gorge: rgb('#94806e'), north: rgb('#8f8a5c') };
+/** Color del suelo de cada región. */
+const SHADES: Record<string, Shade> = {
+  brisaclara: (x, z, p, _h, n, n2) => {
+    let c = mixc(mixc(PAL.town, PAL.townHi, n * 0.8), mixc(mixc(PAL.wood, PAL.woodHi, clamp(n * 1.2 - 0.15, 0, 1)), PAL.woodLow, smooth(clamp(n2 * 1.8 - 0.7, 0, 1))), p.forest);
+    c = mixc(c, mixc(PAL.dirt, PAL.dirtWood, p.forest), p.path * 0.92); c = mixc(c, PAL.plaza, p.stone);
+    const [hx, hz] = PLACES.hall, dh = Math.hypot(x - hx, z - hz); if (dh < 30) c = mixc(c, PAL.hall, smooth(clamp((28 - dh) / 6, 0, 1)));
+    const [rx, rz] = PLACES.ruins, dr = Math.hypot(x - rx, z - rz); if (dr < 15) c = mixc(c, PAL.ruin, smooth(clamp((14 - dr) / 5, 0, 1)) * 0.8); return c;
+  },
+  valle: (x, z, p, h, n, n2) => {
+    let c = mixc(mixc(V.dry, V.gold, clamp(n * 1.3 - 0.2, 0, 1)), V.shade, smooth(clamp(n2 * 1.9 - 0.75, 0, 1))); c = mixc(c, V.north, smooth(clamp((x - 430) / 40, 0, 1)) * 0.75);
+    c = mixc(c, V.wheat, p.forest * 0.85); c = mixc(c, h < 0 ? V.gorge : V.dirt, p.path * 0.92); c = mixc(c, V.stone, p.stone * 0.9);
+    // Al salir de Brisaclara, el verde se va apagando.
+    const w = smooth(clamp((x - 194) / 40, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+  },
+};
+
+/** Suelo de una región. Se construye por partes para no parar la partida. */
 export class Ground {
   readonly group = new THREE.Group();
-  readonly map: THREE.DataTexture; readonly height: THREE.DataTexture;
+  map!: THREE.DataTexture; readonly height: THREE.DataTexture; readonly region: Region;
   private sectors: { m: THREE.Mesh; x: number; z: number; lod: number }[] = []; private index: THREE.BufferAttribute[] = [];
-  private grass: THREE.Mesh; private flowers: THREE.Mesh; private U: Record<string, THREE.IUniform>;
-  private grassGeo: THREE.InstancedBufferGeometry; private flowerGeo: THREE.InstancedBufferGeometry;
+  private grass!: THREE.Mesh; private flowers!: THREE.Mesh; private U: Record<string, THREE.IUniform>;
+  private grassGeo!: THREE.InstancedBufferGeometry; private flowerGeo!: THREE.InstancedBufferGeometry; private level = 'alta';
 
-  constructor(l: Level) {
-    this.map = this.bake(l);
-    const n = l.cells + 1, h = new Uint16Array(n * n); for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) h[z * n + x] = THREE.DataUtils.toHalfFloat(l.node(x, z));
+  constructor(l: Level, r: Region) {
+    this.region = r;
+    const n = l.cells + 1, h = new Uint16Array(n * n); for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) h[z * n + x] = THREE.DataUtils.toHalfFloat(r.node(x, z));
     this.height = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.HalfFloatType); this.height.magFilter = this.height.minFilter = THREE.LinearFilter; this.height.needsUpdate = true;
-    this.U = { uMap: { value: this.map }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() } };
-    this.terrain(l);
+    this.U = { uMap: { value: null }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() } };
+  }
+  *build(l: Level): Generator<void> {
+    this.map = yield* this.bake(l); this.U.uMap.value = this.map; yield* this.terrain(l);
     [this.grass, this.grassGeo] = this.tufts(false, 15000); [this.flowers, this.flowerGeo] = this.tufts(true, 1500);
-    this.group.add(this.grass, this.flowers);
+    this.group.add(this.grass, this.flowers); this.quality(this.level);
   }
 
-  private bake(l: Level): THREE.DataTexture {
+  private *bake(l: Level): Generator<void, THREE.DataTexture> {
+    const R = this.region, X0 = R.cx - l.size / 2, Z0 = R.cz - l.size / 2, near = (o: { x: number; z: number }) => Math.abs(o.x - R.cx) <= l.size / 2 && Math.abs(o.z - R.cz) <= l.size / 2, color = SHADES[R.id];
     const d = new Uint8Array(MAP * MAP * 4), S = l.size, px = S / MAP;
-    for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) {
-      const x = (i + 0.5) * px - S / 2, z = (j + 0.5) * px - S / 2, p = l.paint(x, z), h = l.height(x, z), n = noise(x / 7, z / 7), n2 = noise(x / 19 + 40, z / 19);
-      let c = mixc(mixc(PAL.town, PAL.townHi, n * 0.8), mixc(mixc(PAL.wood, PAL.woodHi, clamp(n * 1.2 - 0.15, 0, 1)), PAL.woodLow, smooth(clamp(n2 * 1.8 - 0.7, 0, 1))), p.forest);
-      c = mixc(c, mixc(PAL.dirt, PAL.dirtWood, p.forest), p.path * 0.92); c = mixc(c, PAL.plaza, p.stone);
-      const [hx, hz] = PLACES.hall, dh = Math.hypot(x - hx, z - hz); if (dh < 30) c = mixc(c, PAL.hall, smooth(clamp((28 - dh) / 6, 0, 1)));
-      const [rx, rz] = PLACES.ruins, dr = Math.hypot(x - rx, z - rz); if (dr < 15) c = mixc(c, PAL.ruin, smooth(clamp((14 - dr) / 5, 0, 1)) * 0.8);
+    for (let j = 0; j < MAP; j++) { if (j % 6 === 5) yield; for (let i = 0; i < MAP; i++) {
+      const x = (i + 0.5) * px + X0, z = (j + 0.5) * px + Z0, p = R.paint(x, z), h = R.height(x, z), n = noise(x / 7, z / 7), n2 = noise(x / 19 + 40, z / 19);
+      let c = color(x, z, p, h, n, n2);
       // Orillas de arena y fondos
-      const wl = dh < 24 ? WATER.hall : Math.hypot(x - PLACES.lake[0], z - PLACES.lake[1]) < 26 ? WATER.lake : Math.abs(z + 31) < 26 ? WATER.river : -99, sh = smooth(clamp((wl + 0.75 - h) / 0.6, 0, 1));
-      c = mixc(c, PAL.sand, sh * (dh < 24 ? 0.4 : 0.85)); if (h < wl) c = mixc(c, PAL.bed, clamp((wl - h) / 1.2, 0, 1));
+      const wl = R.water(x, z), deep = wl < -5, sh = smooth(clamp((wl + 0.75 - h) / 0.6, 0, 1));
+      c = mixc(c, PAL.sand, sh * (deep ? 0.4 : 0.85)); if (h < wl) c = mixc(c, PAL.bed, clamp((wl - h) / 1.2, 0, 1));
       const k = (j * MAP + i) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255 * p.grass * (1 - sh) * (h > wl + 0.2 ? 1 : 0);
-    }
+    } }
+    yield;
     // Sombra suave al pie de árboles y edificios: asienta todo a lo lejos.
-    const shade = (x: number, z: number, r: number, a: number, bare: number) => { const ci = (x + S / 2) / px, cj = (z + S / 2) / px, R = Math.ceil(r / px); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = Math.hypot(i, j) * px / r; if (q >= 1) continue; const a1 = Math.floor(ci + i), b1 = Math.floor(cj + j); if (a1 < 0 || b1 < 0 || a1 >= MAP || b1 >= MAP) continue; const k = (b1 * MAP + a1) * 4, m = 1 - a * smooth(1 - q); d[k] *= m; d[k + 1] *= m; d[k + 2] *= m * 0.4 + 0.6 * Math.sqrt(m); if (q < bare) d[k + 3] = 0; } };
-    for (const t of l.trees) shade(t.x - 0.8, t.z + 0.9, 3.3 * t.s, 0.3, 0.12);
-    for (const b of l.buildings) if (b.type === 'cottage' || b.type === 'tavern' || b.type === 'mill') shade(b.x, b.z, b.type === 'tavern' ? 10 : b.type === 'mill' ? 5 : 6, 0.35, b.type === 'mill' ? 0.7 : 0.72);
-    for (const b of l.buildings) if (b.type === 'tavern') for (const q of [-4.6, -1.5, 1.5, 4.6]) shade(b.x + Math.sin(b.yaw) * 7.1 + Math.cos(b.yaw) * q, b.z + Math.cos(b.yaw) * 7.1 - Math.sin(b.yaw) * q, 3.5, 0.05, 0.95);
-    for (const b of l.buildings) if (b.type === 'counter' || b.type === 'stall' || b.type === 'caldron') shade(b.x, b.z, 2.2, 0.15, 0.85);
-    for (const t of l.tables) shade(t.x, t.z, 2.4, 0.15, 0.8);
+    const shade = (x: number, z: number, r: number, a: number, bare: number) => { const ci = (x - X0) / px, cj = (z - Z0) / px, R = Math.ceil(r / px); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = Math.hypot(i, j) * px / r; if (q >= 1) continue; const a1 = Math.floor(ci + i), b1 = Math.floor(cj + j); if (a1 < 0 || b1 < 0 || a1 >= MAP || b1 >= MAP) continue; const k = (b1 * MAP + a1) * 4, m = 1 - a * smooth(1 - q); d[k] *= m; d[k + 1] *= m; d[k + 2] *= m * 0.4 + 0.6 * Math.sqrt(m); if (q < bare) d[k + 3] = 0; } };
+    const buildings = l.buildings.filter(near); for (const b of buildings) if (b.type === 'ruinhouse') shade(b.x, b.z, 6.5, 0.32, 0.6); else if (b.type === 'belfry') shade(b.x, b.z, 6, 0.35, 0.7); else if (b.type === 'tent' || b.type === 'hay' || b.type === 'cart') shade(b.x, b.z, 2.8, 0.25, 0.6);
+    for (const t of l.trees) if (near(t)) shade(t.x - 0.8, t.z + 0.9, 3.3 * t.s, 0.3, 0.12);
+    for (const b of buildings) if (b.type === 'cottage' || b.type === 'tavern' || b.type === 'mill') shade(b.x, b.z, b.type === 'tavern' ? 10 : b.type === 'mill' ? 5 : 6, 0.35, b.type === 'mill' ? 0.7 : 0.72);
+    for (const b of buildings) if (b.type === 'tavern') for (const q of [-4.6, -1.5, 1.5, 4.6]) shade(b.x + Math.sin(b.yaw) * 7.1 + Math.cos(b.yaw) * q, b.z + Math.cos(b.yaw) * 7.1 - Math.sin(b.yaw) * q, 3.5, 0.05, 0.95);
+    for (const b of buildings) if (b.type === 'counter' || b.type === 'stall' || b.type === 'caldron') shade(b.x, b.z, 2.2, 0.15, 0.85);
+    for (const t of l.tables) if (near(t)) shade(t.x, t.z, 2.4, 0.15, 0.8);
     const t = new THREE.DataTexture(d, MAP, MAP, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
   }
 
-  private terrain(l: Level): void {
+  private *terrain(l: Level): Generator<void> {
+    const R = this.region, X0 = R.cx - l.size / 2, Z0 = R.cz - l.size / 2;
     const mat = toon({ rim: 0, key: 'suelo', patch: (s) => {
       Object.assign(s.uniforms, this.U);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform sampler2D uMap; uniform float uSize;
+        uniform sampler2D uMap; uniform float uSize; uniform vec2 uO;
         float gh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
         ${noiseGLSL('gn')}`)
         .replace('#include <color_fragment>', `
         vec2 jit = vec2(gn(vWorldP.xz * 1.5) + gn(vWorldP.xz * 4.1) * 0.5, gn(vWorldP.zx * 1.5 + 9.0) + gn(vWorldP.zx * 4.1) * 0.5) - 0.75;
-        vec4 gm = texture2D(uMap, (vWorldP.xz + jit * 1.1) / uSize + 0.5); float far1 = 1.0 - smoothstep(25.0, 90.0, length(vViewPosition));
+        vec4 gm = texture2D(uMap, (vWorldP.xz - uO + jit * 1.1) / uSize + 0.5); float far1 = 1.0 - smoothstep(25.0, 90.0, length(vViewPosition));
         vec3 gc = gm.rgb * (1.0 + (gn(vWorldP.xz * 1.7) - 0.5) * 0.16 * far1 + (gn(vWorldP.xz * 6.0) - 0.5) * 0.14 * far1);
         // Guijarros en los caminos y la plaza
         float dirt = 1.0 - smoothstep(0.05, 0.35, gm.a); vec2 pb = vWorldP.xz * 2.6, pc = floor(pb); vec2 po = vec2(gh(pc), gh(pc + 7.0)) * 0.6 + 0.2; float pr = length((fract(pb) - po) * vec2(1.0, 1.35)); float pk = step(0.62, gh(pc + 3.0)) * dirt * far1; gc *= 1.0 + pk * (smoothstep(0.19, 0.15, pr) * 0.16 - smoothstep(0.26, 0.19, pr) * 0.10 * step(0.19, pr));
@@ -83,12 +106,12 @@ export class Ground {
       this.index.push(new THREE.BufferAttribute(new Uint16Array(idx), 1));
     }
     for (let sz = 0; sz < N; sz++) for (let sx = 0; sx < N; sx++) {
-      const p = new Float32Array((Q * Q + 4 * Q) * 3), nr = new Float32Array(p.length), V = new THREE.Vector3(), ht = (x: number, z: number) => l.node(clamp(x, 0, l.cells), clamp(z, 0, l.cells));
-      const put = (k: number, gx: number, gz: number, drop: number) => { p.set([gx * c - l.size / 2, ht(gx, gz) - drop, gz * c - l.size / 2], k * 3); V.set(ht(gx - 1, gz) - ht(gx + 1, gz), 2 * c, ht(gx, gz - 1) - ht(gx, gz + 1)).normalize(); nr.set([V.x, V.y, V.z], k * 3); };
+      const p = new Float32Array((Q * Q + 4 * Q) * 3), nr = new Float32Array(p.length), V = new THREE.Vector3(), ht = (x: number, z: number) => x < 0 || z < 0 || x > l.cells || z > l.cells ? l.height(x * c + X0, z * c + Z0) : R.node(x, z);
+      const put = (k: number, gx: number, gz: number, drop: number) => { p.set([gx * c + X0, ht(gx, gz) - drop, gz * c + Z0], k * 3); V.set(ht(gx - 1, gz) - ht(gx + 1, gz), 2 * c, ht(gx, gz - 1) - ht(gx, gz + 1)).normalize(); nr.set([V.x, V.y, V.z], k * 3); };
       for (let z = 0; z < Q; z++) for (let x = 0; x < Q; x++) put(z * Q + x, sx * SECTOR + x, sz * SECTOR + z, 0);
       for (let q = 0; q < Q; q++) { const X = sx * SECTOR, Z = sz * SECTOR, b = Q * Q; put(b + q, X + q, Z, 2.5); put(b + Q + q, X + q, Z + SECTOR, 2.5); put(b + 2 * Q + q, X, Z + q, 2.5); put(b + 3 * Q + q, X + SECTOR, Z + q, 2.5); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setIndex(this.index[0]); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 10; this.group.add(m); const s = SECTOR * c; this.sectors.push({ m, x: (sx + 0.5) * s - l.size / 2, z: (sz + 0.5) * s - l.size / 2, lod: 0 });
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 10; this.group.add(m); const s = SECTOR * c; this.sectors.push({ m, x: (sx + 0.5) * s + X0, z: (sz + 0.5) * s + Z0, lod: 0 }); yield;
     }
   }
 
@@ -103,12 +126,12 @@ export class Ground {
     const mat = toon({ rim: 0, side: THREE.DoubleSide, key: flower ? 'flor' : 'hierba', patch: (s) => {
       Object.assign(s.uniforms, this.U);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 io; varying vec3 vG; uniform sampler2D uMap, uH; uniform float uSize, uN, uT, uR; uniform vec3 uC, uP;
-        float hgt(vec2 p){ return texture2D(uH, ((p / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r; }`)
+        attribute vec4 io; varying vec3 vG; uniform sampler2D uMap, uH; uniform float uSize, uN, uT, uR; uniform vec3 uC, uP; uniform vec2 uO;
+        float hgt(vec2 p){ return texture2D(uH, (((p - uO) / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r; }`)
         .replace('#include <begin_vertex>', `
-        float R2 = uR * 2.0; vec2 w = uC.xz + mod(io.xy * R2 - uC.xz, R2) - uR; vec4 gm = texture2D(uMap, w / uSize + 0.5);
+        float R2 = uR * 2.0; vec2 w = uC.xz + mod(io.xy * R2 - uC.xz, R2) - uR; vec4 gm = texture2D(uMap, (w - uO) / uSize + 0.5); vec2 bd = step(abs(w - uO), vec2(uSize * 0.5));
         float ds = distance(w, uC.xz), y0 = hgt(w); float e = 0.6; vec2 sl = vec2(hgt(w + vec2(e, 0.0)) - y0, hgt(w + vec2(0.0, e)) - y0) / e;
-        float keep = step(io.z * 0.92 + 0.06, gm.a) * (1.0 - smoothstep(uR * 0.72, uR, ds)) * (1.0 - smoothstep(0.75, 1.0, length(sl)));
+        float keep = bd.x * bd.y * step(io.z * 0.92 + 0.06, gm.a) * (1.0 - smoothstep(uR * 0.72, uR, ds)) * (1.0 - smoothstep(0.75, 1.0, length(sl)));
         float wind = sin(w.x * 0.35 + w.y * 0.22 + uT * 1.7) * 0.5 + sin(w.x * 1.3 - w.y * 0.9 + uT * 3.1) * 0.25;
         ${flower ? `keep *= step(0.55, gm.a) * step(0.45, fract(sin(dot(floor(w / 7.0), vec2(12.9, 78.2))) * 437.5)); float H = (0.34 + io.w * 0.3) * keep, hd = step(8.5, position.z); vec2 pt = hd * vec2(position.x, position.z > 9.5 ? position.z - 10.0 : 0.0) * 0.085 * keep;
         vec3 transformed = vec3(w.x + position.x * (1.0 - hd) * 0.12 + pt.x, y0 + position.y * H + hd * (0.03 - abs(pt.x) * 0.2), w.y + pt.y); transformed.xz += vec2(0.8, 0.5) * wind * 0.10 * position.y;
@@ -124,24 +147,26 @@ export class Ground {
   }
 
   quality(q: string): void {
+    this.level = q; if (!this.grassGeo) return;
     const k = q === 'alta' ? 1 : q === 'media' ? 0.55 : 0.2; this.grassGeo.instanceCount = Math.floor(15000 * k); this.flowerGeo.instanceCount = Math.floor(1500 * k); this.U.uR.value = q === 'alta' ? 29 : q === 'media' ? 24 : 17;
   }
   update(t: number, cam: THREE.Vector3, player: THREE.Vector3): void {
+    const R = this.region, by = Math.max(Math.abs(player.x - R.cx), Math.abs(player.z - R.cz)); if (this.grass) this.grass.visible = this.flowers.visible = by < 192 + 32;
     this.U.uT.value = t; this.U.uP.value.copy(player); this.U.uC.value.copy(player).lerp(cam, 0.35);
     for (const s of this.sectors) { const d = Math.max(Math.abs(s.x - cam.x), Math.abs(s.z - cam.z)), lod = d < 60 ? 0 : d < 120 ? 1 : 2; if (lod !== s.lod) { s.lod = lod; s.m.geometry.setIndex(this.index[lod]); } }
   }
 }
 
 /** Láminas de agua: color por profundidad, espuma en la orilla y reflejos de dibujo. */
-export function waterMesh(l: Level, height: THREE.Texture): { group: THREE.Group; mat: THREE.ShaderMaterial } {
+export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: THREE.Group; mat: THREE.ShaderMaterial } {
   const group = new THREE.Group(), mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, glow: { value: 0 } },
+    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 } },
     vertexShader: '#include <fog_pars_vertex>\nvarying vec3 w; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); w = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `#include <fog_pars_fragment>
-      varying vec3 w; uniform float t, uSize, uN, glow; uniform sampler2D uH;
+      varying vec3 w; uniform float t, uSize, uN, glow; uniform sampler2D uH; uniform vec2 uO;
       ${noiseGLSL('n')}
       void main(){
-        float gy = texture2D(uH, ((w.xz / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r, dp = w.y - gy; if (dp < -0.05) discard;
+        float gy = texture2D(uH, (((w.xz - uO) / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r, dp = w.y - gy; if (dp < -0.05) discard;
         vec3 v = normalize(cameraPosition - w); float fr = pow(1.0 - max(v.y, 0.0), 3.0);
         vec3 c = mix(vec3(0.42, 0.80, 0.78), vec3(0.10, 0.42, 0.56), smoothstep(0.1, 2.2, dp)); c = mix(c, vec3(0.72, 0.90, 0.96), fr * 0.55);
         vec2 p = w.xz * vec2(0.55, 0.9); float r = n(p + vec2(t * 0.35, t * 0.12)) * 0.6 + n(p * 2.3 - vec2(t * 0.5, 0.0)) * 0.4; float s = smoothstep(0.012, 0.0, abs(r - 0.52)) ; c += s * 0.34;
@@ -153,6 +178,6 @@ export function waterMesh(l: Level, height: THREE.Texture): { group: THREE.Group
         #include <fog_fragment>
       }`,
   });
-  for (const z of l.hazards) if (z.kind === 'water') { const m = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d).rotateX(-Math.PI / 2), mat); m.position.set(z.x, z.y, z.z); m.renderOrder = 1; group.add(m); }
+  for (const z of l.hazards) if (z.kind === 'water' && l.region(z.x, z.z) === r) { const m = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d).rotateX(-Math.PI / 2), mat); m.position.set(z.x, z.y, z.z); m.renderOrder = 1; group.add(m); }
   return { group, mat };
 }
