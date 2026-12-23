@@ -152,6 +152,8 @@ export class Ground {
         float R2 = uR * 2.0; vec2 w = uC.xz + mod(io.xy * R2 - uC.xz, R2) - uR; vec4 gm = texture2D(uMap, (w - uO) / uSize + 0.5); vec2 bd = step(abs(w - uO), vec2(uSize * 0.5));
         float ds = distance(w, uC.xz), y0 = hgt(w); float e = 0.6; vec2 sl = vec2(hgt(w + vec2(e, 0.0)) - y0, hgt(w + vec2(0.0, e)) - y0) / e;
         float keep = bd.x * bd.y * step(io.z * 0.92 + 0.06, gm.a) * (1.0 - smoothstep(uR * 0.72, uR, ds)) * (1.0 - smoothstep(0.75, 1.0, length(sl)));
+        // Pegada a la cámara no crece: taparía la vista.
+        keep *= smoothstep(0.9, 3.4, distance(vec3(w.x, y0 + 0.3, w.y), cameraPosition));
         float wind = sin(w.x * 0.35 + w.y * 0.22 + uT * 1.7) * 0.5 + sin(w.x * 1.3 - w.y * 0.9 + uT * 3.1) * 0.25;
         ${flower ? `keep *= step(0.55, gm.a) * step(0.45, fract(sin(dot(floor(w / 7.0), vec2(12.9, 78.2))) * 437.5)); float H = (0.34 + io.w * 0.3) * keep, hd = step(8.5, position.z); vec2 pt = hd * vec2(position.x, position.z > 9.5 ? position.z - 10.0 : 0.0) * 0.085 * keep;
         vec3 transformed = vec3(w.x + position.x * (1.0 - hd) * 0.12 + pt.x, y0 + position.y * H + hd * (0.03 - abs(pt.x) * 0.2), w.y + pt.y); transformed.xz += vec2(0.8, 0.5) * wind * 0.10 * position.y;
@@ -196,7 +198,7 @@ export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: 
         float f = n(w.xz * 2.2 + t * 0.25) * 0.22, k = smoothstep(0.30, 0.24, dp + f * 0.6 - 0.05) + smoothstep(0.035, 0.0, abs(dp - 0.55 - f - sin(t * 0.8 + w.x * 0.2) * 0.12)) * 0.6; c = mix(c, vec3(0.97, 1.0, 1.0), clamp(k, 0.0, 1.0) * 0.85);
         if (bog > 0.5) {
           // Agua de ciénaga: turbia, con lentejas y los aros de la lluvia.
-          vec3 d = mix(vec3(0.42, 0.45, 0.26), vec3(0.17, 0.24, 0.16), smoothstep(0.05, 1.4, dp)); d = mix(d, vec3(0.47, 0.55, 0.46), fr * 0.6); float al = n(w.xz * 0.16 + 3.0) * 0.6 + n(w.xz * 0.5) * 0.4, pad = smoothstep(0.60, 0.64, al + n(w.xz * 4.0) * 0.1 - smoothstep(0.0, 0.5, 0.35 - dp) * 0.2); d = mix(d, mix(vec3(0.42, 0.56, 0.20), vec3(0.62, 0.72, 0.30), n(w.xz * 6.0)), pad * 0.82);
+          vec3 d = mix(vec3(0.42, 0.45, 0.26), vec3(0.17, 0.24, 0.16), smoothstep(0.05, 1.4, dp)); d = mix(d, vec3(0.30, 0.38, 0.33), fr * 0.6); float al = n(w.xz * 0.16 + 3.0) * 0.6 + n(w.xz * 0.5) * 0.4, pad = smoothstep(0.60, 0.64, al + n(w.xz * 4.0) * 0.1 - smoothstep(0.0, 0.5, 0.35 - dp) * 0.2); d = mix(d, mix(vec3(0.42, 0.56, 0.20), vec3(0.62, 0.72, 0.30), n(w.xz * 6.0)), pad * 0.82);
           vec2 g0 = w.xz * 0.9; for (int i = 0; i < 2; i++) { vec2 g = g0 + float(i) * 17.3, gi = floor(g); float h = fract(sin(dot(gi, vec2(127.1, 311.7))) * 43758.5), q = fract(t * (0.7 + h * 0.5) + h * 11.0), rr = length(fract(g) - 0.5 - (vec2(fract(h * 17.0), fract(h * 53.0)) - 0.5) * 0.5); d += vec3(0.34, 0.38, 0.34) * smoothstep(0.035, 0.0, abs(rr - q * 0.34)) * (1.0 - q) * (1.0 - pad * 0.7); }
           d += s * vec3(0.05, 0.06, 0.04); c = mix(d, vec3(0.50, 0.52, 0.36), clamp(k, 0.0, 1.0) * 0.22); k *= 0.3;
         }
