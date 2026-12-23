@@ -41,7 +41,7 @@ async function boot(): Promise<void> {
   input.attach(canvas); applyVolume(); platform.setupNative();
 
   const S = game.story, home = S ? 'mapa' as const : 'tecnicas' as const;
-  if (S) { (view.world as OpenWorld).lit = (id) => S.has('farol:' + id); (view.world as OpenWorld).opened = () => S.has('gate:taller-puerta'); (view.world as OpenWorld).broken = (id) => S.has('bobina:' + id); if (!probar) S.onSave = (p) => saveProgress(p, trial?.id); ui.story!.map = (id) => { const m = (view.world as OpenWorld).finish(id).ground.map.image; return { data: m.data as unknown as Uint8Array, size: m.width }; }; }
+  if (S) { (view.world as OpenWorld).lit = (id) => S.has('farol:' + id); (view.world as OpenWorld).opened = () => S.has('gate:taller-puerta'); (view.world as OpenWorld).broken = (id) => S.has('bobina:' + id); if (!probar) S.onSave = (p) => saveProgress(p, trial?.id); const O = view.world as OpenWorld, art = ui.story!.art; art.ready = (id) => O.regions.find((r) => r.region.id === id)!.ready; art.source = (id) => { const m = (view.world as OpenWorld).finish(id).ground.map.image; return { data: m.data as unknown as Uint8Array, size: m.width }; }; }
   ui.onNew = () => { if (S) S.onSave = () => {}; clearProgress(trial?.id); sessionStorage.setItem('reimage3d.empezar', '1'); location.reload(); };
   ui.onStart = () => { game.player.endSprint(); ui.resetZone(); if (S) { S.save(); S.begin(); } else playMusic('lab'); };
   ui.onTitle = () => { playMusic('title'); };
@@ -86,7 +86,7 @@ async function boot(): Promise<void> {
     const p = JSON.parse(sessionStorage.getItem('reimage3d.probar') ?? 'null'); if (p && [p.x, p.y, p.z].every(Number.isFinite)) travel(p.x, p.z, p.y); ui.play();
     const b = document.createElement('button'); b.className = 'btn pri volver'; b.textContent = 'Volver al editor'; b.onclick = () => goMode('editor'); document.getElementById('ui')!.append(b);
   }
-  if (!q.has('rapido')) await view.warm(game);
+  if (!q.has('rapido')) { await view.warm(game); const R = game.level.region(game.player.pos.x, game.player.pos.z); if (S && R) ui.story!.art.get(R); }
   let flick = 0, flickT = 0, lostAt = -1e4;
   // El ratón se suelta con Esc: eso también es una pausa.
   input.onLost = () => { lostAt = performance.now(); if (ui.screen === 'play' && !S?.busy) ui.openMenu('opciones'); };
@@ -116,7 +116,7 @@ async function boot(): Promise<void> {
     // El mismo Esc que soltó el ratón no debe cerrar el menú que acaba de abrir.
     if (performance.now() - lostAt < 250) input.consume('pause');
     if (ui.screen === 'play') {
-      if (!S?.busy) { if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu(home); else if (S && input.consume('quests')) ui.openMenu('misiones'); else if (input.consume('gear')) ui.openMenu(S ? 'amuletos' : 'tecnicas'); }
+      if (!S?.busy) { if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu(home); else if (S && input.consume('quests')) ui.openMenu('misiones'); else if (S && input.consume('mapMode')) ui.story!.mini.toggle(); else if (input.consume('gear')) ui.openMenu(S ? 'amuletos' : 'tecnicas'); }
       if (input.consume('lab')) ui.toggleLab();
       if (S?.request) { const r = S.request; S.request = null; ui.openMenu(r === 'shop' ? 'tienda' : r === 'anvil' ? 'yunque' : r === 'fount' ? 'fuente' : r === 'flask' ? 'matraz' : r === 'team' ? 'equipo' : 'mapa'); }
     }

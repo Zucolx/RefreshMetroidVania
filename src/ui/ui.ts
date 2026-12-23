@@ -16,6 +16,7 @@ import { ui as snd } from '../audio/sounds.ts';
 import { button, el } from './dom.ts';
 import { PartyUI } from './party-ui.ts';
 import { CHARS, type CharId } from '../data/characters.ts';
+import { MAP_MODES } from './minimap.ts';
 import { StoryUI } from './story-ui.ts';
 // @ts-ignore — módulos JS.
 import { applyVolume } from '../audio/audio.js';
@@ -148,6 +149,7 @@ export class UI {
       this.choice(s, 'Bajar la calidad si va lento', [['No', false], ['Sí', true]], C.render.auto, (v) => { C.render.auto = v; });
       this.choice(s, 'Mostrar FPS y datos', [['No', false], ['Sí', true]], C.debug.showInfo, (v) => { C.debug.showInfo = v; });
       const r = el('div', 'row two', '<span>Pantalla completa</span>', s); button('Cambiar', 'btn', () => platform.toggleFullscreen(), el('div', '', '', r));
+      if (this.g.story) this.choice(s, 'Mapa en pantalla', MAP_MODES, C.map.mode, (v) => { C.map.mode = v; });
       el('h4', '', 'Cámara', s);
       const c = el('div', 'row two', '<span>Sensibilidad</span>', s), i = el('input', '', '', c); i.type = 'range'; i.min = '0.2'; i.max = '3'; i.step = '0.1'; i.value = String(C.camera.sensitivity); i.setAttribute('aria-label', 'Sensibilidad de cámara'); i.oninput = () => { C.camera.sensitivity = +i.value; };
       this.choice(s, 'Eje vertical invertido', [['No', false], ['Sí', true]], C.camera.invertY, (v) => { C.camera.invertY = v; });
@@ -197,7 +199,7 @@ export class UI {
 
   private keysIn(s: string): string {
     const pad = this.input.device === 'gamepad', name = (a: Action) => (pad ? padName : keyName)(a);
-    const T: Record<string, string> = { move: 'Palanca', jump: 'Saltar', attack: 'Atacar', dash: 'Dash', magic: 'Magia', special: CHARS[this.g.player.who].special, swap: 'Relevo', focus: 'Enfoque', item: 'Usar', compass: 'Brújula', menu: '❚❚', pause: '❚❚' };
+    const T: Record<string, string> = { move: 'Palanca', jump: 'Saltar', attack: 'Atacar', dash: 'Dash', magic: 'Magia', special: CHARS[this.g.player.who].special, swap: 'Relevo', focus: 'Enfoque', item: 'Usar', compass: 'Brújula', menu: '❚❚', pause: '❚❚', mapMode: '⟳' };
     // La explosión tiene tecla propia en el esquema 3D; en los demás, enfoque + habilidad.
     const own = this.input.device === 'keyboard' ? controls.keys.burst.length : pad ? controls.pad.burst.length : 0; s = s.replace(/\{boom\}/g, own ? '{burst}' : '{focus} + {special}');
     return s.replace(/\{(\w+)\}/g, (_, k: string) => {

@@ -8,7 +8,7 @@ export const ACTIONS = [
   { id: 'char1', label: 'Compañero 1' }, { id: 'char2', label: 'Compañero 2' }, { id: 'char3', label: 'Compañero 3' },
   { id: 'camLeft', label: 'Cámara a la izquierda / enemigo anterior' }, { id: 'camRight', label: 'Cámara a la derecha / enemigo siguiente' },
   { id: 'cursor', label: 'Mostrar el cursor (mantener)', system: true },
-  { id: 'menu', label: 'Mapa y menú', system: true }, { id: 'quests', label: 'Misiones', system: true }, { id: 'gear', label: 'Amuletos y equipo', system: true }, { id: 'pause', label: 'Pausa', system: true },
+  { id: 'menu', label: 'Mapa y menú', system: true }, { id: 'mapMode', label: 'Mapa de pantalla: fijo / giratorio', system: true }, { id: 'quests', label: 'Misiones', system: true }, { id: 'gear', label: 'Amuletos y equipo', system: true }, { id: 'pause', label: 'Pausa', system: true },
   { id: 'lab', label: 'Panel de ajustes', system: true }, { id: 'respawn', label: 'Reaparecer', system: true },
   { id: 'fullscreen', label: 'Pantalla completa', system: true },
 ] as const satisfies readonly { id: string; label: string; system?: boolean }[];
@@ -23,7 +23,7 @@ export const CLASSIC_KEYS: Bindings = {
   magic: ['KeyV'], special: ['KeyF'], swap: ['KeyS'], focus: ['KeyA'], compass: ['KeyE'],
   char1: ['Digit1'], char2: ['Digit2'], char3: ['Digit3'],
   camLeft: ['KeyQ'], camRight: ['KeyW'], burst: [], cursor: [], quests: ['KeyJ'], gear: ['KeyK'],
-  menu: ['Enter'], pause: ['Escape'], lab: ['Tab'], respawn: ['KeyR'], fullscreen: ['F11'],
+  menu: ['Enter'], mapMode: ['KeyG'], pause: ['Escape'], lab: ['Tab'], respawn: ['KeyR'], fullscreen: ['F11'],
 };
 /** WASD y ratón, al estilo de Genshin Impact. MouseN = botón del ratón (0 izquierdo, 1 rueda, 2 derecho). */
 export const MOUSE_KEYS: Bindings = {
@@ -32,7 +32,7 @@ export const MOUSE_KEYS: Bindings = {
   special: ['KeyE'], burst: ['KeyQ'], magic: ['KeyR'], focus: ['KeyV', 'Mouse1'], swap: ['KeyX'], compass: ['KeyT'],
   char1: ['Digit1'], char2: ['Digit2'], char3: ['Digit3'],
   camLeft: [], camRight: [], cursor: ['AltLeft'], quests: ['KeyJ'], gear: ['KeyC', 'KeyB'],
-  menu: ['KeyM', 'Enter'], pause: ['Escape'], lab: ['Tab'], respawn: ['Backspace'], fullscreen: ['F11'],
+  menu: ['KeyM', 'Enter'], mapMode: ['KeyG'], pause: ['Escape'], lab: ['Tab'], respawn: ['Backspace'], fullscreen: ['F11'],
 };
 export type SchemeId = 'raton' | 'clasico';
 export const SCHEMES: Record<SchemeId, { name: string; text: string; keys: Bindings }> = {
@@ -46,7 +46,7 @@ export const DEFAULT_PAD: Bindings = {
   jump: ['b0'], attack: ['b2'], dash: ['b1'], item: ['b3'],
   magic: ['b5'], special: ['b7'], swap: ['b4'], focus: ['b6'], compass: ['b11'],
   char1: [], char2: [], char3: [], camLeft: [], camRight: [], burst: [], cursor: [], quests: [], gear: [],
-  menu: ['b8'], pause: ['b9'], lab: [], respawn: [], fullscreen: [],
+  menu: ['b8'], mapMode: [], pause: ['b9'], lab: [], respawn: [], fullscreen: [],
 };
 
 export const controls = { scheme: 'raton' as SchemeId, keys: structuredClone(MOUSE_KEYS), pad: structuredClone(DEFAULT_PAD) };
@@ -64,6 +64,8 @@ export function loadControls(saved: { scheme?: unknown; keys?: Partial<Bindings>
     if (Array.isArray(saved?.keys?.[a])) controls.keys[a] = saved.keys[a].filter((k) => typeof k === 'string');
     if (Array.isArray(saved?.pad?.[a])) controls.pad[a] = saved.pad[a].filter((k) => typeof k === 'string');
   }
+  // Una acción nueva no le quita la tecla a lo que ya tenías asignado.
+  if (saved?.keys) for (const a of ACTION_IDS) if (!saved.keys[a]) controls.keys[a] = controls.keys[a].filter((k) => !ACTION_IDS.some((b) => b !== a && saved!.keys![b] && controls.keys[b].includes(k)));
 }
 export function resetControls(): void {
   setScheme(controls.scheme);

@@ -97,6 +97,10 @@ En los golpes, `shoulder()` gira el hombro del brazo armado: el codo da vueltas 
 
 `core/mode.ts` decide si la página arranca en la historia, el campo de pruebas, el editor o la prueba de un bioma (`data/trials.ts`). El modo se recuerda en la pestaña y se recarga, en vez de cambiar la dirección: así funciona también dentro de otra página. Al añadir un bioma, añade su prueba a `TRIALS`; `tests/pantano.test.ts` comprueba que empieza en suelo firme y con su misión a la vista.
 
+## Mapa
+
+`ui/map-art.ts` pinta una lámina por región (960 × 960) a partir del color y la altura del suelo. La usan el mapa del menú, que la pide entera con `get`, y el de pantalla, que la va pintando con `step` a 1,5 ms por cuadro mientras te acercas. `ui/minimap.ts` dibuja el círculo: `C.map.mode` es `fijo` (norte arriba), `gira` (arriba es hacia donde miras) o `no`. Las cuentas están en `ui/map-math.ts` y tienen sus pruebas en `tests/mapa.test.ts`.
+
 ## Enfoque y cámara
 
 `Game.updateFocus` decide diez veces por segundo quién participa en la pelea (`threats`) y a quién se apunta (`focus`). Puntúa distancia, dirección pedida, si está atacando y si ya lo has golpeado, y favorece al que ya estaba enfocado para que no baile. Solo hay `focus` mientras dura `aimT`: lo pone `engage()` (atacar con alguien cerca) o `beside()` (un rato junto al mismo enemigo). `render/aura.ts` lo dibuja copiando la malla del contorno, con el color `aura` del ambiente. `lock` es otra cosa: el enemigo fijado a mano, que siempre manda. Los ataques usan `aimTarget` (lo que tienes delante y, si no hay nada, el enfoque).

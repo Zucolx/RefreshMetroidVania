@@ -32,6 +32,7 @@ export function loadSettings(): void {
     if (['baja', 'media', 'alta'].includes(d.quality)) CONFIG.render.quality = d.quality;
     CONFIG.render.auto = d.auto !== false;
     CONFIG.camera.invertY = !!d.invertY; CONFIG.lock.auto = d.autoFocus !== false;
+    if (['no', 'fijo', 'gira'].includes(d.map)) CONFIG.map.mode = d.map;
   } catch { /* dato roto: se empieza con los valores por defecto */ }
 }
 
@@ -39,6 +40,6 @@ export function saveSettings(): void {
   const { volume, music, sfx, voice, muted } = CONFIG.audio;
   platform.storage.setItem(KEY, JSON.stringify({
     controls: { scheme: controls.scheme, keys: controls.keys, pad: controls.pad }, autoFocus: CONFIG.lock.auto, lab: overrides(),
-    audio: { volume, music, sfx, voice, muted }, quality: CONFIG.render.quality, auto: CONFIG.render.auto, invertY: CONFIG.camera.invertY,
+    audio: { volume, music, sfx, voice, muted }, quality: CONFIG.render.quality, auto: CONFIG.render.auto, invertY: CONFIG.camera.invertY, map: CONFIG.map.mode,
   }));
 }

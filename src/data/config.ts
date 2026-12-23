@@ -151,6 +151,8 @@ export const CONFIG = {
     hookFollow: 1.8,
   },
   render: { quality: 'alta' as 'baja' | 'media' | 'alta', auto: true, outline: 0.022 },
+  /** Mapa de pantalla: fijo al norte, giratorio con la vista u oculto. */
+  map: { mode: 'fijo' as 'no' | 'fijo' | 'gira' },
   audio: { volume: 0.8, muted: false, music: 0.55, sfx: 0.8, voice: 0.8 },
   debug: { godMode: false, infiniteMana: false, showHitboxes: false, showInfo: false },
 };
