@@ -95,7 +95,7 @@ export const CONFIG = {
   // Valle del castillo
   blackFairy: { hp: 1, range: 14, drain: 3.4, waveDamage: 14, waveCooldown: 1.2, dodgeChance: 0.4 },
   orc: { hp: 130, speed: 4.4, range: 20, leash: 34, axeRange: 2.3, axeDamage: 18, axeCooldown: 1, windup: 0.5, rockDamage: 14, rockCooldown: 2.8, callChance: 0.18 },
-  orcChief: { hp: 680, scale: 1.55, axeDamage: 20, leapDamage: 24, leapRadius: 4.8, leapCooldown: 6.5, leapRest: 1.3 },
+  orcChief: { hp: 820, scale: 1.55, axeDamage: 20, leapDamage: 24, leapRadius: 4.8, leapCooldown: 6.5, leapRest: 1.3 },
   weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
   drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], orc: [8, 14] } as Record<string, [number, number]>,
   camera: {

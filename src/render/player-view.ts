@@ -274,7 +274,8 @@ export class PlayerView {
 
     this.sword.group.visible = this.staff.group.visible = !p.resting;
     // Pieles del Alquimista
-    if (me === 'alquimista') { const kind = k.skin?.kind ?? ''; if (kind !== this.skin) { this.skin = kind; for (const m of this.model.materials) { m.emissive.set(kind === 'piedra' ? '#5e5e68' : kind === 'etereo' ? '#1f9a92' : '#000000'); m.color.set(kind === 'piedra' ? '#6a6a72' : '#ffffff'); } } if (kind === 'etereo') for (const m of this.model.materials) m.emissiveIntensity = 0.8 + Math.sin(t * 7) * 0.3; }
+    const skin = me === 'alquimista' ? k.skin?.kind ?? '' : '', glow3 = skin === 'piedra' ? [0.3, 0.3, 0.35] : skin === 'etereo' ? [0.1, 0.5 + Math.sin(t * 7) * 0.12, 0.48 + Math.sin(t * 7) * 0.12] : [0, 0, 0];
+    if (skin !== this.skin) { this.skin = skin; for (const m of this.model.materials) m.color.set(skin === 'piedra' ? '#77777f' : skin === 'etereo' ? '#a8dede' : '#ffffff'); }
     // Cadena del Artificiero
     const lash = me === 'artificiero' && k.atk && (k.atk.type.startsWith('whip') || k.atk.type === 'lasso');
     if (k.hook || lash) { rig.bones.handR.getWorldPosition(this.base); if (k.hook) this.links.hook(k.hook, this.base, t); else this.links.whip(k.atk!, this.base, p.faceYaw ?? p.yaw, C.artificer.whipRange); } else this.links.hide();
@@ -283,7 +284,7 @@ export class PlayerView {
     this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3;
     this.model.blink(this.blinkT < 0 ? 1 : 0); this.model.expression(mood);
     const hurt = p.hurtT > 0.15 ? 0.6 : 0;
-    for (const m of this.model.materials) m.emissive.setRGB(hurt, hurt * 0.2, hurt * 0.2);
+    for (const m of this.model.materials) m.emissive.setRGB(glow3[0] + hurt, glow3[1] + hurt * 0.2, glow3[2] + hurt * 0.2);
     this.group.visible = !(p.mercyT > 0 && !p.dead && p.hurtT <= 0 && k.flip <= 0 && Math.sin(t * 45) > 0.55) && this.opacity > 0.4 && !hidden;
   }
   /** Gestos de ataque de la Maga y el Artificiero. */

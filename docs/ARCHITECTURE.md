@@ -31,9 +31,10 @@ teclas, mando, táctil ─► core/input ─► InputFrame ─► sim/Game.step(
 
 ## El mundo
 
-`data/world.ts` describe todo el escenario: el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
+El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), unidas borde con borde. Cada una vive en su archivo de `data/` (`world.ts` para Brisaclara, `valley.ts` para el Valle) y `buildWorld()` las junta. `level.region(x, z)` dice en cuál estás. En cada una, el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
 
-- **Suelo** (`render/ground.ts`): 64 sectores con tres niveles de detalle y el color pintado una vez en una textura. La hierba la coloca el sombreador alrededor del jugador.
+- **Regiones** (`RegionView` en `render/open-world.ts`): la tuya se dibuja al cargar. Las demás se preparan a trozos durante la partida (unos 4 ms por cuadro, más si te acercas) y de golpe si viajas a ellas. Las que quedan lejos se ocultan.
+- **Suelo** (`render/ground.ts`): 64 sectores por región con tres niveles de detalle y el color pintado una vez en una textura. La hierba la coloca el sombreador alrededor del jugador.
 - **Árboles** (`render/trees.ts`): las copas son cartas que miran a la cámara. De lejos se usan menos y más grandes. Lo que tapa al personaje se vuelve de trama.
 - **Ambiente** (`render/open-world.ts`): luz, niebla y cielo se mezclan según la zona.
 
@@ -73,8 +74,10 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 
 ## Equipo, puertas y salas
 
+- **Quién viaja:** `story.roster` son todos los que se han unido y `player.team`, los tres del equipo. Se cambia con `story.pickTeam()` junto a una mesa y se guarda en la partida.
+- **Zonas:** `sim/zone.ts` son los charcos de ácido y los vapores.
 - **Relevo:** `Player` es uno solo y cambia de `Kit`. Guarda la vida de quien descansa en `bench` y quién ha caído en `ko`. Movimiento, magia y cámara son comunes.
-- **Puertas de habilidad:** objetos `rubble`, `web` y `slab`. Un `blast()` con la fuente adecuada (`bomba`, `fuego`, `tierra`) las abre y deja la marca `gate:<id>`. Una prueba comprueba con el explorador que sin habilidad no se llega a nada de lo sellado y que con ella se llega a todo.
+- **Puertas de habilidad:** objetos `rubble`, `web`, `slab` y `rust`. Un `blast()` con la fuente adecuada (`bomba`, `fuego`, `tierra`, `acido`) las abre. `veil` se abre al tocarlo con piel etérea y `portcullis`, desde la historia. Al abrirse dejan la marca `gate:<id>`. Una prueba comprueba con el explorador que sin habilidad no se llega a nada de lo sellado y que con ella se llega a todo.
 - **Salas de desafío:** una `ArenaDef` en el nivel (centro, radio y oleadas). `sim/arena.ts` cierra, manda enemigos y deja `arena:<id>`. Si cae el equipo, se reinicia.
 
 ## Editor
@@ -93,6 +96,7 @@ La malla se genera por código en `humanoid.ts`. Si más adelante se usan modelo
 
 ## Añadir cosas
 
+- **Una región:** un archivo en `data/` con su altura, pintura, agua y piezas; en el borde, su altura debe coincidir con la de la vecina. Súmala en `buildWorld()`, dale ambiente en `open-world.ts` y música en `main.ts`. Las pruebas miden la junta y buscan sitios inalcanzables o vacíos; sigue el ejemplo de `tests/valle.test.ts`.
 - **Un número ajustable:** ponlo en `CONFIG` y añade su línea en `TUNABLES`.
 - **Un enemigo:** una clase en `sim/enemies/types.ts`, su vista en `render/enemy-view.ts` y su aparición en el nivel.
 - **Un personaje:** un `Kit` nuevo, un aspecto en `data/looks.ts` y sus posturas.

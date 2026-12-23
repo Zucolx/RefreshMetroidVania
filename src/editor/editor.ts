@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { clamp, type V3 } from '../core/math.ts';
 import { loadExtras, loadSettings, saveExtras } from '../core/save.ts';
-import { cleanText, LIMIT, PIECES, pieceOf, readExtras, type Extra } from '../data/extras.ts';
+import { cleanText, keepIn, LIMIT, PIECES, pieceOf, readExtras, type Extra } from '../data/extras.ts';
 import { buildWorld } from '../data/world.ts';
 import { GameView } from '../render/view.ts';
 import { Game } from '../sim/game.ts';
 import { button, el } from '../ui/dom.ts';
 import { modelOf, type Model } from './models.ts';
 
-const R = (v: number) => Math.round(v * 100) / 100, HELP = 'Flechas: mover · Q y W: girar · Rueda: acercar · Arrastrar: girar la cámara o mover lo elegido · R: girar pieza · Supr: borrar · Ctrl+Z: deshacer · Ctrl+D: duplicar';
+const R = (v: number) => Math.round(v * 100) / 100, near = (x: number, z: number) => { const q = keepIn(x, z); return { x: R(q.x), z: R(q.z) }; }, HELP = 'Flechas: mover · Q y W: girar · Rueda: acercar · Arrastrar: girar la cámara o mover lo elegido · R: girar pieza · Supr: borrar · Ctrl+Z: deshacer · Ctrl+D: duplicar';
 
 export class Editor {
   list: Extra[] = loadExtras(); selected: string | null = null; tool: string | null = null;
@@ -46,7 +46,7 @@ export class Editor {
   private fresh(k: string, at: V3): Extra { const t = pieceOf(k)!; return { id: 'n' + Math.floor(Math.random() * 1e9).toString(36), k, x: R(at.x), y: R(at.y + (t.lift ?? 0)), z: R(at.z), yaw: 0, p: Object.fromEntries((t.params ?? []).map((q) => [q.key, q.def])), ...(t.text ? { text: t.text } : {}) }; }
   place(k: string, at: V3): Extra | null { if (this.list.length >= LIMIT) { this.say(`Has llegado al máximo de ${LIMIT} piezas`); return null; } this.before(); const e = this.fresh(k, at); this.list.push(e); this.selected = e.id; this.commit(); return e; }
   remove(): void { if (!this.current) return; this.before(); this.list = this.list.filter((e) => e.id !== this.selected); this.selected = null; this.commit(); }
-  duplicate(): void { const c = this.current; if (!c || this.list.length >= LIMIT) return; this.before(); const e: Extra = { ...structuredClone(c), id: 'n' + Math.floor(Math.random() * 1e9).toString(36), x: R(clamp(c.x + Math.cos(this.yaw) * 3, -185, 185)), z: R(clamp(c.z - Math.sin(this.yaw) * 3, -185, 185)) }; this.list.push(e); this.selected = e.id; this.commit(); }
+  duplicate(): void { const c = this.current; if (!c || this.list.length >= LIMIT) return; this.before(); const e: Extra = { ...structuredClone(c), id: 'n' + Math.floor(Math.random() * 1e9).toString(36), ...near(c.x + Math.cos(this.yaw) * 3, c.z - Math.sin(this.yaw) * 3) }; this.list.push(e); this.selected = e.id; this.commit(); }
   edit(f: (e: Extra) => void, tag: string, full = false): void { const c = this.current; if (!c) return; this.before(c.id + tag); f(c); const t = readExtras(JSON.stringify([c]))[0]; if (t) Object.assign(c, t); this.commit(full); }
   private say(t: string): void { this.note.textContent = t; this.note.classList.add('on'); this.noteT = 3; }
 
@@ -104,7 +104,7 @@ export class Editor {
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (moved < 6) return;
       if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); this.zoom(pinch / Math.max(1, d)); pinch = d; this.pan(-dx / 2, -dy / 2); }
       else if (mode === 'pan') this.pan(-dx, -dy); else if (mode === 'look') { this.yaw -= dx * 0.006; this.pitch = clamp(this.pitch + dy * 0.005, 0.08, 1.5); }
-      else if (mode === 'drag' && this.selected) { const h = this.under(e.clientX, e.clientY, this.selected); if (h) this.edit((s) => { const lift = off.y; s.x = R(clamp(h.at.x + off.x, -185, 185)); s.z = R(clamp(h.at.z + off.z, -185, 185)); s.y = R(h.at.y + (Math.abs(lift) < 0.4 ? 0 : lift)); }, 'arrastre'); }
+      else if (mode === 'drag' && this.selected) { const h = this.under(e.clientX, e.clientY, this.selected); if (h) this.edit((s) => { const lift = off.y; Object.assign(s, near(h.at.x + off.x, h.at.z + off.z)); s.y = R(h.at.y + (Math.abs(lift) < 0.4 ? 0 : lift)); }, 'arrastre'); }
     };
     const up = (e: PointerEvent) => { const had = pts.delete(e.pointerId); if (mode === 'drag' && moved >= 6) this.refresh(); if (had && !pts.size && moved < 6 && e.type === 'pointerup' && e.button === 0) this.click(e.clientX, e.clientY); if (!pts.size) mode = null; }; c.onpointerup = up; c.onpointercancel = up; c.onpointerleave = () => { if (!pts.size) this.dropGhost(); };
     c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016)); }, { passive: false });
@@ -119,7 +119,7 @@ export class Editor {
   }
   private zoom(k: number): void { this.dist = clamp(this.dist * k, 4, 160); }
   private pan(dx: number, dy: number): void { const k = this.dist / innerHeight * 1.1, s = Math.sin(this.yaw), c = Math.cos(this.yaw); this.move((-c * dx - s * dy) * k, (s * dx - c * dy) * k); }
-  private move(x: number, z: number): void { this.focus.x = clamp(this.focus.x + x, -180, 180); this.focus.z = clamp(this.focus.z + z, -180, 180); }
+  private move(x: number, z: number): void { Object.assign(this.focus, keepIn(this.focus.x + x, this.focus.z + z, 5)); }
   click(x: number, y: number): void { const h = this.under(x, y); if (this.tool) { if (h) this.place(this.tool, h.at); return; } this.selected = h?.id ?? null; this.refresh(); }
   private hover(x: number, y: number): void { const h = this.under(x, y); if (!h) { this.dropGhost(); return; } if (!this.ghost || this.ghost.e.k !== this.tool) { this.dropGhost(); const e = this.fresh(this.tool!, { x: 0, y: 0, z: 0 }), m = modelOf(e, this.game); this.view.scene.add(m.group); this.ghost = { e, m }; } this.ghost.m.group.position.set(h.at.x, h.at.y, h.at.z); }
   private dropGhost(): void { if (this.ghost) { this.view.scene.remove(this.ghost.m.group); this.ghost.m.dispose(); this.ghost = null; } }
@@ -137,7 +137,7 @@ export class Editor {
   frame(dt: number): void {
     this.t += dt; const k = this.keys, turn = (k.has('KeyQ') ? 1 : 0) - (k.has('KeyW') ? 1 : 0), fx = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0), sx = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0), v = this.dist * 0.9 * dt, s = Math.sin(this.yaw), c = Math.cos(this.yaw); this.yaw += turn * dt * 1.8;
     if (fx || sx) this.move((s * fx - c * sx) * v, (c * fx + s * sx) * v); const y = this.game.level.height(this.focus.x, this.focus.z); this.focus.y += (Math.max(y, Math.min(this.focus.y, y + 40)) - this.focus.y) * Math.min(1, dt * 8); if (fx || sx) this.focus.y += (y - this.focus.y) * Math.min(1, dt * 4);
-    const h = Math.cos(this.pitch) * this.dist, cam = this.view.camera, f = this.focus, px = f.x - s * h, pz = f.z - c * h, py = Math.max(f.y + 1 + Math.sin(this.pitch) * this.dist, this.game.level.height(clamp(px, -190, 190), clamp(pz, -190, 190)) + 1.2); cam.position.set(px, py, pz); cam.lookAt(f.x, f.y + 1, f.z);
+    const h = Math.cos(this.pitch) * this.dist, cam = this.view.camera, f = this.focus, px = f.x - s * h, pz = f.z - c * h, py = Math.max(f.y + 1 + Math.sin(this.pitch) * this.dist, this.game.level.height(px, pz) + 1.2); cam.position.set(px, py, pz); cam.lookAt(f.x, f.y + 1, f.z);
     this.sync(); for (const [id, m] of this.models) { const e = this.list.find((q) => q.id === id)!; m.m.group.visible = Math.hypot(e.x - f.x, e.z - f.z) < 120; if (m.m.group.visible) m.m.update(dt, this.t); } const e = this.current; this.ring.visible = !!e; if (e) { this.ring.position.set(e.x, e.y + 0.1, e.z); this.ring.scale.setScalar(Math.max(1.1, e.p.r ?? 0, (e.p.w ?? 0) * 0.62, (e.p.d ?? 0) * 0.62, (e.p.len ?? 0) * 0.52) + Math.sin(this.t * 5) * 0.05); }
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) this.note.classList.remove('on'); } this.view.still(dt, this.game, this.focus);
   }

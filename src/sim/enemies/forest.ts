@@ -166,7 +166,7 @@ export class Fairy extends Enemy {
     if (this.state === 'idle') {
       const x = this.home.x + Math.sin(this.t * 0.7) * 1.6, z = this.home.z + Math.cos(this.t * 0.5) * 1.6;
       this.vel = { x: (x - this.pos.x) * 2, y: (this.home.y + Math.sin(this.t * 1.7) * 0.4 - this.pos.y) * 2, z: (z - this.pos.z) * 2 }; this.yaw = this.t * 0.7;
-      if (!p.dead && d < F.range && g.physics.sees(this.center, c)) { this.state = 'chase'; this.a = yawOf(this.pos.x - p.pos.x, this.pos.z - p.pos.z); g.story?.tip('hada'); g.emit('alert', this.center); }
+      if (!p.dead && d < F.range && g.physics.sees(this.center, c)) { this.state = 'chase'; this.a = yawOf(this.pos.x - p.pos.x, this.pos.z - p.pos.z); g.story?.tip(this.type === 'blackFairy' ? 'negra' : 'hada'); g.emit('alert', this.center); }
       return;
     }
     if (p.dead || d > F.range * 1.8) { this.state = 'idle'; this.angry = 0; return; }

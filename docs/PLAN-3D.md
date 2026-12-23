@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. La fase 3 espera tu prueba: falta decidir si el ciclo de explorar y mejorar engancha y si los tres personajes se sienten distintos.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hecho el **Valle del castillo**, que espera tu prueba antes de empezar el siguiente.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -249,6 +249,23 @@ Cada fase acaba en algo jugable.
 - **El editor** trabaja sobre el mundo real y añade piezas. No cambia el terreno ni borra lo que ya hay.
 - La «tienda» nueva es el yunque de Dura; la del pueblo sigue igual.
 - **Controles** (a petición, tras la primera prueba): el esquema por defecto pasa a ser WASD y ratón, parecido al de Genshin Impact; el original queda como «Clásico». Se añaden enfoque automático, cámara de combate y una pasada de rendimiento.
+
+### Fase 4, bioma a bioma
+
+| Bioma | Compañero | Estado |
+|---|---|---|
+| Valle del castillo | Alquimista | Hecho; falta tu prueba |
+| Claro de las hadas, Pantano, Asentamiento slime, Bosque espinoso, Pueblo de las Rosas, Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
+
+Decisiones tomadas en el Valle:
+
+- **Continente por regiones** de 384 m unidas sin cortes. Añadir un bioma ya no obliga a tocar los anteriores.
+- **Equipo de tres entre los que se unan.** Se elige en las mesas, para que cada habilidad de exploración sea una decisión.
+- **La Guardia abre el paso** cuando el equipo está completo. No hace falta terminar los secretos del bosque.
+- **Valdecuervo, Elvira y su campana** son nuevos: dan al valle una historia propia que se cierra sin entrar al castillo.
+- **El castillo se ve pero no se entra:** es una mazmorra de la fase 5.
+- **El Caudillo orco** es más duro que un orco y queda por debajo de un jefe.
+- El velo de ánimas y la reja oxidada son puertas nuevas. Sustituyen como recompensa a los amuletos que se adelantaron en la fase 3.
 
 ## 10. Riesgos
 

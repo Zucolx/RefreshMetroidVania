@@ -12,7 +12,7 @@ export const VP = {
 const [AX, AZ] = VP.village, [KX, KZ] = VP.crypt, [FX, FZ] = VP.field, [TX, TZ] = VP.tower, [OX, OZ] = VP.fort, [DX, DZ] = VP.castle, [PX, PZ] = VP.pond, [SX, SZ] = VP.pit, [HX, HZ] = VP.hill, [MX, MZ] = VP.stones, [GX, GZ] = VP.grove, [EX, EZ] = VP.shrine;
 /** Eje del barranco (corre de este a oeste) y sus niveles. */
 export const gorge = (z: number) => 422 + 9 * Math.sin(z * 0.028) + 4 * Math.sin(z * 0.07);
-const FLOOR = -7, STREAM = -7.15, POND = 4.6, DECK = 25;
+const FLOOR = -6.65, STREAM = -7.15, POND = 4.6, DECK = 25;
 const RAMPS: [P2, P2, number, number][] = [[[394, 34], [420, 84], 9, FLOOR], [[428, 130], [468, 92], FLOOR, 17.5]];
 const PATHS: P2[][] = [
   [[180, -108], [206, -107], [232, -102], [262, -84], [290, -62], [AX, AZ], [346, -34], [376, -28], [400, -26]], [[424, -26], [446, -28], [470, -33], [490, -34]],
@@ -33,9 +33,10 @@ function own(x: number, z: number): number {
   h = lerp(h, 21, disc(x, z, OX, OZ, 34, 14));
   h = lerp(h, 22, disc(x, z, MX, MZ, 14, 14)); h = lerp(h, 17, disc(x, z, GX, GZ, 9, 10));
   h = lerp(h, 5.6, disc(x, z, PX, PZ, 18, 9)); h = lerp(h, 0.6, disc(x, z, PX, PZ, 11, 4)); h = lerp(h, 5.8, disc(x, z, PX, PZ, 2.4, 2));
+  for (const [a, b, y] of [[456, -18, 15.6]]) h = lerp(h, y, disc(x, z, a, b, 3, 5));
   // Barranco con un arroyo de un palmo
   const off = Math.abs(x - gorge(z)), deep = clamp((172 - Math.abs(z)) / 6, 0, 1);
-  h = lerp(h, FLOOR + (noise(x / 5, z / 5) - 0.5) * 0.7 - 0.8 * smooth(clamp((3.2 - off) / 1.6, 0, 1)), smooth(clamp((12.5 - off) / 3.2, 0, 1)) * deep);
+  h = lerp(h, FLOOR + (noise(x / 5, z / 5) - 0.5) * 0.5 - 1.1 * smooth(clamp((3.2 - off) / 1.6, 0, 1)), smooth(clamp((12.5 - off) / 3.2, 0, 1)) * deep);
   for (const [a, b, y0, y1] of RAMPS) { const s = segDist(x, z, a, b); if (s.d < 6) h = lerp(h, lerp(y0, y1, s.t), smooth(clamp((4.9 - s.d) / 1.9, 0, 1))); }
   // Catacumbas: sala hundida bajo el cementerio y su escalera
   h = lerp(h, 1.5, rect(x, z, KX, KZ - 0.5, 31, 23, 1.5)); const st = segDist(x, z, [KX, KZ + 34], [KX, KZ + 9]); if (st.d < 5) h = lerp(h, lerp(10.4, 1.5, st.t), smooth(clamp((3.6 - st.d) / 1.4, 0, 1)));
@@ -98,7 +99,7 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
   props.push({ kind: 'ingredient', id: 'musgo', x: 403, y: DECK - 0.6, z: HZ }); props.push({ kind: 'chest', id: 'acueducto', x: 376, y: DECK - 1.4, z: HZ - 0.7, yaw: 0, coins: 50 }); post(376, DECK - 1.4, HZ - 0.7, 0.55, 0.8);
 
   // ================= Barranco =================
-  const br = build('brokenbridge', 411, -26, Math.PI / 2, { y: height(398, -26), len: 26 }); for (const s of [-1, 1]) wall(br, 0, -0.45, s * 10.4, 4, 0.5, 6.4);
+  const br = build('brokenbridge', 411, -26, Math.PI / 2, { y: height(398, -26), len: 26 }); for (const s of [-1, 1]) wall(br, 0, -0.45, s * 11.2, 4, 0.5, 6.4);
   props.push({ kind: 'wind', id: 'barranco', x: gorge(HZ) - 5, y: FLOOR, z: HZ + 3, r: 2.7, h: 34 }); props.push({ kind: 'wind', id: 'eco', x: gorge(-60) + 6, y: FLOOR, z: -60, r: 2.6, h: 27 });
   ring('puente', 412, 18, -26); ring('barranco1', 420, 31, -4); ring('barranco2', 434, 31, -12);
   chest('eco', gorge(-128), -128, 0, { gives: 'mana', coins: 30 }); pillar(gorge(-96), 1, -96, 3, 9, 'rock'); pillar(gorge(-108) + 4, -3, -108, 2.4, 5, 'rock'); props.push({ kind: 'heart', id: 'aguja', x: gorge(-96), y: 1, z: -96 }); bounce('barranco', gorge(-86) - 3, -86, 34);
@@ -132,10 +133,11 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
   for (const [i, a, h] of [[0, 0.4, 2], [1, 2.4, 4.4], [2, 4.6, 3.2]] as const) props.push({ kind: 'bell', id: 'menhir' + i, group: 'menhires', x: MX + Math.sin(a) * 8.6, y: height(MX, MZ) + h, z: MZ + Math.cos(a) * 8.6 }); chest('menhires', MX, MZ, 0.8, { gives: 'heart', lock: 'bell:menhires' });
   { const path = ([[478, 48], [472, 66], [478, 86], [484, 104], [GX - 2, GZ - 3]] as P2[]).map(([x, z]) => ({ x, y: height(x, z) + 1.3, z })); props.push({ kind: 'wisp', id: 'w3', ...path[0], path }); chest('pinar', GX, GZ, 2.8, { gives: 'heart', lock: 'wisp:w3' }); }
   { const y = height(EX, EZ); build('vault', EX, EZ, 1.7); const b = o.buildings[o.buildings.length - 1], D = 2.5; wall(b, 0, -1, -D, 5.6, 4.6, 0.6); for (const s of [-1, 1]) { wall(b, s * D, -1, 0, 0.6, 4.6, 5); wall(b, s * 1.9, -1, D, 1.8, 4.6, 0.6); } wall(b, 0, 2.6, D, 2.2, 1, 0.6); wall(b, 0, 3.6, 0, 6.2, 0.5, 6.2); const c = local(b, 0, 0, -0.9); props.push({ kind: 'chest', id: 'ermita', x: c.x, y: height(c.x, c.z) + 0.02, z: c.z, yaw: 1.7, gives: 'heart' }); post(c.x, y, c.z, 0.55, 0.8); }
+  build('tent', 243, 56, 0.9); wall(o.buildings[o.buildings.length - 1], 0, 0, 0, 3.4, 2.4, 3.8); chest('desertor', 247, 53, 1.4, { coins: 45 });
   chest('manada', 466, -92, 0.6, { coins: 70, lock: 'camp:v2' });
 
   // --- Mesas ---
-  table('Camino del valle', 238, -106, 0.4); table('Valdecuervo', 321, -52, 2.4); table('Acueducto', 326, HZ, 1.6, DECK); table('Fondo del barranco', 424, 112, 0.6); table('Ante la fortaleza', 456, -18, 1.2); table('Puertas del castillo', 511, 80, 2.6);
+  table('Camino del valle', 238, -106, 0.4); table('Valdecuervo', 321, -52, 2.4); table('Acueducto', 326, HZ, 1.6, DECK); table('Fondo del barranco', 433, 104, 4.4); table('Ante la fortaleza', 456, -18, 1.2); table('Puertas del castillo', 511, 90, 2.6);
 
   // --- Enemigos ---
   foe('wolf', 252, -96); foe('wolf', 262, -74); foe('blackFairy', 306, -36, { unless: 'campana_puesta' }); foe('blackFairy', 336, -48, { unless: 'campana_puesta' }); foe('wolf', 344, -40); foe('orc', 356, -26);

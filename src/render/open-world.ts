@@ -24,8 +24,8 @@ const MOODS: Record<MoodId, Mood> = {
   // Valle: atardecer que no termina
   dusk: { fog: '#e8b592', near: 60, far: 430, hemi: '#f2d6d8', under: '#a88a6c', amb: 1.2, sun: '#ffc487', power: 2.6, top: '#5f5a9a', low: '#f4b98c' },
   gorge: { fog: '#b08a8c', near: 24, far: 230, hemi: '#d8c0d4', under: '#7a6670', amb: 1.25, sun: '#ffb27a', power: 1.9, top: '#54508c', low: '#e0a088' },
-  crypt: { fog: '#33425e', near: 8, far: 90, hemi: '#8fb4e0', under: '#3a3f5a', amb: 1.7, sun: '#a8c8ff', power: 0.9, top: '#2a3458', low: '#4a5c84' },
-  castle: { fog: '#8a7296', near: 45, far: 330, hemi: '#c8b4dc', under: '#5e5068', amb: 1.15, sun: '#ff9a7a', power: 2.1, top: '#3a3468', low: '#c87a80' },
+  crypt: { fog: '#33425e', near: 8, far: 90, hemi: '#8fb4e0', under: '#4a5070', amb: 2.3, sun: '#a8c8ff', power: 0.9, top: '#2a3458', low: '#4a5c84' },
+  castle: { fog: '#8a7296', near: 45, far: 330, hemi: '#c8b4dc', under: '#5e5068', amb: 1.15, sun: '#ffb494', power: 2.3, top: '#3a3468', low: '#c87a80' },
   high: { fog: '#c6e4ea', near: 60, far: 420, hemi: '#e2f3ff', under: '#8fae7a', amb: 1.15, sun: '#fff0cc', power: 2.45, top: '#4590d4', low: '#d3ebf0' },
 };
 
@@ -65,10 +65,12 @@ export class OpenWorld implements WorldLike {
   }
   /** Termina ahora una región (al cargar, al viajar o al abrir su mapa). */
   finish(id: string): RegionView { const r = this.regions.find((q) => q.region.id === id)!; if (!r.ready) { r.step(Infinity); this.scene.add(r.group); } return r; }
-  /** Avanza las regiones pendientes, primero la más cercana, sin pasarse del tiempo. */
+  private seen = { x: 1e9, z: 0 };
+  /** Avanza las regiones pendientes, primero la más cercana, sin pasarse del tiempo (de golpe si se acaba de viajar junto a una). */
   private prepare(p: { x: number; z: number }): void {
+    const jump = Math.hypot(p.x - this.seen.x, p.z - this.seen.z) > 20; this.seen = { x: p.x, z: p.z };
     const todo = this.regions.filter((r) => !r.ready); if (!todo.length) return; todo.sort((a, b) => a.far(p) - b.far(p)); const r = todo[0], d = r.far(p);
-    if (r.step(d === 0 ? Infinity : d < 60 ? 14 : 4)) { this.scene.add(r.group); }
+    if (r.step(d === 0 || (jump && d < 90) ? Infinity : d < 60 ? 14 : 4)) { this.scene.add(r.group); }
   }
   /** Polen de día, luciérnagas en lo hondo: puntos que envuelven a la cámara. */
   private makeMotes(): THREE.Points {

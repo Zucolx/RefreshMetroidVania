@@ -5,7 +5,7 @@ export const ACTIONS = [
   { id: 'jump', label: 'Saltar' }, { id: 'attack', label: 'Atacar' }, { id: 'dash', label: 'Dash' },
   { id: 'item', label: 'Usar / objeto' }, { id: 'magic', label: 'Magia (disparo)' }, { id: 'special', label: 'Habilidad' }, { id: 'burst', label: 'Explosión (definitiva)' },
   { id: 'swap', label: 'Cambiar personaje' }, { id: 'focus', label: 'Enfoque (fijar / técnica)' },
-  { id: 'char1', label: 'Espadachín' }, { id: 'char2', label: 'Maga' }, { id: 'char3', label: 'Artificiero' },
+  { id: 'char1', label: 'Compañero 1' }, { id: 'char2', label: 'Compañero 2' }, { id: 'char3', label: 'Compañero 3' },
   { id: 'camLeft', label: 'Cámara a la izquierda / enemigo anterior' }, { id: 'camRight', label: 'Cámara a la derecha / enemigo siguiente' },
   { id: 'cursor', label: 'Mostrar el cursor (mantener)', system: true },
   { id: 'menu', label: 'Mapa y menú', system: true }, { id: 'quests', label: 'Misiones', system: true }, { id: 'gear', label: 'Amuletos y equipo', system: true }, { id: 'pause', label: 'Pausa', system: true },

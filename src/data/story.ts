@@ -67,6 +67,7 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
 export const TIPS: Record<string, string> = {
   alquimista: 'Alquimista: {attack} lanza frascos en arco; mantén y suelta para dejar ácido, que también disuelve rejas oxidadas. {special}: piel de piedra. Mantén {special}: piel etérea, y los golpes te atraviesan.',
   equipo: 'Ya sois cuatro y en el equipo caben tres. Siéntate en cualquier mesa y pulsa {special} para elegir quién viaja contigo.',
+  negra: 'Las hadas negras beben maná mucho más deprisa que las blancas. Acaba con ellas primero, o cúbrete con el escudo mágico.',
   orco: 'El orco avisa antes de golpear: cuando su hacha brilla, un ataque a tiempo la detiene. De lejos lanza rocas; tu escudo mágico se las devuelve.',
   relevo: 'Pulsa {swap} para dar el relevo, o {char1}, {char2} y {char3} para elegir. Cada uno tiene su propia vida.',
   maga: 'Maga: {attack} lanza chispas. En el aire, {focus} + {attack} es viento para rebotar. {special} llama a dos hadas. Mantén {jump} tras el doble salto para planear.',
