@@ -10,6 +10,8 @@ import type { Enemy } from '../sim/enemies/enemy.ts';
 import type { GameView } from '../render/view.ts';
 import { ui as snd } from '../audio/sounds.ts';
 import { button, el } from './dom.ts';
+import { PartyUI } from './party-ui.ts';
+import { CHARS, type CharId } from '../data/characters.ts';
 import { StoryUI } from './story-ui.ts';
 // @ts-ignore — módulos JS.
 import { applyVolume } from '../audio/audio.js';
@@ -17,34 +19,14 @@ import { applyVolume } from '../audio/audio.js';
 import { platform } from '../core/platform.js';
 
 export type Screen = 'title' | 'play' | 'menu';
-type Tab = 'mapa' | 'misiones' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
+type Tab = 'mapa' | 'misiones' | 'amuletos' | 'yunque' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
 const EYE = '<svg viewBox="0 0 32 32" fill="none" stroke="#c5a059" stroke-width="2.4"><path d="M2 16C8 7 24 7 30 16 24 25 8 25 2 16Z"/><circle cx="16" cy="16" r="5" fill="#c5a059"/></svg>';
-
-const TECHS: [string, string][] = [
-  ['Moverse y saltar', '{move} · {jump} · {jump} otra vez en el aire'],
-  ['Dash y sprint', '{dash}; sigue con la dirección pulsada para esprintar'],
-  ['Combo de tres', '{attack} {attack} {attack}'],
-  ['Media luna', 'mantén {attack} y suelta al brillar'],
-  ['Golpe alto', '{focus} + {attack} en el suelo'],
-  ['Golpe abajo (rebota)', '{focus} + {attack} en el aire'],
-  ['Parry', '{attack} justo cuando el enemigo brilla'],
-  ['Salto alto', '{focus} + mantén {jump} y suelta; a plena carga suelta una onda'],
-  ['Escudo', 'mantén {special}; con 1 s o más, al soltar se lanza y rebota'],
-  ['Patineta de escudo', 'esprinta a tope y pulsa {dash}'],
-  ['Magia', '{magic}; mantén para cargarla'],
-  ['Escudo mágico', '{focus} + {magic}: protege y devuelve proyectiles'],
-  ['Explosión', '{focus} + {special}'],
-  ['Fijar enemigo', 'toque de {focus}; {camLeft} y {camRight} cambian de objetivo'],
-  ['Centrar la cámara', 'toque de {focus} sin enemigos cerca'],
-  ['Usar mesa o poción', '{item}'],
-  ['Meditar', 'quédate quieto tres segundos'],
-];
 
 export class UI {
   screen: Screen = 'title';
   lab = false;
   /** Solo en la historia. */
-  story: StoryUI | null = null; hasSave = false; onNew = (): void => {};
+  story: StoryUI | null = null; private party: PartyUI; private techWho: CharId | null = null; hasSave = false; onNew = (): void => {};
   onStart = (): void => {}; onTitle = (): void => {}; onRestart = (): void => {}; onTravel = (_x: number, _z: number, _y?: number): void => {};
   private root = document.getElementById('ui')!;
   private hud: HTMLElement; private hp: HTMLElement[]; private hpText: HTMLElement; private mp: HTMLElement; private mpBar: HTMLElement; private pots: HTMLElement;
@@ -52,6 +34,7 @@ export class UI {
   private floats: HTMLElement; private nums: { e: HTMLElement; x: number; y: number; z: number; t: number; dx: number }[] = []; private bars = new Map<Enemy, { e: HTMLElement; i: HTMLElement }>();
   private title: HTMLElement; private modal: HTMLElement; private section!: HTMLElement; private tabs = new Map<Tab, HTMLElement>(); private tab: Tab = 'tecnicas';
   private panel: HTMLElement; private touch: HTMLElement;
+  private specialKey: HTMLElement | null = null; private swapKey: HTMLElement | null = null; private who = '';
   private toastT = 0; private zoneT = 0; private lastZone = ''; private tipKey = ''; private device = ''; private frames: number[] = []; private cache: Record<string, string> = {};
   private g: Game; private input: Input; private slow = 0;
 
@@ -61,6 +44,7 @@ export class UI {
     this.floats = el('div', 'floats', '', r); this.vig = el('div', 'vig', '', r);
     this.hud = el('div', 'hud', `<div class="face">${EYE}</div><div class="bar hp"><i class="lag"></i><i class="v"></i><b></b></div><div class="bar mp"><i class="v"></i></div><div class="pots"></div>`, r);
     this.hp = [...this.hud.querySelectorAll<HTMLElement>('.hp i')]; this.hpText = this.hud.querySelector('.hp b')!; this.mpBar = this.hud.querySelector('.mp')!; this.mp = this.hud.querySelector('.mp i')!; this.pots = this.hud.querySelector('.pots')!;
+    this.party = new PartyUI(r, this.hud.querySelector('.face')!, g);
     this.info = el('div', 'info', '', r); this.fps = el('div', 'fps', '', this.info); this.dbg = el('div', 'dbg', '', this.info);
     this.keys = el('div', 'keys', '', r); this.zone = el('div', 'zone', '<h2></h2>', r); this.tip = el('div', 'tip hide', '', r); this.toastEl = el('div', 'toast', '', r);
     this.touch = this.buildTouch(); this.fade = el('div', 'fade', '', r);
@@ -81,14 +65,14 @@ export class UI {
 
   // --- Pantallas ---
   play(): void { const first = this.title.parentElement && !this.title.classList.contains('hide'); this.screen = 'play'; if (first) this.onStart(); this.refresh(); this.input.clear(); (document.activeElement as HTMLElement)?.blur(); saveSettings(); }
-  openMenu(tab: Tab): void { this.returnTo = this.screen === 'title' ? 'title' : 'play'; this.screen = 'menu'; this.show(tab); this.refresh(); this.input.clear(); (this.tabs.get(tab) ?? this.section.querySelector<HTMLElement>('button:not(:disabled)') ?? this.modal.querySelector('button')!).focus(); }
+  openMenu(tab: Tab): void { this.techWho = null; this.returnTo = this.screen === 'title' ? 'title' : 'play'; this.screen = 'menu'; this.show(tab); this.refresh(); this.input.clear(); (this.tabs.get(tab) ?? this.section.querySelector<HTMLElement>('button:not(:disabled)') ?? this.modal.querySelector('button')!).focus(); }
   private returnTo: Screen = 'play';
   back(): void { this.input.capture = null; if (this.returnTo === 'title') { this.screen = 'title'; this.refresh(); saveSettings(); this.title.querySelector('button')!.focus(); } else this.play(); snd.back(); }
   toggleLab(): void { this.lab = !this.lab; this.refresh(); if (!this.lab) { (document.activeElement as HTMLElement)?.blur(); saveSettings(); } }
   private refresh(): void {
     const playing = this.screen === 'play', t = this.screen === 'title' || (this.screen === 'menu' && this.returnTo === 'title');
     this.title.classList.toggle('hide', !t); this.modal.classList.toggle('hide', this.screen !== 'menu');
-    for (const e of [this.hud, this.keys, this.info, this.zone, this.floats]) e.classList.toggle('hide', t);
+    for (const e of [this.hud, this.keys, this.info, this.zone, this.floats, this.party.root]) e.classList.toggle('hide', t);
     this.panel.classList.toggle('hide', !this.lab || !playing); this.keys.classList.toggle('hide', t || this.lab); this.story?.show(playing);
     this.touch.classList.toggle('hide', !playing || !platform.coarse); this.info.style.right = this.lab && playing ? '360px' : '';
   }
@@ -109,7 +93,7 @@ export class UI {
   private buildModal(): HTMLElement {
     const m = el('div', 'modal hide', '', this.root), w = el('div', 'win', '', m), n = el('nav', '', '<h2>En pausa</h2>', w); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Menú');
     button('Continuar', '', () => this.back(), n);
-    const extra = this.g.story ? [['mapa', 'Mapa'], ['misiones', 'Misiones']] as const : [['viajar', 'Viajar']] as const;
+    const extra = this.g.story ? [['mapa', 'Mapa'], ['misiones', 'Misiones'], ['amuletos', 'Amuletos']] as const : [['viajar', 'Viajar']] as const;
     for (const [t, l] of [...extra, ['tecnicas', 'Técnicas'], ['controles', 'Controles'], ['opciones', 'Opciones']] as const) this.tabs.set(t, button(l, '', () => this.show(t), n));
     el('div', 'sep', '', n);
     if (!this.g.story) button('Empezar de nuevo', '', () => { this.returnTo = 'play'; this.onRestart(); this.play(); }, n); button('Ir a la portada', '', () => { this.screen = 'title'; this.onTitle(); this.refresh(); this.title.querySelector('button')!.focus(); }, n);
@@ -121,7 +105,9 @@ export class UI {
     if (t === 'mapa') this.story!.mapTab(s, (n) => { if (this.g.story!.travel(n)) { this.returnTo = 'play'; this.resetZone(); this.play(); } });
     if (t === 'misiones') this.story!.quests(s, again);
     if (t === 'tienda') this.story!.shop(s, again);
-    if (t === 'tecnicas') { el('h3', '', 'Técnicas del Espadachín', s); for (const [a, b] of TECHS) el('div', 'row two', `<b>${a}</b><span>${this.keysIn(b)}</span>`, s); }
+    if (t === 'tecnicas') this.party.techs(s, (x) => this.keysIn(x), this.techWho ?? this.g.player.who, (id) => { this.techWho = id; this.show(t); this.section.querySelector<HTMLElement>('.picks .on')?.focus(); });
+    if (t === 'amuletos') this.party.amulets(s, again);
+    if (t === 'yunque') this.party.anvil(s, again);
     if (t === 'viajar') {
       el('h3', '', 'Viajar a una zona', s); const p = el('div', 'places', '', s), go = (n: string, x: number, z: number, y?: number) => button(n, 'btn', () => { this.returnTo = 'play'; this.onTravel(x, z, y); this.play(); }, p);
       const at: Record<string, [number, number, number?]> = { 'Campamento': [0, -56], 'Arena central': [0, -13], 'Circuito de saltos': [-31, -38], 'Pradera de los lobos': [33, 2], 'Meseta de los tiradores': [4, 21], 'Casa en ruinas': [34, -32], 'Foso de lava': [-24, 22] };
@@ -185,15 +171,15 @@ export class UI {
     const move = (e: PointerEvent) => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.input.touchStick = { x, y: -y }; this.input.device = 'touch'; knob.style.transform = `translate(${x * 46}px, ${y * 46}px)`; };
     const end = () => { this.input.touchStick = { x: 0, y: 0 }; knob.style.transform = ''; };
     st.onpointerdown = (e) => { st.setPointerCapture(e.pointerId); move(e); }; st.onpointermove = (e) => { if (st.hasPointerCapture(e.pointerId)) move(e); }; st.onpointerup = st.onpointercancel = end;
-    const B: [Action, string, number, number, string][] = [['jump', 'Saltar', 18, 18, 'big'], ['attack', 'Atacar', 104, 22, 'big'], ['dash', 'Dash', 26, 106, ''], ['magic', 'Magia', 100, 110, ''], ['special', 'Escudo', 172, 90, ''], ['focus', 'Enfoque', 194, 20, ''], ['item', 'Usar', 170, 160, '']];
-    for (const [a, l, r, b, c] of B) { const k = el('button', c, l, t); k.style.right = `max(${r}px, calc(env(safe-area-inset-right) + ${r}px))`; k.style.bottom = b + 'px'; const set = (v: boolean) => { this.input.setTouch(a, v); k.classList.toggle('on', v); }; k.onpointerdown = (e) => { k.setPointerCapture(e.pointerId); set(true); e.preventDefault(); }; k.onpointerup = k.onpointercancel = () => set(false); }
+    const B: [Action, string, number, number, string][] = [['jump', 'Saltar', 18, 18, 'big'], ['attack', 'Atacar', 104, 22, 'big'], ['dash', 'Dash', 26, 106, ''], ['magic', 'Magia', 100, 110, ''], ['special', 'Escudo', 172, 90, ''], ['focus', 'Enfoque', 194, 20, ''], ['item', 'Usar', 170, 160, ''], ['swap', 'Relevo', 96, 176, '']];
+    for (const [a, l, r, b, c] of B) { const k = el('button', c, l, t); k.style.right = `max(${r}px, calc(env(safe-area-inset-right) + ${r}px))`; k.style.bottom = b + 'px'; const set = (v: boolean) => { this.input.setTouch(a, v); k.classList.toggle('on', v); }; if (a === 'special') this.specialKey = k; if (a === 'swap') this.swapKey = k; k.onpointerdown = (e) => { k.setPointerCapture(e.pointerId); set(true); e.preventDefault(); }; k.onpointerup = k.onpointercancel = () => set(false); }
     const sys = el('button', 'sys', '❚❚', t); sys.style.right = '14px'; sys.style.top = '14px'; sys.setAttribute('aria-label', 'Pausa'); sys.onclick = () => this.openMenu(this.g.story ? 'mapa' : 'tecnicas');
     return t;
   }
 
   private keysIn(s: string): string {
     const pad = this.input.device === 'gamepad', name = (a: Action) => (pad ? padName : keyName)(a);
-    const T: Record<string, string> = { move: 'Palanca', jump: 'Saltar', attack: 'Atacar', dash: 'Dash', magic: 'Magia', special: 'Escudo', focus: 'Enfoque', item: 'Usar', menu: '❚❚', pause: '❚❚' };
+    const T: Record<string, string> = { move: 'Palanca', jump: 'Saltar', attack: 'Atacar', dash: 'Dash', magic: 'Magia', special: CHARS[this.g.player.who].special, swap: 'Relevo', focus: 'Enfoque', item: 'Usar', menu: '❚❚', pause: '❚❚' };
     return s.replace(/\{(\w+)\}/g, (_, k: string) => {
       if (this.input.device === 'touch' && T[k]) return `<kbd>${T[k]}</kbd>`;
       if (k === 'move') return pad ? '<kbd>Stick</kbd>' : ['up', 'left', 'down', 'right'].map((a) => `<kbd>${controls.keys[a as Action].map(tokenName)[0] ?? '—'}</kbd>`).join('');
@@ -221,8 +207,9 @@ export class UI {
 
   update(dt: number, v: GameView): void {
     const g = this.g, p = g.player, D = this.input.device;
-    if (D !== this.device) { this.device = D; this.tipKey = ''; this.story?.redraw();
-      this.keys.innerHTML = (['jump', 'attack', 'dash', 'item', 'magic', 'special', 'focus'] as Action[]).map((a) => `${this.keysIn(`{${a}}`)}<span>${{ jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', special: 'Escudo', focus: 'Enfoque' }[a as string]}</span>`).join('') + `${this.keysIn('{lab}')}<span>Ajustes</span>`; }
+    this.party.update(v, !!g.story?.busy || !!p.resting); if (this.specialKey) this.specialKey.textContent = CHARS[p.who].special; this.swapKey?.classList.toggle('hide', p.team.length < 2);
+    if (D !== this.device || this.who !== p.who + p.team.length) { this.who = p.who + p.team.length; this.device = D; this.tipKey = ''; this.story?.redraw();
+      this.keys.innerHTML = ((p.team.length > 1 ? ['jump', 'attack', 'dash', 'item', 'magic', 'special', 'focus', 'swap'] : ['jump', 'attack', 'dash', 'item', 'magic', 'special', 'focus']) as Action[]).map((a) => `${this.keysIn(`{${a}}`)}<span>${{ jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', special: CHARS[p.who].special, focus: 'Enfoque', swap: 'Relevo' }[a as string]}</span>`).join('') + `${this.keysIn('{lab}')}<span>Ajustes</span>`; }
     const w = `${(p.hp / p.maxHp) * 100}%`; this.set('hp', this.hp[1], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('hpl', this.hp[0], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('mp', this.mp, 'width', `calc((100% - 4px) * ${(p.mana / p.maxMana).toFixed(3)})`); void w;
     const ht = `${Math.ceil(p.hp)} / ${p.maxHp}`; if (this.hpText.textContent !== ht) this.hpText.textContent = ht;
     const ps = String(p.potions); if (this.pots.dataset.n !== ps) { this.pots.dataset.n = ps; this.pots.innerHTML = Array.from({ length: C.potion.max }, (_, i) => `<span class="${i < p.potions ? '' : 'off'}"></span>`).join(''); this.pots.setAttribute('aria-label', `${ps} pociones`); }
@@ -232,7 +219,7 @@ export class UI {
     // Cartel cercano, mesa o zona
     const s = g.level.signs.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < 4.2 && Math.abs(k.y - p.pos.y) < 3), key = g.story ? '' : p.nearTable ? 'mesa' : s ? s.title : '';
     if (key !== this.tipKey) { this.tipKey = key; this.tip.classList.toggle('hide', !key); if (key) this.tip.innerHTML = p.nearTable ? `<h3>${p.nearTable.name}</h3>${this.keysIn('{item} descansar: recupera vida, maná y pociones')}` : `<h3>${s!.title}</h3>${this.keysIn(s!.text)}`; }
-    const z = g.level.zones.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < k.r && p.pos.y > (k.y ?? -99) && p.pos.y < (k.below ?? 999)), quiet = !!g.story?.busy; this.story?.update(dt, v, this.zoneT > 0); for (const e of [this.hud, this.keys, this.zone, this.toastEl, this.touch]) e.classList.toggle('dim', quiet); if (!quiet && z && z.name !== this.lastZone) { this.lastZone = z.name; this.zone.querySelector('h2')!.textContent = z.name; this.zoneT = 2.6; this.zone.classList.add('on'); }
+    const z = g.level.zones.find((k) => Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < k.r && p.pos.y > (k.y ?? -99) && p.pos.y < (k.below ?? 999)), quiet = !!g.story?.busy; this.story?.update(dt, v, this.zoneT > 0); for (const e of [this.hud, this.keys, this.zone, this.toastEl, this.touch, this.party.root]) e.classList.toggle('dim', quiet); if (!quiet && z && z.name !== this.lastZone) { this.lastZone = z.name; this.zone.querySelector('h2')!.textContent = z.name; this.zoneT = 2.6; this.zone.classList.add('on'); }
     if (this.zoneT > 0 && (this.zoneT -= dt) <= 0) this.zone.classList.remove('on'); if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.toastEl.classList.remove('on');
 
     // Números y barras de vida

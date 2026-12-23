@@ -12,10 +12,12 @@ import { enemyView, type EnemyView } from './enemy-view.ts';
 import { PlayerView } from './player-view.ts';
 import { NpcsView } from './npc-view.ts';
 import { OpenWorld } from './open-world.ts';
+import { PalsView } from './pals.ts';
+import { ArenaView } from './arena-view.ts';
 import { PropsView } from './props-view.ts';
 import { FOG, WorldView, type WorldLike } from './world.ts';
 
-const SHAKE: Partial<Record<GameEvent['type'], number>> = { crystal: 0.12, bounce: 0.05, parry: 0.1, hurt: 0.16, crash: 0.24, explosion: 0.24, shockwave: 0.22, hazard: 0.14, charged: 0.07, kill: 0.06 };
+const SHAKE: Partial<Record<GameEvent['type'], number>> = { blast: 0.14, quake: 0.2, break: 0.24, rocket: 0.12, arena: 0.16, crystal: 0.12, bounce: 0.05, parry: 0.1, hurt: 0.16, crash: 0.24, explosion: 0.24, shockwave: 0.22, hazard: 0.14, charged: 0.07, kill: 0.06 };
 
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -24,7 +26,7 @@ export class GameView {
   readonly cam = new FollowCamera();
   readonly fx: Effects;
   readonly world: WorldLike;
-  readonly player: PlayerView; private props: PropsView; private npcs: NpcsView;
+  readonly player: PlayerView; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView;
   /** Ángulo de la toma de portada (null durante la partida). */
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
@@ -36,7 +38,7 @@ export class GameView {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(FOG);
     this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level) : new WorldView(this.scene, g.level);
-    this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g);
+    this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene);
     this.fx = new Effects(this.scene);
     this.reticle = this.makeReticle(); this.scene.add(this.reticle);
     this.snap(g);
@@ -52,7 +54,7 @@ export class GameView {
     g.visible = false; return g;
   }
 
-  private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround, target: g.lock ? g.lock.center : null, busy: !!p.kit.atk || p.hurtT > 0 }; }
+  private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround, target: g.lock ? g.lock.center : null, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
   snap(g: Game): void { this.cam.snap(this.subject(g)); this.player.teleported(); g.snapCamera = false; }
 
   applyQuality(): void {
@@ -102,10 +104,10 @@ export class GameView {
       this.player.update(frozen, g, frozen * C.general.speed);
       for (const [e, v] of this.enemies) if (!g.enemies.includes(e)) { this.scene.remove(v.group); v.group.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); }); this.enemies.delete(e); }
       for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } const far = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z) > 72 && g.level.style === 'mundo'; v.group.visible = !far; if (!far) v.update(simDt, frozen * C.general.speed, g); }
-      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g);
+      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g);
     }
     // Más campo de visión a gran velocidad
-    const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.skate ? 11 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.partner ? 14 : 0);
+    const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.skate || g.player.kit.rocket ? 11 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.partner ? 14 : 0);
     this.camera.fov = damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z);
 

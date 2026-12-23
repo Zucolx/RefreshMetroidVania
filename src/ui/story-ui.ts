@@ -69,7 +69,7 @@ export class StoryUI {
     if (!l.some((k) => !k.done)) el('p', '', 'No tienes misiones pendientes. El bosque aún guarda secretos.', sec);
     const done = l.filter((k) => k.done); if (done.length) { el('h4', '', 'Terminadas', sec); for (const q of done) el('div', 'row two', `<b>${q.title}</b><span>Completada</span>`, sec); }
     el('h4', '', 'Tesoros', sec); const T = s.data.taken, n = (k: string) => Object.keys(T).filter((x) => x.startsWith(k + ':')).length, L = this.g.level.props, tot = (k: 'heart' | 'mana') => L.filter((p) => p.kind === k || p.gives === k).length;
-    for (const [a, b] of [['Fragmentos de corazón', `${hearts(s.data)} de ${tot('heart')} · cada cuatro, +10 de vida`], ['Fragmentos de maná', `${manaShards(s.data)} de ${tot('mana')} · cada uno, +1 de maná`], ['Cofres', `${n('chest')} de ${L.filter((p) => p.kind === 'chest').length}`], ['Partituras', `${n('score')} de ${L.filter((p) => p.kind === 'score').length}`], ['Monedas de plata', String(s.data.coins)]]) el('div', 'row two', `<span>${a}</span><b>${b}</b>`, sec);
+    for (const [a, b] of [['Fragmentos de corazón', `${hearts(s.data)} de ${tot('heart')} · cada cuatro, +10 de vida`], ['Fragmentos de maná', `${manaShards(s.data)} de ${tot('mana')} · cada uno, +1 de maná`], ['Cofres', `${n('chest')} de ${L.filter((p) => p.kind === 'chest').length}`], ['Partituras', `${n('score')} de ${L.filter((p) => p.kind === 'score').length}`], ['Gemas estelares', `${n('gem')} de ${L.filter((p) => p.kind === 'gem').length} · cada una paga una mejora`], ['Monedas de plata', String(s.data.coins)]]) el('div', 'row two', `<span>${a}</span><b>${b}</b>`, sec);
   }
 
   private paint(): HTMLCanvasElement {

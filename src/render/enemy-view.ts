@@ -6,6 +6,7 @@ import type { Enemy } from '../sim/enemies/enemy.ts';
 import type { Game } from '../sim/game.ts';
 import { EnemyView } from './enemy-base.ts';
 import { FairyView, SpiderView, TreantView } from './forest-view.ts';
+import { FrogView } from './frog-view.ts';
 import { MeshBuilder, type Weight } from './geometry.ts';
 import { buildHumanoid, type HumanoidModel } from './humanoid.ts';
 import { stride } from './player-view.ts';
@@ -143,7 +144,7 @@ export type { EnemyView };
 export function enemyView(e: Enemy): EnemyView {
   switch (e.type) {
     case 'wolf': return new WolfView(e); case 'shooter': return new ShooterView(e); case 'treant': return new TreantView(e);
-    case 'spider': case 'spiderling': return new SpiderView(e); case 'fairy': return new FairyView(e);
+    case 'spider': case 'spiderling': return new SpiderView(e); case 'fairy': return new FairyView(e); case 'frog': return new FrogView(e);
     default: return new BeetleView(e);
   }
 }

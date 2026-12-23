@@ -15,9 +15,10 @@ import { applyVolume } from './audio/audio.js';
 // @ts-ignore
 import { muffleMusic, playMusic, setAmbience } from './audio/music.js';
 // @ts-ignore
-import { pitchOf, Speech } from './audio/voices.js';
+import { pitchOf, playMotif, Speech } from './audio/voices.js';
 import { OpenWorld } from './render/open-world.ts';
 import { WATER, PLACES } from './data/world.ts';
+import { AMULET_IDS, CHAR_IDS, CHARS } from './data/characters.ts';
 // @ts-ignore
 import { platform } from './core/platform.js';
 
@@ -34,7 +35,7 @@ async function boot(): Promise<void> {
   ui.onNew = () => { if (S) S.onSave = () => {}; clearProgress(); sessionStorage.setItem('reimage3d.empezar', '1'); location.reload(); };
   ui.onStart = () => { game.player.endSprint(); ui.resetZone(); if (S) { S.save(); S.begin(); } else playMusic('lab'); };
   ui.onTitle = () => { playMusic('title'); };
-  const travel = (x: number, z: number, y?: number) => { const p = game.player; p.pos = { x, y: y ?? game.level.height(x, z) + 0.05, z }; p.vel = { x: 0, y: 0, z: 0 }; p.kit.cancel(game); p.kit.skate = null; game.setLock(null); game.snapCamera = true; ui.resetZone(); };
+  const travel = (x: number, z: number, y?: number) => { const p = game.player; p.pos = { x, y: y ?? game.level.height(x, z) + 0.05, z }; p.vel = { x: 0, y: 0, z: 0 }; p.kit.cancel(game); p.kit.stopRide(); p.refreshAir(); game.setLock(null); game.snapCamera = true; ui.resetZone(); };
   ui.onTravel = travel;
   ui.onRestart = () => { const p = game.player; p.respawn(game); p.hp = p.maxHp; p.mana = C.magic.maxMana; p.potions = C.potion.max; travel(game.level.start.x, game.level.start.z); p.yaw = game.level.start.yaw; };
   playMusic('title');
@@ -44,7 +45,7 @@ async function boot(): Promise<void> {
   let speech: { update(n: number): void } | null = null, said = '';
   const sound = () => {
     if (!S || ui.screen === 'title') return; const p = game.player.pos;
-    playMusic(S.intro ? 'intro' : game.player.resting ? 'rest' : p.z < -24 ? 'town' : 'forest'); setAmbience(p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
+    playMusic(S.intro ? 'intro' : game.arenas.active ? 'boss' : game.player.resting ? 'rest' : p.z < -24 ? 'town' : 'forest'); setAmbience(p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
     const g = game.level.paint(p.x, p.z), over = p.y - game.level.height(p.x, p.z) > 0.4; setGround(over ? 'wood' : g.path > 0.5 || g.stone > 0.5 ? 'stone' : 'grass');
     const d = S.dialog, it = S.intro, key = d ? d.who + d.text : it ? 'intro' + it.i : ''; if (key !== said) { said = key; speech = d ? new Speech(d.voice, d.text, d.voice === 'villager' ? pitchOf(d.who) : 0) : it ? new Speech('narrator', INTRO[it.i][0]) : null; }
     speech?.update(d ? d.shown : it ? it.t * 42 : 0);
@@ -61,6 +62,7 @@ async function boot(): Promise<void> {
     for (const [m, p] of real) m.pos = p;
   };
 
+  if (campo) { game.player.team = [...CHAR_IDS]; game.player.amulets = new Set(AMULET_IDS); }
   // Asienta al personaje antes de la portada.
   for (let i = 0; i < 40; i++) game.step(STEP, emptyFrame(), 0);
   game.takeEvents();
@@ -73,11 +75,10 @@ async function boot(): Promise<void> {
     if (game.lock && (f.pressed.camLeft || f.pressed.camRight)) game.switchLock(f.pressed.camRight ? 1 : -1);
     if (game.lock) input.look.x = 0;
     if (f.pressed.respawn && !S?.busy) game.player.respawn(game);
-    if (f.pressed.swap && !S?.busy) ui.toast('Tus compañeros se unirán en la próxima fase');
     remember();
     game.step(STEP, f, view.cam.yaw);
   };
-  const flush = () => { const e = game.takeEvents(); view.events(e); ui.events(e); playEvents(e, game.player.pos.x, game.player.pos.z); };
+  const flush = () => { const e = game.takeEvents(); for (const k of e) if (k.type === 'swap' && k.kind && k.kind in CHARS) playMotif(CHARS[k.kind as keyof typeof CHARS].voice, { gap: 0.07 }); view.events(e); ui.events(e); playEvents(e, game.player.pos.x, game.player.pos.z); };
 
   const frame = (dt: number) => {
     input.poll(dt);
@@ -85,7 +86,7 @@ async function boot(): Promise<void> {
     if (ui.screen === 'play') {
       if (!S?.busy) { if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu(home); }
       if (input.consume('lab')) ui.toggleLab();
-      if (S?.request) { const r = S.request; S.request = null; ui.openMenu(r === 'shop' ? 'tienda' : 'mapa'); }
+      if (S?.request) { const r = S.request; S.request = null; ui.openMenu(r === 'shop' ? 'tienda' : r === 'anvil' ? 'yunque' : 'mapa'); }
     }
     const playing = ui.screen === 'play';
     muffleMusic(ui.screen === 'menu' && !game.player.dead);
@@ -93,7 +94,7 @@ async function boot(): Promise<void> {
       acc += dt; let n = 0;
       while (acc >= STEP && n++ < 5) { step(); acc -= STEP; }
       if (acc > STEP) acc = 0;
-      flush(); if (S) (view.world as OpenWorld).eye = S.has('friends2') ? 1.28 : 1;
+      flush(); if (S) (view.world as OpenWorld).eye = S.has('friends2') ? 1.28 : 1, (view.world as OpenWorld).windy = S.has('amulet_viento') ? 1 : 0;
     } else ui.menuInput();
     if (ui.screen === 'title') {
       // Portada: el personaje a la derecha y la cámara girando despacio.

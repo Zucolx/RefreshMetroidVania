@@ -167,7 +167,7 @@ export class Game {
   /** Explosión de una bomba o bola de fuego: daña, rompe lo rompible y puede impulsarte. */
   blast(at: V3, b: Blast): void {
     this.areaDamage(at, b.r, b.damage, b.knock, b.source, 8); this.emit('blast', at, { r: b.r, kind: b.source }); this.hitstop = Math.max(this.hitstop, 0.03);
-    const p = this.player, d = dist3(at, p.pos); if (b.boost && !p.dead && d < 3.4 && at.y < p.pos.y + 0.6) { p.vel.y = Math.max(p.vel.y, b.boost * (1 - d * 0.12)); p.onGround = false; p.jumping = false; p.refreshAir(); this.emit('pogo', p.pos); }
+    const p = this.player, d = dist3(at, p.pos); if (b.boost && !p.dead && d < 3.4 && at.y < p.pos.y + 0.6) { p.vel.y = Math.max(p.vel.y, b.boost * (1 - d * 0.08)); p.onGround = false; p.jumping = false; p.refreshAir(); this.emit('pogo', p.pos); }
   }
   /** La Maga convierte a un enemigo en rana. */
   morph(e: Enemy): void {

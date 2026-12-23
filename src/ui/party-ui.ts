@@ -1,0 +1,64 @@
+// Equipo en pantalla, amuletos, yunque y técnicas de cada personaje.
+import { AMULET_IDS, AMULETS, CHAR_IDS, CHARS, SLOTS, type CharId } from '../data/characters.ts';
+import { CONFIG as C } from '../data/config.ts';
+import type { GameView } from '../render/view.ts';
+import type { Game } from '../sim/game.ts';
+import type { Artificer } from '../sim/kits/artificer.ts';
+import { gemsLeft } from '../sim/progress.ts';
+import { button, el } from './dom.ts';
+
+const FACE: Record<CharId, string> = {
+  espadachin: '<path d="M6 17 L4 9 L9 11 L10 4 L15 9 L20 3 L21 10 L27 8 L25 17Z" fill="#1d2340"/><path d="M8 15h16v6q-1 7-8 7t-8-7z" fill="#f2d3b1"/><path d="M8 15l4 3 4-3 4 3 4-3v-3H8z" fill="#1d2340"/><path d="M12 20v3M20 20v3" stroke="#3b6fd4" stroke-width="2.6"/><path d="M7 28q9 5 18 0v4H7z" fill="#ff5a5f"/>',
+  maga: '<path d="M7 14q-3 9 0 16l5-2V14zM25 14q3 9 0 16l-5-2V14z" fill="#d9d2ff"/><path d="M9 14h14v7q-1 7-7 7t-7-7z" fill="#f6dcc0"/><path d="M12 19v3M20 19v3" stroke="#8a5cf0" stroke-width="2.6"/><path d="M2 14q14-5 28 0-14 4-28 0z" fill="#2e2a6a"/><path d="M8 13Q11 3 21 1q-2 5 3 12z" fill="#2e2a6a"/><path d="M9 11.5q7-2 14 0" stroke="#ffd27a" stroke-width="2" fill="none"/>',
+  artificiero: '<path d="M5 14 L7 5 L12 9 L16 2 L20 8 L26 5 L27 14Z" fill="#8a3a1a"/><path d="M8 13h16v8q-1 7-8 7t-8-7z" fill="#e8c09a"/><path d="M6 12h20" stroke="#3a2a24" stroke-width="3"/><circle cx="12" cy="12" r="3.6" fill="#c9a227"/><circle cx="20" cy="12" r="3.6" fill="#c9a227"/><circle cx="12" cy="12" r="2" fill="#9fe8ff"/><circle cx="20" cy="12" r="2" fill="#9fe8ff"/><path d="M12 19v3M20 19v3" stroke="#5a3a1a" stroke-width="2.6"/><path d="M7 28q9 5 18 0v4H7z" fill="#ff8a3a"/>',
+};
+export const portrait = (id: CharId) => `<svg viewBox="0 0 32 32" aria-hidden="true">${FACE[id]}</svg>`;
+export const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+const COMMON: [string, string][] = [
+  ['Moverse y saltar', '{move} · {jump} · {jump} otra vez en el aire'], ['Dash y sprint', '{dash}; sigue con la dirección pulsada para esprintar'], ['Salto alto', '{focus} + mantén {jump} y suelta; a plena carga suelta una onda'],
+  ['Magia', '{magic}; mantén para cargarla'], ['Escudo mágico', '{focus} + {magic}: protege y devuelve proyectiles'], ['Explosión', '{focus} + {special}; suelta de las telarañas'],
+  ['Relevo', '{swap} siguiente · {focus} + {swap} anterior'], ['Fijar enemigo', 'toque de {focus}; {camLeft} y {camRight} cambian de objetivo'], ['Centrar la cámara', 'toque de {focus} sin enemigos cerca'], ['Usar, hablar o poción', '{item}'], ['Meditar', 'quédate quieto tres segundos'],
+];
+export const TECHS: Record<CharId, [string, string][]> = {
+  espadachin: [['Combo de tres', '{attack} {attack} {attack}'], ['Media luna', 'mantén {attack} y suelta al brillar'], ['Golpe alto', '{focus} + {attack} en el suelo'], ['Golpe abajo (rebota)', '{focus} + {attack} en el aire'], ['Parry', '{attack} justo cuando el enemigo brilla'], ['Escudo estelar', 'mantén {special}; con 1 s o más, al soltar se lanza y rebota'], ['Patineta de escudo', 'esprinta a tope y pulsa {dash}']],
+  maga: [['Chispas', '{attack} {attack} {attack}: la tercera atraviesa'], ['Mariposas', 'mantén {attack} y suelta al brillar'], ['Corriente de aire', '{focus} + {attack} en el suelo: aparta y levanta'], ['Viento bajo los pies', '{focus} + {attack} en el aire, sobre un enemigo, pinchos o un proyectil'], ['Planeo', 'mantén {jump} después del doble salto'], ['Dos hadas', '{special}: una cura y otra ataca durante 20 s, juegue quien juegue'], ['Rastro de mariposas', 'esprinta a tope y pulsa {dash}: paran proyectiles']],
+  artificiero: [['Cadena', '{attack} {attack} {attack}: larga y sin parry'], ['Bomba rebotadora', 'mantén {attack} y suelta'], ['Lazo', '{focus} + {attack} en el suelo: levanta alrededor'], ['Bomba abajo', '{focus} + {attack} en el aire: te impulsa'], ['Gancho', '{special} a una anilla: balancéate y suéltate con {jump}'], ['Gancho a enemigos', '{special}: atrae a los ligeros y vuela hacia los pesados'], ['Carrera cohete', 'esprinta a tope y pulsa {dash}']],
+};
+
+export class PartyUI {
+  private g: Game; private box: HTMLElement; private rows = new Map<CharId, { e: HTMLElement; bar: HTMLElement; w: string }>(); private key = ''; private aim: HTMLElement; private face: HTMLElement; private cd: HTMLElement; private arena: HTMLElement; private last = '';
+  constructor(root: HTMLElement, face: HTMLElement, g: Game) { this.g = g; this.face = face; this.box = el('div', 'party', '', root); this.aim = el('div', 'aim hide', '<i></i>', root); this.cd = el('div', 'swapcd', '', this.box); this.arena = el('div', 'arena hide', '', root); }
+  get root(): HTMLElement { return this.box; }
+  update(v: GameView, hidden: boolean): void {
+    const p = this.g.player, others = p.team.filter((id) => id !== p.who), k = p.who + p.team.length + others.join() + JSON.stringify(p.stars);
+    if (k !== this.key) {
+      this.key = k; this.face.innerHTML = portrait(p.who); this.face.style.background = CHARS[p.who].color; this.box.innerHTML = ''; this.rows.clear();
+      for (const id of p.team) { const e = el('div', 'mate' + (id === p.who ? ' on' : ''), `<div class="pic" style="background:${CHARS[id].color}">${portrait(id)}</div><div><b>${CHARS[id].name}</b><small>${starText(p.stars[id] ?? 1)}</small><div class="mini"><i></i></div></div>`, this.box); this.rows.set(id, { e, bar: e.querySelector('i')!, w: '' }); }
+      if (p.team.length > 1) this.box.append(this.cd); this.box.classList.toggle('hide', p.team.length < 2);
+    }
+    for (const [id, r] of this.rows) { const hp = id === p.who ? p.hp : p.ko.has(id) ? 0 : p.bench[id] ?? p.maxHpOf(id), w = `${Math.round((hp / p.maxHpOf(id)) * 100)}%`; if (w !== r.w) { r.w = w; r.bar.style.width = w; } r.e.classList.toggle('ko', p.ko.has(id)); }
+    const c = p.swapCd > 0 ? `${(1 - p.swapCd / C.swap.cooldown) * 100}%` : '100%'; if (c !== this.last) { this.last = c; this.cd.style.width = c; this.cd.classList.toggle('ready', p.swapCd <= 0); }
+    // Dónde se clavaría el gancho
+    let at: { x: number; y: number } | null = null; if (!hidden && p.who === 'artificiero' && !p.dead) { const h = p.kit.hook; if (!h || h.phase === 'swing' || h.phase === 'hang') { const t = (p.kit as Artificer).aim(this.g); if (t && !(t.enemy && t.enemy === this.g.lock)) { at = v.project(t.to.x, t.to.y, t.to.z); this.aim.classList.toggle('ring', t.anchor); } } }
+    this.aim.classList.toggle('hide', !at); if (at) this.aim.style.transform = `translate(${at.x}px, ${at.y}px)`;
+    const a = this.g.arenas.active, t = a ? `${a.def.name} · oleada ${Math.max(1, a.wave + 1)} de ${a.def.waves.length}` : ''; this.arena.classList.toggle('hide', !a || hidden); if (this.arena.textContent !== t) this.arena.textContent = t;
+  }
+
+  // --- Pestañas ---
+  techs(sec: HTMLElement, keys: (s: string) => string, who: CharId, pick: (id: CharId) => void): void {
+    el('h3', '', 'Técnicas', sec); const p = this.g.player, s = el('div', 'seg picks', '', sec); if (p.team.length > 1) for (const id of p.team) { const b = button(CHARS[id].name, 'btn' + (id === who ? ' on' : ''), () => pick(id), s); b.setAttribute('aria-pressed', String(id === who)); }
+    for (const [a, b] of TECHS[who]) el('div', 'row two', `<b>${a}</b><span>${keys(b)}</span>`, sec); el('h4', '', 'Comunes a todos', sec); for (const [a, b] of COMMON) if (a !== 'Relevo' || p.team.length > 1) el('div', 'row two', `<b>${a}</b><span>${keys(b)}</span>`, sec);
+  }
+  amulets(sec: HTMLElement, again: () => void): void {
+    const s = this.g.story!, own = s.owned; el('h3', '', 'Amuletos', sec); const w = el('div', 'flower', '', sec), info = el('div', 'petals', '', sec);
+    for (const slot of Object.keys(SLOTS) as (keyof typeof SLOTS)[]) { const id = own.find((a) => AMULETS[a].slot === slot && this.g.player.amulets.has(a)), e = el('div', `petal ${slot}${id ? ' full' : ''}`, id ? `<i style="background:${AMULETS[id].color};box-shadow:0 0 14px ${AMULETS[id].glow}"></i>` : '', w); e.title = SLOTS[slot]; }
+    if (!own.length) el('p', '', 'Aún no tienes amuletos. El bosque guarda el primero.', info);
+    for (const id of AMULET_IDS) { if (!own.includes(id)) continue; const a = AMULETS[id], on = this.g.player.amulets.has(id), r = el('div', 'card' + (on ? ' on' : ''), `<i class="gem" style="background:${a.color}"></i><div><b>${a.name}</b> <small>${SLOTS[a.slot]}</small><p>${a.text}${a.opens ? ` <em>${a.opens}</em>` : ''}</p></div>`, info); button(on ? 'Quitar' : 'Equipar', 'btn', () => { s.toggleAmulet(id); again(); }, r); }
+    const left = AMULET_IDS.length - own.length; if (left) el('p', '', `${left === 1 ? 'Queda uno' : `Quedan ${left}`} por encontrar en Brisaclara y su bosque.`, info);
+  }
+  anvil(sec: HTMLElement, again: () => void): void {
+    const s = this.g.story!, gems = gemsLeft(s.data); el('h3', '', 'Yunque de Dura', sec); el('p', '', `Llevas <b>${s.data.coins}</b> monedas de plata${gems ? ` y <b>${gems}</b> ${gems > 1 ? 'gemas estelares: cada una paga' : 'gema estelar: paga'} una mejora entera` : ''}.`, sec);
+    for (const id of CHAR_IDS) { if (!this.g.player.team.includes(id)) continue; const n = s.starsOf(id), why = s.cannotForge(id), pc = (k: number) => `+${Math.round((C.stars.damage[k - 1] - 1) * 100)} %`, r = el('div', 'card', `<div class="pic" style="background:${CHARS[id].color}">${portrait(id)}</div><div><b>${CHARS[id].name}</b> <span class="stars">${starText(n)}</span><p>${n >= 3 ? `Daño ${pc(3)} y ataques más rápidos: no se puede mejorar más.` : `Daño ${n > 1 ? pc(n) : 'normal'} → ${pc(n + 1)}, y ataques un poco más rápidos.`}</p></div>`, sec), b = button(why ?? (gems ? 'Usar gema' : `${C.stars.cost[n - 1]} monedas`), 'btn' + (why ? '' : ' pri'), () => { s.forge(id); again(); }, r); b.disabled = !!why; }
+  }
+}

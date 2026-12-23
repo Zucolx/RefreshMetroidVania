@@ -20,6 +20,7 @@ const IDLE: Record<string, Partial<Pose>> = {
   nela: { Lx: -0.12, Ly: -0.33, Lz: 0.2, Rx: 0.12, Ry: -0.33, Rz: 0.2, sPitch: 0.2, nPitch: -0.12, hy: -0.04, bx: 0.4, by: 0, bz: 0.6 },
   panadero: { Lx: 0.1, Ly: -0.27, Lz: 0.24, Rx: -0.1, Ry: -0.27, Rz: 0.24, sPitch: -0.05, lx: 0.15, rx: -0.15, bx: 0.3, by: 0, bz: 0.7 },
   guardia: { Rx: -0.2, Ry: -0.13, Rz: 0.18, Re: 0.8, bx: 0, by: 1, bz: 0, Lx: 0.12, Ly: -0.44, Lz: 0.02, sPitch: -0.02, lx: 0.13, rx: -0.13 },
+  dura: { Rx: -0.14, Ry: -0.2, Rz: 0.2, Re: 0.8, bx: 0.2, by: 0.9, bz: 0.3, Lx: 0.13, Ly: -0.34, Lz: 0.02, Le: 1, lx: 0.14, rx: -0.14 },
   lenadora: { Rx: 0.02, Ry: -0.03, Rz: 0.14, Re: 0.7, bx: -0.35, by: 0.6, bz: -0.7, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
 };
 /** Lo que llevan en la mano. */
@@ -28,6 +29,7 @@ function held(id: string): THREE.Object3D | null {
   if (id === 'maga') { k.cyl(0.022, 0.028, 1.75, '#7a5a3a', [0, 0.1, 0], undefined, 8); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.add(new THREE.TorusGeometry(0.1, 0.014, 5, 10, 2), '#c5a059', [Math.sin(a) * 0.02, 1.08, Math.cos(a) * 0.02], [0, a, 0.4]); } }
   else if (id === 'guardia') { k.cyl(0.022, 0.022, 2.3, '#6b4a35', [0, 0.25, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(0, 0.42); s.lineTo(0.09, 0.08); s.lineTo(0, 0); s.lineTo(-0.09, 0.08); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), '#cfd6e2', [0, 1.38, -0.01]); k.box(0.2, 0.05, 0.05, '#c5a059', [0, 1.38, 0]); }
   else if (id === 'lenadora') { k.cyl(0.022, 0.026, 0.95, '#8a6243', [0, 0.2, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(-0.04, 0.09); s.lineTo(0.12, 0.13); s.quadraticCurveTo(0.2, 0, 0.12, -0.13); s.lineTo(-0.04, -0.07); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }), '#b8c2d0', [0.02, 0.6, -0.017]); }
+  else if (id === 'dura') { k.cyl(0.024, 0.028, 0.8, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.36, 0.17, 0.17, '#8f98a8', [0, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [0.13, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [-0.13, 0.52, 0]); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
   else if (id === 'nela') { k.cyl(0.02, 0.026, 1.05, '#7a5a3a', [0, -0.12, 0], undefined, 7); k.add(new THREE.TorusGeometry(0.06, 0.02, 6, 12, 3.3), '#7a5a3a', [0.06, 0.4, 0]); }
   else return null;
@@ -60,5 +62,5 @@ class NpcView {
 export class NpcsView {
   private list: NpcView[];
   constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => new NpcView(d)); for (const n of this.list) scene.add(n.m.group); }
-  update(dt: number, g: Game): void { for (const n of this.list) { const d = Math.hypot(n.d.x - g.player.pos.x, n.d.z - g.player.pos.z); n.m.group.visible = d < 60; if (d < 60) n.update(dt, g); } }
+  update(dt: number, g: Game): void { for (const n of this.list) { const here = !g.story || g.story.present(n.d), d = here ? Math.hypot(n.d.x - g.player.pos.x, n.d.z - g.player.pos.z) : 999; n.m.group.visible = d < 60; if (d < 60) n.update(dt, g); } }
 }

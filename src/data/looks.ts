@@ -25,6 +25,10 @@ export const LOOKS = {
     family: FAMILIES.media, skin: '#efd0ac', hair: '#5a4632', hairLight: '#7a6246', eyes: '#3fae5a',
     torso: '#2f6b4a', trim: '#c9a24a', belt: '#1f4a34', pants: '#3a332c', boots: '#3a2a20', cuff: '#1f4a34', glove: '#5a4430', hairStyle: 'messy', goggles: '#c98a3a', robe: 0.35, strap: '#5a3a22',
   },
+  dura: {
+    family: { ...FAMILIES.robusta, height: 0.76, girth: 1.42, head: 1.16, shoulder: 0.205 }, skin: '#eab98e', hair: '#8a4a2a', hairLight: '#a85f38', eyes: '#5a7a4a',
+    torso: '#4a6a8a', trim: '#c9a227', belt: '#3a2a20', pants: '#4a3a30', boots: '#3a2a24', cuff: '#6a4a34', glove: '#eab98e', hairStyle: 'long', beard: '#8a4a2a', hat: { kind: 'guard', color: '#c9a227', band: '#7a5a1a' }, apron: '#6a4a34',
+  },
   // --- Vecinos de Brisaclara ---
   nela: {
     family: { ...FAMILIES.menuda, height: 0.88 }, skin: '#eccbaa', hair: '#d8d8e0', hairLight: '#f2f2f6', eyes: '#6a7a9a', old: true,

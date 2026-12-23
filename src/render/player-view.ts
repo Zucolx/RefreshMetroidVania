@@ -1,12 +1,17 @@
 import * as THREE from 'three';
 import { LOOKS } from '../data/looks.ts';
 import { clamp, damp, easeOut, lerp, smooth, wrap } from '../core/math.ts';
+import { CONFIG as C } from '../data/config.ts';
+import type { Attack } from '../sim/kits/kit.ts';
 import type { Game } from '../sim/game.ts';
-import { buildHumanoid, buildShield, buildSword, type HumanoidModel } from './humanoid.ts';
+import { CHAR_IDS, type CharId } from '../data/characters.ts';
+import { buildHumanoid, buildShield, buildSword, type HumanoidModel, type Look } from './humanoid.ts';
 import { applyPose, KEYS, REST, type Pose } from './pose.ts';
 import { Chain } from './springs.ts';
 import { Trail } from './trail.ts';
+import { buildStaff, ChainView } from './weapons.ts';
 
+const SPARKS = ['#7fd8ff', '#c08bff', '#ffffff'];
 const swing = (a: number, tilt: number) => ({ bx: Math.sin(a) * Math.cos(tilt), by: Math.sin(tilt), bz: Math.cos(a) * Math.cos(tilt) });
 /** Mano de la espada sobre un arco: ángulo horizontal (0 = al frente, + = izquierda), altura y extensión. */
 const reach = (a: number, y: number, r = 0.42) => ({ Rx: 0.1 + Math.sin(a) * r, Ry: y, Rz: Math.cos(a) * r });
@@ -23,15 +28,24 @@ export function stride(phase: number, dirX: number, dirZ: number, S: number, lif
   }
 }
 
+interface Body { model: HumanoidModel; pose: Pose; chains: Chain[] }
+/** Postura de reposo de quien no lleva espada. */
+const STAND: Record<CharId, Partial<Pose>> = {
+  espadachin: {}, maga: { Rx: -0.2, Ry: -0.2, Rz: 0.2, Re: 0.5, bx: 0, by: 1, bz: 0.12, Lx: 0.06, Ly: -0.4, Lz: 0.1, hYaw: -0.1, sYaw: 0.05 },
+  artificiero: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.12, Ry: -0.38, Rz: 0.1, Re: 0.7, lx: 0.15, rx: -0.15, sPitch: 0.02 },
+};
+
 export class PlayerView {
-  readonly model: HumanoidModel;
-  readonly group: THREE.Group;
-  private pose: Pose = { ...REST };
+  private bodies = {} as Record<CharId, Body>; private who: CharId = 'espadachin';
+  get model(): HumanoidModel { return this.bodies[this.who].model; }
+  get group(): THREE.Group { return this.model.group; }
+  private get pose(): Pose { return this.bodies[this.who].pose; }
+  private get chains(): Chain[] { return this.bodies[this.who].chains; }
+  private staff = buildStaff(); private links: ChainView;
   private sword = buildSword();
   private shield = buildShield();
   readonly thrown = buildShield();
   private trail: Trail;
-  private chains: Chain[];
   private t = 0;
   private lean = 0; private bank = 0; private lastYaw = 0;
   private flipT = 1; private flipDir = 1;
@@ -42,24 +56,26 @@ export class PlayerView {
   opacity = 1;
 
   constructor(scene: THREE.Scene) {
-    this.model = buildHumanoid(LOOKS.espadachin);
-    this.group = this.model.group;
+    const o = { gravity: 26, drag: 2.3, back: 0.12, flutter: 1 }, so = { ...o, gravity: 16, back: 0.3, flutter: 1.5 };
+    for (const id of CHAR_IDS) {
+      const look: Look = LOOKS[id], model = buildHumanoid(look), rig = model.rig, chains: Chain[] = [];
+      if (look.cape) chains.push(new Chain(rig, ['capeL1', 'capeL2', 'capeL3', 'capeL4'], o), new Chain(rig, ['capeR1', 'capeR2', 'capeR3', 'capeR4'], o));
+      if (look.scarf) chains.push(new Chain(rig, ['scarfL1', 'scarfL2', 'scarfL3'], so), new Chain(rig, ['scarfR1', 'scarfR2', 'scarfR3'], so));
+      this.bodies[id] = { model, pose: { ...REST }, chains }; model.group.visible = false; scene.add(model.group);
+    }
+    this.links = new ChainView(scene); this.links.hide(); this.bodies.maga.model.rig.bones.handR.add(this.staff.group);
     this.model.rig.bones.handR.add(this.sword.group);
     this.shield.visible = false; this.thrown.visible = false;
     this.model.rig.root.add(this.shield);
-    scene.add(this.group, this.thrown);
+    scene.add(this.thrown);
     this.trail = new Trail(scene);
-    const o = { gravity: 26, drag: 2.3, back: 0.12, flutter: 1 }, rig = this.model.rig;
-    this.chains = [
-      new Chain(rig, ['capeL1', 'capeL2', 'capeL3', 'capeL4'], o), new Chain(rig, ['capeR1', 'capeR2', 'capeR3', 'capeR4'], o),
-      new Chain(rig, ['scarfL1', 'scarfL2', 'scarfL3'], { ...o, gravity: 16, back: 0.3, flutter: 1.5 }), new Chain(rig, ['scarfR1', 'scarfR2', 'scarfR3'], { ...o, gravity: 16, back: 0.3, flutter: 1.5 }),
-    ];
   }
 
   flip(dir: number): void { this.flipT = 0; this.flipDir = dir; }
 
   update(dt: number, g: Game, simDt: number): void {
-    const p = g.player, k = p.kit, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), t = (this.t += dt);
+    const p = g.player; if (p.who !== this.who) { const old = this.bodies[this.who]; old.model.group.visible = false; Object.assign(this.bodies[p.who].pose, old.pose); this.who = p.who; this.trail.clear(); this.flipT = 1; for (const c of this.chains) c.reset(); }
+    const k = p.kit, me = p.who, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), t = (this.t += dt);
     const vx = p.vel.x * cos - p.vel.z * sin, vz = p.vel.x * sin + p.vel.z * cos, sp = p.speed;
     const T: Pose = { ...REST };
     let rate = 18, spin = 0, pitch = 0, roll = 0, glow = 0, trail = 0, shield = false, mood: 'normal' | 'pain' | 'calm' = 'normal';
@@ -80,13 +96,15 @@ export class PlayerView {
         T.hy = -0.075 * run + bob * 0.065 * run - (p.sprinting ? 0.05 : 0);
         T.hYaw = -arm * 0.14 * dz * run; T.sYaw = arm * 0.26 * dz * run; T.hRoll = Math.sin(ph) * 0.05; T.sPitch = 0.08 + this.lean * 0.6; T.nPitch = -this.lean * 0.7;
         T.hz = 0; pitch = this.lean * 0.55; roll = this.bank;
-        if (p.sprinting) set({ Lx: 0.17, Ly: -0.3, Lz: -0.3 + arm * 0.05, Rx: -0.2, Ry: -0.3, Rz: -0.28 - arm * 0.05, Le: 0.5, Re: 0.5, bx: -0.35, by: -0.12, bz: -0.95 });
+        if (me === 'artificiero' && !p.sprinting) set({ Lx: 0.1, Ly: -0.3 + Math.abs(arm) * 0.05, Lz: 0.06 - arm * 0.27, Rx: -0.1, Ry: -0.3, Rz: 0.06 + arm * 0.27, Le: 0.45, Re: 0.45 });
+        else if (p.sprinting) set({ Lx: 0.17, Ly: -0.3, Lz: -0.3 + arm * 0.05, Rx: -0.2, Ry: -0.3, Rz: -0.28 - arm * 0.05, Le: 0.5, Re: 0.5, bx: -0.35, by: -0.12, bz: -0.95 });
         else set({ Lx: 0.08, Ly: -0.33 + Math.abs(arm) * 0.05, Lz: 0.06 - arm * 0.27, Rx: -0.14, Ry: -0.34, Rz: -0.02 + arm * 0.16, Le: 0.35, Re: 0.55, bx: -0.35, by: -0.35, bz: -0.8 + arm * 0.15 });
         rate = 26;
       } else {
         const br = Math.sin(t * 1.9);
         set({ hy: -0.035 + br * 0.006, sPitch: 0.04 + br * 0.014, nPitch: -0.02 - br * 0.01, Ly: -0.445 + br * 0.006, Ry: -0.4 + br * 0.006, Rx: -0.13, Rz: 0.06, bx: -0.45, by: -0.55, bz: 0.7, hYaw: -0.22, sYaw: 0.1, nYaw: 0.12, lz: 0.09, rz: -0.09, Lx: 0.11 });
-        if (g.lock) set({ hy: -0.1, hYaw: -0.45, sYaw: 0.25, nYaw: 0.2, sPitch: 0.12, lz: 0.2, rz: -0.2, lx: 0.1, rx: -0.14, Rx: -0.12, Ry: -0.22, Rz: 0.26, bx: 0.2, by: 0.45, bz: 0.85, Lx: 0.12, Ly: -0.24, Lz: 0.2, Le: 0.6 });
+        set(STAND[me]);
+        if (g.lock && me === 'espadachin') set({ hy: -0.1, hYaw: -0.45, sYaw: 0.25, nYaw: 0.2, sPitch: 0.12, lz: 0.2, rz: -0.2, lx: 0.1, rx: -0.14, Rx: -0.12, Ry: -0.22, Rz: 0.26, bx: 0.2, by: 0.45, bz: 0.85, Lx: 0.12, Ly: -0.24, Lz: 0.2, Le: 0.6 });
       }
       if (p.landT > 0) { const l = (p.landT / 0.22) * p.landPower; T.hy -= 0.26 * l; T.sPitch += 0.35 * l; T.Ly += 0.1 * l; T.Lx += 0.12 * l; rate = 30; }
     } else {
@@ -98,6 +116,10 @@ export class PlayerView {
         Lx: lerp(0.33, 0.16, rise), Ly: lerp(0.06, -0.26, rise), Lz: lerp(0.02, 0.2, rise), Rx: lerp(-0.36, -0.2, rise), Ry: lerp(-0.02, -0.32, rise), Rz: lerp(-0.04, -0.2, rise), Le: 0.8, Re: 0.8, bx: -0.5, by: lerp(0.35, -0.3, rise), bz: -0.75,
       });
       pitch = clamp(vz / 12, -1, 1) * 0.14; roll = this.bank * 0.7; rate = 14;
+    }
+
+    if (p.gliding) {
+      const w = Math.sin(t * 3) * 0.03; set({ hy: 0.02, sPitch: 0.5, nPitch: -0.35, lx: 0.1, ly: 0.18, lz: -0.3, lp: 1, rx: -0.1, ry: 0.1, rz: -0.38, rp: 1.1, Lx: 0.44, Ly: 0.1 + w, Lz: 0.02, Le: 1, Rx: -0.44, Ry: 0.1 - w, Rz: 0.02, Re: 1, bx: -0.9, by: 0.25, bz: 0.2 }); if (me === 'maga') set({ sPitch: 0.12, nPitch: 0, lz: -0.12, rz: -0.2, Rx: -0.16, Ry: 0.24, Rz: 0.22, bx: 0, by: 1, bz: 0.1 }); pitch = 0.35; rate = 9;
     }
 
     // --- Acciones comunes ---
@@ -121,13 +143,23 @@ export class PlayerView {
       if (sp > 0.8) { stride(p.runPhase, vx / sp, vz / sp, 0.24, 0.1, 0.1, T); T.hy = -0.14; }
       rate = 26;
     }
-    if (k.charging) {
+    if (k.charging && me === 'espadachin') {
       const c = k.charged ? 1 : clamp((k.charge - 0.3) / 0.9, 0, 1);
       set({ hYaw: -0.65, sYaw: -0.35, nYaw: 0.85, sPitch: 0.12, hy: T.hy - 0.08, Rx: -0.24, Ry: -0.1, Rz: -0.22, ...swing(-2.5, 0.1 + 0.1 * c), Re: 0.7, Lx: 0.02, Ly: -0.2, Lz: 0.32, Le: 0.6 });
       glow = 0.25 + 0.5 * c + (k.charged ? 0.2 + Math.sin(t * 24) * 0.15 : 0); rate = 20;
       if (p.onGround && sp < 0.8) set({ lz: 0.24, rz: -0.24 });
     }
-    if (k.atk) {
+    if (k.atk && me !== 'espadachin') this.others(k.atk, set, p.onGround, sp);
+    if (me === 'maga' && k.charging) { const c = clamp((k.charge - 0.3) / 0.9, 0, 1); set({ hYaw: -0.3, sYaw: -0.2, nYaw: 0.4, sPitch: -0.05, Rx: -0.1, Ry: 0.16 + 0.1 * c, Rz: 0.12, Re: 0.6, bx: 0.1, by: 1, bz: 0.15, Lx: 0.05, Ly: -0.12, Lz: 0.34, Le: 0.7 }); rate = 16; }
+    if (me === 'artificiero' && k.charging) { set({ hYaw: -0.5, sYaw: -0.4, nYaw: 0.8, sPitch: 0.08, hy: T.hy - 0.08, Rx: -0.2, Ry: 0.16, Rz: -0.2, Re: 0.9, Lx: -0.04, Ly: -0.05, Lz: 0.42, Le: 0.5 }); if (p.onGround && sp < 0.8) set({ lz: 0.24, rz: -0.22 }); rate = 18; }
+    if (k.hook) {
+      const h = k.hook, dy = h.pos.y - p.pos.y - 1.3, dh = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), el = Math.atan2(dy, dh);
+      if (h.phase === 'swing') { set({ hy: 0, sPitch: -0.12, nPitch: -0.2, Rx: 0.02, Ry: 0.46, Rz: 0.04, Re: 0.2, Lx: 0.03, Ly: 0.38, Lz: 0.1, Le: 0.3, lx: 0.09, ly: 0.2, lz: 0.2, lp: 0.6, rx: -0.09, ry: 0.32, rz: 0.12, rp: 0.8 }); pitch = clamp(vz * 0.028, -0.8, 0.8); roll = clamp(-vx * 0.03, -0.6, 0.6); rate = 16; }
+      else if (h.phase === 'hang') { set({ hy: -0.1, Rx: -0.05, Ry: 0.36, Rz: 0.26, Lx: 0.1, Ly: 0.1, Lz: 0.36, lx: 0.12, ly: 0.42, lz: 0.26, lp: 0.2, rx: -0.12, ry: 0.2, rz: 0.24, rp: 0.3, nPitch: -0.3 }); rate = 24; }
+      else { set({ hYaw: 0.35, sYaw: 0.35, nYaw: -0.4, Rx: 0.02, Ry: Math.sin(el) * 0.46, Rz: Math.cos(el) * 0.46, Re: 0.4, Lx: 0.18, Ly: -0.25, Lz: -0.2 }); rate = 40; if (h.phase === 'zip' || h.phase === 'assault') { set({ sPitch: 0.35, nPitch: -0.5, lx: 0.08, ly: 0.16, lz: -0.34, lp: 1.2, rx: -0.08, ry: 0.24, rz: -0.46, rp: 1.3 }); pitch = 0.5 - el * 0.5; } }
+    }
+    if (k.rocket) { set({ hy: -0.14, hYaw: 0, sPitch: 0.55, nPitch: -0.75, lx: 0.09, ly: 0.05, lz: 0.2, lp: -0.2, rx: -0.09, ry: 0.06, rz: -0.24, rp: 0.5, Lx: 0.2, Ly: -0.2, Lz: -0.36, Rx: -0.2, Ry: -0.2, Rz: -0.36, Le: 0.6, Re: 0.6 }); pitch = 0.35; rate = 30; }
+    if (k.atk && me === 'espadachin') {
       const a = k.atk, u = clamp(a.t / a.dur, 0, 1);
       // Preparación breve, tajo muy rápido y final sostenido.
       const s = easeOut(clamp((u - 0.1) / 0.42, 0, 1)), end = clamp((u - 0.7) / 0.3, 0, 1);
@@ -178,6 +210,16 @@ export class PlayerView {
       pitch = -Math.PI / 2 * smooth(clamp(p.deadT / 0.45, 0, 1)); mood = 'pain'; rate = 12;
     }
 
+    // Entrada heroica: el Espadachín cae del cielo, la Maga gira en el viento y el Artificiero sale del humo.
+    let drop = 0, hidden = false;
+    if (p.entryT > 0) {
+      const e = p.entryT, k1 = clamp((e - 0.3) / 0.25, 0, 1);
+      if (me === 'espadachin') { drop = 8 * k1 ** 1.4; if (k1 > 0) set({ hy: -0.16, sPitch: 0.2, lx: 0.08, lz: 0.2, ly: 0.13, lt: -0.7, rx: -0.08, rz: -0.2, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.36, Ly: 0.1, Lz: 0, Rx: -0.36, Ry: 0.1, Rz: 0 }); else set({ hy: -0.34, sPitch: 0.5, nPitch: -0.4 }); }
+      else if (me === 'maga') { spin = e * 26; set({ Lx: 0.4, Ly: 0.05, Lz: 0, Rx: -0.3, Ry: 0.2, Rz: 0.05, by: 1, bx: 0, bz: 0 }); }
+      else { hidden = k1 > 0; set({ Rx: -0.08, Ry: 0.46, Rz: 0.05, Re: 0.3, sPitch: -0.08, nPitch: -0.2, hYaw: -0.3, lx: 0.18, rx: -0.18 }); }
+      rate = 40;
+    }
+
     // Suavizado hacia la postura pedida
     const f = 1 - Math.exp(-rate * dt);
     for (const key of KEYS) this.pose[key] += (T[key] - this.pose[key]) * f;
@@ -191,7 +233,7 @@ export class PlayerView {
     }
 
     const { group, tilt, rig } = this.model;
-    group.position.set(p.pos.x, p.pos.y, p.pos.z);
+    group.position.set(p.pos.x, p.pos.y + drop, p.pos.z);
     group.rotation.y = p.yaw + spin;
     // Voltereta alrededor del centro del cuerpo
     let somersault = 0;
@@ -205,8 +247,8 @@ export class PlayerView {
     applyPose(rig, this.pose, ground);
 
     // Escudo en el antebrazo, o bajo los pies en la patineta
-    this.shield.visible = shield || !!k.skate;
-    if (k.skate) { this.shield.position.set(0, 0.06, 0.02); this.shield.rotation.set(-Math.PI / 2, 0, 0); this.shield.scale.setScalar(1.15); }
+    const ride = !!k.skate || drop > 0; this.shield.visible = shield || ride;
+    if (ride) { this.shield.position.set(0, 0.06, 0.02); this.shield.rotation.set(-Math.PI / 2, 0, 0); this.shield.scale.setScalar(1.15); }
     group.updateMatrixWorld(true);
     if (shield) {
       const v = rig.bones.handL.getWorldPosition(this.base); rig.root.worldToLocal(v);
@@ -221,16 +263,33 @@ export class PlayerView {
     // Estela de la hoja
     const hand = rig.bones.handR; hand.updateWorldMatrix(true, true);
     this.sword.group.children[0].localToWorld(this.base.set(0, 0.3, 0)); this.sword.group.children[0].localToWorld(this.tip.set(0, this.sword.length, 0));
-    this.trail.update(dt, this.base, this.tip, trail > 0, k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
+    this.trail.update(dt, this.base, this.tip, trail > 0 && me === 'espadachin', k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
     (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
 
-    this.sword.group.visible = !p.resting;
+    this.sword.group.visible = this.staff.group.visible = !p.resting;
+    // Cadena del Artificiero
+    const lash = me === 'artificiero' && k.atk && (k.atk.type.startsWith('whip') || k.atk.type === 'lasso');
+    if (k.hook || lash) { rig.bones.handR.getWorldPosition(this.base); if (k.hook) this.links.hook(k.hook, this.base, t); else this.links.whip(k.atk!, this.base, p.faceYaw ?? p.yaw, C.artificer.whipRange); } else this.links.hide();
+    if (me === 'maga') { const c = k.charging ? clamp((k.charge - 0.3) / 0.9, 0, 1) : k.atk ? 0.5 : 0; this.staff.gem.scale.setScalar(1 + c * 0.9 + (k.charged ? Math.sin(t * 26) * 0.15 : 0)); this.staff.glow.scale.setScalar(0.9 + c * 1.8); (this.staff.gem.material as THREE.MeshBasicMaterial).color.set(k.charged ? '#e0c8ff' : k.atk ? SPARKS[k.atk.type === 'cast2' ? 1 : k.atk.type === 'cast3' ? 2 : 0] : '#9fe8ff'); }
     // Parpadeo y destellos
     this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3;
     this.model.blink(this.blinkT < 0 ? 1 : 0); this.model.expression(mood);
     const hurt = p.hurtT > 0.15 ? 0.6 : 0;
     for (const m of this.model.materials) m.emissive.setRGB(hurt, hurt * 0.2, hurt * 0.2);
-    this.group.visible = !(p.mercyT > 0 && !p.dead && p.hurtT <= 0 && k.flip <= 0 && Math.sin(t * 45) > 0.55) && this.opacity > 0.4;
+    this.group.visible = !(p.mercyT > 0 && !p.dead && p.hurtT <= 0 && k.flip <= 0 && Math.sin(t * 45) > 0.55) && this.opacity > 0.4 && !hidden;
   }
-  teleported(): void { for (const c of this.chains) c.reset(); this.trail.clear(); this.flipT = 1; }
+  /** Gestos de ataque de la Maga y el Artificiero. */
+  private others(a: Attack, set: (o: Partial<Pose>) => void, ground: boolean, sp: number): void {
+    const u = clamp(a.t / a.dur, 0, 1), s = easeOut(clamp(u / 0.5, 0, 1)), step = ground && sp < 4;
+    if (a.type === 'cast1' || a.type === 'cast2') { const m = a.type === 'cast1' ? 1 : -1, an = lerp(-1.1 * m, 0.25 * m, s); set({ ...reach(an, lerp(0.12, -0.05, s), 0.44), bx: Math.sin(an) * 0.7, by: lerp(0.8, 0.12, s), bz: Math.cos(an), hYaw: lerp(-0.35 * m, 0.2 * m, s), sYaw: lerp(-0.3 * m, 0.25 * m, s), sPitch: 0.08, Lx: 0.2, Ly: -0.2, Lz: lerp(0.2, -0.16, s), Le: 0.6 }); }
+    else if (a.type === 'cast3' || a.type === 'burst') set({ Rx: 0.02, Ry: lerp(0.36, 0, s), Rz: lerp(0, 0.5, s), Re: 0.4, bx: 0, by: lerp(1, 0.05, s), bz: lerp(-0.3, 1, s), sPitch: lerp(-0.2, 0.25, s), Lx: 0.06, Ly: -0.06, Lz: 0.4, Le: 0.7, hy: -0.08 });
+    else if (a.type === 'gust') set({ Rx: -0.05, Ry: lerp(0.3, -0.2, s), Rz: 0.3, bx: 0, by: -1, bz: 0.2, Lx: 0.34, Ly: -0.05, Lz: 0.1, Le: 0.9, hy: lerp(0.02, -0.18, s), sPitch: 0.25, ...(ground ? {} : { ly: 0.35, ry: 0.35, lp: 0.8, rp: 0.9 }) });
+    else if (a.type === 'lasso') { const q = u * Math.PI * 5; set({ Rx: -0.04 + Math.sin(q) * 0.12, Ry: 0.44, Rz: 0.05 + Math.cos(q) * 0.12, Re: 0.3, sPitch: -0.1, nPitch: -0.3, Lx: 0.26, Ly: -0.2, Lz: 0.1, hy: -0.06 }); }
+    else if (a.type === 'whip2') set({ Rx: 0, Ry: lerp(0.44, -0.12, s), Rz: lerp(-0.12, 0.44, s), Re: 0.4, sPitch: lerp(-0.25, 0.35, s), hYaw: -0.15, Lx: 0.2, Ly: -0.2, Lz: -0.1, hy: lerp(0, -0.14, s) });
+    else if (a.type === 'whip1' || a.type === 'whip3') { const m = a.type === 'whip1' ? 1 : -1, an = lerp(-1.5 * m, 1 * m, s); set({ ...reach(an, a.type === 'whip3' ? lerp(-0.25, 0.2, s) : -0.02, 0.45), Re: 0.6, hYaw: lerp(-0.5 * m, 0.3 * m, s), sYaw: lerp(-0.5 * m, 0.45 * m, s), nYaw: lerp(0.5 * m, -0.3 * m, s), sPitch: 0.14, hy: -0.1, Lx: 0.22, Ly: -0.22, Lz: lerp(0.2, -0.2, s), Le: 0.7 }); }
+    else if (a.type === 'toss') set({ Rx: 0.04, Ry: lerp(0.3, -0.1, s), Rz: lerp(-0.2, 0.46, s), Re: 0.5, hYaw: lerp(-0.4, 0.3, s), sYaw: lerp(-0.4, 0.4, s), sPitch: lerp(-0.1, 0.3, s), Lx: 0.2, Ly: -0.2, Lz: -0.2 });
+    else if (a.type === 'drop') set({ Rx: 0, Ry: lerp(0, -0.42, s), Rz: 0.16, sPitch: 0.35, nPitch: 0.4, ly: 0.4, ry: 0.4, lp: 0.8, rp: 0.9, Lx: 0.3, Ly: 0.05, Lz: 0 });
+    if (step && a.type !== 'gust' && a.type !== 'lasso') set({ lz: 0.24, rz: -0.24, rp: 0.4 * s });
+  }
+  teleported(): void { if (!this.bodies[this.who]) return; for (const c of this.chains) c.reset(); this.trail.clear(); this.flipT = 1; }
 }

@@ -29,6 +29,7 @@ export class OpenWorld implements WorldLike {
   /** Apertura del Ojo (la historia la cambia). */
   eye = 1;
   readonly shadowSpan = 64;
+  set windy(v: number) { this.buildings.wind += (v - this.buildings.wind) * 0.01; }
 
   constructor(scene: THREE.Scene, l: Level) {
     scene.fog = this.fog; this.ground = new Ground(l); this.trees = new Trees(l); this.buildings = new Buildings(l); this.decor = new Decor(l); const w = waterMesh(l, this.ground.height); this.water = w.mat; this.tables = buildTables(l); this.motes = this.makeMotes();
