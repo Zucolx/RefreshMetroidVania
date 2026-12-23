@@ -40,7 +40,7 @@ type SpotDef = [string, V3, number, number, string];
 const SPOTS: SpotDef[] = [
   ...level.tables.map((t): SpotDef => [t.name, t, 2.6, 1, t.name === 'Cantera' ? 'cantera' : t.name.startsWith('Peñón') ? 'penon' : '']), ...level.npcs.map((n): SpotDef => [n.name, n, 2.6, 1, n.id]),
   ...level.props.filter((p) => !['anchor', 'rubble', 'web', 'slab', 'rust', 'veil', 'portcullis'].includes(p.kind)).map((p): SpotDef => [p.kind + ' ' + p.id, p, p.kind === 'bell' ? 4 : 2.6, p.kind === 'bell' ? 6 : 2.4, p.id]),
-].filter((s) => (s as SpotDef)[1].x < 192).map((s) => (s[4] === 'vault-bodega' ? [s[0], s[1], 1.4, 1, s[4]] : s)) as SpotDef[];
+].filter((s) => (s as SpotDef)[1].x < 192 && (s as SpotDef)[1].z < 192).map((s) => (s[4] === 'vault-bodega' ? [s[0], s[1], 1.4, 1, s[4]] : s)) as SpotDef[];
 test('sin habilidades se alcanza todo lo abierto y nada de lo sellado', () => {
   const w = new World(), ex = new Explorer(w.g).run(w.p.pos);
   for (const [n, p, r, dy, id] of SPOTS) { const ok = ex.near(p, r, dy), gated = GATED.includes(id); assert.equal(ok, !gated, `${n} ${ok ? 'se alcanza sin habilidad' : 'es inalcanzable'} (${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)})`); }
@@ -128,7 +128,7 @@ test('se recorre a pie el camino principal, de la aldea a la salida, sin saltar'
   assert.ok(w.p.pos.z > 145); assert.ok(!w.events.includes('splash')); assert.ok(t > 25 && t < 70, `${t.toFixed(0)} s`);
 });
 test('el Gran Árbol se escala repisa a repisa con saltos normales', () => {
-  const w = new World(), all = level.pillars.filter((p) => p.kind === 'shelf').sort((a, b) => a.y - b.y), top = level.tables.find((t) => t.name === 'Copas')!, deck = level.pillars.filter((p) => p.kind === 'moss' && Math.abs(p.y + p.h / 2 - top.y) < 0.3);
+  const w = new World(), all = level.pillars.filter((p) => p.kind === 'shelf' && p.z < 192).sort((a, b) => a.y - b.y), top = level.tables.find((t) => t.name === 'Copas')!, deck = level.pillars.filter((p) => p.kind === 'moss' && Math.abs(p.y + p.h / 2 - top.y) < 0.3);
   const s0 = all[0]; w.put({ x: s0.x * 1.75 - 8 * 0.75, y: 5, z: s0.z * 1.75 - 62 * 0.75 });
   const last = all[all.length - 1], first = deck.sort((a, b) => Math.hypot(a.x - last.x, a.z - last.z) - Math.hypot(b.x - last.x, b.z - last.z))[0];
   for (const s of [...all, first]) { const y = s.y + s.h / 2; w.inp.stick = { x: 0, y: 0 }; w.run(0.25); w.inp.hold('jump'); let n = 0, second = false; while (n++ < 150 && !(w.p.onGround && n > 8 && Math.abs(w.p.pos.y - y) < 0.4 && Math.hypot(w.p.pos.x - s.x, w.p.pos.z - s.z) < s.r * 0.7)) { if (!second && w.p.vel.y < 3 && n > 6) { w.inp.hold('jump', false); w.run(STEP); w.inp.hold('jump'); second = true; } steer(w, s.x, s.z); } w.inp.hold('jump', false); assert.ok(n < 150, `no llega a la repisa de ${y.toFixed(1)} m (está a ${w.p.pos.y.toFixed(1)})`); }

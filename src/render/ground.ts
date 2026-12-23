@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/math.ts';
 import { noise } from '../data/terrain.ts';
+import { GP, LAMPS } from '../data/glade.ts';
 import { PLACES } from '../data/world.ts';
 import type { Level, Paint, Region } from '../sim/level.ts';
 import { noiseGLSL, noiseTexture } from './noise-tex.ts';
@@ -16,6 +17,7 @@ const PAL = { town: rgb('#92b652'), townHi: rgb('#b9cb62'), wood: rgb('#4c9460')
 
 type Shade = (x: number, z: number, p: Paint, h: number, n: number, n2: number) => RGB;
 const V = { dry: rgb('#a89a4a'), gold: rgb('#d3b65a'), shade: rgb('#7f8a4c'), dirt: rgb('#a58560'), stone: rgb('#a29a98'), wheat: rgb('#ddb04a'), gorge: rgb('#94806e'), north: rgb('#8f8a5c') };
+const N = { grass: rgb('#3f7f86'), grassHi: rgb('#5fa58e'), violet: rgb('#5d5a9a'), dirt: rgb('#8e84a6'), stone: rgb('#b9b4d6'), glow: rgb('#7fe8d0'), sand: rgb('#7f86b0'), warm: rgb('#e8dca0'), glass: rgb('#6f86c8') };
 /** Color del suelo de cada región. */
 const SHADES: Record<string, Shade> = {
   brisaclara: (x, z, p, _h, n, n2) => {
@@ -29,6 +31,15 @@ const SHADES: Record<string, Shade> = {
     c = mixc(c, V.wheat, p.forest * 0.85); c = mixc(c, h < 0 ? V.gorge : V.dirt, p.path * 0.92); c = mixc(c, V.stone, p.stone * 0.9);
     // Al salir de Brisaclara, el verde se va apagando.
     const w = smooth(clamp((x - 194) / 40, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+  },
+  // Noche del Claro: hierba azulada, manchas de musgo que brilla y charcos de luz bajo las flores de luna.
+  claro: (x, z, p, h, n, n2) => {
+    let c = mixc(mixc(N.grass, N.grassHi, clamp(n * 1.3 - 0.2, 0, 1)), N.violet, smooth(clamp(n2 * 2 - 0.8, 0, 1)) * 0.75); c = mixc(c, N.glow, p.forest * 0.34 * n);
+    const dg = Math.hypot(x - GP.garden[0], z - GP.garden[1]); if (dg < 26) c = mixc(c, N.glass, smooth(clamp((26 - dg) / 12, 0, 1)) * 0.8); const dl = Math.hypot(x - GP.lake[0], z - GP.lake[1]); if (dl < 50 && h < 7.4) c = mixc(c, N.sand, smooth(clamp((7.4 - h) / 0.9, 0, 1)));
+    c = mixc(c, N.dirt, p.path * 0.88); c = mixc(c, N.stone, p.stone * 0.92);
+    let q = 0; for (const [a, b] of LAMPS) { const d = Math.hypot(x - a, z - b); if (d < 7) q = Math.max(q, smooth(1 - d / 7)); } if (q > 0) c = mixc(c, N.warm, q * 0.5);
+    // Junto a la senda aún es el Bosque mágico.
+    const w = smooth(clamp((z - 194) / 40, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 1 }, h, n, n2), c, w) : c;
   },
 };
 
@@ -162,10 +173,10 @@ export class Ground {
 /** Láminas de agua: color por profundidad, espuma en la orilla y reflejos de dibujo. */
 export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: THREE.Group; mat: THREE.ShaderMaterial } {
   const group = new THREE.Group(), mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 } },
+    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 }, night: { value: 0 } },
     vertexShader: '#include <fog_pars_vertex>\nvarying vec3 w; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); w = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `#include <fog_pars_fragment>
-      varying vec3 w; uniform float t, uSize, uN, glow; uniform sampler2D uH; uniform vec2 uO;
+      varying vec3 w; uniform float t, uSize, uN, glow, night; uniform sampler2D uH; uniform vec2 uO;
       ${noiseGLSL('n')}
       void main(){
         float gy = texture2D(uH, (((w.xz - uO) / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r, dp = w.y - gy; if (dp < -0.05) discard;
@@ -174,6 +185,11 @@ export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: 
         vec2 p = w.xz * vec2(0.55, 0.9); float r = n(p + vec2(t * 0.35, t * 0.12)) * 0.6 + n(p * 2.3 - vec2(t * 0.5, 0.0)) * 0.4; float s = smoothstep(0.012, 0.0, abs(r - 0.52)) ; c += s * 0.34;
         c += vec3(1.0) * smoothstep(0.80, 0.83, n(w.xz * 3.1 + vec2(t * 0.9, -t * 0.4)) * n(w.xz * 1.3 - t * 0.3) + 0.12) * 0.7;
         float f = n(w.xz * 2.2 + t * 0.25) * 0.22, k = smoothstep(0.30, 0.24, dp + f * 0.6 - 0.05) + smoothstep(0.035, 0.0, abs(dp - 0.55 - f - sin(t * 0.8 + w.x * 0.2) * 0.12)) * 0.6; c = mix(c, vec3(0.97, 1.0, 1.0), clamp(k, 0.0, 1.0) * 0.85);
+        if (night > 0.01) {
+          // De noche el agua es un espejo oscuro: guarda las estrellas y la luna.
+          vec3 d = mix(vec3(0.10, 0.20, 0.42), vec3(0.05, 0.09, 0.27), smoothstep(0.1, 2.2, dp)); d = mix(d, vec3(0.42, 0.50, 0.86), fr * 0.62); vec2 g = w.xz * 0.62 + vec2(n(p * 1.4 + t * 0.2), n(p * 1.4 + 9.0 - t * 0.2)) * 0.5, gi = floor(g), gf = fract(g) - 0.5; float h = fract(sin(dot(gi, vec2(127.1, 311.7))) * 43758.5); d += vec3(0.8, 0.95, 1.0) * smoothstep(0.13, 0.0, length(gf - (vec2(fract(h * 17.0), fract(h * 53.0)) - 0.5) * 0.7)) * step(0.55, h) * (0.55 + 0.45 * sin(t * 1.6 + h * 60.0));
+          vec3 rv = reflect(-v, normalize(vec3((r - 0.5) * 0.22, 1.0, (n(p * 1.9 + 3.0) - 0.5) * 0.22))); d += vec3(0.85, 0.92, 1.0) * pow(max(dot(rv, normalize(vec3(0.30, 0.42, 0.86))), 0.0), 60.0) * 1.1; d += s * vec3(0.10, 0.16, 0.26) + vec3(0.45, 0.8, 0.9) * clamp(k, 0.0, 1.0) * 0.4; c = mix(c, d, night);
+        }
         c += glow * vec3(0.12, 0.42, 0.5) * (0.6 + 0.4 * r);
         gl_FragColor = vec4(c, clamp(0.62 + dp * 0.2 + k * 0.3 + fr * 0.25, 0.0, 0.94));
         #include <colorspace_fragment>

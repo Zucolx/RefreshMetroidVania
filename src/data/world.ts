@@ -3,6 +3,7 @@
 import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
 import { disc, PLAIN, type Block, type Level, type Paint, type Region, type TreeKind } from '../sim/level.ts';
 import { bakeHeights, CELLS, distTo, emptyParts, fbm, HALF, hash, noise, placer, ridge, roomy, segDist, SIZE, type P2, type Parts } from './terrain.ts';
+import { GLADE, gladeRegion } from './glade.ts';
 import { VALLEY, valleyRegion } from './valley.ts';
 export { hash, noise } from './terrain.ts';
 import { TEXTS } from './story.ts';
@@ -109,6 +110,8 @@ function homeRegion(o: Parts): Region {
   for (const [id, p, y] of [['west', PLACES.west, 0], ['north', PLACES.north, -Math.PI / 2], ['exit', PLACES.exit, Math.PI]] as [string, P2, number][]) {
     const b = build('passage', p[0], p[1], y, { sign: id });
     if (id === 'north') { for (const s of [-1, 1]) wall(b, s * 9.6, -2, -1.6, 13.2, 16, 3.2); wall(b, 0, 7.8, -1.6, 6, 4, 3.2); props.push({ kind: 'portcullis', id: 'valle', ...local(b, 0, 0, -1.2), yaw: y, r: 3, h: 8 }); continue; }
+    // La senda del claro la cierra un velo de luz: lo aparta Lila (ver story.ts)
+    if (id === 'exit') { for (const s of [-1, 1]) wall(b, s * 9.6, -2, -1.5, 10.8, 16, 2.5); props.push({ kind: 'mist', id: 'claro', ...local(b, 0, 0, -1.5), yaw: y, r: 4.2, h: 9 }); continue; }
     wall(b, 0, -2, -1.5, 26, 16, 2.5);
     prop('inspect', 'paso-' + id, p[0] + Math.sin(y) * 3, p[1] + Math.cos(y) * 3, { text: TEXTS.passages[id], name: TEXTS.passageNames[id], r: 4 });
   }
@@ -242,7 +245,7 @@ function homeRegion(o: Parts): Region {
 
 /** Todo el exterior: las regiones comparten borde, sin cortes ni cargas. */
 export function buildWorld(): Level {
-  const o = emptyParts(), home = homeRegion(o), regions = [home, valleyRegion(o, { terrain, paint, height: home.height })];
+  const o = emptyParts(), home = homeRegion(o), regions = [home, valleyRegion(o, { terrain, paint, height: home.height }), gladeRegion(o, { terrain, paint })];
   const G = 9, grid: (Region | undefined)[] = new Array(G * G); for (const r of regions) grid[(Math.round(r.cx / SIZE) + 4) * G + Math.round(r.cz / SIZE) + 4] = r;
   /** Región de un punto; fuera del continente, la más cercana. */
   const at = (x: number, z: number): Region => {
@@ -252,13 +255,13 @@ export function buildWorld(): Level {
   return {
     ...PLAIN, ...o, name: 'Continente', style: 'mundo', size: SIZE, cells: CELLS, limit: 186, regions, region: at, signs: [],
     height: (x, z) => at(x, z).height(x, z), node: home.node, paint: (x, z) => at(x, z).paint(x, z), water: (x, z) => at(x, z).water(x, z),
-    inside: (x, z) => { const r = at(x, z), L = 186, dx = x - r.cx, dz = z - r.cz, open = (i: number, j: number) => !!grid[(Math.round(r.cx / SIZE) + i + 4) * G + Math.round(r.cz / SIZE) + j + 4]; return !(dx > L && !open(1, 0) || dx < -L && !open(-1, 0) || dz > L && !open(0, 1) || dz < -L && !open(0, -1)); },
+    inside: (x, z) => { if (!grid[(clamp(Math.round(x / SIZE), -4, 4) + 4) * G + clamp(Math.round(z / SIZE), -4, 4) + 4]) return false; const r = at(x, z), L = 186, dx = x - r.cx, dz = z - r.cz, open = (i: number, j: number) => !!grid[(Math.round(r.cx / SIZE) + i + 4) * G + Math.round(r.cz / SIZE) + j + 4]; return !(dx > L && !open(1, 0) || dx < -L && !open(-1, 0) || dz > L && !open(0, 1) || dz < -L && !open(0, -1)); },
     hazards: [
-      { kind: 'water', x: 0, z: -31, w: SIZE, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall }, ...VALLEY.water,
+      { kind: 'water', x: 0, z: -31, w: SIZE, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall }, ...VALLEY.water, ...GLADE.water,
     ],
     zones: [
       { name: 'Cantera', x: QX, z: QZ, r: 24 }, { name: 'Peñón del Viento', x: VX, z: VZ, r: 14 }, { name: 'Nido de la Tejedora', x: NX, z: NZ, r: 22 }, { name: 'Torre del río', x: PLACES.tower[0], z: PLACES.tower[1], r: 10 },
-      ...VALLEY.zones,
+      ...VALLEY.zones, ...GLADE.zones,
       { name: 'Copas del bosque', x: TX, z: TZ, r: 40, y: 26 }, { name: 'Gran Árbol', x: TX, z: TZ, r: 22 }, { name: 'Gran sala', x: HX, z: HZ, r: 27, below: 3 }, { name: 'Mirador del arco', x: 62, z: -122, r: 16 }, { name: 'Molino de la brisa', x: -46, z: -138, r: 15 },
       { name: 'Aldea de Brisaclara', x: 0, z: -124, r: 48 }, { name: 'Montículo', x: MX, z: MZ, r: 26 }, { name: 'Claro del tronco caído', x: LX, z: LZ, r: 27 }, { name: 'Laguna callada', x: WX, z: WZ, r: 27 }, { name: 'Ruinas de las campanas', x: RX, z: RZ, r: 18 },
       { name: 'Pilar de las setas', x: PLACES.pillar[0], z: PLACES.pillar[1], r: 18 }, { name: 'Senda de salida', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },

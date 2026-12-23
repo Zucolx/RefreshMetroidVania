@@ -11,9 +11,9 @@ export interface Look {
   skin: string; hair: string; hairLight: string; eyes: string;
   torso: string; trim: string; belt: string; pants: string; boots: string; cuff: string; glove: string;
   cape?: string; capeIn?: string; scarf?: string; hood?: string;
-  hairStyle: 'spiky' | 'hood' | 'short' | 'long' | 'bun' | 'messy';
+  hairStyle: 'spiky' | 'hood' | 'short' | 'long' | 'bun' | 'messy' | 'tail';
   /** Prendas opcionales. `robe`: túnica hasta los pies (0…1). */
-  hat?: { kind: 'witch' | 'baker' | 'guard'; color: string; band: string }; robe?: number; beard?: string; apron?: string; goggles?: string; vest?: string; strap?: string; old?: boolean; lashes?: boolean; face?: Face;
+  hat?: { kind: 'witch' | 'baker' | 'guard'; color: string; band: string }; robe?: number; /** Alas de hada de este color. */ wings?: string; beard?: string; apron?: string; goggles?: string; vest?: string; strap?: string; old?: boolean; lashes?: boolean; face?: Face;
 }
 
 export interface HumanoidModel { group: THREE.Group; tilt: THREE.Group; rig: Rig; look: Look; materials: THREE.MeshToonMaterial[]; blink(v: number): void; expression(e: Mood): void }
@@ -110,7 +110,8 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
       [1.8, 0.06, 0.0, 0.225, 0.04], [4.48, 0.06, 0.0, 0.225, 0.04], [2.5, 0.115, 0.185, 0.25, 0.05], [3.8, 0.115, 0.185, 0.25, 0.05], [3.14, 0.12, 0.22, 0.2, 0.05], [1.2, 0.12, 0.17, 0.17, 0.035], [-1.2, 0.12, 0.17, 0.17, 0.035],
     ] as const) b.strand(at(a, y, 0.085), at(a, y + (up - y) * 0.35 + 0.025, 0.19 * (out > 0.18 ? 1 : 0.75)), at(a, up, out), [th, th * 0.62, 0.0015], look.hair, H, { flat: 0.6, steps: 8 });
     // Nuca corta, melena o moño
-    if (look.hairStyle === 'short' || look.hairStyle === 'bun') for (let i = 0; i < 7; i++) { const a = 1.7 + i * 0.48; b.strand(at(a, 0.04, 0.12), at(a, -0.04, 0.165), at(a, -0.115, 0.135), [0.04, 0.036, 0.004], look.hair, H, { flat: 0.6 }); }
+    if (look.hairStyle === 'tail') { b.add(new THREE.TorusGeometry(0.034, 0.014, 6, 14), look.trim, H, { at: [0, hc + 0.075, -0.16], rot: [0.5, 0, 0] }); for (const [x, l, w, c] of [[0, -0.52, 0.05, 0], [0.028, -0.44, 0.042, 1], [-0.03, -0.46, 0.042, 0], [0.012, -0.36, 0.036, 1]] as const) b.strand([x * 0.6, hc + 0.08, -0.15], [x * 1.6, hc + 0.02, -0.33], [x * 2.4, hc + l, -0.23], [0.026, w, 0.003], c ? look.hairLight : look.hair, (t) => (t < 0.4 ? H : [[B.head, Math.max(0.2, 1.2 - t)], [B.chest, Math.min(0.8, t - 0.2)]]), { flat: 0.7, steps: 10 }); }
+    if (look.hairStyle === 'short' || look.hairStyle === 'bun' || look.hairStyle === 'tail') for (let i = 0; i < 7; i++) { const a = 1.7 + i * 0.48; b.strand(at(a, 0.04, 0.12), at(a, -0.04, 0.165), at(a, -0.115, 0.135), [0.04, 0.036, 0.004], look.hair, H, { flat: 0.6 }); }
     if (look.hairStyle === 'bun') b.add(new THREE.SphereGeometry(0.075, 14, 10), look.hair, H, { at: [0, hc + 0.13, -0.11] }).add(new THREE.TorusGeometry(0.052, 0.014, 6, 14), look.trim, H, { at: [0, hc + 0.095, -0.085], rot: [0.9, 0, 0] });
     if (look.hairStyle === 'long') {
       const back = (t: number): Weight => (t < 0.35 ? H : [[B.head, Math.max(0, 0.75 - t)], [B.chest, 0.25 + t]]);

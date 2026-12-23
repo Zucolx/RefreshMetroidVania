@@ -101,8 +101,12 @@ export const CONFIG = {
   blackFairy: { hp: 1, range: 14, drain: 3.4, waveDamage: 14, waveCooldown: 1.2, dodgeChance: 0.4 },
   orc: { hp: 130, speed: 4.4, range: 20, leash: 34, axeRange: 2.3, axeDamage: 18, axeCooldown: 1, windup: 0.5, rockDamage: 14, rockCooldown: 2.8, callChance: 0.18 },
   orcChief: { hp: 820, scale: 1.55, axeDamage: 20, leapDamage: 24, leapRadius: 4.8, leapCooldown: 6.5, leapRest: 1.3 },
+  // Claro de las hadas
+  moth: { hp: 30, range: 13, lightRange: 24, dive: 19, damage: 9, windup: 0.5, cooldown: 2.4, rest: 0.8 },
+  moonMoth: { hp: 640, scale: 2.5, range: 60, lightRange: 60, dive: 23, damage: 16, gustDamage: 12, windup: 0.6, cooldown: 1.6, rest: 2.6 },
+  fencer: { hp: 420, speed: 7.5, reach: 2.9, damage: 9, lungeDamage: 15, block: 0.5 },
   weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
-  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], orc: [8, 14] } as Record<string, [number, number]>,
+  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], orc: [8, 14] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -180,7 +184,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
     ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
-    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20],
+    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
     ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];

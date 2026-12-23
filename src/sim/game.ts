@@ -13,6 +13,7 @@ import { Arenas } from './arena.ts';
 import type { EventType, GameEvent } from './events.ts';
 import type { Progress } from './progress.ts';
 import { Props } from './props.ts';
+import { Seeds } from './seeds.ts';
 import { Story } from './story.ts';
 
 export const STEP = 1 / 60;
@@ -30,7 +31,7 @@ export class Game {
   /** Charcos de ácido y vapores. */
   zones: Zone[] = [];
   events: GameEvent[] = [];
-  props: Props; arenas: Arenas;
+  props: Props; arenas: Arenas; seeds: Seeds;
   /** Solo en el mundo abierto; el campo de pruebas no tiene historia. */
   story: Story | null = null;
   /** Enemigo fijado. */
@@ -58,7 +59,7 @@ export class Game {
 
   constructor(o: { level?: Level; seed?: number; enemies?: boolean; progress?: Progress } = {}) {
     this.level = o.level ?? buildTestLevel();
-    this.props = new Props(this.level.props); this.arenas = new Arenas(this.level.arenas);
+    this.props = new Props(this.level.props); this.arenas = new Arenas(this.level.arenas); this.seeds = new Seeds(this);
     this.rng = new Rng(o.seed ?? 7);
     addToPhysics(this.level, this.physics);
     const s = this.level.start;
@@ -86,10 +87,10 @@ export class Game {
     dt *= C.general.speed;
     this.time += dt;
     // En una escena el mundo sigue, pero nadie pelea.
-    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
+    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.seeds.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
     if ((f.pressed.attack || f.pressed.magic || f.pressed.burst || f.pressed.special) && !this.player.kit.riding) this.engage();
     this.player.update(dt, this, f, camYaw);
-    this.props.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
+    this.props.update(dt, this); this.seeds.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
     const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
     for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);
     for (const p of this.projectiles) if (!p.dead) p.update(dt, this);

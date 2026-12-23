@@ -376,6 +376,8 @@ export class Player extends Actor {
   }
 
   private damage(v: number, g: Game): void {
+    // En un duelo amistoso nadie cae: se para en el último toque.
+    if (v >= this.hp && g.arenas.yield(g)) { this.hp = Math.max(1, this.hp); return; }
     if (C.debug.godMode) return;
     if (v <= 0) return;
     this.hp -= v;
@@ -399,7 +401,7 @@ export class Player extends Actor {
     this.hurtT = 0.28; this.invulnT = this.mercyT = C.player.invulnTime;
     this.vel.x = dx / d * C.player.hurtKnockback; this.vel.z = dz / d * C.player.hurtKnockback; this.vel.y = 9; this.onGround = false; this.jumping = false;
     g.hitstop = Math.max(g.hitstop, 0.06);
-    g.emit('hurt', this.center, { a: dmg });
+    g.emit('hurt', this.center, { a: dmg }); g.seeds.hit(g);
     this.damage(dmg, g);
     return 'hit';
   }

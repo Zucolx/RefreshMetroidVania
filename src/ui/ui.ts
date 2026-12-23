@@ -20,7 +20,7 @@ import { applyVolume } from '../audio/audio.js';
 import { platform } from '../core/platform.js';
 
 export type Screen = 'title' | 'play' | 'menu';
-type Tab = 'mapa' | 'misiones' | 'amuletos' | 'equipo' | 'yunque' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
+type Tab = 'mapa' | 'misiones' | 'amuletos' | 'equipo' | 'yunque' | 'fuente' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
 const EYE = '<svg viewBox="0 0 32 32" fill="none" stroke="#c5a059" stroke-width="2.4"><path d="M2 16C8 7 24 7 30 16 24 25 8 25 2 16Z"/><circle cx="16" cy="16" r="5" fill="#c5a059"/></svg>';
 
 export class UI {
@@ -111,6 +111,7 @@ export class UI {
     if (t === 'amuletos') this.party.amulets(s, again);
     if (t === 'equipo') this.party.roster(s, again);
     if (t === 'yunque') this.party.anvil(s, again);
+    if (t === 'fuente') this.party.anvil(s, again, 'Fuente de luz', ['maga', 'alquimista']);
     if (t === 'viajar') {
       el('h3', '', 'Viajar a una zona', s); const p = el('div', 'places', '', s), go = (n: string, x: number, z: number, y?: number) => button(n, 'btn', () => { this.returnTo = 'play'; this.onTravel(x, z, y); this.play(); }, p);
       const at: Record<string, [number, number, number?]> = { 'Campamento': [0, -56], 'Arena central': [0, -13], 'Circuito de saltos': [-31, -38], 'Pradera de los lobos': [33, 2], 'Meseta de los tiradores': [4, 21], 'Casa en ruinas': [34, -32], 'Foso de lava': [-24, 22] };

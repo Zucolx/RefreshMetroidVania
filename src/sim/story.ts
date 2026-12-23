@@ -4,6 +4,7 @@
 import { CONFIG as C } from '../data/config.ts';
 import type { InputFrame } from '../core/input.ts';
 import { dist2, dist3, yawOf, type V3 } from '../core/math.ts';
+import { LANTERNS, RACES } from '../data/glade.ts';
 import { CRYSTALS, INGREDIENTS, INTRO, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
 import type { Game } from './game.ts';
 import type { ArenaDef, NpcDef, Table } from './level.ts';
@@ -30,7 +31,7 @@ export class Story {
   /** Vecino con el que se habla (la cámara lo encuadra). */
   partner: NpcDef | null = null;
   /** Ventana que la partida pide abrir. */
-  request: 'shop' | 'map' | 'anvil' | 'team' | null = null;
+  request: 'shop' | 'map' | 'anvil' | 'fount' | 'team' | null = null;
   onSave = (_p: Progress): void => {};
   private g: Game;
   private scene: Scene | null = null; private step: Step | null = null;
@@ -45,6 +46,7 @@ export class Story {
     for (const k of ['chest', 'heart', 'mana', 'score', 'gem'] as const) for (const p of g.props.of(k)) p.on = !!data.taken[k + ':' + p.def.id];
     for (const p of g.props.of('ingredient')) p.on = this.has('ing_' + p.def.id);
     for (const p of g.props.of('amulet')) p.on = this.has('amulet_' + p.def.id); for (const p of g.props.of('relic')) p.on = this.has(p.def.id);
+    for (const k of ['seed', 'lantern'] as const) for (const p of g.props.of(k)) p.on = this.has('farol:' + p.def.id);
     for (const q of this.quests()) if (!q.done) this.known.add(q.id);
     const last = g.level.tables.find((t) => t.name === data.last);
     if (last) this.toTable(last);
@@ -71,7 +73,7 @@ export class Story {
     this.data.off = [...off]; this.apply(); this.save();
   }
   /** ¿Está este vecino en su sitio? Los compañeros dejan la taberna al unirse. */
-  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
+  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && !(n.id === 'esgrimista' && this.g.arenas.active?.def.id === 'duelo') && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
   // --- Brújula Destinofortuna ---
   /** Elige qué busca ('' la guarda). */
   setCompass(sort: string): void { if (!this.has('brujula')) return; this.data.compass = sort; if (sort) this.lastSort = sort; this.save(); }
@@ -126,9 +128,22 @@ export class Story {
       if (h('q_campana') || h('campana')) out.push({ id: 'campana', title: 'La campana de Valdecuervo', done: h('campana_puesta'), text: h('campana') ? 'Devuelve la campana a Elvira' : h('arena:cuartel') ? 'Recoge la campana' : 'La campana está en la Fortaleza orca, al otro lado del barranco: vence al Caudillo', at: h('campana') ? npc('elvira') : pr('relic', 'campana') });
       if (h('alq_une')) out.push({ id: 'velo', title: 'Los que no descansan', done: h('gate:cripta'), text: 'Cruza el velo de ánimas de las catacumbas con la piel etérea del Alquimista', at: pr('veil', 'cripta') });
     }
+    // --- Claro de las hadas ---
+    if (h('equipo')) {
+      const pr = (kind: string, id: string) => this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)?.pos ?? null, n = this.count('farol:'), S = this.g.seeds;
+      out.push({ id: 'claro', title: 'La senda del claro', done: h('gate:claro'), text: 'Acércate al velo de luz que cierra la senda, al este del Bosque mágico', at: pr('mist', 'claro') });
+      if (h('q_luz') || n > 0) {
+        const next = this.g.props.of('lantern').filter((l) => !l.on), c = S.carry, goal = c ? pr('lantern', c.def.id) : near(next.map((l) => this.g.props.get('seed', l.def.id)!)), id = c?.def.id ?? this.g.props.of('seed').find((s) => s.pos === goal)?.def.id;
+        out.push({ id: 'luz', title: 'La luz que se apaga', done: h('claro_luz'), at: n >= 3 ? npc('reina') : id === 'luna' && !c && !h('arena:crisalida') ? this.arenaSpot('crisalida') : goal,
+          text: n >= 3 ? 'Los tres faroles arden. Vuelve con la Reina de las hadas' : c ? `Lleva la semilla hasta ${LANTERNS[c.def.id].name} antes de que se apague` : id === 'luna' && !h('arena:crisalida') ? `Faroles encendidos: ${n}/3. La última semilla la guarda la Crisálida` : `Faroles encendidos: ${n}/3 (faltan ${next.map((l) => LANTERNS[l.def.id].name).join(', ')})` });
+      }
+      const r = this.count('racer:'); if (h('q_corro') || r > 0) out.push({ id: 'corro', title: 'Tres que no quieren volver', done: h('corro_fin'), text: r >= 3 ? 'Las tres están en casa. Cuéntaselo a Lila' : `Alcanza a las hadas que juegan al corro: ${r}/3 (${RACES.filter((k) => !h('racer:' + k.id)).map((k) => k.name).join(', ')})`, at: r >= 3 ? npc('lila') : near(this.g.props.of('racer').filter((k) => !h('racer:' + k.def.id))) });
+      if (h('q_duelo')) out.push({ id: 'duelo', title: 'Un asalto amistoso', done: h('arena:duelo'), text: h('duelo_si') ? 'Entra en el círculo de piedra cuando estés listo' : 'El Esgrimista espera junto al sendero de las zarzas', at: h('duelo_si') ? this.arenaSpot('duelo') : npc('esgrimista') });
+    }
     return out;
   }
-  tracked(): Quest | null { const l = this.quests().filter((q) => !q.done); return this.data.track === 'none' ? null : l.find((q) => q.id === this.data.track) ?? l[0] ?? null; }
+  private arenaSpot(id: string): V3 | null { const a = this.g.level.arenas.find((k) => k.id === id); return a ? { x: a.x, y: a.y, z: a.z } : null; }
+  tracked(): Quest | null { const l = this.quests().filter((q) => !q.done); if (this.g.seeds.carry) return l.find((q) => q.id === 'luz') ?? null; return this.data.track === 'none' ? null : l.find((q) => q.id === this.data.track) ?? l[0] ?? null; }
   private checkQuests(): void {
     for (const q of this.quests()) {
       if (q.done && this.known.delete(q.id)) this.g.emit('quest', this.g.player.center, { text: q.title, kind: 'done' });
@@ -307,6 +322,102 @@ export class Story {
     if (!(this.has('campana_puesta') && this.has('alq_une') && this.has('gate:cripta')) || !this.flag('valle_fin')) return;
     this.say('banner', 'Valle del castillo: en paz|En lo alto, las luces del castillo siguen encendidas. Alguien os ha visto.'); this.g.emit('omen', this.g.player.center); this.save();
   }
+  // --- Claro de las hadas ---
+  private lila = (text: string) => this.line('Hada Lila', text, 'fairy', 'lila');
+  private queen = (text: string) => this.line('Reina de las hadas', text, 'fairy', 'reina');
+  private fencer = (text: string) => this.line('Esgrimista', text, 'fencer', 'esgrimista');
+  /** Lila se asoma por el velo y deja pasar al equipo. */
+  private *mistScene(o: Prop): Scene {
+    yield this.narr('El velo tiembla. Algo muy pequeño se asoma por un pliegue de la luz.');
+    yield this.lila('¡Shhh! Respiráis muy fuerte. Nos van a oír.');
+    yield this.smith('¿Quién nos va a oír?');
+    yield this.lila('Las polillas. Se beben la luz. Han vaciado tres faroles en tres noches, y cuando se apague la fuente ya no habrá claro que esconder.');
+    yield this.mage('En los cuentos, las hadas nunca pedían ayuda a nadie.');
+    yield this.lila('Los cuentos los escribimos nosotras. Pasad. Deprisa, antes de que la Reina cambie de idea. O antes de que se entere.');
+    const p = o.pos; this.shot = { pos: { x: p.x + 5, y: p.y + 4, z: p.z - 13 }, look: { x: p.x, y: p.y + 3.4, z: p.z + 4 }, cut: true }; yield this.wait(0.6);
+    this.g.props.open(o, this.g); this.flag('gate:claro'); this.g.emit('fizzle', { ...p, y: p.y + 2.5 }, { kind: 'velo', color: '#ffe0f4' }); this.g.emit('omen', p); yield this.wait(1.9); this.shot = null;
+    this.say('banner', 'La senda del claro está abierta|Al otro lado, siempre es de noche');
+  }
+  private *reina(): Scene {
+    const h = this.has, n = this.count('farol:');
+    if (h('claro_luz')) {
+      yield this.queen(h('gate:cripta') ? 'También callasteis a las voces del valle. Desde aquí se notó como cuando alguien deja de llorar en otra habitación.' : 'La fuente despierta el poder de la magia y de los frascos. Echadle plata y veréis.');
+      yield this.queen('Al este está el pantano. Los goblins han capturado a alguien; de noche le oímos contar chistes para no tener miedo.'); return;
+    }
+    if (n >= 3) { yield* this.lightBack(); return; }
+    if (h('q_luz')) { const left = Object.entries(LANTERNS).filter(([k]) => !h('farol:' + k)).map(([, v]) => v.name); yield this.queen(n ? `Arde${n > 1 ? 'n' : ''} ${n} de tres, y ya se respira distinto. Falta${left.length > 1 ? 'n' : ''} ${left.join(' y ')}.` : 'La semilla del lago duerme entre los árboles, al otro lado del agua. La del Setario, donde empiezan las setas. La última se la llevó la Crisálida.'); yield this.queen('Caminad de flor en flor. Mientras una os alumbre, la semilla no se cansa.'); return; }
+    yield this.queen('Bienvenido, joven espadachín. Y bienvenidos los que te guardan la espalda. Aquí la mirada de La Calamidad no llega: nuestra luz la ciega.');
+    yield this.queen('O la cegaba. Tres faroles sostenían esta noche: el del lago, el del Setario y el del mirador. Las polillas los han vaciado.');
+    yield this.mage('Una luz no se vacía. Se apaga.');
+    yield this.queen('La nuestra sí, maga. Está hecha de lo que recordamos. Cada vez que cae un farol, hay un nombre que ya ninguna sabe decir.');
+    yield this.ask('Reina de las hadas', 'Quedan tres semillas de luz, lejos de sus faroles. Fuera del nido duran muy poco. ¿Las llevaríais vosotros?', ['Las llevaremos', 'Ahora no'], 'fairy', 'reina');
+    if (this.choice === 1) { yield this.queen('No os lo reprocho. Pero no tardéis: anoche olvidé una canción.'); return; }
+    this.flag('q_luz'); yield this.queen('Las flores de luna del camino las alimentan. No os alejéis de ellas, y no dejéis que os alcancen: a las polillas no les importáis… hasta que brilláis.'); this.tip('semilla');
+  }
+  /** Los tres faroles arden: la fuente despierta. */
+  private *lightBack(): Scene {
+    yield this.queen('Los tres. Dejad que lo diga en voz alta, hacía mucho que no podía: Alba. Rocío. Nieve.');
+    yield this.queen('Eran mis hermanas. Las hadas que os roban el maná en el bosque también lo fueron. El Ojo las miró una noche en que nos falló la luz.');
+    yield this.hero('La próxima vez que nos crucemos con ellas… no sé si podremos no golpear.');
+    yield this.queen('Golpead. Pero sabed sus nombres.');
+    const f = this.g.props.get('fount', 'claro')!, p = f.pos; this.partner = null; yield this.wait(0.4); this.shot = { pos: { x: p.x + 9, y: p.y + 5, z: p.z - 12 }, look: { x: p.x, y: p.y + 3.4, z: p.z }, cut: true }; yield this.wait(0.7);
+    this.flag('claro_luz'); f.since = 0; this.g.emit('lantern', { ...p, y: p.y + 2.5 }, { r: 24, kind: 'fuente' }); yield this.wait(2.8); this.shot = null; this.partner = this.g.level.npcs.find((k) => k.id === 'reina')!;
+    yield this.queen('La fuente vuelve a estar llena. Despierta el poder de la magia y de los frascos: echadle monedas de plata, o una gema, y veréis.');
+    this.data.coins += 120; this.data.shards = Math.min(C.shop.shardMax, this.data.shards + 1); this.apply(); this.g.player.hp = this.g.player.maxHp; this.g.player.mana = this.g.player.maxMana; this.g.player.potions = C.potion.max;
+    this.say('banner', `La luz ha vuelto|120 monedas y vida máxima +${C.shop.shardHp}`); this.finishGlade();
+  }
+  private *lilaScene(): Scene {
+    const h = this.has, n = this.count('racer:');
+    if (h('corro_fin')) { yield this.lila('Cada noche hacen el corro alrededor de la fuente. Dicen que ahora la buena soy yo, porque traje a los que corren.'); yield this.lila('En el pantano hay una slime rosa que va dejando pedacitos de sí misma. No para que la encuentren. Para no olvidar por dónde ha venido.'); return; }
+    if (n >= 3) {
+      yield this.lila('Las tres en casa, y peleándose por quién ha tardado más en caer. Hacía semanas que no se oía a nadie pelearse. Gracias.');
+      this.flag('corro_fin'); this.data.taken['gem:lila'] = true; this.g.emit('pickup', this.g.player.center, { kind: 'gem' }); yield this.wait(0.8); this.say('banner', 'Gema estelar|Paga una mejora entera en el yunque de Dura o en la fuente de luz');
+      yield this.lila('La encontré el año pasado y me daba miedo contarlo. Os queda mejor a vosotros.'); this.finishGlade(); return;
+    }
+    if (h('q_corro')) { yield this.lila(`${n ? `Ya ha${n > 1 ? 'n' : ''} vuelto ${n}. ` : ''}Falta${3 - n > 1 ? 'n' : ''} ${RACES.filter((k) => !h('racer:' + k.id)).map((k) => k.name).join(' y ')}. Brisa da vueltas al lago; Pétalo, a la pradera, y Chispa, entre los árboles de detrás del Árbol del Rocío.`); return; }
+    yield this.lila('Habéis entrado y nadie ha gritado. Va mucho mejor de lo que esperaba.');
+    yield this.lila('Brisa, Pétalo y Chispa salieron a jugar al corro antes de que cayera el primer farol. No quieren volver. Dicen que solo se rinden si alguien las alcanza.');
+    yield this.ask('Hada Lila', 'Yo soy de las lentas. Pero vosotros vais por ahí montados en escudos y cosas que explotan. ¿Las alcanzaríais?', ['Eso está hecho', 'Ahora no'], 'fairy', 'lila');
+    if (this.choice === 1) { yield this.lila('Vale. Seguirán dando vueltas. Es lo único que saben hacer.'); return; }
+    this.flag('q_corro'); yield this.lila('A pie no podréis con ellas. ¡Y si se cansan, no se lo digáis!'); this.tip('corro');
+  }
+  private *fencerScene(): Scene {
+    const h = this.has;
+    if (h('arena:duelo')) { yield this.fencer('He probado con acero, con fuego y con buenos modales. Las zarzas no ceden. Alguien las sujeta desde dentro.'); yield this.fencer('Cuando se abra ese camino, quiero estar delante. Y me gustaría que vosotros estuvierais detrás.'); return; }
+    if (!h('q_duelo')) {
+      yield this.fencer('Un paso más y os ensarto. …Perdonad. Llevo tres noches hablando con unas zarzas y se me ha pegado su carácter.');
+      yield this.fencer('Busco a una bruja. Vive ahí detrás, en el bosque espinoso. Convirtió a mi hermano Cardo en ratón por reírse de su sombrero.');
+      yield this.smith('¿Y era un sombrero gracioso?');
+      yield this.fencer('Muchísimo. Pero uno no se ríe de eso delante de una bruja.');
+      yield this.fencer('No sé quiénes sois, y no me fío de quien no he visto pelear. Es una manía de familia.'); this.flag('q_duelo');
+    } else yield this.fencer('Sigo aquí. Las zarzas también.');
+    if (h('duelo_si')) { yield this.fencer('El círculo está ahí mismo. Vosotros primero.'); return; }
+    yield this.ask('Esgrimista', 'Un asalto, a quien ceda antes. Nadie sale herido. Bueno, el orgullo.', ['En guardia', 'Ahora no'], 'fencer', 'esgrimista');
+    if (this.choice === 1) { yield this.fencer('Como gustéis. Yo no me muevo de aquí.'); return; }
+    this.flag('duelo_si'); yield this.fencer('Entrad en el círculo cuando queráis. Si me veis la punta brillar, golpead entonces. Os lo digo porque me caéis bien.'); this.tip('duelo');
+  }
+  private *duelWon(): Scene {
+    yield this.wait(1); yield this.fencer('Tocado. Vaya. Hacía años que no decía eso en voz alta.'); yield this.fencer('Tomad. Mi hermano lo llevaba siempre encima «para la suerte». A él no le sirvió, pero es que a él no le sirve nada.');
+    this.treasure('heart', 'duelo'); yield this.wait(0.8); yield this.fencer('Cuando esas zarzas cedan, vendré a buscaros. Mientras tanto, seguiré siendo muy educado con ellas.'); this.finishGlade();
+  }
+  private *duelOver(): Scene { yield this.wait(0.7); yield this.fencer('Y ahí lo dejamos. Tenéis buen brazo y muy mala paciencia.'); yield this.fencer('No ataquéis mi guardia de frente: esperad a que me estire. Volved cuando queráis.'); }
+  duelLost(): void { const p = this.g.player; p.reviveAll(0.5); p.hp = Math.max(p.hp, p.maxHp * 0.5); p.kit.cancel(this.g); this.g.emit('text', p.center, { text: '¡Tocado!', color: '#7ad8ff' }); this.play(this.duelOver()); }
+  seedTaken(o: Prop): void { this.tip('semilla'); if (!this.has('q_luz')) this.flag('q_luz'); this.say('toast', `Semilla de luz: llévala hasta ${LANTERNS[o.def.id].name}`); this.checkQuests(); }
+  /** Un farol arde: las polillas que lo rondaban se deshacen en polvo. */
+  lanternLit(o: Prop): void {
+    this.flag('farol:' + o.def.id); const n = this.count('farol:'), at = { ...o.pos, y: o.pos.y + 1.6 }; this.g.emit('lantern', at, { r: 16, kind: 'farol' }); this.g.player.mana = this.g.player.maxMana;
+    for (const e of this.g.enemies) if (e.spawn.unless === 'farol:' + o.def.id && !e.dead) { e.dead = e.lost = true; this.g.emit('fizzle', e.center, { color: '#ffe9a8' }); }
+    this.say('banner', n < 3 ? `Arde el farol de${LANTERNS[o.def.id].name.startsWith('el ') ? 'l ' + LANTERNS[o.def.id].name.slice(3) : ' ' + LANTERNS[o.def.id].name}|${n} de 3. La noche se aclara un poco` : 'Los tres faroles arden|Vuelve con la Reina de las hadas'); this.checkQuests(); this.save();
+  }
+  /** Un hada del corro se rinde. */
+  caught(o: Prop): void {
+    this.flag('racer:' + o.def.id); const n = this.count('racer:'), at = { ...o.pos }; this.g.emit('racer', at, { text: ['¡Vale, vale, me rindo!', '¡Trampa! …Otra vez, otra vez.', '¡Jo! Con ruedas no vale.'][n - 1] ?? '¡Me rindo!', kind: 'pillada' });
+    this.g.props.drop(this.g, at, 25); this.say('toast', `${o.def.name} vuelve a casa (${n}/3)`); this.checkQuests(); this.save();
+  }
+  private finishGlade(): void {
+    if (!(this.has('claro_luz') && this.has('corro_fin') && this.has('arena:duelo')) || !this.flag('claro_fin')) return;
+    this.say('banner', 'Claro de las hadas: a salvo|Al norte, detrás de las zarzas, alguien ha dejado de reír.'); this.g.emit('omen', this.g.player.center); this.save();
+  }
   private *chat(n: NpcDef): Scene {
     const l = VILLAGERS[n.id].find(([ok]) => ok(this.has))![1];
     for (const t of l) yield this.line(n.name, t, n.voice, n.id);
@@ -352,7 +463,7 @@ export class Story {
   private talk(n: NpcDef): void {
     const p = this.g.player; this.partner = n; p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); p.faceYaw = null;
     const friend = n.id === 'maga' || n.id === 'artificiero';
-    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
+    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'reina' ? this.reina() : n.id === 'lila' ? this.lilaScene() : n.id === 'esgrimista' ? this.fencerScene() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
   }
   private updateNear(): void {
     const g = this.g, p = g.player; this.near = null;
@@ -372,6 +483,8 @@ export class Story {
       else if (d.kind === 'rust' && !o.on) offer(o.pos, 2.6, { label: 'Examinar', name: 'Reja oxidada', act: () => this.play(this.inspect(TEXTS.rust)) });
       else if (d.kind === 'veil' && !o.on) offer(o.pos, 2.8, { label: 'Examinar', name: 'Velo de ánimas', act: () => this.play(this.inspect(TEXTS.veil)) });
       else if (d.kind === 'portcullis' && !o.on) offer(o.pos, 4.5, { label: 'Examinar', name: 'Rastrillo', act: () => this.play(this.inspect(TEXTS.portcullis)) });
+      else if (d.kind === 'mist' && !o.on) offer(o.pos, 5, { label: 'Examinar', name: 'Velo de luz', act: () => this.play(this.has('equipo') ? this.mistScene(o) : this.inspect(TEXTS.mist)) });
+      else if (d.kind === 'fount') offer(o.pos, 4.2, this.has('claro_luz') ? { label: 'Despertar su poder', name: 'Fuente de luz', act: () => { this.request = 'fount'; } } : { label: 'Examinar', name: 'Fuente de luz', act: () => this.play(this.inspect('Apenas queda un dedo de luz en el fondo. Se mueve despacio, como si también tuviera sueño.')) });
       else if (d.kind === 'anvil' && this.has('dura')) offer(o.pos, 2.4, { label: 'Mejorar armas', name: 'Yunque de Dura', act: () => { this.request = 'anvil'; } });
       else if (d.kind === 'amulet' && d.id === 'agua' && !o.on && !this.has('sala')) offer(o.pos, 3, { label: 'Examinar', name: 'Jaula de raíces', act: () => this.play(this.inspect(`Las raíces se cierran alrededor de algo que late. ${3 - this.count('crystal_') === 1 ? 'Falta una raíz de luz' : `Faltan ${3 - this.count('crystal_')} raíces de luz`} por despertar.`)) });
     }
@@ -411,7 +524,7 @@ export class Story {
       this.save(); if (this.scene) return;
     }
   }
-  private *readScore(id: string): Scene { const s = id === 'valle' ? TEXTS.scoreValley : TEXTS.score; yield this.narr(`Partitura: «${s[0]}».`); yield this.narr(s[1]); }
+  private *readScore(id: string): Scene { const s = id === 'valle' ? TEXTS.scoreValley : id === 'claro' ? TEXTS.scoreGlade : TEXTS.score; yield this.narr(`Partitura: «${s[0]}».`); yield this.narr(s[1]); }
   wake(c: Prop): void {
     c.set(true); this.flag('crystal_' + c.def.id); this.g.emit('crystal', { ...c.pos, y: c.pos.y + 1 }); const n = this.count('crystal_');
     this.g.player.mana = this.g.player.maxMana;
@@ -458,7 +571,7 @@ export class Story {
     this.flag('gate:' + p.def.id); this.say('toast', ({ rubble: 'El derrumbe salta por los aires', web: 'La telaraña arde', rust: 'El ácido se come la reja', veil: 'El velo se deshace a tu paso' } as Record<string, string>)[p.def.kind] ?? 'El suelo se hunde'); this.finishValley(); this.save(); this.checkQuests();
     if (p.def.kind === 'slab' && this.count('gate:hondo') >= 2 && this.flag('fase3')) { this.checkQuests(); this.say('banner', 'Fin de la fase 3|El Ojo sigue abierto, pero Brisaclara y su bosque ya no guardan secretos para ti… o casi.'); this.save(); }
   }
-  arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); }
+  arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); if (d.id === 'duelo') { const p = this.g.player; p.hp = Math.max(p.hp, p.maxHp * 0.5); this.play(this.duelWon()); } }
   /** Consejo de cada personaje la primera vez que entra. */
   swapped(id: CharId): void { if (id !== 'espadachin') this.tip(id); }
   /** Campamento limpio: no vuelve y su cofre se abre. */

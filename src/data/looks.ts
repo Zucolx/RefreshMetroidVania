@@ -49,6 +49,27 @@ export const LOOKS = {
     family: { ...FAMILIES.alta, girth: 0.94 }, skin: '#ecc8a8', hair: '#8a8088', hairLight: '#c8c0c4', eyes: '#7a6a9a', old: true, lashes: true,
     torso: '#5a5470', trim: '#c9b48a', belt: '#7a5a3a', pants: '#3a3448', boots: '#3a2c28', cuff: '#5a5470', glove: '#ecc8a8', hairStyle: 'bun', robe: 0.85, scarf: '#a8586a',
   },
+  // --- Claro de las hadas (colores de RE·IMAGE) ---
+  esgrimista: {
+    face: { jaw: 0.9, chin: 1, long: 1.04, nose: 1.05, noseW: 0.85, ear: 1.9, eye: { tilt: 0.2, h: 0.84, w: 1.02 }, brow: { thick: 0.8, tilt: 0.2, arch: 0.004 }, mouth: { curve: 0.0006, smirk: 0.9 }, lips: 0.16 },
+    family: { ...FAMILIES.alta, girth: 0.92, shoulder: 0.165 }, skin: '#f0caa8', hair: '#2c2448', hairLight: '#463a6c', eyes: '#3a9ad0',
+    torso: '#f2f0ee', trim: '#c5a059', belt: '#c8304a', pants: '#2f2a44', boots: '#241c34', cuff: '#c8304a', glove: '#f2f0ee', hairStyle: 'tail', scarf: '#c8304a',
+  },
+  reina: {
+    face: { jaw: 0.86, chin: 0.6, nose: 0.75, noseW: 0.8, ear: 1.8, lips: 0.6, eye: { tilt: 0.1, h: 1.02, w: 1.06 }, brow: { thick: 0.55, tilt: 0.04, arch: 0.008, color: '#d8c890' }, mouth: { w: 0.85, curve: 0.0018 }, marks: ['colorete'] },
+    family: { ...FAMILIES.alta, height: 0.92, girth: 0.8, shoulder: 0.142 }, skin: '#fdeee0', hair: '#fdfaf0', hairLight: '#ffffff', eyes: '#c8982a', lashes: true,
+    torso: '#ffe9a8', trim: '#c5a059', belt: '#c5a059', pants: '#ffe9a8', boots: '#e8cf80', cuff: '#ffe9a8', glove: '#fdeee0', hairStyle: 'long', robe: 1, cape: '#fff6d8', capeIn: '#f0d890', wings: '#fff0b8',
+  },
+  lila: {
+    face: { jaw: 0.96, chin: 0.3, long: 0.94, nose: 0.6, noseW: 0.8, ear: 1.7, lips: 0.3, eye: { tilt: 0.02, h: 1.2, w: 1.12 }, brow: { thick: 0.6, tilt: -0.06, arch: 0.009, color: '#8a5ac8' }, mouth: { w: 0.8, curve: 0.0024 }, marks: ['colorete', 'pecas'] },
+    family: { ...FAMILIES.menuda, height: 0.68, girth: 0.86 }, skin: '#fbe6e0', hair: '#9a6ad8', hairLight: '#c8a0ff', eyes: '#7a4ad0', lashes: true,
+    torso: '#c8a0ff', trim: '#fff0ff', belt: '#8a5ac8', pants: '#a880e8', boots: '#8a5ac8', cuff: '#c8a0ff', glove: '#fbe6e0', hairStyle: 'long', robe: 0.55, wings: '#e0c8ff',
+  },
+  menta: {
+    face: { jaw: 0.94, chin: 0.4, long: 0.97, nose: 0.66, noseW: 0.85, ear: 1.7, lips: 0.25, eye: { tilt: 0.08, h: 1.02, w: 1.06 }, brow: { thick: 0.7, tilt: 0.02, arch: 0.007, color: '#3a8a6a' }, mouth: { w: 0.9, curve: 0.0016 }, marks: ['colorete'] },
+    family: { ...FAMILIES.menuda, height: 0.72, girth: 0.88 }, skin: '#f4e8d8', hair: '#5ab890', hairLight: '#9fe8c0', eyes: '#2a9a6a', lashes: true,
+    torso: '#9fe8c0', trim: '#fff8e0', belt: '#4a9a78', pants: '#6ac8a0', boots: '#4a9a78', cuff: '#9fe8c0', glove: '#f4e8d8', hairStyle: 'bun', robe: 0.6, apron: '#f8f4e4', wings: '#c8ffe4',
+  },
   // --- Vecinos de Brisaclara ---
   nela: {
     face: { jaw: 0.98, chin: 0.7, nose: 1, noseW: 1.2, eye: { tilt: -0.04, h: 0.78 }, brow: { thick: 0.75, tilt: -0.08, arch: 0.007, color: '#a8a8b4' }, mouth: { curve: 0.003 }, lips: 0.2, marks: ['arrugas', 'colorete'] },

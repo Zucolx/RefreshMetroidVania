@@ -9,6 +9,7 @@ import { buildHumanoid, type HumanoidModel } from './humanoid.ts';
 import { applyPose, KEYS, REST, type Pose } from './pose.ts';
 import { detail } from './detail.ts';
 import { halo } from './props-view.ts';
+import { elfEars, rapier } from './glade-view.ts';
 import { Chain } from './springs.ts';
 import { StaticKit } from './static-kit.ts';
 import { toon, withOutline } from './toon.ts';
@@ -23,10 +24,15 @@ const IDLE: Record<string, Partial<Pose>> = {
   guardia: { Rx: -0.2, Ry: -0.13, Rz: 0.18, Re: 0.8, bx: 0, by: 1, bz: 0, Lx: 0.12, Ly: -0.44, Lz: 0.02, sPitch: -0.02, lx: 0.13, rx: -0.13 },
   dura: { Rx: -0.14, Ry: -0.2, Rz: 0.2, Re: 0.8, bx: 0.2, by: 0.9, bz: 0.3, Lx: 0.13, Ly: -0.34, Lz: 0.02, Le: 1, lx: 0.14, rx: -0.14 },
   elvira: { Lx: -0.1, Ly: -0.1, Lz: 0.2, Le: 0.8, Rx: 0.1, Ry: -0.12, Rz: 0.2, Re: 0.8, sPitch: 0.06, nPitch: 0.08, hy: -0.02, bx: 0, by: 1, bz: 0 },
+  reina: { Lx: -0.06, Ly: -0.3, Lz: 0.16, Rx: 0.06, Ry: -0.3, Rz: 0.17, Le: 0.9, Re: 0.9, nPitch: 0.06, ly: -0.05, ry: -0.08, lp: 1, rp: 1.1 },
+  lila: { Lx: 0.04, Ly: -0.1, Lz: 0.17, Rx: -0.04, Ry: -0.12, Rz: 0.17, Le: 0.9, Re: 0.9, sPitch: 0.1, nPitch: -0.1, ry: 0.1, rz: -0.2, lp: 1, rp: 1.2 },
+  menta: { Lx: 0.15, Ly: -0.42, Lz: 0.02, Rx: -0.02, Ry: -0.2, Rz: 0.2, Re: 0.8, lp: 1, rp: 1, ry: 0.05, rz: -0.12 },
+  esgrimista: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.17, Ry: -0.26, Rz: 0.16, Re: 0.5, bx: 0.05, by: -1, bz: 0.12, sPitch: -0.03, lx: 0.12, rx: -0.1, hRoll: 0.03, hYaw: 0.15 },
   lenadora: { Rx: 0.02, Ry: -0.03, Rz: 0.14, Re: 0.7, bx: -0.35, by: 0.6, bz: -0.7, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
 };
 /** Lo que llevan en la mano. */
 function held(id: string): THREE.Object3D | null {
+  if (id === 'esgrimista') return rapier();
   const k = new StaticKit();
   if (id === 'maga') { k.cyl(0.022, 0.028, 1.75, '#7a5a3a', [0, 0.1, 0], undefined, 8); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.add(new THREE.TorusGeometry(0.1, 0.014, 5, 10, 2), '#c5a059', [Math.sin(a) * 0.02, 1.08, Math.cos(a) * 0.02], [0, a, 0.4]); } }
   else if (id === 'guardia') { k.cyl(0.022, 0.022, 2.3, '#6b4a35', [0, 0.25, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(0, 0.42); s.lineTo(0.09, 0.08); s.lineTo(0, 0); s.lineTo(-0.09, 0.08); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), '#cfd6e2', [0, 1.38, -0.01]); k.box(0.2, 0.05, 0.05, '#c5a059', [0, 1.38, 0]); }
@@ -41,13 +47,17 @@ function held(id: string): THREE.Object3D | null {
   g.rotation.x = Math.PI / 2; g.position.set(0, -0.07, 0.02); w.add(g); return w;
 }
 
+const fairyWing = (s: number) => { const p = new THREE.Shape(); p.moveTo(0, 0); p.bezierCurveTo(0.12, 0.42, 0.62, 0.62, 0.74, 0.4); p.bezierCurveTo(0.76, 0.16, 0.4, -0.02, 0, 0); return new THREE.ShapeGeometry(p, 10).scale(s, 1, 1); };
 class NpcView {
-  readonly m: HumanoidModel; private pose: Pose = { ...REST }; private chains: Chain[] = []; private yaw: number; private t = Math.random() * 9; private blinkT = 2; private look = 0; readonly d: NpcDef;
+  readonly m: HumanoidModel; private pose: Pose = { ...REST }; private chains: Chain[] = []; private yaw: number; private t = Math.random() * 9; private blinkT = 2; private look = 0; readonly d: NpcDef; private wings: THREE.Mesh[] = [];
   constructor(d: NpcDef) {
     this.d = d; this.m = buildHumanoid(LOOKS[d.look as keyof typeof LOOKS]); this.yaw = d.yaw; const o = { gravity: 26, drag: 2.3, back: 0.12, flutter: 1 }, r = this.m.rig, L = this.m.look;
     this.m.group.scale.setScalar(L.family.height); const h = held(d.look); if (h) r.bones.handR.add(h);
     if (L.cape) this.chains.push(new Chain(r, ['capeL1', 'capeL2', 'capeL3', 'capeL4'], o), new Chain(r, ['capeR1', 'capeR2', 'capeR3', 'capeR4'], o)); if (L.scarf) this.chains.push(new Chain(r, ['scarfL1', 'scarfL2', 'scarfL3'], o), new Chain(r, ['scarfR1', 'scarfR2', 'scarfR3'], o));
     this.m.group.position.set(d.x, d.y, d.z);
+    // Alas de hada: cuatro láminas finas que casi no paran quietas
+    if (L.wings) { const wm = new THREE.MeshBasicMaterial({ color: L.wings, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }); for (const s of [1, -1]) for (const [q, y, a] of [[0.95, 0.06, 0.35], [0.66, -0.06, -0.55]] as const) { const w = new THREE.Mesh(fairyWing(s), wm); w.scale.setScalar(q); w.position.set(s * 0.03, y, -0.11); w.rotation.z = s * a; this.wings.push(w); r.bones.chest.add(w); } const h = halo(L.wings, 2.6, 0.13); h.position.y = 1; this.m.group.add(h); }
+    if (L.wings || d.look === 'esgrimista') r.bones.head.add(elfEars(L.skin, d.look === 'reina' ? L.trim : undefined));
   }
   update(dt: number, g: Game): void {
     const t = (this.t += dt), p = g.player.pos, d = Math.hypot(p.x - this.d.x, p.z - this.d.z), s = g.story, D = s?.dialog, talking = !!D && D.npc === this.d.id && D.shown < D.text.length, inTalk = s?.partner?.id === this.d.id || (!!s?.partner && (this.d.id === 'maga' || this.d.id === 'artificiero') && (s.partner.id === 'maga' || s.partner.id === 'artificiero'));
@@ -58,6 +68,7 @@ class NpcView {
     if (this.d.id === 'alquimista' && !inTalk) { T.Rx = 0.02 + Math.sin(t * 2) * 0.08; T.Rz = 0.26 + Math.cos(t * 2) * 0.05; T.nPitch = 0.3; }
     const f = 1 - Math.exp(-8 * dt); for (const k of KEYS) this.pose[k] += (T[k] - this.pose[k]) * f;
     this.m.group.rotation.y = this.yaw; applyPose(this.m.rig, this.pose); this.m.group.updateMatrixWorld(true); for (const c of this.chains) c.update(dt, t);
+    if (this.wings.length) { this.m.group.position.y = this.d.y + 0.34 + Math.sin(t * 1.9) * 0.07; this.wings.forEach((w, i) => { w.rotation.y = (i < 2 ? 1 : -1) * (0.3 + Math.abs(Math.sin(t * 13 + (i % 2) * 0.5)) * 0.6); }); }
     this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3; this.m.blink(this.blinkT < 0 ? 1 : 0);
   }
 }

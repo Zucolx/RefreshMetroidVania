@@ -5,6 +5,7 @@ import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 import { hash, noise } from '../data/world.ts';
 import type { Building, Level } from '../sim/level.ts';
 import { StaticKit } from './static-kit.ts';
+import { gladeBuilding, halos, type Lit } from './glade-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { toon } from './toon.ts';
 import { foliage, leafDepth, leafMaterial, type Blob } from './trees.ts';
@@ -65,7 +66,7 @@ function text(t: string, w: number, h: number, bg = '#5a3f2a', fg = '#f4e6c4'): 
 
 function tavern(k: StaticKit, glow: StaticKit, b: Building, g: THREE.Group): void {
   k.at(b.x, b.y, b.z, b.yaw); glow.at(b.x, b.y, b.z, b.yaw);
-  const w = 13, d = 8.4, c = '#f3e2c0', R = WINE;
+  const w = 13, d = 8.4, c = b.color ?? '#f3e2c0', R = b.roof ?? WINE;
   k.box(w + 0.3, 1.9, d + 0.3, STONE, [0, -0.1, 0], undefined, { top: '#c4c0c0' }); k.box(w, 5.8, d, c, [0, 3.7, 0]);
   frame(k, w, 2.6, 0.85, 0, 0, 7, d / 2 + 0.02); frame(k, w, 2.9, 3.6, 0, 0, 7, d / 2 + 0.02); frame(k, w, 5.6, 0.85, 0, PI, 7, d / 2 + 0.02); for (const s of [1, -1]) { frame(k, d, 2.6, 0.85, 0, s * PI / 2, 4, w / 2 + 0.02); frame(k, d, 2.9, 3.6, 0, s * PI / 2, 4, w / 2 + 0.02); }
   gable(k, w, d, 6.5, 3.4, c); roof(k, 14.4, 10, 6.4, 3.8, R); door(k, 0, d / 2 + 0.05, WINE, 2.5);
@@ -156,14 +157,14 @@ export class Buildings {
   /** Con nivel, se construye del todo; sin él, hay que recorrer `build` poco a poco. */
   constructor(l?: Level) { if (l) for (const _ of this.build(l)); }
   *build(l: Level): Generator<void> {
-    const wglow = new Map<string, StaticKit>(), g = this.group, wilds = new Map<string, StaticKit>();
+    const lit: Lit[] = [], wglow = new Map<string, StaticKit>(), g = this.group, wilds = new Map<string, StaticKit>();
     // Lo de fuera de la aldea va por sectores, para no dibujar lo que no se ve.
     // Por sectores: lo que queda fuera de la imagen o más allá de la niebla no se dibuja.
     const cell = (m: Map<string, StaticKit>, x: number, z: number) => { const k = `${Math.floor(x / 40)},${Math.floor(z / 40)}`; return m.get(k) ?? m.set(k, new StaticKit()).get(k)!; }, wildAt = (x: number, z: number) => cell(wilds, x, z);
     let n = 0; for (const b of l.buildings) {
       if (++n % 4 === 0) yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
-      if (valleyBuilding(k, G, b, l)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
+      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;
         case 'block': { k.at(b.x, b.y, b.z, b.yaw); const w = b.w!, h = b.h!, d = b.d!, wood = b.color === 'wood'; k.box(w, h, d, wood ? '#9a6e48' : '#9a96a0', [0, h / 2, 0], undefined, { top: wood ? '#b98c5e' : '#b8b4ba' }); if (wood) for (let x = -w / 2 + 0.5; x < w / 2; x += 0.6) k.box(0.05, 0.03, d + 0.02, '#6b4a35', [x, h, 0]); else { k.box(w + 0.16, 0.18, d + 0.16, '#a9a5ae', [0, h - 0.09, 0], undefined, { top: '#c2bfc4' }); k.box(w + 0.12, 0.3, d + 0.12, '#85818c', [0, 0.05, 0]); } break; }
@@ -212,6 +213,7 @@ export class Buildings {
         .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 wa = abs(vWorldN); vec2 wq = wa.y > 0.7 ? vWorldP.xz : vec2(wa.x > wa.z ? vWorldP.z : vWorldP.x, vWorldP.y); float br = on(wq * vec2(5.0, 1.3)) * 0.6 + on(wq * vec2(14.0, 3.0) + 7.0) * 0.4; diffuseColor.rgb *= 0.91 + 0.18 * br;');
     } }), gm = new THREE.MeshBasicMaterial({ vertexColors: true });
     for (const [k, m] of [...[...wilds.values()].map((w) => [w, mat] as const), ...[...wglow.values()].map((w) => [w, gm] as const)]) if (!k.empty) { const o = new THREE.Mesh(k.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; g.add(o); yield; }
+    if (lit.length) g.add(halos(lit));
   }
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;
   update(t: number): void { this.turn += Math.min(0.1, t - this.lastT) * 0.45 * this.wind; this.lastT = t; for (const s of this.sails) s.rotation.z = 0.4 - this.turn; this.water.forEach((w, i) => { (w.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(t * 9 + i * 2) * 0.2; }); }

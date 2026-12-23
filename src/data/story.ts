@@ -4,8 +4,10 @@ export const TEXTS = {
     west: 'El camino de la fragua. Un desprendimiento corta el paso y, al otro lado, los enanos golpean la roca. Tardarán en abrirlo.',
     north: 'El camino del valle. La guardia ha bajado el rastrillo: nadie sale hacia el castillo hasta nueva orden.',
     exit: 'La senda del Claro de las hadas. Un velo de luz la cierra, tibio al tacto. No es el momento… todavía.',
+    thorn: 'El camino del Bosque espinoso. Las zarzas se cierran al acercar la mano, como si alguien las avisara. Al otro lado, muy lejos, una risa.',
+    swamp: 'El camino del pantano. El barro se ha tragado el puente y huele a goma quemada. De noche no lo cruzaría ni una rana.',
   } as Record<string, string>,
-  passageNames: { west: 'Camino de la fragua', north: 'Camino del valle', exit: 'Senda del claro' } as Record<string, string>,
+  passageNames: { west: 'Camino de la fragua', north: 'Camino del valle', exit: 'Senda del claro', thorn: 'Camino del Bosque espinoso', swamp: 'Camino del pantano' } as Record<string, string>,
   castle: 'Las puertas del castillo son de hierro negro y no tienen cerradura. Dentro suena un reloj, muy despacio. No parece que hoy vaya a abrirte nadie.',
   rust: 'Una reja comida por el óxido. No hay llave que gire ahí dentro. Un buen ácido, en cambio…',
   veil: 'Un velo frío hecho de rostros que no terminan de formarse. La mano pasa; el resto del cuerpo, no. Habría que dejar de ser sólido.',
@@ -14,6 +16,8 @@ export const TEXTS = {
   arch: 'Un arco de piedra más viejo que la aldea, con nueve huecos tallados en forma de rombo. Uno brilla con una luz tibia. Los demás están apagados, como si esperasen a alguien.',
   nest: 'Una telaraña gruesa como un puño tapa la cueva. La espada se queda pegada. Haría falta fuego.',
   cracked: 'El suelo está agrietado y suena a hueco. Haría falta caer sobre él con mucha más fuerza.',
+  scoreGlade: ['Nana de la primera hada', 'Se canta bajito y sin letra. Al dorso, con tinta que brilla: «Mientras alguien la recuerde, el Ojo no sabrá dónde estamos».'],
+  mist: 'Un velo de luz tibia cierra la senda del claro. Dentro se oyen risas muy pequeñas, como si alguien os estuviera mirando.',
   scoreValley: ['Toque de anochecer', 'Tres campanadas y un silencio. Al dorso, con otra letra: «El conde ha pedido que dejemos de tocar. Dice que el reloj del castillo se atrasa cuando nos oye».'],
   score: ['Canción del primer brote', 'Antes de que hubiera reinos, el bosque ya guardaba el agua. Los antiguos lo llamaban «el que recuerda».'],
 };
@@ -58,9 +62,15 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
   lenadora: [
     [(h) => h('amulet_tierra'), ['El bosque respira. Hacía años que no se oía a los grillos junto a esa cueva.', 'Con eso que llevas encima, ten cuidado con los sitios donde el suelo suena a hueco. O no lo tengas.']],
     [(h) => h('amulet_fuego'), ['¿Fuego? Entonces hay algo que puedes hacer por mí. Más allá del tronco caído, una telaraña tapa una cueva.', 'La llaman el Nido de la Tejedora. Mis perros entraron y no han vuelto. Nadie ha vuelto.']],
+    [(h) => h('gate:claro'), ['Así que se ha abierto. De niña dejaba miel junto al velo. Por la mañana siempre faltaba, y siempre había una flor en su sitio.', 'Dale recuerdos a la de las trenzas moradas, si sigue asustándose de todo.']],
     [(h) => h('amulet_agua'), ['He vuelto a oír correr el agua bajo las raíces. Los pájaros también lo saben.', 'Más allá de la senda del este viven las hadas buenas. Cuando el velo se abra, dales recuerdos.']],
     [(h) => h('friends'), ['El bosque está raro. Las raíces de luz se apagaron en una sola noche y las hadas blancas roban la magia a quien pasa.', 'Fíjate en los arbustos: los que llevan bayas amarillas no son arbustos. Si te lanzan una, devuélvesela de un tajo.', 'Desde aquí se ve el Gran Árbol. Si te pierdes, búscalo: se sube por las repisas que rodean el tronco.']],
     [() => true, ['Los lobos del valle no eran así. Desde que el Ojo los miró, tienen la pupila en rombo.', 'Más allá del bosque viven las hadas buenas. Y más allá… el pantano de los goblins.']],
+  ],
+  menta: [
+    [(h) => h('claro_luz'), ['Ya no hace falta que susurremos. He tardado un rato en acordarme de cómo se habla alto.', 'Desde la corona del Árbol del Rocío se ven los tres faroles a la vez. Se sube por las setas del tronco.']],
+    [(h) => h('q_luz'), ['Yo cuido las flores de luna. No dan mucha luz, pero nunca se han apagado. Una semilla cansada se repone a su lado en un suspiro.', 'Y si os persiguen, no os paréis a pelear con la semilla encima. Cada golpe se la va gastando.']],
+    [() => true, ['Ah. Sois de verdad. Lila dijo que había gente grande en la senda, pero Lila también dice que las piedras la miran.', 'La puerta de la posada lleva a todas las mesas en las que os hayáis sentado. A nosotras nos viene enorme.']],
   ],
 };
 
@@ -68,13 +78,20 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
 export const SEALED: Record<string, [string, string]> = {
   forja: ['cantera', 'Tras el derrumbe de la cantera'], nido: ['nido', 'Tras la telaraña gruesa'], hondo1: ['hondo1', 'Bajo un suelo agrietado'], hondo2: ['hondo2', 'Bajo un suelo agrietado'], hondo: ['hondo2', 'Bajo un suelo agrietado'],
   'vault-bodega': ['bodega', 'Tras una reja oxidada'], 'vault-celda': ['celda', 'Tras una reja oxidada'], cripta: ['cripta', 'Tras un velo de ánimas'], valle: ['cripta', 'Tras un velo de ánimas'], sima: ['sima', 'Bajo un suelo agrietado'],
+  poza: ['poza', 'Bajo un suelo agrietado'], 'vault-jardin': ['jardin', 'Tras un velo de ánimas'], 'vault-capullo': ['capullo', 'Tras una reja oxidada'],
 };
+/** Tesoros que se ganan hablando: se suman al recuento. */
+export const GIFTS = { heart: 1, gem: 1 };
 export const TIPS: Record<string, string> = {
   brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
   alquimista: 'Alquimista: {attack} lanza frascos en arco; mantén y suelta para dejar ácido, que también disuelve rejas oxidadas. {special}: piel de piedra. Mantén {special}: piel etérea, y los golpes te atraviesan.',
   equipo: 'Ya sois cuatro y en el equipo caben tres. Siéntate en cualquier mesa y pulsa {special} para elegir quién viaja contigo.',
   negra: 'Las hadas negras beben maná mucho más deprisa que las blancas. Acaba con ellas primero, o cúbrete con el escudo mágico.',
   orco: 'El orco avisa antes de golpear: cuando su hacha brilla, un ataque a tiempo la detiene. De lejos lanza rocas; tu escudo mágico se las devuelve.',
+  polilla: 'Las polillas se encogen y brillan antes de lanzarse: un tajo en ese momento las detiene.',
+  semilla: 'La semilla de luz se va apagando. Pasa junto a las flores de luna para alimentarla y evita los golpes hasta llegar a su farol.',
+  corro: 'Las hadas del corro corren más que tú. Mantén {dash} sin soltar la dirección para ir montado, y recorta por dentro de la vuelta.',
+  duelo: 'El Esgrimista desvía los golpes de frente y responde. Páralo cuando brille su hoja, o castígalo después de un fondo.',
   relevo: 'Pulsa {swap} para dar el relevo, o {char1}, {char2} y {char3} para elegir. Cada uno tiene su propia vida.',
   maga: 'Maga: {attack} lanza chispas. En el aire, {focus} + {attack} es viento para rebotar. {special} llama a dos hadas. Mantén {jump} tras el doble salto para planear.',
   artificiero: 'Artificiero: {special} lanza el gancho a anillas, muros y enemigos. En el balanceo, {jump} te suelta con impulso. Mantén {attack} y suelta: bomba.',

@@ -12,7 +12,7 @@ export class Prop {
   /** Encendido, abierto o recogido, según el tipo. */
   on = false;
   /** Tiempo desde el último cambio (animaciones) y cuenta atrás de las campanas. */
-  since = 99; left = 0;
+  since = 99; left = 0; wait = 0; back = false;
   leg = 0;
   constructor(d: PropDef) { this.def = d; this.pos = { x: d.x, y: d.y, z: d.z }; }
   set(on: boolean): void { if (this.on !== on) { this.on = on; this.since = 0; } }
@@ -37,7 +37,7 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist']);
 export class Props {
   list: Prop[];
   coins: Coin[] = [];
@@ -59,7 +59,7 @@ export class Props {
   /** Una explosión alcanza lo que puede romper; con lo demás, avisa. */
   blast(g: Game, at: V3, r: number, source: string): void {
     for (const p of this.list) {
-      const k = p.def.kind; if (p.on || !GATES.has(k) || k === 'portcullis') continue;
+      const k = p.def.kind; if (p.on || !GATES.has(k) || k === 'portcullis' || k === 'mist') continue;
       const near = dist2(p.pos, at) < r + p.def.r! * (k === 'slab' ? 0.9 : 0.75) && Math.abs(at.y - p.pos.y) < r + (p.def.h ?? 1); if (!near) continue;
       if ((k === 'rubble' && source === 'bomba') || (k === 'web' && source === 'fuego') || (k === 'slab' && source === 'tierra') || (k === 'rust' && source === 'acido')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : k === 'rust' ? 'puddle' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
       else p.since = 0;
@@ -81,7 +81,7 @@ export class Props {
     for (const c of this.coins) c.update(dt, g);
     if (this.coins.some((c) => c.dead)) this.coins = this.coins.filter((c) => !c.dead);
     for (const o of this.list) {
-      const d = o.def; o.t += dt; o.since += dt;
+      const d = o.def; o.t += dt; o.since += dt; if (d.kind === 'racer' && this.racer(o, dt, g)) continue;
       if (Math.abs(o.pos.x - p.pos.x) > 40 || Math.abs(o.pos.z - p.pos.z) > 40) continue;
       if (d.kind === 'bounce') {
         const y = p.pos.y - o.pos.y;
@@ -103,6 +103,19 @@ export class Props {
         if (o.left > 0 && !g.story?.has('bell:' + d.group)) { o.left -= dt; if (o.left <= 0) o.set(false); }
       } else if (d.kind === 'wisp') this.wisp(o, dt, g);
     }
+  }
+  /** Hada que juega al corro: huye por su vuelta y se rinde si la alcanzas. Devuelve true si ya está en casa. */
+  private racer(o: Prop, dt: number, g: Game): boolean {
+    const s = g.story, p = g.player, path = o.def.path!;
+    if (s?.has('racer:' + o.def.id)) { const f = this.get('fount', 'claro'), a = o.t * 0.8 + this.of('racer').indexOf(o) * 2.09; if (f) o.pos = { x: f.pos.x + Math.sin(a) * 3.6, y: f.pos.y + 2.6 + Math.sin(o.t * 2) * 0.4, z: f.pos.z + Math.cos(a) * 3.6 }; o.on = true; return true; }
+    const n = path.length, next = (back: boolean) => path[(o.leg + (back ? n - 1 : 1)) % n], d = dist2(o.pos, p.pos); if (d > 60 || !s || s.busy) return true;
+    if (!o.left) { if (!p.dead && d < 8 && Math.abs(o.pos.y - p.pos.y) < 6) { o.back = dist2(next(false), p.pos) < dist2(next(true), p.pos); o.left = 2.1; o.wait = 4; o.since = 0; g.emit('racer', o.pos, { text: '¡A que no me pillas!', kind: 'sale' }); s.tip('corro'); } return true; }
+    if (d > 40 || p.dead) { o.left = 0; return true; }
+    if (o.left <= 1 && d < 1.9 && Math.abs(o.pos.y - p.center.y) < 2.6) { o.left = 0; s.caught(o); return true; }
+    // A pie cuesta y montado se alcanza. Cuando la rozas pega un acelerón, y al rato se cansa.
+    const tired = o.since > 26; o.wait -= dt; o.left = Math.max(1, o.left - dt); if (d < 3.4 && o.wait <= 0 && !tired) { o.wait = 5; o.left = 1.75; g.emit('racer', o.pos, { kind: 'quiebro' }); }
+    const v = o.left > 1 ? 27 : (d < 5 ? 17.5 : d < 11 ? 15 : d < 20 ? 11 : 6) * (tired ? 0.62 : 1), to = next(o.back), l = dist3(to, o.pos) || 1, k = Math.min(1, v * dt / l);
+    o.pos = { x: o.pos.x + (to.x - o.pos.x) * k, y: o.pos.y + (to.y - o.pos.y) * k, z: o.pos.z + (to.z - o.pos.z) * k }; if (k >= 1) o.leg = (o.leg + (o.back ? n - 1 : 1)) % n; return true;
   }
   private wisp(o: Prop, dt: number, g: Game): void {
     const path = o.def.path!, last = path.length - 1;
