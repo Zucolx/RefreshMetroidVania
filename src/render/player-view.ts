@@ -37,6 +37,8 @@ export function stride(phase: number, dirX: number, dirZ: number, S: number, lif
 
 /** Guardia de combate: piernas abiertas, el pie de atrás girado hacia fuera. */
 const STANCE: Partial<Pose> = { lx: 0.15, lz: 0.22, lt: 0.12, rx: -0.17, rz: -0.24, rt: -0.75 }, SWITCH: Partial<Pose> = { rx: -0.15, rz: 0.24, rt: -0.12, lx: 0.17, lz: -0.24, lt: 0.75 };
+/** Dash: brazos del todo estirados hacia atrás, recogidos junto al tronco; el arma sigue la línea del brazo. */
+const DASH: Partial<Pose> = { hx: 0, hYaw: 0, hRoll: 0, sYaw: 0, sRoll: 0, nYaw: 0, Lx: 0.005, Ly: -0.45, Lz: -0.25, Le: 0.2, Rx: -0.005, Ry: -0.45, Rz: -0.25, Re: 0.2, bx: 0, by: -0.62, bz: -0.78 };
 interface Body { model: HumanoidModel; pose: Pose; chains: Chain[] }
 /** Postura de reposo de quien no lleva espada. */
 const STAND: Record<CharId, Partial<Pose>> = {
@@ -142,7 +144,8 @@ export class PlayerView {
       set({ hy: -0.12 - 0.27 * smooth(c), hx: sh, sPitch: 0.3 + 0.3 * c, nPitch: -0.35, lx: 0.15, rx: -0.15, lz: 0.1, rz: -0.1, Lx: 0.2, Ly: -0.3, Lz: -0.26, Rx: -0.2, Ry: -0.3, Rz: -0.26, bx: -0.3, by: -0.3, bz: -0.9, Le: 0.6, Re: 0.6 }); rate = 16;
     }
     if (p.dashT > 0) {
-      set({ hy: -0.1, hYaw: 0.1, sPitch: 0.35, nPitch: -0.55, lx: 0.08, ly: 0.12, lz: 0.34, lp: 0.1, rx: -0.08, ry: 0.16, rz: -0.62, rp: 1.1, Lx: 0.2, Ly: -0.28, Lz: -0.34, Rx: -0.22, Ry: -0.28, Rz: -0.32, bx: -0.2, by: -0.05, bz: -1 });
+      set({ hy: -0.1, sPitch: 0.35, nPitch: -0.55, lx: 0.08, ly: 0.12, lz: 0.34, lp: 0.1, rx: -0.08, ry: 0.16, rz: -0.62, rp: 1.1, ...DASH });
+      if ((LOOKS[me] as Look).robe) { T.rz *= 0.66; T.ry *= 0.7; } // con túnica, la pierna de atrás no se estira tanto
       pitch = 0.45; rate = 45;
     }
     if (p.castT > 0 && !k.atk) { set({ Lx: -0.02, Ly: -0.03, Lz: 0.46, Le: 0.7, sYaw: -0.35, hYaw: T.hYaw - 0.1, nYaw: 0.3 }); rate = 34; }
