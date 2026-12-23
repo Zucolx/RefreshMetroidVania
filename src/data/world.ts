@@ -264,7 +264,7 @@ export function buildWorld(): Level {
       ...VALLEY.zones, ...GLADE.zones,
       { name: 'Copas del bosque', x: TX, z: TZ, r: 40, y: 26 }, { name: 'Gran Árbol', x: TX, z: TZ, r: 22 }, { name: 'Gran sala', x: HX, z: HZ, r: 27, below: 3 }, { name: 'Mirador del arco', x: 62, z: -122, r: 16 }, { name: 'Molino de la brisa', x: -46, z: -138, r: 15 },
       { name: 'Aldea de Brisaclara', x: 0, z: -124, r: 48 }, { name: 'Montículo', x: MX, z: MZ, r: 26 }, { name: 'Claro del tronco caído', x: LX, z: LZ, r: 27 }, { name: 'Laguna callada', x: WX, z: WZ, r: 27 }, { name: 'Ruinas de las campanas', x: RX, z: RZ, r: 18 },
-      { name: 'Pilar de las setas', x: PLACES.pillar[0], z: PLACES.pillar[1], r: 18 }, { name: 'Senda de salida', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },
+      { name: 'Pilar de las setas', x: PLACES.pillar[0], z: PLACES.pillar[1], r: 18 }, { name: 'Senda del velo', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },
     ],
     start: { x: 2, y: 8, z: -156, yaw: 0 },
   };

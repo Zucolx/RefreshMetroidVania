@@ -2,7 +2,7 @@
 
 Versión 3D de mundo abierto de *Metroidvania RE·IMAGE: El Ojo de la Calamidad*. Three.js para dibujar, Rapier para la física y TypeScript.
 
-**Estado: fase 4, primer bioma.** El mundo ya es un continente de regiones unidas sin cortes ni cargas. Desde Brisaclara y el Bosque mágico se llega andando al **Valle del castillo**: la aldea vacía de Valdecuervo, sus catacumbas, un acueducto, un barranco y una fortaleza orca. El Alquimista es el cuarto compañero y en las mesas eliges qué tres viajan. El campo de pruebas gris de la fase 1 sigue en la portada. El plan completo está en [`docs/PLAN-3D.md`](docs/PLAN-3D.md).
+**Estado: fase 4, dos biomas.** El mundo ya es un continente de regiones unidas sin cortes ni cargas. Desde el Bosque mágico, hacia el este, se llega al **Claro de las hadas**: una noche que no termina, con un pueblo de setas, un árbol gigante que se escala, un lago lleno de estrellas y tres faroles que se han quedado sin luz. Hacia el norte está el **Valle del castillo**: la aldea vacía de Valdecuervo, sus catacumbas, un acueducto, un barranco y una fortaleza orca. El Alquimista es el cuarto compañero y en las mesas eliges qué tres viajan. El campo de pruebas gris de la fase 1 sigue en la portada. El plan completo está en [`docs/PLAN-3D.md`](docs/PLAN-3D.md).
 
 ## Ejecutar
 
@@ -77,14 +77,17 @@ Viajan tres. Cuando se une el Alquimista, siéntate en una mesa y pulsa la tecla
 
 ## Qué se puede hacer
 
-- **Historia:** los amigos de la taberna, «El que recuerda» (despertar tres raíces de luz y conseguir el amuleto de agua) y el encargo del alquimista. Con el equipo completo: «La brisa dormida», «La cantera muda», «Lo que teje la oscuridad» y «Suelo hueco». En el Valle: «El paso del norte», «Lo que falta en el caldero», «La campana de Valdecuervo» y «Los que no descansan».
+- **Historia:** los amigos de la taberna, «El que recuerda» (despertar tres raíces de luz y conseguir el amuleto de agua) y el encargo del alquimista. Con el equipo completo: «La brisa dormida», «La cantera muda», «Lo que teje la oscuridad» y «Suelo hueco». En el Valle: «El paso del norte», «Lo que falta en el caldero», «La campana de Valdecuervo» y «Los que no descansan». En el Claro: «La senda del claro», «La luz que se apaga», «Tres que no quieren volver» y «Un asalto amistoso».
 - **Mejorar para llegar más lejos:** la bomba abre la cantera, el fuego quema la telaraña del nido, la tierra rompe el suelo agrietado y el viento permite planear. El ácido disuelve rejas oxidadas (hay una esperando en Brisaclara) y la piel etérea cruza velos de ánimas.
-- **Salas de desafío:** la Forja fría, el Nido de la Tejedora y el Cuartel orco se cierran y mandan tres oleadas.
-- **Yunque de Dura:** sube a cada personaje a ★★ y ★★★ con monedas o con una gema estelar.
+- **Semillas de luz:** cógelas y llévalas a su farol antes de que se apaguen. Las flores de luna del camino las alimentan; los golpes las gastan, y las polillas te ven desde lejos mientras llevas una.
+- **Corro de hadas:** tres hadas dan vueltas por el Claro y solo se rinden si las alcanzas. A pie es difícil: para eso están las monturas.
+- **Salas de desafío:** la Forja fría, el Nido de la Tejedora, el Cuartel orco y la Crisálida se cierran y mandan tres oleadas. El duelo con el Esgrimista solo empieza si lo aceptas, y perderlo no te tumba.
+- **Yunque de Dura:** sube a cada personaje a ★★ y ★★★ con monedas o con una gema estelar. La **fuente de luz** del Claro hace lo mismo para la Maga y el Alquimista.
 - **Brújula Destinofortuna:** te la da la abuela Nela tras hablar con tus amigos. Señala el tesoro más a mano, avisa de lo que falta para cogerlo y late más deprisa al acercarte. En *Amuletos y objetos* eliges qué busca: corazones, maná, cofres o gemas.
-- **Explorar:** 28 cofres, 16 fragmentos de corazón, 8 de maná, 4 gemas y 2 partituras. Hay campamentos, campanas, luces que seguir, setas saltarinas y una corriente de aire. Las copas del Gran Árbol se escalan.
+- **Explorar:** 41 cofres, 24 fragmentos de corazón, 11 de maná, 7 gemas y 3 partituras. Hay campamentos, campanas, luces que seguir, setas saltarinas y una corriente de aire. Las copas del Gran Árbol y la corona del Árbol del Rocío se escalan.
 - **Enemigos del bosque:** el treant se camufla de arbusto y sus bayas se devuelven de un tajo; la araña enreda; el hada roba maná.
 - **Enemigos del Valle:** el orco avisa con el hacha y se le puede parar a tiempo; de lejos lanza rocas. El Caudillo salta y levanta una onda que se esquiva saltando. El hada negra bebe maná mucho más deprisa.
+- **Enemigos del Claro:** la polilla se encoge y brilla antes de lanzarse; un tajo en ese momento la detiene. La Polilla lunar encadena picados y se posa a descansar: ahí es donde se le pega.
 - **Mesas:** al sentarte recuperas vida y maná, se guarda la partida, se descubre el mapa y puedes viajar allí desde el menú.
 
 La partida se guarda sola al descansar, al terminar una escena y al recoger tesoros. Si el juego va lento, primero baja un poco la resolución y la recupera cuando puede; solo si no basta, baja la calidad (se puede desactivar en *Opciones*).

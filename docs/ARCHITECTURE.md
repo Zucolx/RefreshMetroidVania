@@ -31,12 +31,13 @@ teclas, mando, táctil ─► core/input ─► InputFrame ─► sim/Game.step(
 
 ## El mundo
 
-El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), unidas borde con borde. Cada una vive en su archivo de `data/` (`world.ts` para Brisaclara, `valley.ts` para el Valle) y `buildWorld()` las junta. `level.region(x, z)` dice en cuál estás. En cada una, el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
+El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), unidas borde con borde. Cada una vive en su archivo de `data/` (`world.ts` para Brisaclara, `valley.ts` para el Valle, `glade.ts` para el Claro) y `buildWorld()` las junta. `level.region(x, z)` dice en cuál estás. En cada una, el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
 
 - **Regiones** (`RegionView` en `render/open-world.ts`): la tuya se dibuja al cargar. Las demás se preparan a trozos durante la partida (unos 4 ms por cuadro, más si te acercas) y de golpe si viajas a ellas. Las que quedan lejos se ocultan.
 - **Suelo** (`render/ground.ts`): 64 sectores por región con tres niveles de detalle y el color pintado una vez en una textura. La hierba la coloca el sombreador alrededor del jugador.
 - **Árboles** (`render/trees.ts`): las copas son cartas que miran a la cámara. De lejos se usan menos y más grandes. Lo que tapa al personaje se vuelve de trama.
-- **Ambiente** (`render/open-world.ts`): luz, niebla y cielo se mezclan según la zona.
+- **Ambiente** (`render/open-world.ts`): luz, niebla y cielo se mezclan según la zona. El Claro usa tres (`glade`, `dim` junto a un farol sin luz y `cocoon`); su suma es el uniforme `night` del cielo (luna, estrellas y aurora) y del agua.
+- **Resplandores** (`halos` en `render/glade-buildings.ts`): los brillos fijos de una región van en una sola malla. No son luces: el charco de luz bajo cada flor está pintado en el suelo (`LAMPS`).
 
 `tests/explorador.ts` recorre el mundo con los saltos del personaje y avisa si algo queda inalcanzable. Otra prueba camina de la aldea a la salida y escala el Gran Árbol. Pásalas siempre que muevas algo.
 
@@ -67,6 +68,11 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 - **Nada se compila en partida.** `GameView.warm` dibuja una vez todo lo que puede aparecer mientras carga. El número de luces es fijo: los objetos que brillan usan `Glow` y `PropsView` mueve dos luces reales a los más cercanos. Añadir una `PointLight` suelta provocaría un tirón.
 - **Pocos dibujos.** Lo quieto se funde en una malla por sector. Los árboles lejanos van en una malla por especie. Las mesas y los proyectiles comparten modelo.
 - **Detalle por distancia** (`detail.ts`): sin contorno a partir de 24 m, sin sombra a partir de 34 m, y animación a saltos de lejos o fuera de la imagen.
+- **Modelos reciclados** (`GameView`): solo tienen modelo los enemigos a menos de 72 m, y al soltarlo pasa a otro del mismo tipo. `STOCK` dice cuántos se preparan de cada uno: **un enemigo nuevo debe estar en esa lista**, que también sirve para precalentar su sombreador. `once()` (`geometry.ts`) memoriza geometrías: cada cuerpo y cada cabeza se esculpen una sola vez.
+- **Hierba donde se mira:** el corro de hierba se adelanta hacia donde apunta la cámara, con menos matas para el mismo efecto.
+- **Regiones bajo demanda:** solo se construyen las que están a menos de 150 m.
+- **Descarga por partes** (`vite.config.ts`): física, motor y juego van en archivos distintos.
+- **Copas con sombra:** toda malla con `leafMaterial()` que proyecte sombra necesita `leafDepth()`; si no, la sombra sale mal y se compila un sombreador en plena partida.
 - **Lo que no se ve no se calcula:** la distancia de dibujo sigue a la niebla y el cielo se pinta el último.
 - **Resolución dinámica** (`GameView.adapt`): de 100 a 60 % según el tiempo de cuadro. Si bajarla no ayuda, la devuelve.
 
@@ -80,7 +86,10 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 - **Brújula:** `sim/compass.ts`. Un tesoro tras una puerta de habilidad debe estar en `SEALED` (`data/story.ts`).
 - **Zonas:** `sim/zone.ts` son los charcos de ácido y los vapores.
 - **Relevo:** `Player` es uno solo y cambia de `Kit`. Guarda la vida de quien descansa en `bench` y quién ha caído en `ko`. Movimiento, magia y cámara son comunes.
-- **Puertas de habilidad:** objetos `rubble`, `web`, `slab` y `rust`. Un `blast()` con la fuente adecuada (`bomba`, `fuego`, `tierra`, `acido`) las abre. `veil` se abre al tocarlo con piel etérea y `portcullis`, desde la historia. Al abrirse dejan la marca `gate:<id>`. Una prueba comprueba con el explorador que sin habilidad no se llega a nada de lo sellado y que con ella se llega a todo.
+- **Puertas de habilidad:** objetos `rubble`, `web`, `slab` y `rust`. Un `blast()` con la fuente adecuada (`bomba`, `fuego`, `tierra`, `acido`) las abre. `veil` se abre al tocarlo con piel etérea; `portcullis` y `mist`, desde la historia. Al abrirse dejan la marca `gate:<id>`. Una prueba comprueba con el explorador que sin habilidad no se llega a nada de lo sellado y que con ella se llega a todo.
+- **Semillas de luz:** `sim/seeds.ts`. Una `seed` y un `lantern` con el mismo `id` forman pareja; `v` son los segundos que dura. Al encender el farol queda `farol:<id>`, y desaparecen los enemigos con `unless: 'farol:<id>'`.
+- **Hadas del corro:** objetos `racer` con una vuelta cerrada en `path`; la persecución está en `props.ts`.
+- **Duelos:** una sala con `needs` no se cierra sin esa marca y, si además lleva `text`, perderla no tumba al equipo (`Arenas.yield`).
 - **Salas de desafío:** una `ArenaDef` en el nivel (centro, radio y oleadas). `sim/arena.ts` cierra, manda enemigos y deja `arena:<id>`. Si cae el equipo, se reinicia.
 
 ## Editor

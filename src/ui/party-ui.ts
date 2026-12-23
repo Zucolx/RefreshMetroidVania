@@ -51,7 +51,7 @@ export class PartyUI {
     // Dónde se clavaría el gancho
     let at: { x: number; y: number } | null = hit ? v.project(hit.to.x, hit.to.y, hit.to.z) : null; if (aiming) this.aim.classList.toggle('ring', !!hit?.anchor); else if (!hidden && p.who === 'artificiero' && !p.dead) { const h = p.kit.hook; if (!h || h.phase === 'swing' || h.phase === 'hang') { const t = (p.kit as Artificer).aim(this.g); if (t && !(t.enemy && t.enemy === this.g.lock)) { at = v.project(t.to.x, t.to.y, t.to.z); this.aim.classList.toggle('ring', t.anchor); } } }
     this.aim.classList.toggle('hide', !at); if (at) this.aim.style.transform = `translate(${at.x}px, ${at.y}px)`;
-    const a = this.g.arenas.active, t = a ? `${a.def.name} · oleada ${Math.max(1, a.wave + 1)} de ${a.def.waves.length}` : ''; this.arena.classList.toggle('hide', !a || hidden); if (this.arena.textContent !== t) this.arena.textContent = t;
+    const a = this.g.arenas.active, t = a ? a.def.name + (a.def.waves.length > 1 ? ` · oleada ${Math.max(1, a.wave + 1)} de ${a.def.waves.length}` : '') : ''; this.arena.classList.toggle('hide', !a || hidden); if (this.arena.textContent !== t) this.arena.textContent = t;
   }
 
   // --- Pestañas ---

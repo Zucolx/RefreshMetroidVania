@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hecho el **Valle del castillo**, que espera tu prueba antes de empezar el siguiente.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo** y el **Claro de las hadas**, que esperan tu prueba.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -255,7 +255,8 @@ Cada fase acaba en algo jugable.
 | Bioma | Compañero | Estado |
 |---|---|---|
 | Valle del castillo | Alquimista | Hecho; falta tu prueba |
-| Claro de las hadas, Pantano, Asentamiento slime, Bosque espinoso, Pueblo de las Rosas, Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
+| Claro de las hadas | Ninguno todavía (se conoce al Esgrimista) | Hecho; falta tu prueba |
+| Pantano, Asentamiento slime, Bosque espinoso, Pueblo de las Rosas, Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
 
 Decisiones tomadas en el Valle:
 
@@ -266,6 +267,16 @@ Decisiones tomadas en el Valle:
 - **El castillo se ve pero no se entra:** es una mazmorra de la fase 5.
 - **El Caudillo orco** es más duro que un orco y queda por debajo de un jefe.
 - El velo de ánimas y la reja oxidada son puertas nuevas. Sustituyen como recompensa a los amuletos que se adelantaron en la fase 3.
+
+Decisiones tomadas en el Claro:
+
+- **Siempre es de noche.** El día es de Brisaclara y el atardecer, del Valle. «La luz ciega al Ojo»: es el único sitio donde no se ve en el cielo.
+- **Lila abre la senda** cuando el equipo está completo. El Valle y el Claro se pueden hacer en cualquier orden.
+- **Los tres faroles y las semillas de luz** son nuevos: en RE·IMAGE el Claro era un pueblo de paso. Mientras un farol no arde, su zona está más oscura y con polillas.
+- **El corro** nace de que os gustó recorrer el mapa montado: cada hada da una vuelta pensada para las monturas.
+- **El Esgrimista no se une aquí**, igual que en el 2D: busca a la bruja que convirtió a su hermano en ratón. El duelo es opcional y nuevo.
+- **La fuente de luz** mejora a la Maga y al Alquimista, como en el original. El Titiritero se sumará cuando exista.
+- Dos salidas cerradas con motivo: las zarzas (Bosque espinoso) y el puente hundido (Pantano).
 
 ## 10. Riesgos
 

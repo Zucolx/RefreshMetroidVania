@@ -396,11 +396,13 @@ export class Story {
     if (this.choice === 1) { yield this.fencer('Como gustéis. Yo no me muevo de aquí.'); return; }
     this.flag('duelo_si'); yield this.fencer('Entrad en el círculo cuando queráis. Si me veis la punta brillar, golpead entonces. Os lo digo porque me caéis bien.'); this.tip('duelo');
   }
+  /** Encuadra al Esgrimista, que vuelve a su sitio junto al sendero. */
+  private frameFencer(): void { const n = this.g.level.npcs.find((k) => k.id === 'esgrimista')!, a = n.yaw + 0.35; this.shot = { pos: { x: n.x + Math.sin(a) * 2.9, y: n.y + 1.65, z: n.z + Math.cos(a) * 2.9 }, look: { x: n.x, y: n.y + 1.3, z: n.z }, cut: true }; }
   private *duelWon(): Scene {
-    yield this.wait(1); yield this.fencer('Tocado. Vaya. Hacía años que no decía eso en voz alta.'); yield this.fencer('Tomad. Mi hermano lo llevaba siempre encima «para la suerte». A él no le sirvió, pero es que a él no le sirve nada.');
-    this.treasure('heart', 'duelo'); yield this.wait(0.8); yield this.fencer('Cuando esas zarzas cedan, vendré a buscaros. Mientras tanto, seguiré siendo muy educado con ellas.'); this.finishGlade();
+    yield this.wait(1); this.frameFencer(); yield this.fencer('Tocado. Vaya. Hacía años que no decía eso en voz alta.'); yield this.fencer('Tomad. Mi hermano lo llevaba siempre encima «para la suerte». A él no le sirvió, pero es que a él no le sirve nada.');
+    this.shot = null; this.treasure('heart', 'duelo'); yield this.wait(0.8); this.frameFencer(); yield this.fencer('Cuando esas zarzas cedan, vendré a buscaros. Mientras tanto, seguiré siendo muy educado con ellas.'); this.finishGlade();
   }
-  private *duelOver(): Scene { yield this.wait(0.7); yield this.fencer('Y ahí lo dejamos. Tenéis buen brazo y muy mala paciencia.'); yield this.fencer('No ataquéis mi guardia de frente: esperad a que me estire. Volved cuando queráis.'); }
+  private *duelOver(): Scene { yield this.wait(0.7); this.frameFencer(); yield this.fencer('Y ahí lo dejamos. Tenéis buen brazo y muy mala paciencia.'); yield this.fencer('No ataquéis mi guardia de frente: esperad a que me estire. Volved cuando queráis.'); }
   duelLost(): void { const p = this.g.player; p.reviveAll(0.5); p.hp = Math.max(p.hp, p.maxHp * 0.5); p.kit.cancel(this.g); this.g.emit('text', p.center, { text: '¡Tocado!', color: '#7ad8ff' }); this.play(this.duelOver()); }
   seedTaken(o: Prop): void { this.tip('semilla'); if (!this.has('q_luz')) this.flag('q_luz'); this.say('toast', `Semilla de luz: llévala hasta ${LANTERNS[o.def.id].name}`); this.checkQuests(); }
   /** Un farol arde: las polillas que lo rondaban se deshacen en polvo. */
