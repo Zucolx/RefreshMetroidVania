@@ -6,12 +6,17 @@ import type { Game } from '../sim/game.ts';
 import type { MeshBuilder } from './geometry.ts';
 import { toon, withOutline } from './toon.ts';
 
+/** Ojo en rombo de los poseídos. */
+function pupil(): THREE.Group {
+  const g = new THREE.Group(), add = (c: string, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshBasicMaterial({ color: c })); m.scale.set(x, y, z); g.add(m); }; add('#1a0a2a', 0.27, 0.15, 0.09); add('#4a1f7a', 0.225, 0.115, 0.1);
+  const r = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: '#d9a8ff' })); r.scale.set(0.095, 0.14, 0.13); const k = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: '#12040e' })); k.scale.set(0.028, 0.085, 0.15); g.add(r, k); return g;
+}
 export abstract class EnemyView {
   readonly group = new THREE.Group();
   protected body = new THREE.Group();
   protected mats: THREE.MeshToonMaterial[] = [];
   protected t = Math.random() * 9; protected phase = 0;
-  private squash = 0; private lastFlash = 0; private spin = 0;
+  private mark: THREE.Group | null = null; private squash = 0; private lastFlash = 0; private spin = 0;
   e: Enemy;
   /** Tiempo pendiente de animar (de lejos se actualiza a saltos). */
   owed = 0; owedSim = 0;
@@ -34,7 +39,9 @@ export abstract class EnemyView {
     this.body.rotation.x = this.spin;
     this.body.rotation.z = e.stun > 0 && e.flung <= 0 ? Math.sin(this.t * 14) * 0.09 : 0;
     this.animate(simDt, g);
-    const f = e.flash > 0 ? 0.85 : 0, pr = e.parryT > 0 ? 0.55 : 0;
-    for (const m of this.mats) m.emissive.setRGB(Math.max(f, pr), Math.max(f, pr * 0.8), Math.max(f, pr * 0.25));
+    const f = e.flash > 0 ? 0.85 : 0, pr = e.parryT > 0 ? 0.55 : 0, po = e.possessed ? 0.09 + 0.05 * Math.sin(this.t * 4) : 0;
+    for (const m of this.mats) m.emissive.setRGB(Math.max(f, pr, po * 0.6), Math.max(f, pr * 0.8, po * 0.1), Math.max(f, pr * 0.25, po * 1.5));
+    // La pupila del Ojo, flotando sobre el poseído
+    if (e.possessed && !this.mark) this.group.add((this.mark = pupil())); if (this.mark) { this.mark.visible = e.possessed && !e.concealed; this.mark.position.y = (e.height ?? 1.4) + 0.42 + Math.sin(this.t * 3) * 0.05; this.mark.rotation.y = Math.sin(this.t * 1.3) * 0.5; }
   }
 }

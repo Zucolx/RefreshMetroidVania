@@ -86,7 +86,9 @@ class WolfView extends EnemyView {
       for (const [z, l] of [[0.41, 0.08], [0.33, 0.05]]) h.strand([s * 0.045, -0.05, z], [s * 0.05, -0.08, z], [s * 0.045, -0.07 - l, z], [0.014, 0.011, 0.001], '#fffdf5', W0);
     }
     this.head = this.part(this.neck, h, 0, 0.29, 0.3);
-    for (const s of [1, -1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffcf3a' })); eye.position.set(s * 0.115, 0.065, 0.175); eye.scale.set(1.2, 0.65, 0.8); eye.rotation.z = s * 0.5; this.head.add(eye); }
+    for (const s of [1, -1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffcf3a' })); eye.position.set(s * 0.115, 0.065, 0.175); eye.scale.set(1.2, 0.65, 0.8); eye.rotation.z = s * 0.5; this.head.add(eye);
+      // Desde que el Ojo los miró, la pupila en rombo
+      const pupil = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: '#12040e' })); pupil.scale.set(0.0085, 0.024, 0.012); pupil.position.set(s * 0.125, 0.066, 0.198); pupil.rotation.y = s * 0.55; this.head.add(pupil); }
     this.jaw = this.part(this.head, new MeshBuilder().strand([0, 0, 0], [0, -0.025, 0.14], [0, -0.01, 0.29], [0.075, 0.055, 0.03], L, W0), 0, -0.09, 0.12);
     const tl = new MeshBuilder().strand([0, 0, 0], [0, 0.04, -0.16], [0, 0.02, -0.34], [0.07, 0.12, 0.12], F, W0);
     this.tail = this.part(this.torso, tl, 0, 0.1, -0.64);

@@ -6,6 +6,7 @@ import { Physics } from './physics.ts';
 import { addToPhysics, buildTestLevel, type Level, type Spawn, type Table } from './level.ts';
 import { Player } from './player.ts';
 import type { Enemy } from './enemies/enemy.ts';
+import { hash } from '../data/terrain.ts';
 import { createEnemy } from './enemies/types.ts';
 import type { Blast, Projectile } from './projectile.ts';
 import { Zone } from './zone.ts';
@@ -23,6 +24,8 @@ export const STEP = 1 / 60;
 const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding']), ATTACKING = new Set(['aim', 'windup', 'bite', 'mark', 'drop', 'axe', 'leap']);
 
 /** Estado completo de la partida. No sabe nada de pantalla, sonido ni teclas. */
+/** Animales y gente con cuerpo propio. A los slimes no: «quizá no tenemos nada que poseer». Al Claro la mirada no llega. */
+const POSSESSABLE = new Set<Spawn['type']>(['wolf', 'patroller', 'shooter', 'orc', 'goblin', 'spider', 'bug']);
 export class Game {
   physics = new Physics();
   level: Level;
@@ -70,12 +73,14 @@ export class Game {
     this.player = new Player(this, { x: s.x, y: this.level.height(s.x, s.z) + 0.05, z: s.z }, s.yaw);
     if (o.progress) this.story = new Story(this, o.progress);
     this.props.close(this);
-    if (o.enemies !== false) for (const sp of this.level.spawns) if (!(sp.unless && this.story?.has(sp.unless)) && (!sp.camp || !this.story?.has('camp:' + sp.camp))) this.spawn(sp);
+    if (o.enemies !== false) for (const sp of this.level.spawns) if (!(sp.unless && this.story?.has(sp.unless)) && (!sp.camp || !this.story?.has('camp:' + sp.camp))) this.wild(sp);
   }
 
   emit(type: EventType, at: V3, extra: Partial<GameEvent> = {}): void { this.events.push({ type, x: at.x, y: at.y, z: at.z, ...extra }); }
   takeEvents(): GameEvent[] { const e = this.events; this.events = []; return e; }
 
+  /** Criatura del mundo: cuantas más salas vences, más las alcanza la mirada del Ojo. */
+  private wild(s: Spawn): void { const e = this.spawn(s); if (this.story && !s.elite && !s.arena && POSSESSABLE.has(s.type) && hash(Math.round(s.x * 7), Math.round(s.z * 7)) < this.story.dread && this.level.region(s.x, s.z)?.id !== 'claro') e.possess(); }
   spawn(s: Spawn): Enemy {
     const e = createEnemy(this, s);
     this.enemies.push(e);
@@ -106,7 +111,7 @@ export class Game {
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
     for (const r of this.respawns) r.t += dt;
     const back = this.respawns.filter((r) => r.t > C.enemies.respawnDelay * (this.story ? 4 : 1) && dist2(r.spawn, this.player.pos) > (this.story ? 45 : 16));
-    if (back.length) { this.respawns = this.respawns.filter((r) => !back.includes(r)); for (const r of back) if (!(r.spawn.unless && this.story?.has(r.spawn.unless))) this.spawn(r.spawn); }
+    if (back.length) { this.respawns = this.respawns.filter((r) => !back.includes(r)); for (const r of back) if (!(r.spawn.unless && this.story?.has(r.spawn.unless))) this.wild(r.spawn); }
     this.updateLock(); this.updateFocus(dt);
   }
 
@@ -119,7 +124,7 @@ export class Game {
     const camp = e.spawn.camp;
     if (!e.spawn.summoned && !camp) this.respawns.push({ spawn: e.spawn, t: 0 });
     if (!this.story) { if (camp) this.respawns.push({ spawn: e.spawn, t: 0 }); return; }
-    const d = C.drops[e.origin ?? e.type]; if (d && !e.lost) this.props.drop(this, e.center, Math.round(this.rng.range(d[0], d[1])));
+    const d = C.drops[e.origin ?? e.type]; if (d && !e.lost) this.props.drop(this, e.center, Math.round(this.rng.range(d[0], d[1]) * (e.possessed ? C.possessed.coins : 1)));
     if (camp && !this.enemies.some((o) => !o.dead && o.spawn.camp === camp)) this.story.campCleared(camp);
   }
   /** Un huevo se abre: nace una arañita. */

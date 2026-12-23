@@ -8,7 +8,7 @@ import { applyExtras } from './data/extras.ts';
 import { trialOf, trialProgress } from './data/trials.ts';
 import { newProgress } from './sim/progress.ts';
 import { CONFIG as C } from './data/config.ts';
-import { INTRO } from './data/story.ts';
+import { EYE, INTRO } from './data/story.ts';
 import { GameView } from './render/view.ts';
 import { Game, STEP } from './sim/game.ts';
 import { initPhysics } from './sim/physics.ts';
@@ -106,8 +106,10 @@ async function boot(): Promise<void> {
   };
   const flush = () => { const e = game.takeEvents(); for (const k of e) if (k.type === 'swap' && k.kind && k.kind in CHARS) playMotif(CHARS[k.kind as keyof typeof CHARS].voice, { gap: 0.07 }); view.events(e, game); ui.events(e); playEvents(e, game.player.pos.x, game.player.pos.z); };
 
+  let facing: number | null = null;
   const frame = (dt: number) => {
     input.poll(dt);
+    if (ui.screen !== 'title' && facing !== null && !(ui.screen === 'menu' && view.titleShot !== null)) { game.player.yaw = facing; facing = null; game.snapCamera = true; if (S) (view.world as OpenWorld).stage = null; }
     if (input.consume('fullscreen')) platform.toggleFullscreen();
     const mouse = controls.scheme === 'raton' && !platform.coarse && input.device !== 'touch', on = ui.screen === 'play';
     input.mouseOn = on; input.grab(on && mouse && !ui.lab && !input.holding('cursor') && !S?.dialog?.options && !game.player.dead); view.mouse = mouse && input.device === 'keyboard'; ui.click(on && !S?.busy && input.needsClick);
@@ -124,11 +126,12 @@ async function boot(): Promise<void> {
       acc += dt; let n = 0;
       while (acc >= STEP && n++ < 5) { step(); acc -= STEP; }
       if (acc > STEP) acc = 0;
-      flush(); if (S) (view.world as OpenWorld).eye = S.has('friends2') ? 1.28 : 1, (view.world as OpenWorld).windy = S.has('amulet_viento') ? 1 : 0;
+      flush(); if (S) (view.world as OpenWorld).gaze = S.gaze, (view.world as OpenWorld).windy = S.has('amulet_viento') ? 1 : 0;
     } else ui.menuInput();
     if (ui.screen === 'title') {
-      // Portada: el personaje a la derecha y la cámara girando despacio.
-      orbit += dt; const p = game.player, a = p.yaw + 2.75 + Math.sin(orbit * 0.15) * 0.35;
+      // Portada: el personaje a la derecha y, detrás, el Ojo asomado entre las nubes.
+      orbit += dt; const p = game.player, eye = Math.atan2(EYE[0], EYE[2]), a = eye + 0.3 + Math.sin(orbit * 0.15) * 0.1;
+      facing ??= p.yaw; p.yaw = a + Math.PI - 0.5; if (S) (view.world as OpenWorld).stage = { reveal: 0.62, doom: 0.3, open: 1.05, size: 0.105, look: [Math.sin(orbit * 0.2) * 0.4, -0.55] };
       view.cam.yaw = a; view.cam.pitch = 0.06; view.titleShot = a;
     } else view.titleShot = null;
     between(playing ? acc / STEP : 1, () => view.update(dt, playing || ui.screen === 'title' ? dt : 0, game, input.look, input.zoom));

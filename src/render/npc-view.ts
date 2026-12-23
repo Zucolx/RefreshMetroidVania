@@ -19,7 +19,7 @@ const IDLE: Record<string, Partial<Pose>> = {
   maga: { Rx: -0.2, Ry: -0.2, Rz: 0.22, Re: 0.5, bx: 0, by: 1, bz: 0.1, Lx: 0.02, Ly: -0.38, Lz: 0.12, hRoll: 0.03, sRoll: -0.03 },
   artificiero: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.13, Ry: -0.36, Rz: 0.02, Re: 1, lx: 0.16, rx: -0.16, sPitch: -0.03, bx: 0.5, by: -0.4, bz: 0.4 },
   alquimista: { Lx: -0.12, Ly: -0.2, Lz: 0.24, Le: 0.8, Rx: 0.04, Ry: -0.04, Rz: 0.22, Re: 0.7, nPitch: 0.12, by: 1, bz: 0.2, bx: 0 },
-  nela: { Lx: -0.12, Ly: -0.33, Lz: 0.2, Rx: 0.12, Ry: -0.33, Rz: 0.2, sPitch: 0.2, nPitch: -0.12, hy: -0.04, bx: 0.4, by: 0, bz: 0.6 },
+  nela: { Lx: -0.13, Ly: -0.3, Lz: 0.27, Le: 0.6, Rx: 0.03, Ry: -0.29, Rz: 0.28, Re: 0.6, sPitch: 0.24, nPitch: -0.16, hy: -0.04, bx: 0.02, by: 1, bz: -0.12 },
   panadero: { Lx: 0.1, Ly: -0.27, Lz: 0.24, Rx: -0.1, Ry: -0.27, Rz: 0.24, sPitch: -0.05, lx: 0.15, rx: -0.15, bx: 0.3, by: 0, bz: 0.7 },
   guardia: { Rx: -0.2, Ry: -0.13, Rz: 0.18, Re: 0.8, bx: 0, by: 1, bz: 0, Lx: 0.12, Ly: -0.44, Lz: 0.02, sPitch: -0.02, lx: 0.13, rx: -0.13 },
   dura: { Rx: -0.14, Ry: -0.2, Rz: 0.2, Re: 0.8, bx: 0.2, by: 0.9, bz: 0.3, Lx: 0.13, Ly: -0.34, Lz: 0.02, Le: 1, lx: 0.14, rx: -0.14 },
@@ -30,10 +30,10 @@ const IDLE: Record<string, Partial<Pose>> = {
   lila: { Lx: 0.04, Ly: -0.1, Lz: 0.17, Rx: -0.04, Ry: -0.12, Rz: 0.17, Le: 0.9, Re: 0.9, sPitch: 0.1, nPitch: -0.1, ry: 0.1, rz: -0.2, lp: 1, rp: 1.2 },
   menta: { Lx: 0.15, Ly: -0.42, Lz: 0.02, Rx: -0.02, Ry: -0.2, Rz: 0.2, Re: 0.8, lp: 1, rp: 1, ry: 0.05, rz: -0.12 },
   esgrimista: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.17, Ry: -0.26, Rz: 0.16, Re: 0.5, bx: 0.05, by: -1, bz: 0.12, sPitch: -0.03, lx: 0.12, rx: -0.1, hRoll: 0.03, hYaw: 0.15 },
-  lenadora: { Rx: 0.02, Ry: -0.03, Rz: 0.14, Re: 0.7, bx: -0.35, by: 0.6, bz: -0.7, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
+  lenadora: { Rx: -0.05, Ry: -0.17, Rz: 0.2, Re: 0.6, bx: -0.12, by: 0.62, bz: -0.78, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
 };
 /** Lo que llevan en la mano. */
-function held(id: string): THREE.Object3D | null {
+export function held(id: string): THREE.Object3D | null {
   if (id === 'esgrimista') return rapier();
   const k = new StaticKit();
   if (id === 'maga') { k.cyl(0.022, 0.028, 1.75, '#7a5a3a', [0, 0.1, 0], undefined, 8); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.add(new THREE.TorusGeometry(0.1, 0.014, 5, 10, 2), '#c5a059', [Math.sin(a) * 0.02, 1.08, Math.cos(a) * 0.02], [0, a, 0.4]); } }
@@ -42,7 +42,7 @@ function held(id: string): THREE.Object3D | null {
   else if (id === 'dura') { k.cyl(0.024, 0.028, 0.8, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.36, 0.17, 0.17, '#8f98a8', [0, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [0.13, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [-0.13, 0.52, 0]); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
   else if (id === 'juncia') { k.cyl(0.02, 0.022, 0.9, '#7a5a3a', [0, 0.1, 0], undefined, 7); k.add(new THREE.CylinderGeometry(0.05, 0.035, 0.09, 8), '#5a4a3a', [0.03, 0.58, 0], [0, 0, -0.5]); }
-  else if (id === 'nela') { k.cyl(0.02, 0.026, 1.05, '#7a5a3a', [0, -0.12, 0], undefined, 7); k.add(new THREE.TorusGeometry(0.06, 0.02, 6, 12, 3.3), '#7a5a3a', [0.06, 0.4, 0]); }
+  else if (id === 'nela') { k.cyl(0.02, 0.026, 1.0, '#7a5a3a', [0, -0.36, 0], undefined, 7); k.add(new THREE.TorusGeometry(0.06, 0.02, 6, 12, 3.3), '#7a5a3a', [0.06, 0.13, 0]); }
   else return null;
   const m = withOutline(new THREE.Mesh(k.build(), toon({ vertexColors: true, rim: 0.4 })), 0.6); m.castShadow = true; const g = new THREE.Group(), w = new THREE.Group(); g.add(m);
   if (id === 'maga') { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.075).scale(0.8, 1.5, 0.8), new THREE.MeshBasicMaterial({ color: '#9fe8ff' })); c.position.y = 1.12; g.add(c, halo('#9fe8ff', 0.9, 0.7)); g.children[2].position.y = 1.12; }

@@ -63,6 +63,18 @@ El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio
 - `sim/choir.ts`: las ranas (`croaker`) cantan, escuchan y repiten. Las toca un golpe, un proyectil, una onda o un salto encima.
 - **Rendijas** (`crack`): puerta que solo cruza quien tiene `kit.soft`. Cada puerta que sella un tesoro va en `GATES` (`sim/props.ts`) y su tesoro, en `SEALED` (`data/story.ts`): de ahí saca la brújula lo que falta.
 
+## La Calamidad
+
+- `render/calamity.ts` es el modelo completo, con las medidas y los colores de `calamity-art.js` de RE·IMAGE: ojo en círculo perfecto, dos ruedas con ojos, alas de fuego rotas, corona, tentáculos, círculos con runas y líquido negro. `Mien` lo gobierna (tono, forma de la pupila según la fase, párpados, alas, grietas), listo para el combate final. **Nunca parpadea.**
+- `CalamitySky` lo dibuja en una textura aparte y `sky.ts` la compone: `veil` es el velo de diario, detrás de las nubes; `reveal`, la aparición entera, por delante. `doom` tiñe el cielo y la luz del mundo.
+- `Story.gaze` (0…1) dice cuánto se ha fijado en vosotros. `stare()` es la escena del presagio; para lanzarla al acabar algo, pon el texto en `due` y espera sola a que no haya peligro.
+- `render/intro-stage.ts` monta los decorados de la introducción.
+- Poseídos: `Enemy.possess()`. Quién lo está sale de la posición de cada criatura y de `Story.dread`, así que no cambia al recargar.
+
+## Posturas
+
+Una postura (`render/pose.ts`) dice dónde están manos y pies; la cinemática inversa dobla codos y rodillas. Los brazos respetan tres reglas, comprobadas en `tests/calamidad.test.ts`: detrás del cuerpo van estirados y hacia abajo, con la mano alta el codo cae, y con la mano baja el codo nunca llega al hombro. Para balanceos usa `arm(hombro, codo)`, que trabaja con ángulos. Al crear posturas de combate parte de `STANCE`.
+
 ## Modos de arranque
 
 `core/mode.ts` decide si la página arranca en la historia, el campo de pruebas, el editor o la prueba de un bioma (`data/trials.ts`). El modo se recuerda en la pestaña y se recarga, en vez de cambiar la dirección: así funciona también dentro de otra página. Al añadir un bioma, añade su prueba a `TRIALS`; `tests/pantano.test.ts` comprueba que empieza en suelo firme y con su misión a la vista.

@@ -3,7 +3,7 @@ import { approach, clamp, dist2, turnTo, yawOf, type V3 } from '../../core/math.
 import { Actor } from '../actor.ts';
 import { hazardAt, hazardNear, type Spawn } from '../level.ts';
 import type { Game } from '../game.ts';
-import type { Projectile } from '../projectile.ts';
+import { Projectile } from '../projectile.ts';
 
 export interface DamageOpts { source: string; melee?: boolean; lift?: number; stun?: number; fling?: number }
 type Dir = { x: number; z: number };
@@ -43,6 +43,14 @@ export class Enemy extends Actor {
   iceT = 0; private block: (() => void) | null = null;
   /** Lo que era antes de ser rana. */
   origin: Spawn['type'] | null = null;
+  /** Poseído por la mirada del Ojo: aguanta más y lanza esquirlas. */
+  possessed = false; private shardT = 2;
+  possess(): void { this.possessed = true; this.hp = this.maxHp = Math.round(this.maxHp * C.possessed.hpMult); }
+  private haunt(dt: number, g: Game): void {
+    const P = C.possessed, p = g.player; this.shardT -= dt; if (this.shardT > 0) return; if (p.dead || this.concealed || g.story?.busy || !this.seesPlayer(g, P.shardRange)) { this.shardT = 0.4; return; }
+    this.shardT = P.shardEvery; g.story?.tip('poseido'); const c = { ...this.center, y: this.center.y + 0.35 }, d = { x: p.center.x - c.x, y: p.center.y - c.y, z: p.center.z - c.z }, l = Math.hypot(d.x, d.y, d.z) || 1;
+    g.projectiles.push(new Projectile({ kind: 'spark', owner: 'enemy', pos: c, radius: 0.24, damage: P.shardDamage, range: 22, tint: 1, vel: { x: d.x / l * P.shardSpeed, y: d.y / l * P.shardSpeed, z: d.z / l * P.shardSpeed } })); g.emit('spark', c, { a: 1 });
+  }
   /** Camuflado: ni se fija ni atrae la puntería. */
   get concealed(): boolean { return false; }
   t = Math.random() * 10;
@@ -69,7 +77,7 @@ export class Enemy extends Actor {
     if (this.stun > 0 || C.enemies.frozen) {
       this.stun = Math.max(0, this.stun - dt);
       if (this.onGround) this.brake(dt, 30);
-    } else if (this.charmT > 0) this.befriend(dt, g); else this.think(dt, g);
+    } else if (this.charmT > 0) this.befriend(dt, g); else { this.think(dt, g); if (this.possessed) this.haunt(dt, g); }
     if (this.flying) { this.pos.x += this.vel.x * dt; this.pos.y += this.vel.y * dt; this.pos.z += this.vel.z * dt; return; }
     this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
     if (this.flung > 0) this.updateFlung(dt, g);

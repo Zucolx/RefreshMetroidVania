@@ -1,5 +1,7 @@
 // Cielo del mundo abierto: degradado, cúmulos de estilo pintado y el Ojo.
 import * as THREE from 'three';
+import { EYE } from '../data/story.ts';
+import { DROP, SPAN } from './calamity.ts';
 import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 
 export class Sky {
@@ -7,15 +9,15 @@ export class Sky {
   constructor() {
     this.mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uNoise: { value: noiseTexture() }, t: { value: 0 }, eye: { value: new THREE.Vector3(0.37, 0.27, 1).normalize() }, open: { value: 1 }, strength: { value: 0 }, night: { value: 0 }, dawn: { value: 1 }, cover: { value: 0 }, top: { value: new THREE.Color('#4f93d6') }, low: { value: new THREE.Color('#cfe6f2') }, sun: { value: new THREE.Vector3(0.43, 0.8, -0.5).normalize() } },
+      uniforms: { uNoise: { value: noiseTexture() }, t: { value: 0 }, eye: { value: new THREE.Vector3(...EYE).normalize() }, uCal: { value: null }, veil: { value: 0 }, reveal: { value: 0 }, size: { value: 0.1 }, doom: { value: 0 }, night: { value: 0 }, dawn: { value: 1 }, cover: { value: 0 }, top: { value: new THREE.Color('#4f93d6') }, low: { value: new THREE.Color('#cfe6f2') }, sun: { value: new THREE.Vector3(0.43, 0.8, -0.5).normalize() } },
       vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-      fragmentShader: `uniform float t, open, strength, night, dawn, cover; uniform vec3 eye, top, low, sun; varying vec3 d;
+      fragmentShader: `uniform sampler2D uCal; uniform float t, veil, reveal, size, doom, night, dawn, cover; uniform vec3 eye, top, low, sun; varying vec3 d;
         ${noiseGLSL('n')}
         float fbm(vec2 p){ return n(p)*.5 + n(p*2.1)*.27 + n(p*4.3)*.15 + n(p*8.7)*.08; }
         void main(){
           vec3 v = normalize(d); float y = max(v.y, 0.0);
           vec3 col = mix(low, top, pow(smoothstep(0.0, 0.7, y), 0.7));
-          col += vec3(1.0, 0.86, 0.6) * pow(max(dot(v, sun), 0.0), 90.0) * 0.9 * (1.0 - night);
+          col += vec3(1.0, 0.86, 0.6) * pow(max(dot(v, sun), 0.0), 90.0) * 0.9 * (1.0 - night) * (1.0 - doom);
           if (night > 0.01) {
             // Noche del Claro: estrellas, aurora y una luna grande. El Ojo no llega hasta aquí.
             vec3 av = abs(v); vec2 sp = (av.y > max(av.x, av.z) ? v.xz / av.y : av.x > av.z ? v.zy / av.x + 7.0 : v.xy / av.z + 19.0) * 34.0; vec2 sc = floor(sp), sf = fract(sp) - 0.5; float sh = fract(sin(dot(sc, vec2(127.1, 311.7))) * 43758.5), s2 = fract(sh * 91.7);
@@ -24,26 +26,23 @@ export class Sky {
             vec3 md = normalize(vec3(0.30, 0.42, 0.86)); float mc = dot(v, md), mr = acos(clamp(mc, -1.0, 1.0)); vec3 mx = normalize(cross(vec3(0, 1, 0), md)); vec2 mp = vec2(dot(v, mx), dot(v, cross(md, mx))) * 11.0; float disc = smoothstep(0.094, 0.089, mr), sea = smoothstep(0.42, 0.66, fbm(mp * 1.7 + 4.0));
             col += vec3(0.62, 0.74, 1.0) * (exp(-mr * 7.5) * 0.55 + exp(-mr * 26.0) * 0.4) * night * (0.6 + 0.4 * dawn); col = mix(col, mix(vec3(1.0, 0.985, 0.93), vec3(0.80, 0.84, 0.98), sea * 0.75), disc * night);
           }
-          // El Ojo de la Calamidad: un velo en el cielo, sin contornos, que se adivina entre las nubes
-          vec3 r = normalize(cross(vec3(0,1,0), eye)), u = cross(eye, r); float f = dot(v, eye);
-          if (f > 0.5 && night < 0.99) { vec3 before = col;
-            vec2 e = vec2(dot(v, r), dot(v, u)) / f / 0.235; float lid = min(open, 1.3) * 0.46 * (1.0 - e.x * e.x);
-            float b = abs(e.y), inX = smoothstep(1.02, 0.8, abs(e.x)), inside = smoothstep(0.07, -0.05, b - lid) * inX, line = smoothstep(0.1, 0.0, abs(b - lid)) * inX;
-            vec2 g = vec2(sin(t * 0.21) * 0.16, sin(t * 0.13) * 0.04 - 0.03); float rr = length(e - g), iris = smoothstep(0.36, 0.28, rr) * inside, haze = 0.55 + 0.45 * fbm(e * 3.0 + vec2(t * 0.012, 0.0)), pupil = smoothstep(0.17, 0.1, length((e - g) * vec2(2.4, 1.0))) * inside;
-            float ring = smoothstep(0.1, 0.0, abs(rr - 0.3)) * inside, k = 0.62 + 0.38 * strength;
-            vec3 warm = mix(top, vec3(0.62, 0.22, 0.36), 0.55); col = mix(col, mix(col, vec3(1.0, 0.97, 0.94), 0.5), inside * 0.26 * haze * k); col = mix(col, warm, (iris * 0.2 + ring * 0.16 + line * 0.2) * haze * k); col = mix(col, top * 0.45, pupil * 0.4 * haze * k); col = mix(col, before, night);
-          }
+          // La Calamidad: a diario, un velo detrás de las nubes; cuando se muestra, se abre paso entre ellas.
+          vec3 r = normalize(cross(vec3(0,1,0), eye)), u = cross(eye, r); float f = dot(v, eye); vec4 cal = vec4(0.0); vec2 ce = vec2(9.0);
+          if (f > 0.3 && veil + reveal > 0.003) { ce = vec2(dot(v, -r), dot(v, u)) / f / size; vec2 tc = (ce + vec2(0.0, ${DROP.toFixed(2)})) / ${(SPAN * 2).toFixed(2)} + 0.5; vec2 in01 = step(vec2(0.0), tc) * step(tc, vec2(1.0)); cal = texture2D(uCal, tc) * in01.x * in01.y; }
+          vec3 own = pow(cal.rgb / max(cal.a, 0.004), vec3(2.2));
+          { float hz = 0.62 + 0.38 * fbm(ce * 0.7 + vec2(t * 0.012, 0.0)), core = smoothstep(1.15, 0.75, length(ce)); col = mix(col, mix(mix(low, top, 0.75) * 0.8, own, 0.42 + 0.3 * core), min(1.0, cal.a * veil * hz * (1.0 + 0.7 * core)) * (1.0 - night)); }
           // Cúmulos bajos en el horizonte, con base plana y cima redonda
           float a = atan(v.x, v.z) * 3.0;
           float band = fbm(vec2(a * 1.5 + t * 0.003, 3.0)) * 0.30 + fbm(vec2(a * 5.0 + t * 0.004, y * 12.0)) * 0.16;
           float cu = smoothstep(0.0, 0.016, band - 0.135 - y * 0.62) * smoothstep(0.01, 0.04, y);
           float lit = smoothstep(-0.02, 0.09, band - 0.19 - y * 0.62 + 0.05 * n(vec2(a * 9.0, y * 26.0)));
-          col = mix(col, mix(mix(vec3(1.0), low * 1.5, night), mix(low, mix(vec3(0.72, 0.80, 0.92), top, night), 0.6), lit), cu * mix(0.92, 0.55, night));
+          col = mix(col, mix(mix(mix(vec3(1.0), vec3(0.62, 0.17, 0.13), doom), low * 1.5, night), mix(low, mix(mix(vec3(0.72, 0.80, 0.92), top, doom), top, night), 0.6), lit), cu * mix(0.92, 0.55, night));
           // Nubes altas
           vec2 q = v.xz / (y + 0.2);
-          float c2 = smoothstep(0.54, 0.7, fbm(q * vec2(0.8, 1.7) + t * 0.005)) * smoothstep(0.18, 0.4, y); col = mix(col, mix(vec3(1.0), low, night), c2 * mix(0.55, 0.25, night));
+          float c2 = smoothstep(0.54, 0.7, fbm(q * vec2(0.8, 1.7) + t * 0.005)) * smoothstep(0.18, 0.4, y); col = mix(col, mix(vec3(1.0), low, max(night, doom)), c2 * mix(0.55, 0.25, night));
           // Cielo encapotado del Pantano: capas de nubes que corren despacio.
           if (cover > 0.01) { vec2 cq = v.xz / (y + 0.16); float l1 = fbm(cq * 0.55 + t * 0.012), l2 = fbm(cq * 1.25 + vec2(t * 0.02, 3.0)); vec3 cl = mix(low * 1.06, top * 0.86, smoothstep(0.3, 0.75, l1)); cl = mix(cl, low * 1.16, smoothstep(0.52, 0.8, l2) * 0.6); cl = mix(low, cl, smoothstep(0.0, 0.22, y)); col = mix(col, cl, cover * 0.94); }
+          if (reveal > 0.003) { float wisp = smoothstep(0.42, 0.75, fbm(ce * 0.55 + vec2(t * 0.02, -t * 0.008))) * smoothstep(0.7, 2.4, length(ce)); col = mix(col, own, cal.a * reveal * (1.0 - 0.6 * wisp)); }
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }`,

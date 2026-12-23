@@ -7,7 +7,7 @@ import { buildTables } from './tables.ts';
 import { toon, withOutline } from './toon.ts';
 
 /** Lo que la vista necesita de un escenario, sea el gris o el mundo abierto. */
-export interface WorldLike { sun: THREE.DirectionalLight; update(t: number, focus: THREE.Vector3, cam: THREE.Vector3, dir?: THREE.Vector3): void; quality?(q: string): void; /** Color de contraste del lugar. */ accent?: THREE.Color }
+export interface WorldLike { sun: THREE.DirectionalLight; update(t: number, focus: THREE.Vector3, cam: THREE.Vector3, dir?: THREE.Vector3): void; quality?(q: string): void; /** Lo que se dibuja aparte antes del cuadro. */ before?(r: THREE.WebGLRenderer, q: string, force?: boolean): void; /** Color de contraste del lugar. */ accent?: THREE.Color }
 
 const COLORS: Record<Kind, string> = { stone: '#aeb2ba', dark: '#4a4b52', gold: '#c5a059', red: '#8d2c45', light: '#dfe2e8', shelf: '#c5a059', moss: '#7d9a5a', wood: '#8a6a48', bark: '#6a5240', rock: '#8a8d96', lily: '#5a9a5a' };
 export const FOG = '#e3e6ec';
@@ -52,7 +52,7 @@ export class WorldView implements WorldLike {
             vec2 g = vec2(sin(t * 0.21) * 0.16, sin(t * 0.13) * 0.04); float rr = length(e - g);
             float iris = smoothstep(0.34, 0.33, rr), rays = 0.75 + 0.25 * sin(atan(e.y - g.y, e.x - g.x) * 28.0);
             vec3 ec = mix(vec3(0.97,0.95,0.93), mix(vec3(0.48,0.11,0.2), vec3(0.77,0.63,0.35), smoothstep(0.12, 0.33, rr)) * rays, iris);
-            ec = mix(ec, vec3(0.1,0.05,0.08), smoothstep(0.15, 0.14, length((e - g) * vec2(2.4, 1.0))));
+            ec = mix(ec, vec3(0.1,0.05,0.08), smoothstep(1.03, 0.97, abs(e.x - g.x) / 0.075 + abs(e.y - g.y) / 0.21));
             col = mix(col, ec, inside * 0.62); col = mix(col, vec3(0.48,0.11,0.2), line * 0.7);
             float ray = pow(max(0.0, sin(atan(e.y, e.x) * 12.0)), 8.0) * smoothstep(1.7, 1.05, length(e * vec2(1.0, 1.7))) * smoothstep(0.92, 1.1, length(e * vec2(1.0, 1.7)));
             col = mix(col, vec3(0.48,0.11,0.2), ray * 0.28);
@@ -131,8 +131,6 @@ export class WorldView implements WorldLike {
     for (const m of this.lava) m.uniforms.t.value = t;
     this.tables.update(t);
     this.skyMat.uniforms.t.value = t;
-    // Parpadeo del Ojo, muy de vez en cuando
-    const b = (t % 19) / 0.35; this.skyMat.uniforms.open.value = b < 2 ? Math.abs(1 - b) : 1;
     this.sky.position.copy(cam);
     // La sombra sigue al jugador a saltos de texel, para que no tiemble.
     const s = 52 / this.sun.shadow.mapSize.x * 4, x = Math.round(focus.x / s) * s, z = Math.round(focus.z / s) * s, y = Math.round(focus.y / s) * s;

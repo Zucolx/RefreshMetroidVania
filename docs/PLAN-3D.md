@@ -290,6 +290,12 @@ Decisiones tomadas en el Pantano:
 - **El amuleto de lodo** anula el barro y el dash deja charcos que frenan y envenenan. Comparte pétalo con el de viento: hay que elegir.
 - **El Slime Metálico se oye pero no se ve**, y el Mecha Goblin espera detrás del portón: los dos son del siguiente bioma.
 
+Revisión de la Calamidad y las posturas (a petición, tras el Pantano):
+
+- La Calamidad recupera el diseño del original, en 3D. A diario sigue siendo sutil; se muestra entera en la portada, la introducción y al cerrar cada bioma.
+- Vuelven los poseídos y la pupila en rombo de los lobos. En el original dependían de los jefes vencidos; aquí, de las salas de desafío.
+- Todas las posturas de los cinco personajes, los vecinos y los enemigos humanoides se repasaron una a una.
+
 ## 10. Riesgos
 
 | Riesgo | Cómo se controla |

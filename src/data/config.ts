@@ -114,6 +114,8 @@ export const CONFIG = {
   goblin: { hp: 58, speed: 6.6, range: 14, leash: 32, reach: 2.1, damage: 12, windup: 0.42, cooldown: 1.1 },
   greenSlime: { hp: 48, smallHp: 16, hop: 7, jump: 13, every: 0.75, range: 12.5, damage: 9, smallDamage: 5 },
   bigSlime: { hp: 900, scale: 2.7, slam: 22, touch: 10, radius: 4.8, rest: 1.3, shed: 3 },
+  /** Poseídos por la mirada del Ojo: cuántos hay según las salas vencidas, y en qué se notan. */
+  possessed: { perArena: 0.06, max: 0.3, hpMult: 1.6, shardEvery: 3.4, shardRange: 13, shardSpeed: 9.5, shardDamage: 9, coins: 2 },
   bug: { hp: 24, range: 14, dive: 20, windup: 0.42, damage: 6, suck: 3, latch: 2.6, rest: 0.8, cooldown: 2.6 },
   // Claro de las hadas
   moth: { hp: 30, range: 13, lightRange: 24, dive: 19, damage: 9, windup: 0.5, cooldown: 2.4, rest: 0.8 },

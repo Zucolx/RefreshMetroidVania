@@ -73,10 +73,10 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
     b.strand([x, w - 0.02, 0.028], [x - s * 0.01, w - 0.045, 0.05], [x - s * 0.022, w - 0.07, 0.046], [0.013, 0.012, 0.008], look.glove, [[H, 1]]);
 
     const hx = s * f.hip, T = L ? B.thighL : B.thighR, S = L ? B.shinL : B.shinR, Fo = L ? B.footL : B.footR, To = L ? B.toeL : B.toeR;
-    const top = r.thighL.y, k = r.shinL.y, an = m.ankle;
+    const top = r.thighL.y, k = r.shinL.y, an = m.ankle, thin = look.robe ? 0.62 : 1; // bajo la túnica, piernas finas: no asoman
     b.tube([
-      { x: hx * 0.8, y: top + 0.01, rx: 0.06 * g, rz: 0.075, w: mix(T, B.hips, 0.5) }, { x: hx, y: top - 0.08, rx: 0.076 * g, rz: 0.084, w: [[T, 1]] },
-      { x: hx, y: top - 0.2, rx: 0.07 * g, rz: 0.075, w: [[T, 1]] }, { x: hx, y: k + 0.05, rx: 0.055 * g, rz: 0.058, w: mix(T, S, 0.15) },
+      { x: hx * 0.8, y: top + 0.01, rx: 0.06 * g * thin, rz: 0.075 * thin, w: mix(T, B.hips, 0.5) }, { x: hx, y: top - 0.08, rx: 0.076 * g * thin, rz: 0.084 * thin, w: [[T, 1]] },
+      { x: hx, y: top - 0.2, rx: 0.07 * g * thin, rz: 0.075 * thin, w: [[T, 1]] }, { x: hx, y: k + 0.05, rx: 0.055 * g, rz: 0.058, w: mix(T, S, 0.15) },
       { x: hx, y: k, rx: 0.052 * g, rz: 0.056, z: 0.004, w: mix(T, S, 0.5) }, { x: hx, y: k - 0.05, rx: 0.05 * g, rz: 0.053, w: mix(T, S, 0.85) }, { x: hx, y: k - 0.12, rx: 0.052 * g, rz: 0.056, z: -0.006, w: [[S, 1]] },
     ], look.pants, { capBottom: false });
     b.tube([{ x: hx, y: k - 0.055, rx: 0.066 * g, rz: 0.068, w: [[S, 1]] }, { x: hx, y: k - 0.09, rx: 0.068 * g, rz: 0.07, w: [[S, 1]] }], look.overalls ? '#5a8ac8' : look.trim);
@@ -147,7 +147,7 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
   if (look.strap) for (let i = 0; i < 9; i++) { const t = i / 8, x = 0.12 - t * 0.22, y = sY + 0.03 - t * 0.36; b.add(new THREE.BoxGeometry(0.05, 0.055, 0.014), look.strap, [[t < 0.6 ? B.chest : B.spine, 1]], { at: [x * g, y, 0.096 + Math.sin(t * 3.1) * 0.026], rot: [0, 0, 0.55] }); if (i % 2 && i < 8) b.add(new THREE.CylinderGeometry(0.013, 0.015, 0.05, 7), ['#7aff8a', '#ff8ad0', '#7ad8ff', '#ffd76a'][i >> 1], [[t < 0.6 ? B.chest : B.spine, 1]], { at: [x * g, y + 0.005, 0.114 + Math.sin(t * 3.1) * 0.026] }); }
   if (look.robe) {
     const end = m.ankle * (1.6 - look.robe), top = hipY - 0.12, leg = (x: number, a: number, s: number): Weight => { const q = THREE.MathUtils.smoothstep(x, -0.09, 0.09); return [[B.hips, 1 - a], [B.thighL, a * (1 - s) * q], [B.thighR, a * (1 - s) * (1 - q)], [B.shinL, a * s * q], [B.shinR, a * s * (1 - q)]]; };
-    const rows: Ring[] = [0, 0.25, 0.5, 0.75, 1].map((t) => ({ y: top + (end - top) * t, rx: (0.188 + 0.085 * t) * g, rz: 0.15 + 0.09 * t, w: (x: number) => leg(x, 0.45 + 0.35 * t, THREE.MathUtils.smoothstep(t, 0.4, 0.9)) }));
+    const rows: Ring[] = [0, 0.25, 0.5, 0.75, 1].map((t) => ({ y: top + (end - top) * t, rx: (0.188 + 0.085 * t) * g, rz: 0.15 + 0.09 * t, w: (x: number) => leg(x, 0.74 + 0.22 * Math.min(1, t * 2), THREE.MathUtils.smoothstep(t, 0.4, 0.9)) }));
     b.tube(rows, look.torso, { capTop: false, capBottom: false, seg: 24 }); const l = rows[4]; b.tube([{ ...l, y: end + 0.035, rx: l.rx * 1.005, rz: l.rz * 1.005 }, { ...l, y: end - 0.005, rx: l.rx * 1.03, rz: l.rz * 1.03 }], look.trim, { capTop: false, capBottom: false, seg: 24 });
   }
 

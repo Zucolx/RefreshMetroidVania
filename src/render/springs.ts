@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import type { BoneName, Rig } from './skeleton.ts';
 
 export interface ChainOptions { gravity: number; drag: number; back: number; flutter: number }
+/** Cuánto puede subir la tela respecto a la horizontal. */
+const LIFT = 0.42;
 const Q = new THREE.Quaternion(), P = new THREE.Quaternion(), I = new THREE.Quaternion(), M = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), A = new THREE.Vector3(), F = new THREE.Vector3(), R = new THREE.Vector3(), T = new THREE.Vector3(), L = new THREE.Vector3();
 
 export class Chain {
@@ -26,6 +28,8 @@ export class Chain {
         // Peso + viento de la marcha + ondulación que crece con la velocidad
         const w = Math.sin(t * (3 + speed * 0.9) - i * 1.1 + this.phase) * (0.05 + Math.min(0.2, speed * 0.016)) * (0.5 + i * 0.35) * o.flutter;
         T.set(0, -o.gravity, 0).addScaledVector(this.wind, o.drag * (0.8 + i * 0.12)).addScaledVector(F, -o.gravity * o.back).normalize();
+        // Al caer se abre hacia atrás; no se queda tiesa por encima de la cabeza.
+        if (T.y > LIFT) { const h = Math.hypot(T.x, T.z), k = Math.sqrt(1 - LIFT * LIFT); if (h > 0.25) { T.x *= k / h; T.z *= k / h; } else { T.x = -F.x; T.z = -F.z; const q = Math.hypot(T.x, T.z) || 1; T.x *= k / q; T.z *= k / q; } T.y = LIFT; }
         Y.crossVectors(T, R); T.addScaledVector(Y, w).normalize();
         const k = 150 / (1 + i * 0.55), c = 2 * Math.sqrt(k) * 0.55, d = this.d[i], v = this.v[i];
         v.addScaledVector(T.sub(d), k * h).multiplyScalar(Math.exp(-c * h)); d.addScaledVector(v, h).normalize();

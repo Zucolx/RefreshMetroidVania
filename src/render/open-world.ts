@@ -10,6 +10,7 @@ import type { Level, Region } from '../sim/level.ts';
 import { Buildings } from './buildings.ts';
 import { Decor } from './decor.ts';
 import { Ground, waterMesh } from './ground.ts';
+import { CalamitySky } from './calamity.ts';
 import { Rain } from './paint-view.ts';
 import { Sky } from './sky.ts';
 import { buildTables } from './tables.ts';
@@ -42,6 +43,8 @@ const MOODS: Record<MoodId, Mood> = {
 };
 
 /** Lo que se dibuja de una región. Se construye por partes, en segundo plano. */
+/** Lo que dura un presagio, en segundos. */
+const OMEN = 7.5;
 /** Trozos en que se parte, más o menos, la preparación de una región. */
 const CHUNKS = 960;
 class RegionView {
@@ -74,14 +77,20 @@ export class OpenWorld implements WorldLike {
   private w = Object.fromEntries(IDS.map((k) => [k, k === 'town' ? 1 : 0])) as Record<MoodId, number>; private motes: THREE.Points; private last = 0;
   /** ¿Arde ya este farol del Claro? */
   lit: (id: string) => boolean = () => false;
-  /** Apertura del Ojo (la historia la cambia). */
-  eye = 1;
+  /** Cuánto se ha fijado en vosotros la Calamidad (0…1): crece con la historia. */
+  gaze = 0;
+  /** Escena que manda sobre el cielo (introducción); null: el de diario. */
+  stage: { reveal: number; doom: number; open: number; size?: number; look?: [number, number] } | null = null;
+  private cal = new CalamitySky(); private omenT = 0; private doom = 0; private reveal = 0; private faced = false;
+  /** Presagio: aparece entera y os mira unos segundos. Donde la ciega la luz de las hadas, no. */
+  omen(): void { if (this.sky.mat.uniforms.night.value < 0.4) this.omenT = OMEN; }
+  before(r: THREE.WebGLRenderer, q: string, force = false): void { if (this.faced || force) this.cal.draw(r, this.last, q === 'baja' ? 512 : this.reveal > 0.03 ? 1024 : 512, this.reveal > 0.03 ? 0 : 0.08); }
   readonly accent = new THREE.Color('#ff2f78');
   readonly shadowSpan = 64;
   set windy(v: number) { for (const r of this.regions) r.buildings.wind += (v - r.buildings.wind) * 0.01; }
 
   constructor(scene: THREE.Scene, l: Level, at: { x: number; z: number }) {
-    this.scene = scene; scene.fog = this.fog; this.motes = this.makeMotes(); this.regions = l.regions.map((r) => new RegionView(l, r)); this.finish(l.region(at.x, at.z)!.id);
+    this.scene = scene; this.sky.mat.uniforms.uCal.value = this.cal.target.texture; scene.fog = this.fog; this.motes = this.makeMotes(); this.regions = l.regions.map((r) => new RegionView(l, r)); this.finish(l.region(at.x, at.z)!.id);
     const c = this.sun.shadow.camera, s = this.shadowSpan / 2; c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 170; this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.1;
     scene.add(this.hemi, this.sun, this.sun.target, this.sky.mesh, this.motes, this.rain.mesh);
   }
@@ -113,13 +122,23 @@ export class OpenWorld implements WorldLike {
     const D = (q: readonly number[], r: number, w: number) => k((r - Math.hypot(p.x - q[0], p.z - q[1])) / w), heart = marsh * D(BP.mangrove, 15, 5) * k((17 - p.y) / 4), camp = (marsh - heart) * Math.max(D(BP.camp, 34, 16), D(BP.pot, 28, 12)) * k((22 - p.y) / 6), mire = (marsh - heart - camp) * Math.max(D(BP.caves, 22, 6), D(BP.choir, 24, 12) * 0.6, D(BP.vents, 24, 12) * 0.5) * k((20 - p.y) / 6);
     return { heart, camp, mire, bog: Math.max(0, marsh - heart - camp - mire), cocoon, dim, glade: Math.max(0, claro - cocoon - dim), hall, high, forest: Math.max(0, forest), town: Math.max(0, home - hall - high - forest), crypt, gorge, castle, dusk: Math.max(0, valley - crypt - gorge - castle) };
   }
+  /** Coloca a la Calamidad en el cielo y tiñe el mundo cuando se muestra. */
+  private angel(t: number, dt: number, cam: THREE.Vector3, dir: THREE.Vector3 | undefined, night: number, u: Record<string, THREE.IUniform>): void {
+    const S = this.stage, m = this.cal.mien; this.omenT = Math.max(0, this.omenT - dt); const o = this.omenT, k = smooth(clamp(Math.min(o / 1.8, (OMEN - o) / 1.4), 0, 1)) * (1 - night);
+    if (S) { this.reveal = S.reveal * (1 - night); this.doom = S.doom * (1 - night); } else { this.reveal = k * 0.96; this.doom = k * 0.8; }
+    u.reveal.value = this.reveal; u.doom.value = this.doom; u.veil.value = (0.2 + 0.2 * this.gaze) * (1 - this.w.crypt); u.size.value = S?.size ?? 0.092 + 0.026 * this.gaze + 0.012 * k;
+    // Nunca parpadea: solo se abre. Sus ojos van y vienen hasta que os encuentra.
+    m.open = S?.open ?? 1 + 0.16 * k; m.dilate = 0.55 * k * (0.8 + 0.2 * Math.sin(t * 5)); m.look.x = damp(m.look.x, S?.look ? S.look[0] : k > 0.1 ? 0 : Math.sin(t * 0.21) * 0.6, 3, dt); m.look.y = damp(m.look.y, S?.look ? S.look[1] : k > 0.1 ? -0.7 : -0.25 + Math.sin(t * 0.13) * 0.35, 3, dt);
+    const e = u.eye.value as THREE.Vector3; this.faced = (!dir || dir.dot(e) > 0.35) && (u.veil.value * (1 - night) * (1 - (u.cover.value as number) * 0.95) + this.reveal > 0.012);
+    if (this.doom > 0.002) { const d = this.doom; (u.top.value as THREE.Color).lerp(A.set('#3c0f26'), d); (u.low.value as THREE.Color).lerp(A.set('#a8443a'), d * 0.95); this.fog.color.lerp(A.set('#7a3436'), d * 0.8); this.hemi.color.lerp(A.set('#c98a90'), d * 0.8); this.hemi.groundColor.lerp(A.set('#4a2a34'), d * 0.8); this.hemi.intensity *= 1 - 0.38 * d; this.sun.color.lerp(A.set('#ff7a52'), d * 0.8); this.sun.intensity *= 1 - 0.5 * d; }
+  }
   update(t: number, focus: THREE.Vector3, cam: THREE.Vector3, dir?: THREE.Vector3): void {
     const dt = clamp(t - this.last, 0, 0.1); this.last = t; const p = focus, to = this.weigh(p); this.prepare(p, dt);
     const jump = this.sky.mesh.position.distanceTo(cam) > 12, mix = (f: (m: Mood) => string, out: THREE.Color) => { out.setRGB(0, 0, 0); for (const k of IDS) if (this.w[k] > 0.001) { A.set(f(MOODS[k])); out.r += A.r * this.w[k]; out.g += A.g * this.w[k]; out.b += A.b * this.w[k]; } }, num = (f: (m: Mood) => number) => IDS.reduce((a, k) => a + f(MOODS[k]) * this.w[k], 0);
     for (const k of IDS) this.w[k] = jump ? to[k] : damp(this.w[k], to[k], 1.4, dt);
     mix((m) => m.fog, this.fog.color); this.fog.near = num((m) => m.near); this.fog.far = num((m) => m.far); mix((m) => m.hemi, this.hemi.color); mix((m) => m.under, this.hemi.groundColor); this.hemi.intensity = num((m) => m.amb); mix((m) => m.sun, this.sun.color); this.sun.intensity = num((m) => m.power);
     { let b: MoodId = 'town'; for (const k of IDS) if (this.w[k] > this.w[b]) b = k; this.accent.set(MOODS[b].aura); }
-    const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; u.strength.value = damp(u.strength.value, clamp((this.eye - 1) / 0.28, 0, 1), 1, dt); const night = this.w.glade + this.w.dim + this.w.cocoon; u.night.value = night; u.dawn.value = damp(u.dawn.value, 1 - this.w.dim * 0.75 - this.w.cocoon * 0.5, 1, dt); const wet = this.w.bog + this.w.mire + this.w.camp; u.cover.value = wet + this.w.heart; this.rain.update(t, cam, (this.w.bog + this.w.camp * 0.8 + this.w.mire * 0.7) * (cam.y < 13 && Math.hypot(cam.x - BP.mangrove[0], cam.z - BP.mangrove[1]) < 11 || Math.hypot(cam.x - BP.caves[0], cam.z - BP.caves[1]) < 13 ? 0.08 : 1)); const b = (t % 19) / 0.35; u.open.value = damp(u.open.value, (b < 2 ? Math.abs(1 - b) : 1) * this.eye, 12, dt); this.sky.mesh.position.copy(cam);
+    const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; const night = this.w.glade + this.w.dim + this.w.cocoon; u.night.value = night; u.dawn.value = damp(u.dawn.value, 1 - this.w.dim * 0.75 - this.w.cocoon * 0.5, 1, dt); const wet = this.w.bog + this.w.mire + this.w.camp; u.cover.value = wet + this.w.heart; this.rain.update(t, cam, (this.w.bog + this.w.camp * 0.8 + this.w.mire * 0.7) * (cam.y < 13 && Math.hypot(cam.x - BP.mangrove[0], cam.z - BP.mangrove[1]) < 11 || Math.hypot(cam.x - BP.caves[0], cam.z - BP.caves[1]) < 13 ? 0.08 : 1)); this.angel(t, dt, cam, dir, night, u); this.sky.mesh.position.copy(cam);
     heroU.value.set(p.x, p.y + 0.95, p.z); windU.value = t; const reach = this.fog.far + 30;
     for (const r of this.regions) { if (!r.ready) continue; r.group.visible = r.far(cam) < reach; if (!r.group.visible) continue; r.ground.update(t, cam, p, dir); r.trees!.update(t, cam, this.fog.far, dir); r.decor.update(t, cam); r.buildings.update(t); r.tables!.update(t, cam); r.water!.uniforms.t.value = t; r.water!.uniforms.glow.value = this.w.hall * 0.45; r.water!.uniforms.night.value = r.region.id === 'claro' ? 1 : night * 0.5; }
     const mu = (this.motes.material as THREE.ShaderMaterial).uniforms; mu.t.value = t; mu.c.value.copy(cam); mu.s.value = this.w.hall * 1.5 + this.w.forest * 1.15 + this.w.town * 0.6 + this.w.high * 0.7 + (this.w.dusk + this.w.castle) * 0.8 + this.w.crypt * 1.3 + this.w.glade * 1.7 + this.w.dim * 0.8 + this.w.cocoon * 1.4 + this.w.heart * 1.5 + this.w.mire * 1.1; mu.a.value = 0.35 + this.w.glade * 0.6 + this.w.cocoon * 0.4 + this.w.forest * 0.3 + this.w.hall * 0.65; mu.k.value.set('#fff3c0').lerp(A.set('#8ffff0'), this.w.hall).lerp(A.set('#ffcf8a'), this.w.dusk).lerp(A.set('#9fd0ff'), this.w.crypt).lerp(A.set('#ffe9a0'), this.w.glade * 0.8).lerp(A.set('#ff9ae8'), this.w.cocoon).lerp(A.set('#c8ff9a'), this.w.mire + this.w.bog).lerp(A.set('#ffb0dc'), this.w.heart);

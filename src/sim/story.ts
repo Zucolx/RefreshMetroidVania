@@ -6,7 +6,7 @@ import type { InputFrame } from '../core/input.ts';
 import { dist2, dist3, yawOf, type V3 } from '../core/math.ts';
 import { WALKS } from '../data/bog.ts';
 import { LANTERNS, RACES } from '../data/glade.ts';
-import { CRYSTALS, INGREDIENTS, INTRO, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
+import { EYE, CRYSTALS, INGREDIENTS, INTRO, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
 import type { Game } from './game.ts';
 import type { ArenaDef, NpcDef, Table } from './level.ts';
 import { AMULET_IDS, AMULETS, type AmuletId, type CharId } from '../data/characters.ts';
@@ -174,6 +174,7 @@ export class Story {
   update(dt: number, f: InputFrame): void {
     this.data.time += dt;
     if (this.scene) { if (this.step!(dt, f)) this.next(); return; }
+    if (this.due && this.dueT > 0) { this.dueT -= dt; if (this.dueT <= 0 && !this.g.inDanger() && !this.g.player.dead && this.g.player.onGround) { const t = this.due; this.due = ''; this.play(this.stare(t)); return; } if (this.dueT <= 0) this.dueT = 0.5; } else this.dueT = 6;
     this.updateNear(); this.pick();
     this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.5; this.reveal(this.g.player.pos, 24); }
   }
@@ -249,11 +250,22 @@ export class Story {
     yield this.smith('Muy bonito. ¿Y pega fuerte?');
     yield this.hero('Pega fuerte.');
     yield this.smith('Entonces nos vamos contigo. Valle, volcán, lo que venga.');
-    this.flag('friends2'); this.data.coins += 60; this.g.emit('omen', this.g.player.center);
-    yield this.wait(1.6);
-    yield this.narr('Sobre el bosque, el Ojo se abre un poco más. Por primera vez, parece mirar hacia aquí.');
+    this.flag('friends2'); this.data.coins += 60;
+    yield* this.stare('Sobre el bosque, el cielo se rasga. Por primera vez, el Ojo mira hacia aquí.');
     yield* this.join();
   }
+  /** Presagio: la cámara sube al cielo y la Calamidad devuelve la mirada. */
+  private *stare(text: string): Scene {
+    const g = this.g, p = g.player.pos, y = Math.max(p.y, g.level.height(p.x, p.z)) + 17; this.partner = null; g.emit('omen', g.player.center);
+    this.shot = { pos: { x: p.x - EYE[0] * 6, y, z: p.z - EYE[2] * 6 }, look: { x: p.x + EYE[0] * 90, y: y + 24, z: p.z + EYE[2] * 90 }, cut: true };
+    yield this.wait(2); yield this.narr(text); yield this.wait(0.7); this.shot = null;
+  }
+  /** Presagio pendiente: espera a que no haya peligro ni otra escena. */
+  private due = ''; private dueT = 6;
+  /** Cuánto se ha fijado en vosotros la Calamidad, de 0 a 1. */
+  get gaze(): number { return (this.has('friends2') ? 0.25 : 0) + ['fase3', 'claro_fin'].filter(this.has).length * 0.12 + ['valle_fin', 'pantano_fin'].filter(this.has).length * 0.2; }
+  /** Parte de las criaturas que la mirada ha alcanzado ya. */
+  get dread(): number { return Math.min(C.possessed.max, this.count('arena:') * C.possessed.perArena); }
   /** La Maga y el Artificiero se unen: a partir de aquí, relevo. */
   private *join(): Scene {
     yield this.smith('Bueno, jefe. Tú dirás quién va delante.');
@@ -334,7 +346,7 @@ export class Story {
   /** El bioma queda cerrado cuando hay campana, compañero y paz en la cripta. */
   private finishValley(): void {
     if (!(this.has('campana_puesta') && this.has('alq_une') && this.has('gate:cripta')) || !this.flag('valle_fin')) return;
-    this.say('banner', 'Valle del castillo: en paz|En lo alto, las luces del castillo siguen encendidas. Alguien os ha visto.'); this.g.emit('omen', this.g.player.center); this.save();
+    this.say('banner', 'Valle del castillo: en paz|En lo alto, las luces del castillo siguen encendidas. Alguien os ha visto.'); this.due = 'Durante un instante, las ruedas se detienen. El Ojo ha contado cuántos sois.'; this.save();
   }
   // --- Claro de las hadas ---
   private lila = (text: string) => this.line('Hada Lila', text, 'fairy', 'lila');
@@ -490,7 +502,7 @@ export class Story {
   choirDone(): void { this.unlock('coro:pantano', 'Las cuatro ranas cantan a la vez: el coro está completo'); this.flag('q_coro'); this.data.coins += 40; this.say('banner', 'El coro de la ciénaga|40 monedas, y una rana escupe algo rosa'); this.checkQuests(); this.finishBog(); }
   private finishBog(): void {
     if (!(this.has('rosa_une') && this.has('coro:pantano') && this.has('arena:olla') && this.has('metal_habla')) || !this.flag('pantano_fin')) return;
-    this.say('banner', 'Pantano: aún llueve, pero menos|Detrás del portón, la máquina ha empezado a moverse.'); this.g.emit('omen', this.g.player.center); this.save();
+    this.say('banner', 'Pantano: aún llueve, pero menos|Detrás del portón, la máquina ha empezado a moverse.'); this.due = 'Las nubes se rompen justo encima. No es que haya dejado de llover: es que algo se ha asomado.'; this.save();
   }
   private *takePole(o: Prop): Scene { o.set(true); this.flag('pertiga'); this.flag('q_pertiga'); this.g.emit('relic', { ...o.pos, y: o.pos.y + 1.4 }); yield this.wait(0.9); this.say('banner', 'La pértiga de Juncia|Tiene restos de sopa y muescas de tres generaciones'); }
   private *chat(n: NpcDef): Scene {
@@ -649,7 +661,7 @@ export class Story {
   }
   gateOpened(p: Prop): void {
     this.flag('gate:' + p.def.id); this.say('toast', ({ rubble: 'El derrumbe salta por los aires', web: 'La telaraña arde', rust: 'El ácido se come la reja', veil: 'El velo se deshace a tu paso', crack: 'La Slime Rosa se cuela y ensancha el hueco desde dentro' } as Record<string, string>)[p.def.kind] ?? 'El suelo se hunde'); this.finishValley(); this.save(); this.checkQuests();
-    if (p.def.kind === 'slab' && this.count('gate:hondo') >= 2 && this.flag('fase3')) { this.checkQuests(); this.say('banner', 'Fin de la fase 3|El Ojo sigue abierto, pero Brisaclara y su bosque ya no guardan secretos para ti… o casi.'); this.save(); }
+    if (p.def.kind === 'slab' && this.count('gate:hondo') >= 2 && this.flag('fase3')) { this.checkQuests(); this.say('banner', 'Brisaclara y su bosque, sin secretos|O casi. El Ojo sigue abierto.'); this.due = 'Algo ha crujido bajo la tierra, y algo lo ha oído desde arriba.'; this.save(); }
   }
   arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); this.finishBog(); if (d.id === 'duelo') { const p = this.g.player; p.hp = Math.max(p.hp, p.maxHp * 0.5); this.play(this.duelWon()); } }
   /** Consejo de cada personaje la primera vez que entra. */

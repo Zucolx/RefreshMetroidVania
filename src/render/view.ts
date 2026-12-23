@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { FollowCamera } from '../core/camera.ts';
 import { damp, yawOf, type V3 } from '../core/math.ts';
-import { INTRO } from '../data/story.ts';
+import { IntroStage } from './intro-stage.ts';
 import { CONFIG as C } from '../data/config.ts';
 import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
@@ -104,6 +104,7 @@ export class GameView {
       this.fx.on(e);
       const s = SHAKE[e.type]; if (s) this.cam.shake(s);
       if (e.type === 'land' && (e.a ?? 0) > 0.75) this.cam.shake(0.08);
+      if (e.type === 'omen') { (this.world as Partial<OpenWorld>).omen?.(); this.cam.shake(0.1); }
       if (e.type === 'doubleJump') this.player.flip(1);
       if (e.type === 'crash') this.player.flip(-1);
       if (e.type === 'sight' && e.a !== undefined) this.cam.recenter(e.a);
@@ -115,7 +116,7 @@ export class GameView {
   update(dt: number, simDt: number, g: Game, look: { x: number; y: number }, zoom: number): void {
     this.applyQuality();
     const w = innerWidth, h = innerHeight; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setSize(w, h, false); }
-    this.t += dt; this.frame++;
+    this.t += dt; this.frame++; this.lastDt = dt;
     if (g.snapCamera && this.titleShot === null) this.snap(g);
     const cine = this.titleShot === null ? this.cine(g) : null;
     if (cine) {
@@ -156,7 +157,7 @@ export class GameView {
     this.reticle.visible = !!aim && !cine;
     if (aim) { const c = aim.center; this.reticle.position.set(c.x, c.y, c.z); this.reticle.quaternion.copy(this.camera.quaternion); this.reticle.rotateZ(this.t * 1.2); for (const m of this.marks) m.opacity = 0.5 + 0.5 * this.soft; this.reticle.scale.setScalar((0.55 + 0.45 * this.soft) * (0.9 + Math.sin(this.t * 6) * 0.05) * Math.max(0.8, this.camera.position.distanceTo(this.reticle.position) / 9)); }
     this.hitboxes(g);
-    this.world.update(this.t, this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.shadows();
+    this.world.update(this.t, this.intro ? this.camera.position : this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.world.before?.(this.renderer, this.quality); this.shadows();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -170,14 +171,12 @@ export class GameView {
     this.world.update(this.t, this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.renderer.shadowMap.autoUpdate = true; this.renderer.render(this.scene, this.camera);
   }
 
-  private wasCine = false; private side = 1;
+  private wasCine = false; private side = 1; private intro: IntroStage | null = null; private lastDt = 0;
   /** Encuadre de diálogos, mesas y escenas; null: cámara normal. */
   private cine(g: Game): { pos: V3; look: V3; cut: boolean } | null {
     const s = g.story, p = g.player; if (!s) return null;
-    if (s.intro) {
-      const t = Math.min(14, s.intro.s), k = INTRO[s.intro.i][1], S = (px: number, py: number, pz: number, lx: number, ly: number, lz: number) => ({ pos: { x: px, y: py, z: pz }, look: { x: lx, y: ly, z: lz }, cut: true });
-      return k === 'sky' ? S(-40 + t, 60, -120, 0, 90 - t * 2, 60) : k === 'eye' ? S(4, 14, -70 + t * 1.2, 110, 80, 220) : k === 'forest' ? S(3, 5.6 + t * 0.25, 18 + t * 0.8, 9, 20, 64) : k === 'far' ? S(-90, 52 + t, -40, 60, 40, 120) : S(26 - t * 1.4, 19 - t * 0.3, -172, 0, 9, -116);
-    }
+    if (s.intro) { this.intro ??= new IntroStage(g, this.scene); return this.intro.show(s.intro, g, this.world as OpenWorld, this.lastDt); }
+    if (this.intro) { this.intro.end(this.scene, this.world as OpenWorld); this.intro = null; }
     if (s.shot) return s.shot;
     if (p.resting) { const t = p.resting, a = t.yaw + 0.7 + Math.sin(this.t * 0.12) * 0.5; return this.clear(g, { x: t.x, y: t.y + 0.95, z: t.z }, a, 3.9, 0.5, !this.wasCine); }
     const n = s.partner; if (!n || !s.dialog) return n && this.wasCine ? { pos: this.cam.pos, look: this.cam.look, cut: false } : null;
@@ -203,7 +202,7 @@ export class GameView {
     { const m = new THREE.Mesh(foliage([{ x: 0, y: 1, z: 0, r: 1 }], 3, 1, '#ffffff', '#ffffff'), leafMaterial()); m.customDepthMaterial = leafDepth(); m.castShadow = true; extra.add(m); } for (const [, v] of models.slice(0, 3)) this.aura.warm(v.group); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
     const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
     this.camera.position.set(p.x, p.y + 2, p.z - 5); this.camera.lookAt(p.x, p.y + 1, p.z); this.camera.updateMatrixWorld();
-    try { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 8000))]); this.renderer.setSize(16, 16, false); this.renderer.shadowMap.needsUpdate = true; this.renderer.render(this.scene, this.camera); } catch (e) { console.warn('Preparación incompleta', e); }
+    try { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 8000))]); this.renderer.setSize(16, 16, false); this.renderer.shadowMap.needsUpdate = true; this.world.before?.(this.renderer, this.quality, true); this.renderer.render(this.scene, this.camera); } catch (e) { console.warn('Preparación incompleta', e); }
     for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } this.scene.remove(extra); for (const [, v] of models.slice(0, 3)) this.aura.cool(v.group); for (const [k, v] of models) this.store(v, k); this.stock(g, true); this.w = 0;
   }
   // --- Rendimiento ---

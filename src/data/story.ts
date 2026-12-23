@@ -28,11 +28,13 @@ export const TEXTS = {
 };
 
 /** Narración inicial: [texto, toma de cámara]. */
-export const INTRO: [string, 'sky' | 'eye' | 'forest' | 'far' | 'town'][] = [
+/** Hacia dónde está la Calamidad en el cielo: siempre el mismo sitio, al este (+z). */
+export const EYE = [0.37, 0.36, 1] as const;
+export const INTRO: [string, 'sky' | 'eye' | 'beasts' | 'graves' | 'town'][] = [
   ['Desde que el mundo tiene memoria, un mal lo azota una y otra vez.', 'sky'],
   ['La llaman La Calamidad: una entidad caótica que se abre en los cielos como un ojo que nunca parpadea.', 'eye'],
-  ['Cuando mira hacia abajo, los monstruos brotan de la tierra… y los animales que alcanza su mirada dejan de ser lo que eran.', 'forest'],
-  ['Nadie sabe qué quiere. Todos los que intentaron cerrarla están enterrados bajo ella.', 'far'],
+  ['Cuando mira hacia abajo, los monstruos brotan de la tierra… y los animales que alcanza su mirada de ser lo que eran.', 'beasts'],
+  ['Nadie sabe qué quiere. Todos los que intentaron cerrarla están enterrados bajo ella.', 'graves'],
   ['Esta historia no empieza con ella, sino en la aldea de Brisaclara, el día en que un joven espadachín decide que ya no basta con esperar a que el cielo vuelva a cerrarse.', 'town'],
 ];
 
@@ -89,6 +91,7 @@ export const SEALED: Record<string, [string, string]> = {
 /** Tesoros que se ganan hablando: se suman al recuento. */
 export const GIFTS = { heart: 1, gem: 1 };
 export const TIPS: Record<string, string> = {
+  poseido: 'Un ojo en rombo sobre la cabeza: el Ojo lo mira a él y él te mira a ti. Los poseídos aguantan más y lanzan esquirlas, pero sueltan el doble de monedas.',
   brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
   alquimista: 'Alquimista: {attack} lanza frascos en arco; mantén y suelta para dejar ácido, que también disuelve rejas oxidadas. {special}: piel de piedra. Mantén {special}: piel etérea, y los golpes te atraviesan.',
   equipo: 'Ya sois cuatro y en el equipo caben tres. Siéntate en cualquier mesa y pulsa {special} para elegir quién viaja contigo.',
