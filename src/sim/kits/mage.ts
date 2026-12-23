@@ -97,7 +97,7 @@ export class Mage extends Kit {
     for (const t of [0, 0.07, 0.14]) { const x = p.pos.x + p.vel.x * t, z = p.pos.z + p.vel.z * t, h = g.physics.ground(x, p.pos.y + 0.9, z, 16), w = g.level.water(x, z), y = h ? h.y : -99, v = w > y && w < p.pos.y + 0.6 ? w : h && h.ny > 0.66 ? y : null; if (v !== null && (best === null || v > best)) best = v; } return best;
   }
   drive(dt: number, g: Game, inp: KitInput): void {
-    const R = C.ride, p = this.p, r = this.hover!; steer(r, g, p, inp, R.hoverSpeed, R.hoverTurn, dt); this.gustT = Math.max(0, this.gustT - dt); this.lift = Math.max(0, this.lift - dt);
+    const R = C.ride, p = this.p, r = this.hover!; steer(r, g, p, inp, R.hoverSpeed, R.hoverTurn, dt, true); this.gustT = Math.max(0, this.gustT - dt); this.lift = Math.max(0, this.lift - dt);
     const y = this.floor(g), up = y === null ? 99 : p.pos.y - y; p.jumping = false;
     if (this.lift <= 0 && up < R.hoverHeight + 0.9) { p.refreshAir(); p.onGround = false; p.vel.y = clamp((R.hoverHeight - up) * 9, -9, 13) + C.physics.gravity * dt; }
     else p.vel.y = Math.max(p.vel.y, -R.hoverFall);

@@ -440,7 +440,7 @@ export class Story {
   /** El Artificiero saca el puente del barro. */
   private *bridgeScene(o: Prop): Scene {
     yield this.hero('El puente está roto.'); yield this.smith('No está roto. Está hundido. Veo la argolla desde aquí.'); yield this.mage('¿Y eso es bueno?'); yield this.smith('Para alguien con una cadena, es buenísimo. Apartaos.');
-    const p = o.pos; this.shot = { pos: { x: p.x + 9, y: p.y + 5, z: p.z - 12 }, look: { x: p.x, y: p.y + 0.8, z: p.z + 3 }, cut: true }; yield this.wait(0.6); this.g.emit('hook', this.g.player.center); yield this.wait(0.35); this.g.emit('latch', p); yield this.wait(0.5);
+    const p = o.pos; this.shot = { pos: { x: p.x + 4.5, y: p.y + 4.6, z: p.z - 11 }, look: { x: p.x, y: p.y + 0.6, z: p.z + 3 }, cut: true }; yield this.wait(0.6); this.g.emit('hook', this.g.player.center); yield this.wait(0.35); this.g.emit('latch', p); yield this.wait(0.5);
     this.g.props.open(o, this.g); this.flag('gate:pantano'); this.g.emit('splash', p); this.g.emit('door', p, { kind: 'raices' }); yield this.wait(2.4); this.shot = null;
     yield this.hero('Huele a goma quemada. Y a sopa.'); yield this.mage('No preguntéis de qué es la sopa.'); this.say('banner', 'El camino del pantano está abierto|Al este, donde nunca deja de llover');
   }

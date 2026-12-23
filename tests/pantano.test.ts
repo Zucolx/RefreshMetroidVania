@@ -10,6 +10,7 @@ import { CONFIG as C, DEFAULTS } from '../src/data/config.ts';
 import { SEALED } from '../src/data/story.ts';
 import { buildWorld } from '../src/data/world.ts';
 import { Game, STEP } from '../src/sim/game.ts';
+import { newRide } from '../src/sim/kits/ride.ts';
 import type { EnemyType } from '../src/sim/level.ts';
 import { initPhysics } from '../src/sim/physics.ts';
 import { newProgress, readProgress, type Progress } from '../src/sim/progress.ts';
@@ -112,3 +113,14 @@ test('Juncia: con su pértiga, cruza a otra orilla', () => {
   const w = new Trip(progress('gate:pantano', 'q_rosa', 'juncia', 'camp:p2')), r = w.prop('relic', 'pertiga'); w.put(r.pos); w.run(0.2).finish(); assert.ok(w.s.has('pertiga')); w.put(level.npcs.find((n) => n.id === 'juncia')!, 1.3); w.tap('item', 0.2); const from = { ...w.p.pos }; w.finish(); assert.ok(w.s.has('barca')); assert.ok(dist2(from, w.p.pos) > 30, 'ha cruzado'); assert.ok(w.p.pos.y > 5, 'en seco'); w.run(0.5); assert.ok(w.p.onGround);
 });
 test('partida antigua: el puente sigue hundido y no se pierde nada', () => { const old = progress('claro_luz', 'corro_fin'); old.coins = 31; const w = new Trip(readProgress(JSON.stringify(old))!); assert.equal(w.s.data.coins, 31); assert.ok(!w.prop('mudbridge', 'pantano').on); assert.ok(w.s.quests().some((q) => q.id === 'puente' && !q.done)); });
+
+test('Monturas: la ayuda bordea el agua honda en vez de meterse en ella', () => {
+  const w = new Trip(rosa()), sunk = [0, 1].map((assist) => {
+    C.ride.assist = assist; let n = 0;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, x = BP.mangrove[0] + Math.sin(a) * 54, z = BP.mangrove[1] + Math.cos(a) * 54; if (level.height(x, z) < level.water(x, z) - 0.6) continue;
+      w.put({ x, y: level.height(x, z), z }); w.ev = []; w.cam = a + Math.PI / 2 + 0.3; w.inp.stick = { x: 0, y: 1 }; w.p.kit.stopRide(); const k = w.p.kit as unknown as { slip: ReturnType<typeof newRide> | null }; k.slip = newRide(w.cam); for (let j = 0; j < 80 && k.slip; j++) w.run(STEP); if (w.ev.includes('splash:water')) n++;
+    } return n;
+  });
+  assert.ok(sunk[0] >= 8, `sin ayuda se hunde ${sunk[0]} veces`); assert.ok(sunk[1] <= sunk[0] / 2, `con ayuda, ${sunk[1]} de ${sunk[0]}`);
+});

@@ -64,14 +64,14 @@ export function bogRegion(o: Parts): Region {
   const { node, height } = bakeHeights(0, CZ, (x, z) => { const w = edge(z); return w < 1 ? lerp(gladeTerrain(x, z), own(x, z), w) : own(x, z); });
   const paint = (x: number, z: number): Paint => {
     const n = noise(x / 5, z / 5), path = smooth(clamp((2.6 + (n - 0.5) * 1.8 - pathDist(x, z)) / 1.1, 0, 1)), mud = mudAt(x, z), stone = disc(x, z, OX, OZ, 14.5 + n, 1.6);
-    const bare = Math.max(disc(x, z, GX, GZ, 13, 7) * 0.8, disc(x, z, AX, AZ, 7, 4) * 0.7, disc(x, z, MX, MZ, 16, 3), disc(x, z, VX, VZ, 9, 6) * 0.7, disc(x, z, TX, TZ, 13, 5) * 0.75, mud), wet = smooth(clamp((noise(x / 19 + 12, z / 19 + 4) - 0.45) * 4, 0, 1));
-    return { path: Math.max(path, bare * 0.8 * (1 - stone)), stone, forest: wet * (1 - path), grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.72 + n * 0.5), 0, 1) };
+    const bare = Math.max(disc(x, z, GX, GZ, 13, 7) * 0.8, disc(x, z, AX, AZ, 7, 4) * 0.7, disc(x, z, MX, MZ, 16, 3), disc(x, z, VX, VZ, 9, 6) * 0.7, disc(x, z, TX, TZ, 13, 5) * 0.75, disc(x, z, TX, TZ, 4.3, 0.5), mud), wet = smooth(clamp((noise(x / 19 + 12, z / 19 + 4) - 0.45) * 4, 0, 1));
+    return { path: Math.max(path, bare * 0.8 * (1 - stone)), stone, forest: wet * (1 - path), grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.72 + n * 0.5) * clamp((walkDist(x, z) - 2.4) / 0.5, 0, 1), 0, 1) };
   };
   const { wall, build, prop, post, pillar, chest, ring, bounce, table, npc, foe, vault } = placer(height, o), { props, trees, arenas, solids } = o;
   const face = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
 
   // --- Entrada y embarcadero ---
-  const hut = build('stilthouse', PX - 6, PZ - 2, 1.2); wall(hut, 0, -1, 0, 7.4, 6.2, 6.4); wall(hut, 0, 5.2, 0, 8.6, 1.6, 7.6); const counter = build('counter', PX + 1, PZ + 7.5, 0.35); wall(counter, 0, 0, 0, 2.6, 1.05, 0.8); prop('shop', 'tienda-pantano', PX + 1.5, PZ + 9, { name: 'Tienda', r: 2.4 });
+  const hut = build('stilthouse', PX - 6, PZ - 2, 1.2); wall(hut, 0, -1, 0, 7.4, 6.2, 6.4); wall(hut, 0, 5.2, 0, 8.6, 1.6, 7.6); const counter = build('counter', PX - 11, PZ + 10, 1.1); wall(counter, 0, 0, 0, 2.6, 1.05, 0.8); prop('shop', 'tienda-pantano', PX - 9.6, PZ + 10.7, { name: 'Tienda', r: 2.4 });
   build('dock', -4, 688, 0.6, { y: BOG }); npc('juncia', 'Juncia, la barquera', 'juncia', PX + 3, PZ + 1.5, 0.7, 'villager'); npc('rosa', 'Slime Rosa', 'rosa', TX - 1.6, TZ - 1.2, -2.2, 'pinkslime');
   for (const [i, w] of WALKS.entries()) for (let j = 1; j < w.length; j++) {
     const [ax, az] = w[j - 1], [bx, bz] = w[j], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), x = (ax + bx) / 2, z = (az + bz) / 2; build('boardwalk', x, z, yaw, { y: DECK, len: len + 1.4, s: i + j }); solids.push({ x, y: DECK - 0.2, z, w: 4.4, h: 0.4, d: len + 1.4, yaw, kind: 'wood' });
@@ -128,7 +128,7 @@ export function bogRegion(o: Parts): Region {
 
   // --- Árboles ---
   const clear: [number, number, number][] = [[PX, PZ, 21], [TX, TZ, 47], [LX, LZ, 21], [VX, VZ, 19], [CX, CZ2, 19], [GX, GZ, 24], [AX, AZ, 11], [OX, OZ, 21], [MX, MZ, 21], [IX, IZ, 9], [WX, WZ - 10, 17]];
-  for (const p of o.props) if (p.z > CZ - HALF && p.kind !== 'wisp') clear.push([p.x, p.z, 5]); for (const s of o.spawns) if (s.z > CZ - HALF) clear.push([s.x, s.z, 3]); for (const t of o.tables) if (t.z > CZ - HALF) clear.push([t.x, t.z, 4]); for (const b of o.buildings) if (b.z > CZ - HALF) clear.push([b.x, b.z, b.type === 'roots' ? 7 : 5]);
+  for (const p of o.props) if (p.z > CZ - HALF && p.kind !== 'wisp') clear.push([p.x, p.z, 5]); for (const s of o.spawns) if (s.z > CZ - HALF) clear.push([s.x, s.z, 3]); for (const t of o.tables) if (t.z > CZ - HALF) clear.push([t.x, t.z, 4]); for (const b of o.buildings) if (b.z > CZ - HALF) clear.push([b.x, b.z, b.type === 'cauldron' ? 12 : b.type === 'roots' ? 7 : 5]);
   for (const [x, z, s] of [[153, 694, 1.4], [-61, 834, 1.35]] as const) trees.push({ x, y: height(x, z) - 0.1, z, s, yaw: x, kind: 'tall' });
   const step = 6;
   for (let i = 0; i < SIZE / step; i++) for (let j = 0; j < SIZE / step; j++) {

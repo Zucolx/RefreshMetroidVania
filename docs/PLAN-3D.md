@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo** y el **Claro de las hadas**, que esperan tu prueba.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas** y el **Pantano**, que esperan tu prueba.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -256,7 +256,9 @@ Cada fase acaba en algo jugable.
 |---|---|---|
 | Valle del castillo | Alquimista | Hecho; falta tu prueba |
 | Claro de las hadas | Ninguno todavía (se conoce al Esgrimista) | Hecho; falta tu prueba |
-| Pantano, Asentamiento slime, Bosque espinoso, Pueblo de las Rosas, Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
+| Pantano | Slime Rosa | Hecho; falta tu prueba |
+| Asentamiento slime | Slime Metálico | Siguiente |
+| Bosque espinoso, Pueblo de las Rosas, Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
 
 Decisiones tomadas en el Valle:
 
@@ -277,6 +279,16 @@ Decisiones tomadas en el Claro:
 - **El Esgrimista no se une aquí**, igual que en el 2D: busca a la bruja que convirtió a su hermano en ratón. El duelo es opcional y nuevo.
 - **La fuente de luz** mejora a la Maga y al Alquimista, como en el original. El Titiritero se sumará cuando exista.
 - Dos salidas cerradas con motivo: las zarzas (Bosque espinoso) y el puente hundido (Pantano).
+
+Decisiones tomadas en el Pantano:
+
+- **Nunca deja de llover**, para que no se parezca a ninguno de los tres anteriores.
+- **El puente lo saca el Artificiero** en cuanto el equipo está completo: no hace falta terminar el Claro.
+- **La Slime Rosa se une aquí** y no en el Asentamiento: así tiene un bioma entero para aprender a jugarla antes de rescatar a su compañero. Está hecha pedazos y se recompone en el estanque del Abuelo Mangle.
+- **Juncia, su barca y el coro de ranas** son nuevos. La barca es un atajo que se gana, no un peaje: las pasarelas llegan a los mismos sitios.
+- **Rendijas en los tres biomas anteriores**, para que volver con ella tenga premio.
+- **El amuleto de lodo** anula el barro y el dash deja charcos que frenan y envenenan. Comparte pétalo con el de viento: hay que elegir.
+- **El Slime Metálico se oye pero no se ve**, y el Mecha Goblin espera detrás del portón: los dos son del siguiente bioma.
 
 ## 10. Riesgos
 

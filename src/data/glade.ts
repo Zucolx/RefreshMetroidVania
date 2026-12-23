@@ -66,7 +66,7 @@ export function gladeRegion(o: Parts, home: { terrain(x: number, z: number): num
   const { node, height } = bakeHeights(0, CZ, (x, z) => { const w = edge(z); return w < 1 ? lerp(home.terrain(x, z), own(x, z), w) : own(x, z); });
   const paint = (x: number, z: number): Paint => {
     const n = noise(x / 5, z / 5), path = smooth(clamp((2.6 + (n - 0.5) * 1.8 - pathDist(x, z)) / 1.1, 0, 1)), stone = Math.max(disc(x, z, VX, VZ, 11.5 + n * 1.5, 1.4), disc(x, z, DX, DZ, 11, 1.5), disc(x, z, WX, WZ, 6.5 + n, 1.5));
-    const bare = Math.max(disc(x, z, MX, MZ, 19, 4), disc(x, z, PX, PZ, 7.5, 1.2), disc(x, z, GX, GZ, 15, 6) * 0.55, disc(x, z, SX, SZ, 14, 8) * 0.4), glow = smooth(clamp((noise(x / 17 + 40, z / 17) - 0.5) * 4, 0, 1));
+    const bare = Math.max(disc(x, z, MX, MZ, 19, 4), disc(x, z, PX, PZ, 7.5, 1.2), disc(x, z, GX, GZ, 15, 6) * 0.55, disc(x, z, SX, SZ, 14, 8) * 0.4, disc(x, z, -44, 564, 7.6, 1.4)), glow = smooth(clamp((noise(x / 17 + 40, z / 17) - 0.5) * 4, 0, 1));
     return { path: Math.max(path, bare * 0.75 * (1 - stone)), stone, forest: glow * (1 - path), grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.66 + n * 0.5), 0, 1) };
   };
   const { local, wall, build, prop, post, pillar, chest, ring, bounce, table, npc, foe, vault } = placer(height, o), { props, trees, arenas } = o;

@@ -2,7 +2,7 @@
 
 Versión 3D de mundo abierto de *Metroidvania RE·IMAGE: El Ojo de la Calamidad*. Three.js para dibujar, Rapier para la física y TypeScript.
 
-**Estado: fase 4, dos biomas.** El mundo ya es un continente de regiones unidas sin cortes ni cargas. Desde el Bosque mágico, hacia el este, se llega al **Claro de las hadas**: una noche que no termina, con un pueblo de setas, un árbol gigante que se escala, un lago lleno de estrellas y tres faroles que se han quedado sin luz. Hacia el norte está el **Valle del castillo**: la aldea vacía de Valdecuervo, sus catacumbas, un acueducto, un barranco y una fortaleza orca. El Alquimista es el cuarto compañero y en las mesas eliges qué tres viajan. El campo de pruebas gris de la fase 1 sigue en la portada. El plan completo está en [`docs/PLAN-3D.md`](docs/PLAN-3D.md).
+**Estado: fase 4, tres biomas.** El mundo ya es un continente de regiones unidas sin cortes ni cargas. Desde el Bosque mágico, hacia el este, se llega al **Claro de las hadas**: una noche que no termina, con un pueblo de setas, un árbol gigante que se escala, un lago lleno de estrellas y tres faroles que se han quedado sin luz. Más allá empieza el **Pantano**: una ciénaga donde nunca deja de llover, con pasarelas de tablas, un mangle gigante, un coro de ranas y goblins que cocinan lo que no deben. Hacia el norte está el **Valle del castillo**: la aldea vacía de Valdecuervo, sus catacumbas, un acueducto, un barranco y una fortaleza orca. El Alquimista y la Slime Rosa se unen por el camino, y en las mesas eliges qué tres viajan. El campo de pruebas gris de la fase 1 sigue en la portada. El plan completo está en [`docs/PLAN-3D.md`](docs/PLAN-3D.md).
 
 ## Ejecutar
 
@@ -52,7 +52,7 @@ Hay dos esquemas de teclado y se cambia de uno a otro en *Controles*. El de por 
 
 **Gancho.** Un toque de la habilidad lo lanza a lo que convenga. **Mantenida**, apuntas a mano sobre el hombro y sale al soltar; atacar lo cancela. Lo que captura sale despedido contra el enemigo u obstáculo más cercano y, si no hay nada, contra el suelo.
 
-**Monturas.** Esprinta y pulsa dash otra vez. Duran mientras mantengas la dirección, se puede saltar con ellas y esquivan solas troncos y postes.
+**Monturas.** Esprinta y pulsa dash otra vez. Duran mientras mantengas la dirección, se puede saltar con ellas y esquivan solas troncos, postes y agua honda.
 
 **Tecla de enfoque.** Un toque fija a ese enemigo; con uno fijado, un tirón del ratón pasa al siguiente. Mantenida, cambia lo que hacen otras teclas: golpe alto o hacia abajo (atacar), escudo mágico (magia) y salto alto (saltar). En el esquema 3D, atacar en el aire con un enemigo debajo cae en picado sin pulsar nada más.
 
@@ -62,32 +62,36 @@ Todo se puede reasignar, también los botones del ratón. La lista de técnicas 
 
 ## El equipo
 
-| | Espadachín | Maga | Artificiero | Alquimista |
-|---|---|---|---|---|
-| Vida | 100 | 85 | 110 | 90 |
-| Ataque | Espada, tres golpes | Chispas a distancia | Cadena larga | Frascos en arco; alguno encanta al enemigo |
-| Ataque cargado | Media luna | Mariposas que persiguen | Bomba rebotadora | Charco de ácido que frena |
-| Ataque hacia abajo | Golpe abajo que rebota | Viento bajo los pies | Bomba que impulsa | Frasco que impulsa (en el suelo, nube que aparta) |
-| Habilidad | Escudo que se lanza | Dos hadas: una cura, otra ataca | Gancho a anillas, muros y enemigos | Piel de piedra (mitad de daño) o, si mantienes, piel etérea (los golpes te atraviesan) |
-| Montura (dash a toda velocidad) | Patineta de escudo: choca y lanza | Levitación: cruza el agua, aparta y puede atacar | Cohete: el más rápido; explota al chocar | Ola de poción: deja vapores |
+| | Espadachín | Maga | Artificiero | Alquimista | Slime Rosa |
+|---|---|---|---|---|---|
+| Vida | 100 | 85 | 110 | 90 | 95 |
+| Ataque | Espada, tres golpes | Chispas a distancia | Cadena larga | Frascos en arco; alguno encanta al enemigo | Brocha: tres golpes que salpican |
+| Ataque cargado | Media luna | Mariposas que persiguen | Bomba rebotadora | Charco de ácido que frena | Baldazo arcoíris sobre el enemigo apuntado |
+| Ataque hacia abajo | Golpe abajo que rebota | Viento bajo los pies | Bomba que impulsa | Frasco que impulsa (en el suelo, nube que aparta) | Brochazo abajo que rebota |
+| Habilidad | Escudo que se lanza | Dos hadas: una cura, otra ataca | Gancho a anillas, muros y enemigos | Piel de piedra (mitad de daño) o, si mantienes, piel etérea (los golpes te atraviesan) | Onda de pintura: mantén y suelta en rojo (explota), verde (envenena) o azul (hiela) |
+| Montura (dash a toda velocidad) | Patineta de escudo: choca y lanza | Levitación: cruza el agua, aparta y puede atacar | Cohete: el más rápido; explota al chocar | Ola de poción: deja vapores | Patinaje: deja bolas de slime que se pegan |
 
 Cada uno tiene su vida y se recupera despacio mientras descansa. Si uno cae, entra el siguiente; solo se pierde si caen los tres.
 
-Viajan tres. Cuando se une el Alquimista, siéntate en una mesa y pulsa la tecla de habilidad (`E` en el esquema por defecto) para cambiar el equipo. `1`, `2` y `3` llaman a quien esté en cada puesto.
+Viajan tres. Cuando se une alguien más, siéntate en una mesa y pulsa la tecla de habilidad (`E` en el esquema por defecto) para cambiar el equipo. `1`, `2` y `3` llaman a quien esté en cada puesto.
 
 ## Qué se puede hacer
 
-- **Historia:** los amigos de la taberna, «El que recuerda» (despertar tres raíces de luz y conseguir el amuleto de agua) y el encargo del alquimista. Con el equipo completo: «La brisa dormida», «La cantera muda», «Lo que teje la oscuridad» y «Suelo hueco». En el Valle: «El paso del norte», «Lo que falta en el caldero», «La campana de Valdecuervo» y «Los que no descansan». En el Claro: «La senda del claro», «La luz que se apaga», «Tres que no quieren volver» y «Un asalto amistoso».
-- **Mejorar para llegar más lejos:** la bomba abre la cantera, el fuego quema la telaraña del nido, la tierra rompe el suelo agrietado y el viento permite planear. El ácido disuelve rejas oxidadas (hay una esperando en Brisaclara) y la piel etérea cruza velos de ánimas.
+- **Historia:** los amigos de la taberna, «El que recuerda» (despertar tres raíces de luz y conseguir el amuleto de agua) y el encargo del alquimista. Con el equipo completo: «La brisa dormida», «La cantera muda», «Lo que teje la oscuridad» y «Suelo hueco». En el Valle: «El paso del norte», «Lo que falta en el caldero», «La campana de Valdecuervo» y «Los que no descansan». En el Claro: «La senda del claro», «La luz que se apaga», «Tres que no quieren volver» y «Un asalto amistoso». En el Pantano: «El puente que se tragó el barro», «Seis pedazos», «La barquera sin pértiga», «El coro de la ciénaga» y «Una voz detrás del portón».
+- **Mejorar para llegar más lejos:** la bomba abre la cantera, el fuego quema la telaraña del nido, la tierra rompe el suelo agrietado y el viento permite planear. El ácido disuelve rejas oxidadas (hay una esperando en Brisaclara) y la piel etérea cruza velos de ánimas. La Slime Rosa cabe por las rendijas (hay una en cada bioma) y su onda azul deja placas de hielo sobre el agua.
 - **Semillas de luz:** cógelas y llévalas a su farol antes de que se apaguen. Las flores de luna del camino las alimentan; los golpes las gastan, y las polillas te ven desde lejos mientras llevas una.
 - **Corro de hadas:** tres hadas dan vueltas por el Claro y solo se rinden si las alcanzas. A pie es difícil: para eso están las monturas.
-- **Salas de desafío:** la Forja fría, el Nido de la Tejedora, el Cuartel orco y la Crisálida se cierran y mandan tres oleadas. El duelo con el Esgrimista solo empieza si lo aceptas, y perderlo no te tumba.
+- **Pedazos de slime:** seis manchas rosas que tiemblan cuando te acercas. Llévalas al estanque del Abuelo Mangle.
+- **Coro de ranas:** cuatro ranas cantan una melodía cada vez más larga y hay que repetirla tocándolas en orden.
+- **Barro:** frena a quien va a pie. Las monturas lo cruzan, y el amuleto de lodo lo anula y además deja charcos venenosos al hacer dash.
+- **Salas de desafío:** la Forja fría, el Nido de la Tejedora, el Cuartel orco, la Crisálida y La Olla se cierran y mandan tres oleadas. El duelo con el Esgrimista solo empieza si lo aceptas, y perderlo no te tumba.
 - **Yunque de Dura:** sube a cada personaje a ★★ y ★★★ con monedas o con una gema estelar. La **fuente de luz** del Claro hace lo mismo para la Maga y el Alquimista.
 - **Brújula Destinofortuna:** te la da la abuela Nela tras hablar con tus amigos. Señala el tesoro más a mano, avisa de lo que falta para cogerlo y late más deprisa al acercarte. En *Amuletos y objetos* eliges qué busca: corazones, maná, cofres o gemas.
-- **Explorar:** 41 cofres, 24 fragmentos de corazón, 11 de maná, 7 gemas y 3 partituras. Hay campamentos, campanas, luces que seguir, setas saltarinas y una corriente de aire. Las copas del Gran Árbol y la corona del Árbol del Rocío se escalan.
+- **Explorar:** 60 cofres, 32 fragmentos de corazón, 17 de maná, 9 gemas y 4 partituras. Hay campamentos, campanas, luces que seguir, setas saltarinas y corrientes de aire. Las copas del Gran Árbol y la corona del Árbol del Rocío se escalan.
 - **Enemigos del bosque:** el treant se camufla de arbusto y sus bayas se devuelven de un tajo; la araña enreda; el hada roba maná.
 - **Enemigos del Valle:** el orco avisa con el hacha y se le puede parar a tiempo; de lejos lanza rocas. El Caudillo salta y levanta una onda que se esquiva saltando. El hada negra bebe maná mucho más deprisa.
 - **Enemigos del Claro:** la polilla se encoge y brilla antes de lanzarse; un tajo en ese momento la detiene. La Polilla lunar encadena picados y se posa a descansar: ahí es donde se le pega.
+- **Enemigos del Pantano:** el goblin va en pandilla y su garrote brilla antes de caer. El slime verde se parte en dos y el grande, en más. El mosquito se te agarra y bebe vida: atacar o hacer dash lo suelta.
 - **Mesas:** al sentarte recuperas vida y maná, se guarda la partida, se descubre el mapa y puedes viajar allí desde el menú.
 
 La partida se guarda sola al descansar, al terminar una escena y al recoger tesoros. Si el juego va lento, primero baja un poco la resolución y la recupera cuando puede; solo si no basta, baja la calidad (se puede desactivar en *Opciones*).

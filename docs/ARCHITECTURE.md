@@ -31,12 +31,13 @@ teclas, mando, táctil ─► core/input ─► InputFrame ─► sim/Game.step(
 
 ## El mundo
 
-El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), unidas borde con borde. Cada una vive en su archivo de `data/` (`world.ts` para Brisaclara, `valley.ts` para el Valle, `glade.ts` para el Claro) y `buildWorld()` las junta. `level.region(x, z)` dice en cuál estás. En cada una, el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
+El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), unidas borde con borde. Cada una vive en su archivo de `data/` (`world.ts` para Brisaclara, `valley.ts` para el Valle, `glade.ts` para el Claro, `bog.ts` para el Pantano) y `buildWorld()` las junta. `level.region(x, z)` dice en cuál estás. En cada una, el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
 
 - **Regiones** (`RegionView` en `render/open-world.ts`): la tuya se dibuja al cargar. Las demás se preparan a trozos durante la partida (unos 4 ms por cuadro, más si te acercas) y de golpe si viajas a ellas. Las que quedan lejos se ocultan.
 - **Suelo** (`render/ground.ts`): 64 sectores por región con tres niveles de detalle y el color pintado una vez en una textura. La hierba la coloca el sombreador alrededor del jugador.
 - **Árboles** (`render/trees.ts`): las copas son cartas que miran a la cámara. De lejos se usan menos y más grandes. Lo que tapa al personaje se vuelve de trama.
-- **Ambiente** (`render/open-world.ts`): luz, niebla y cielo se mezclan según la zona. El Claro usa tres (`glade`, `dim` junto a un farol sin luz y `cocoon`); su suma es el uniforme `night` del cielo (luna, estrellas y aurora) y del agua.
+- **Ambiente** (`render/open-world.ts`): luz, niebla y cielo se mezclan según la zona. El Claro usa tres (`glade`, `dim` junto a un farol sin luz y `cocoon`); su suma es el uniforme `night` del cielo (luna, estrellas y aurora) y del agua. El Pantano usa cuatro (`bog`, `mire`, `camp` y `heart`), que suman el uniforme `cover` del cielo encapotado y encienden la lluvia (`Rain` en `render/paint-view.ts`: una malla que sigue a la cámara).
+- **Barro** (`level.mud`, `MUD` en `data/bog.ts`): de 0 a 1 en cada punto. `Player.footing` lo convierte en freno, igual que el agua que no cubre.
 - **Resplandores** (`halos` en `render/glade-buildings.ts`): los brillos fijos de una región van en una sola malla. No son luces: el charco de luz bajo cada flor está pintado en el suelo (`LAMPS`).
 
 `tests/explorador.ts` recorre el mundo con los saltos del personaje y avisa si algo queda inalcanzable. Otra prueba camina de la aldea a la salida y escala el Gran Árbol. Pásalas siempre que muevas algo.
@@ -54,6 +55,13 @@ private *ejemplo(): Scene {
 ```
 
 El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio, que se valida al leerlo.
+
+## Pintura, hielo y coro
+
+- `sim/paint.ts`: la onda de la Slime Rosa (`PaintWave`) corre a ras de suelo o de agua y al chocar explota, deja un charco de veneno o hiela. Sobre el agua, la azul va dejando placas (`Floe`): cuerpos físicos de verdad que duran nueve segundos.
+- `Enemy.freeze` mete a cualquier enemigo en un cubo sólido que se puede pisar. A los de élite solo los frena.
+- `sim/choir.ts`: las ranas (`croaker`) cantan, escuchan y repiten. Las toca un golpe, un proyectil, una onda o un salto encima.
+- **Rendijas** (`crack`): puerta que solo cruza quien tiene `kit.soft`. Cada puerta que sella un tesoro va en `GATES` (`sim/props.ts`) y su tesoro, en `SEALED` (`data/story.ts`): de ahí saca la brújula lo que falta.
 
 ## Enfoque y cámara
 

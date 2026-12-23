@@ -10,27 +10,33 @@ export const newRide = (yaw: number): Ride => ({ yaw, release: 0, t: 0 });
 /** Se suelta la dirección un instante: la montura se acaba. */
 export const RELEASE = 0.18;
 
-/** Distancia libre en un rumbo, a la altura de las rodillas. */
-function room(g: Game, at: V3, yaw: number, max: number): number {
+/** Agua donde se hunde: honda y sin puente, pasarela ni hielo encima. */
+function deep(g: Game, x: number, y: number, z: number): boolean {
+  const w = g.level.water(x, z); return w - g.level.height(x, z) > 0.95 && w < y + 1 && (g.physics.ground(x, y + 1.5, z, y + 1.5 - w + 1)?.y ?? -99) < w - 0.95;
+}
+/** Distancia libre en un rumbo, a la altura de las rodillas y sin caer al agua honda. */
+function room(g: Game, at: V3, yaw: number, max: number, float: boolean): number {
+  if (!float) for (let d = 3; d < max; d += 2.5) if (deep(g, at.x + Math.sin(yaw) * d, at.y, at.z + Math.cos(yaw) * d)) { max = d; break; }
   const h = g.physics.cast({ x: at.x, y: at.y + 0.75, z: at.z }, Math.sin(yaw), 0, Math.cos(yaw), max); return !h || h.ny > 0.55 ? max : h.dist;
 }
 /**
  * Ayuda al volante: si un tronco, un poste o una esquina se cruza y hay hueco
- * al lado, corrige un poco el rumbo. Ante una pared de verdad no hace nada.
+ * al lado, corrige un poco el rumbo; con el agua honda, igual. Ante una pared
+ * de verdad no hace nada. Quien flota (`float`) no teme al agua.
  */
-export function dodge(r: Ride, g: Game, at: V3, speed: number, dt: number): void {
+export function dodge(r: Ride, g: Game, at: V3, speed: number, dt: number, float = false): void {
   const k = C.ride.assist; if (k <= 0) return;
   const max = clamp(speed * 0.72, 7, 18), side = (s: number, y = r.yaw): V3 => ({ x: at.x + Math.cos(y) * s, y: at.y, z: at.z - Math.sin(y) * s });
-  const L = room(g, side(0.55), r.yaw, max), R = room(g, side(-0.55), r.yaw, max), near = Math.min(L, R, room(g, at, r.yaw, max)); if (near >= max) return;
+  const L = room(g, side(0.55), r.yaw, max, float), R = room(g, side(-0.55), r.yaw, max, float), near = Math.min(L, R, room(g, at, r.yaw, max, float)); if (near >= max) return;
   if (g.props.fragile({ x: at.x + Math.sin(r.yaw) * near, y: at.y + 1, z: at.z + Math.cos(r.yaw) * near }, 1.6)) return;
-  let best = 0, score = near + 2.2; for (const a of [0.12, 0.25, 0.4, 0.6]) for (const s of [1, -1]) { const y = r.yaw + a * s, d = Math.min(room(g, side(0.5, y), y, max), room(g, side(-0.5, y), y, max)) - a * 3.4 + (Math.sign(L - R) === s ? 0.5 : 0); if (d > score) { score = d; best = a * s; } }
+  let best = 0, score = near + 2.2; for (const a of [0.12, 0.25, 0.4, 0.6]) for (const s of [1, -1]) { const y = r.yaw + a * s, d = Math.min(room(g, side(0.5, y), y, max, float), room(g, side(-0.5, y), y, max, float)) - a * 3.4 + (Math.sign(L - R) === s ? 0.5 : 0); if (d > score) { score = d; best = a * s; } }
   if (best) r.yaw = turnTo(r.yaw, r.yaw + best, k * (1 + (1 - near / max) * 3.4) * dt);
 }
 /** Dirección, esquiva y velocidad de cualquier montura. */
-export function steer(r: Ride, g: Game, p: { pos: V3; vel: V3; yaw: number; faceYaw: number | null }, inp: KitInput, speed: number, turn: number, dt: number): void {
+export function steer(r: Ride, g: Game, p: { pos: V3; vel: V3; yaw: number; faceYaw: number | null }, inp: KitInput, speed: number, turn: number, dt: number, float = false): void {
   r.t += dt; let want = 0;
   if (inp.moving) { r.release = 0; const y = yawOf(inp.move.x, inp.move.z); want = Math.abs(wrap(y - r.yaw)); r.yaw = turnTo(r.yaw, y, turn * dt); } else r.release += dt;
   // Quien gira a fondo manda: la ayuda solo acompaña al ir recto.
-  if (want < 0.5) dodge(r, g, p.pos, speed, dt);
+  if (want < 0.5) dodge(r, g, p.pos, speed, dt, float);
   p.yaw = r.yaw; p.faceYaw = null; p.vel.x = Math.sin(r.yaw) * speed; p.vel.z = Math.cos(r.yaw) * speed;
 }
