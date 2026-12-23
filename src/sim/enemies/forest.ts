@@ -55,7 +55,7 @@ export class Treant extends Enemy {
 /** Araña: cuelga de su hilo. Lanza redes y, si te enreda, huevos. */
 export class Spider extends Enemy {
   anchor: number;
-  private low: number; private web = 1; private egg = 1; private phase: number;
+  protected low: number; private web = 1; private egg = 1; private phase: number;
   constructor(g: Game, s: Spawn) {
     super(g, s, 0.6, 1, C.spider.hp); this.type = 'spider'; this.flying = true; this.anchor = s.y ?? this.pos.y + 6;
     const floor = g.physics.ground(s.x, this.anchor - 0.8, s.z, 40)?.y ?? this.anchor - 8;
@@ -88,6 +88,38 @@ export class Spider extends Enemy {
       this.egg = S.eggCooldown; const t = 0.8, c = this.center, G = 24;
       g.projectiles.push(new Projectile({ kind: 'egg', owner: 'enemy', pos: c, radius: 0.25, damage: 0, range: 40, gravity: G, source: this, vel: { x: (p.pos.x - c.x) / t + g.rng.range(-2, 2), y: (p.pos.y - c.y) / t + G * t / 2, z: (p.pos.z - c.z) / t + g.rng.range(-2, 2) } }));
     }
+  }
+}
+
+/** La Tejedora: además de redes y huevos, cae en picado sobre ti. Se esquiva saltando, y al caer queda aturdida. */
+export class Weaver extends Spider {
+  private slam = 4; private chain = 0; private floor: number; private spot: V3;
+  constructor(g: Game, s: Spawn) { super(g, s); this.floor = this.low - 1.3; this.spot = { ...this.home }; }
+  get heavy(): boolean { return true; }
+  takeDamage(d: number, dir: { x: number; z: number }, k: number, g: Game, o: DamageOpts): void { if (o.source === 'explosion') this.hit(d, dir, g, o); else super.takeDamage(d, dir, k, g, { ...o, stun: 0 }); }
+  /** La explosión no la espanta, pero sí le duele. */
+  private hit(d: number, dir: { x: number; z: number }, g: Game, o: DamageOpts): void { Enemy.prototype.takeDamage.call(this, d, dir, 0, g, { ...o, stun: 0 }); }
+  think(dt: number, g: Game): void {
+    const p = g.player, W = C.weaver, s = this.state;
+    if (s === 'rise' || s === 'mark' || s === 'drop' || s === 'down') {
+      this.timer -= dt; this.vel.x = (this.home.x - this.pos.x) * 5; this.vel.z = (this.home.z - this.pos.z) * 5;
+      if (s === 'rise') {
+        // Sigue al jugador desde lo alto hasta que fija el sitio.
+        const o = this.spot, a = p.pos.x - o.x, b = p.pos.z - o.z, d = Math.hypot(a, b), m = Math.min(1, W.roam / (d || 1)); this.home.x = o.x + a * m; this.home.z = o.z + b * m; this.vel.y = clamp((this.anchor - 2.2 - this.pos.y) * 5, -14, 14); this.face(p.pos.x, p.pos.z, 7, dt);
+        if (this.timer <= 0) { this.state = 'mark'; this.timer = W.mark; g.emit('wave', { x: this.home.x, y: this.floor + 0.1, z: this.home.z }, { r: W.slamRadius }); g.emit('aim', this.center); }
+      } else if (s === 'mark') { this.vel.y = 0; if (this.timer <= 0) { this.state = 'drop'; this.timer = 1.5; } }
+      else if (s === 'drop') {
+        this.vel.y = Math.max(-38, this.vel.y - 160 * dt);
+        if (this.pos.y <= this.floor + 0.25 || this.timer <= 0) {
+          this.pos.y = this.floor + 0.2; this.vel.y = 0; g.emit('quake', { ...this.pos, y: this.floor + 0.05 }, { r: W.slamRadius });
+          if (!p.dead && dist2(p.pos, this.pos) < W.slamRadius && p.pos.y < this.floor + 0.8) p.hurt(W.slamDamage, this.center, g, {});
+          if (this.chain > 0) { this.chain--; this.state = 'rise'; this.timer = 0.9; } else { this.state = 'down'; this.timer = W.downTime; }
+        }
+      } else { this.vel.y = 0; if (this.timer <= 0) { this.state = 'chase'; this.slam = W.slamCooldown; } }
+      return;
+    }
+    super.think(dt, g); if (p.dead) return; this.slam -= dt;
+    if (this.slam <= 0 && this.state === 'chase') { this.state = 'rise'; this.timer = 1.3; this.chain = this.hp < this.maxHp / 2 ? 1 : 0; g.emit('alert', this.center); }
   }
 }
 

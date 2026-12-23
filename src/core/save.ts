@@ -1,15 +1,19 @@
 // Partida y ajustes. Clave propia: no lee ni pisa lo guardado por RE·IMAGE.
 import { CONFIG, overrides, setPath } from '../data/config.ts';
 import { controls, loadControls } from './controls.ts';
+import { readExtras, type Extra } from '../data/extras.ts';
 import { readProgress, type Progress } from '../sim/progress.ts';
 // @ts-ignore — módulo JS heredado del laboratorio (Web / Android / Steam).
 import { platform } from './platform.js';
 
-const KEY = 'reimage3d.v1', GAME = 'reimage3d.partida';
+const KEY = 'reimage3d.v1', GAME = 'reimage3d.partida', EDITOR = 'reimage3d.editor';
 
 export const loadProgress = (): Progress | null => readProgress(platform.storage.getItem(GAME));
 export const saveProgress = (p: Progress): void => { platform.storage.setItem(GAME, JSON.stringify(p)); };
 export const clearProgress = (): void => { platform.storage.removeItem(GAME); };
+
+export const loadExtras = (): Extra[] => readExtras(platform.storage.getItem(EDITOR));
+export const saveExtras = (l: Extra[]): void => { platform.storage.setItem(EDITOR, JSON.stringify(l)); };
 
 export function loadSettings(): void {
   try {

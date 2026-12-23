@@ -22,7 +22,7 @@ function column(r: number, h: number, color: string, flow: number): THREE.Mesh<T
     fragmentShader: 'varying vec2 u; varying vec3 n, v; uniform float t, a, f; uniform vec3 c; void main(){ float e = abs(dot(normalize(n), normalize(v))); float s = smoothstep(0.55, 1.0, sin(u.x * 50.0 + sin(u.y * 7.0) * 2.0 + u.y * 9.0) * 0.5 + sin(u.y * 26.0 - t * f + u.x * 19.0) * 0.5 + 0.35); gl_FragColor = vec4(mix(c, vec3(1.0), s * 0.5), (0.10 + s * 0.4) * e * (1.0 - u.y) * smoothstep(0.0, 0.06, u.y) * a); }' }));
 }
 
-interface View { g: THREE.Group; update(dt: number, t: number, p: Prop, game: Game): void }
+export interface View { g: THREE.Group; update(dt: number, t: number, p: Prop, game: Game): void }
 const make: Partial<Record<Prop['def']['kind'], (p: Prop) => View>> = {
   chest(p) {
     const g = new THREE.Group(), rare = !!p.def.gives, wood = rare ? WINE : '#8a5c3a', b = new StaticKit(), l = new StaticKit(); g.rotation.y = p.def.yaw ?? 0;
@@ -99,6 +99,8 @@ function extraProps(): typeof make {
     },
   };
 }
+/** Modelo suelto de un objeto (editor). */
+export const propModel = (p: Prop): View | null => make[p.def.kind]?.(p) ?? null;
 export class PropsView {
   private views = new Map<Prop, View>(); private coins = new Map<Coin, THREE.Mesh>(); private scene: THREE.Scene;
   private coinGeo = [0.17, 0.25].map((r) => { const k = new StaticKit(); k.cyl(r, r, 0.05, '#dfe5ee', [0, 0, 0], [PI / 2, 0, 0], 16); k.cyl(r * 0.72, r * 0.72, 0.07, '#b9c2d0', [0, 0, 0], [PI / 2, 0, 0], 14); return k.build(); }); private coinMat = toon({ vertexColors: true, rim: 1 });

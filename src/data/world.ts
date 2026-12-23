@@ -89,7 +89,9 @@ function paint(x: number, z: number): Paint {
   const n = noise(x / 5, z / 5), pd = pathDist(x, z), path = smooth(clamp((2.6 + (n - 0.5) * 1.8 - pd) / 1.1, 0, 1));
   const stone = disc(x, z, 0, -122, 13.5 + n * 1.5, 1.2), forest = smooth(clamp((z + 14 + (noise(x / 12, z / 12) - 0.5) * 22) / 26, 0, 1));
   const bare = Math.max(disc(x, z, RX, RZ, 9, 6) * 0.7, disc(x, z, HX, HZ, 24, 3), disc(x, z, 62, -122, 5, 3) * 0.6, disc(x, z, MX, MZ, 7, 2) * 0.6, disc(x, z, QX, QZ, 21, 3), disc(x, z, NX, NZ, 18, 3) * 0.9, ...PITS.map((p) => disc(x, z, p.x, p.z, 7.5, 1.2)));
-  return { path, stone, forest, grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.72 + n * 0.5), 0, 1) };
+  // Cantera: tierra batida, no pradera
+  const dig = disc(x, z, QX, QZ, 18.5 + (n - 0.5) * 3, 2.5);
+  return { path: Math.max(path, dig * (0.72 + n * 0.28)), stone, forest: forest * (1 - dig), grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.72 + n * 0.5), 0, 1) };
 }
 
 export function buildWorld(): Level {
@@ -190,7 +192,7 @@ export function buildWorld(): Level {
   prop('amulet', 'tierra', NX, NZ, { needs: 'arena:nido' }); chest('nido', NX - 10, NZ, 1.57, { gives: 'mana', lock: 'arena:nido' });
   // Pozos bajo suelo agrietado
   for (const p of PITS) { props.push({ kind: 'slab', id: p.id, x: p.x, y: p.y + 0.08, z: p.z, r: 7.6, h: 1 }); props.push({ kind: 'bounce', id: p.id, x: p.x + 3.4, y: p.y - 9, z: p.z - 2.6, v: 42 }); posts.push({ x: p.x + 3.4, y: p.y - 8.55, z: p.z - 2.6, r: 1.05, h: 0.9, kind: 'shelf', thin: true }); }
-  chest('hondo1', PITS[0].x - 3, PITS[0].z + 1.5, 1.2, { gives: 'heart', coins: 60 }); chest('hondo2', PITS[1].x - 3, PITS[1].z + 1.5, 1.2, { coins: 80 }); prop('gem', 'hondo', PITS[1].x + 0.5, PITS[1].z + 3);
+  chest('hondo1', PITS[0].x - 3, PITS[0].z + 1.5, 1.2, { gives: 'heart', coins: 60 }); chest('hondo2', PITS[1].x - 3, PITS[1].z + 1.5, 1.2, { gives: 'heart', coins: 60 }); prop('gem', 'hondo', PITS[1].x + 0.5, PITS[1].z + 3);
   // Torre del río: anillas sobre el agua y una gema arriba
   const [AX, AZ] = PLACES.tower, ay = height(AX, AZ); pillar(AX, ay + 22, AZ, 3.8, 26, 'rock'); ring('rio1', 62, 9.5, -44); ring('rio2', 60, 11, -29); ring('rio3', 52, 13, -14); ring('torre1', AX - 8, ay + 17, AZ - 5); ring('torre2', AX - 4, ay + 25, AZ + 5.5); props.push({ kind: 'gem', id: 'torre', x: AX, y: ay + 22, z: AZ });
   // Atajo al Gran Árbol y copa lejana (solo planeando)

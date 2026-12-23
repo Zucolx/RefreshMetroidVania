@@ -1,7 +1,8 @@
 import { emptyFrame, Input } from './core/input.ts';
 import { lerp, type V3 } from './core/math.ts';
-import { clearProgress, loadProgress, loadSettings, saveProgress } from './core/save.ts';
+import { clearProgress, loadExtras, loadProgress, loadSettings, saveProgress } from './core/save.ts';
 import { buildWorld } from './data/world.ts';
+import { applyExtras } from './data/extras.ts';
 import { newProgress } from './sim/progress.ts';
 import { CONFIG as C } from './data/config.ts';
 import { INTRO } from './data/story.ts';
@@ -26,12 +27,16 @@ async function boot(): Promise<void> {
   loadSettings();
   await initPhysics();
   const canvas = document.getElementById('game') as HTMLCanvasElement;
-  const campo = new URLSearchParams(location.search).has('campo'), progress = campo ? null : loadProgress() ?? newProgress();
-  const game = new Game(progress ? { level: buildWorld(), seed: Date.now() % 1e6, progress } : { seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input);
+  const q = new URLSearchParams(location.search), campo = q.has('campo'), probar = q.has('probar');
+  if (q.has('editor')) { const { Editor } = await import('./editor/editor.ts'); new Editor(canvas); document.getElementById('carga')?.remove(); return; }
+  const progress = campo ? null : loadProgress() ?? newProgress();
+  // Prueba desde el editor: equipo completo y sin tocar la partida guardada.
+  if (probar && progress) for (const f of ['intro', 'friends', 'friends2', 'equipo', 'amulet_viento']) progress.flags[f] = true;
+  const game = new Game(progress ? { level: applyExtras(buildWorld(), loadExtras()), seed: Date.now() % 1e6, progress } : { seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input);
   input.attach(canvas); applyVolume(); platform.setupNative();
 
   const S = game.story, home = S ? 'mapa' as const : 'tecnicas' as const;
-  if (S) { S.onSave = saveProgress; const w = view.world as OpenWorld; ui.story!.map = { data: w.ground.map.image.data as unknown as Uint8Array, size: w.ground.map.image.width, water: (x, z) => game.level.height(x, z) < (Math.abs(z + 31) < 26 ? WATER.river : Math.hypot(x - PLACES.lake[0], z - PLACES.lake[1]) < 24 ? WATER.lake : WATER.hall) }; }
+  if (S) { if (!probar) S.onSave = saveProgress; const w = view.world as OpenWorld; ui.story!.map = { data: w.ground.map.image.data as unknown as Uint8Array, size: w.ground.map.image.width, water: (x, z) => game.level.height(x, z) < (Math.abs(z + 31) < 26 ? WATER.river : Math.hypot(x - PLACES.lake[0], z - PLACES.lake[1]) < 24 ? WATER.lake : WATER.hall) }; }
   ui.onNew = () => { if (S) S.onSave = () => {}; clearProgress(); sessionStorage.setItem('reimage3d.empezar', '1'); location.reload(); };
   ui.onStart = () => { game.player.endSprint(); ui.resetZone(); if (S) { S.save(); S.begin(); } else playMusic('lab'); };
   ui.onTitle = () => { playMusic('title'); };
@@ -68,6 +73,10 @@ async function boot(): Promise<void> {
   game.takeEvents();
 
   if (sessionStorage.getItem('reimage3d.empezar')) { sessionStorage.removeItem('reimage3d.empezar'); ui.play(); }
+  if (probar) {
+    const p = JSON.parse(sessionStorage.getItem('reimage3d.probar') ?? 'null'); if (p && [p.x, p.y, p.z].every(Number.isFinite)) travel(p.x, p.z, p.y); ui.play();
+    const b = document.createElement('button'); b.className = 'btn pri volver'; b.textContent = 'Volver al editor'; b.onclick = () => { location.search = '?editor'; }; document.getElementById('ui')!.append(b);
+  }
   let acc = 0, last = performance.now(), orbit = 0;
   const step = () => {
     const f = input.step();

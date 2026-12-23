@@ -85,7 +85,7 @@ export const CONFIG = {
   spider: { hp: 35, range: 15, webCooldown: 3.2, eggCooldown: 2.2, webTime: 2, hideTime: 9, contactDamage: 10 },
   spiderling: { hp: 8, speed: 6.2, contactDamage: 5, max: 6, life: 25 },
   fairy: { hp: 1, range: 12.5, drain: 1.5, waveDamage: 10, waveCooldown: 1.6, dodgeChance: 0.15 },
-  weaver: { hp: 420, scale: 1.9 },
+  weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
   drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,

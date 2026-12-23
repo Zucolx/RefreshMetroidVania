@@ -19,8 +19,8 @@ export interface Sign { x: number; y: number; z: number; title: string; text: st
 export interface Zone { name: string; x: number; z: number; r: number; y?: number; below?: number }
 export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom';
 export interface Tree { x: number; y: number; z: number; s: number; yaw: number; kind: TreeKind }
-export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'camp';
-export interface Building { type: BuildingType; x: number; y: number; z: number; yaw: number; s?: number; color?: string; roof?: string; len?: number; sign?: string }
+export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost';
+export interface Building { type: BuildingType; x: number; y: number; z: number; yaw: number; s?: number; color?: string; roof?: string; len?: number; sign?: string; w?: number; h?: number; d?: number }
 export interface PropDef {
   kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem';
   id: string; x: number; y: number; z: number; yaw?: number;

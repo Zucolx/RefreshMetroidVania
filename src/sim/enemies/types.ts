@@ -4,7 +4,7 @@ import type { Game } from '../game.ts';
 import type { Spawn } from '../level.ts';
 import { Projectile } from '../projectile.ts';
 import { Enemy } from './enemy.ts';
-import { Fairy, Frog, Spider, Spiderling, Treant } from './forest.ts';
+import { Fairy, Frog, Spider, Weaver, Spiderling, Treant } from './forest.ts';
 
 /** Patrullero: camina por su zona y da la vuelta en bordes y paredes. El más débil. */
 export class Patroller extends Enemy {
@@ -196,7 +196,7 @@ export function createEnemy(g: Game, s: Spawn): Enemy {
 function make(g: Game, s: Spawn): Enemy {
   switch (s.type) {
     case 'wolf': return new Wolf(g, s); case 'shooter': return new Shooter(g, s); case 'treant': return new Treant(g, s);
-    case 'spider': return new Spider(g, s); case 'spiderling': return new Spiderling(g, s); case 'fairy': return new Fairy(g, s); case 'frog': return new Frog(g, s);
+    case 'spider': return s.elite ? new Weaver(g, s) : new Spider(g, s); case 'spiderling': return new Spiderling(g, s); case 'fairy': return new Fairy(g, s); case 'frog': return new Frog(g, s);
     default: return new Patroller(g, s);
   }
 }

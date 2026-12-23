@@ -36,6 +36,8 @@ export class Decor {
       if (spots.some((s) => Math.abs(s.x - x) < 1.7 && Math.abs(s.z - z) < 1.7) || l.buildings.some((b) => (b.type === 'cottage' || b.type === 'tavern' || b.type === 'mill' || b.type === 'fountain' || b.type === 'stall') && Math.hypot(b.x - x, b.z - z) < (b.type === 'tavern' ? 10.5 : 6))) continue;
       if (Math.hypot(x - P.trunk[0], z - P.trunk[1]) < 20 && Math.abs((x - P.trunk[0]) * Math.cos(0.62) - (z - P.trunk[1]) * Math.sin(0.62)) < 4.2) { if (r < 0.22) put('glow', x, z, 0.8 + a, a); continue; }
       if (hall < 24 || hole < 8) { if (r < 0.16) put('glow', x, z, 0.9 + a * 1.6, a); else if (r < 0.22) put('crystal', x, z, 0.7 + a * 0.9, a); else if (r < 0.3) put('rock', x, z, 0.6 + a, a); continue; }
+      if (l.arenas.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 3.5)) { if (r < 0.05 && z > 0) put('glow', x, z, 0.8 + a, a); continue; }
+      if (z < -90 && l.paint(x, z).path > 0.45) { if (r > 0.94) put('rock', x, z, 0.4 + a * 0.8, a); continue; }
       if (pd < 2.7 || Math.hypot(x, z + 122) < 16) continue; const n = noise(x / 11 + 3, z / 11), wood = z > -4;
       if (wood) { if (r < 0.08 + n * 0.12) put('bush', x, z, 0.8 + a * 0.7, a); else if (r < 0.34 + n * 0.2) put('fern', x, z, 0.8 + a * 0.6, a); else if (r > 0.95) put('shroom', x, z, 0.8 + a * 1.1, a); else if (r > 0.925) put('rock', x, z, 0.5 + a * 1.1, a); else if (r > 0.905 && z > 40) put('glow', x, z, 0.6 + a * 0.7, a); }
       else if (r < 0.035) put('bush', x, z, 0.7 + a * 0.6, a); else if (r > 0.978) put('rock', x, z, 0.4 + a * 0.9, a);

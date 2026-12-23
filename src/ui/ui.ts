@@ -55,7 +55,7 @@ export class UI {
       const old = (this.hasSave = Object.keys(g.story.data.flags).length > 0);
       if (old) button('Continuar', '', () => this.play(), m);
       const fresh = button(old ? 'Nueva partida' : 'Jugar', '', () => { if (!old) { this.play(); return; } if (fresh.dataset.sure) this.onNew(); else { fresh.dataset.sure = '1'; fresh.textContent = 'Borrar y empezar: pulsa otra vez'; } }, m); fresh.onblur = () => { if (fresh.dataset.sure) { delete fresh.dataset.sure; fresh.textContent = 'Nueva partida'; } };
-      button('Campo de pruebas', '', () => { location.search = '?campo'; }, m); this.story = new StoryUI(r, this.hud, g, input, (s) => this.keysIn(s));
+      button('Campo de pruebas', '', () => { location.search = '?campo'; }, m); button('Editor del mundo', '', () => { location.search = '?editor'; }, m); this.story = new StoryUI(r, this.hud, g, input, (s) => this.keysIn(s));
     } else { button('Entrar al campo de pruebas', '', () => this.play(), m); button('Volver a la historia', '', () => { location.search = ''; }, m); }
     this.title.querySelector('p')!.textContent = g.story ? 'El Ojo de la Calamidad. Brisaclara y el Bosque mágico.' : 'Campo de pruebas: afina la sensación con el panel de ajustes (Tab).';
     button('Controles', '', () => this.openMenu('controles'), m); button('Opciones', '', () => this.openMenu('opciones'), m); button('Pantalla completa', '', () => platform.toggleFullscreen(), m);

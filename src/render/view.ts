@@ -118,6 +118,16 @@ export class GameView {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** Cuadro del editor: cámara libre y el mundo quieto. */
+  still(dt: number, g: Game, focus: V3): void {
+    this.applyQuality(); const w = innerWidth, h = innerHeight; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setSize(w, h, false); }
+    this.t += dt; g.player.pos = { ...focus }; this.player.group.visible = false; this.player.group.position.set(focus.x, focus.y, focus.z);
+    for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } v.group.visible = Math.hypot(e.pos.x - focus.x, e.pos.z - focus.z) < 80; if (v.group.visible) v.update(dt, dt, g); }
+    this.props.update(dt, this.t, g); this.npcs.update(dt, g);
+    this.camera.aspect = w / h; this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
+    this.world.update(this.t, this.player.group.position, this.camera.position); this.renderer.render(this.scene, this.camera);
+  }
+
   private wasCine = false; private side = 1;
   /** Encuadre de diálogos, mesas y escenas; null: cámara normal. */
   private cine(g: Game): { pos: V3; look: V3; cut: boolean } | null {

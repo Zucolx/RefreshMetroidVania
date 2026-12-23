@@ -126,7 +126,7 @@ export class Effects {
       case 'break': { const s = e.kind === 'slab'; this.ring(e.x, e.y, e.z, 9, '#c9a35a', 0.6); this.burst(e, 70, s ? ['#8a9a5a', '#a08860', '#6a5a48'] : ['#8a8690', '#a3a0a8', '#6f6b76'], { speed: 13, up: s ? 3 : 8, size: 0.42, g: 26, life: 1.1, spread: (e.r ?? 4) * 0.6 }); this.burst(e, 34, ['#d8d0c4', '#ffffff'], { speed: 6, up: 2, size: 1, life: 1.2, grow: 0.8, spread: (e.r ?? 4) * 0.6 }); break; }
       case 'morph': this.burst(e, 24, ['#b8ff9a', '#ffffff', '#e0c8ff'], { speed: 4, up: 2, size: 0.3, life: 0.6, grow: 0.4 }); break;
       case 'arena': this.ring(e.x, e.y, e.z, e.r ?? 12, e.kind === 'abre' ? '#ffe2a0' : '#b06aff', 0.9); break;
-      case 'wave': this.ring(e.x, e.y, e.z, 2.6, '#b06aff', 0.6); this.burst(e, 24, ['#b06aff', '#5a2a8a', '#ffffff'], { speed: 5, up: 3, size: 0.2, shape: 1, life: 0.7 }); break;
+      case 'wave': this.ring(e.x, e.y, e.z, e.r ?? 2.6, '#b06aff', e.r ? 0.75 : 0.6); this.burst(e, 24, ['#b06aff', '#5a2a8a', '#ffffff'], { speed: 5, up: 3, size: 0.2, shape: 1, life: 0.7 }); break;
       case 'star': this.ring(e.x, e.y - 0.8, e.z, 3, '#ffd65a', 0.7); this.burst(e, 46, ['#ffd65a', '#ffffff', '#ff9a3a'], { speed: 6, up: 5, size: 0.15, shape: 1, g: 7, life: 1.1 }); break;
       case 'enemySpawn': this.burst(e, 14, ['#ffffff', '#d9dce3'], { speed: 3, size: 0.25, life: 0.5, spread: 0.3 }); break;
     }

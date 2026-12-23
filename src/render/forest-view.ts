@@ -48,7 +48,7 @@ export class SpiderView extends EnemyView {
   }
   private base = 0.95;
   animate(dt: number): void {
-    const e = this.e, hang = e.type === 'spider', s = e as Spider; this.aim = damp(this.aim, e.state === 'aim' ? 1 : 0, 12, dt); this.body.scale.multiplyScalar(this.base);
+    const e = this.e, hang = e.type === 'spider', s = e as Spider; this.aim = damp(this.aim, e.state === 'aim' || e.state === 'mark' ? 1 : e.state === 'down' ? -0.8 : 0, 12, dt); this.body.scale.multiplyScalar(this.base);
     this.legs.forEach((l, i) => { const w = hang ? Math.sin(this.t * 4 + i * 1.3) * 0.12 : Math.sin(this.phase * 7 + (i % 2) * Math.PI + (i > 3 ? 1.5 : 0)) * 0.5; l.rotation.y = w; l.rotation.z = (i < 4 ? 1 : -1) * ((hang ? 0.15 : 0) + this.aim * 0.35 + Math.abs(w) * 0.25); });
     this.belly.rotation.x = hang ? -0.15 - this.aim * 0.5 + Math.sin(this.t * 1.6) * 0.05 : 0; if (hang) { this.thread.position.set(0, 0.95, -0.25); this.thread.scale.y = Math.max(0.1, s.anchor - e.pos.y - 0.9); this.group.visible = this.group.visible && !(e.state === 'hiding' && e.pos.y > s.anchor - 0.9); }
   }
