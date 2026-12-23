@@ -37,3 +37,21 @@ test('Posturas: con la mano baja o detrás, el codo nunca sube hasta el hombro',
   }
   assert.ok(worst > 0.07, `codo a ${worst.toFixed(3)} del hombro en ${where}`); const [y, z] = arm(0, 0); assert.ok(Math.abs(y + 0.485) < 1e-6 && Math.abs(z) < 1e-6);
 });
+test('Agarre: corriendo, saltando y en el dash, el arma sale por el lado del pulgar y la punta va delante', async () => {
+  // La vista solo necesita un lienzo para pintar los halos: vale uno de mentira.
+  const g2 = globalThis as { document?: unknown }, ctx: unknown = new Proxy(() => ctx, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : ctx), apply: () => ctx, set: () => true });
+  g2.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx }), createElementNS: () => ({ style: {}, addEventListener() {} }) };
+  const { PlayerView } = await import('../src/render/player-view.ts'), z = new THREE.Vector3(), a = new THREE.Vector3(), fore = new THREE.Quaternion(), seen = new Set<string>();
+  for (const who of ['espadachin', 'maga', 'rosa'] as const) {
+    const w = world([], false), p = w.g.player, view = new PlayerView(new THREE.Scene()); p.team = [who, 'artificiero']; p.setWho(who); const step = () => view.update(STEP, w.g, STEP); w.inp.stick = { x: 0, y: 1 };
+    const check = (name: string, ahead: boolean) => {
+      const { bones, root } = view.model.rig; root.updateWorldMatrix(true, true); z.set(0, 0, 1).applyQuaternion(bones.handR.quaternion); const twist = Math.abs(Math.atan2(z.x, z.z)) * 57.3; seen.add(`${who} ${name}`);
+      assert.ok(twist < 115, `${who} ${name}: la muñeca gira ${twist.toFixed(0)}°`);
+      if (ahead) { bones.handR.getWorldQuaternion(fore); a.set(0, 0, 1).applyQuaternion(fore); const f = a.x * Math.sin(p.yaw) + a.z * Math.cos(p.yaw); assert.ok(f > 0.2, `${who} ${name}: la punta va hacia atrás (${f.toFixed(2)})`); }
+    };
+    let n = 0; w.run(1.2, step); w.run(0.6, () => { step(); if (p.onGround && p.speed > 3 && n++ % 5 === 0) check('correr', true); });
+    w.inp.tap('jump'); w.run(0.7, () => { step(); if (!p.onGround && p.dashT <= 0) check('salto', false); }); w.run(0.8, step);
+    w.inp.tap('dash'); let dash = 0; w.run(1.4, () => { step(); if (p.dashT > 0) dash += STEP; if (p.dashT > 0 && dash > 0.08) check('dash', who !== 'espadachin'); });
+  }
+  assert.equal(seen.size, 9, [...seen].join(', '));
+});

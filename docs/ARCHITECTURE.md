@@ -75,6 +75,8 @@ El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio
 
 Una postura (`render/pose.ts`) dice dónde están manos y pies; la cinemática inversa dobla codos y rodillas. Los brazos respetan tres reglas, comprobadas en `tests/calamidad.test.ts`: detrás del cuerpo van estirados y hacia abajo, con la mano alta el codo cae, y con la mano baja el codo nunca llega al hombro. Para balanceos usa `arm(hombro, codo)`, que trabaja con ángulos. Al crear posturas de combate parte de `STANCE`.
 
+El arma (`bx, by, bz`) sale siempre por el lado del pulgar. Con el brazo colgando, el pulgar mira hacia delante: si pides la punta hacia atrás, la mano se gira del revés. Solo puede ir atrás siguiendo la línea del brazo, como en el dash. La prueba del agarre lo mide.
+
 ## Modos de arranque
 
 `core/mode.ts` decide si la página arranca en la historia, el campo de pruebas, el editor o la prueba de un bioma (`data/trials.ts`). El modo se recuerda en la pestaña y se recarga, en vez de cambiar la dirección: así funciona también dentro de otra página. Al añadir un bioma, añade su prueba a `TRIALS`; `tests/pantano.test.ts` comprueba que empieza en suelo firme y con su misión a la vista.
