@@ -1,0 +1,21 @@
+// Personajes jugables y amuletos: datos comunes a simulación, interfaz y sonido.
+import { CONFIG as C } from './config.ts';
+
+export type CharId = 'espadachin' | 'maga' | 'artificiero';
+export const CHARS: Record<CharId, { name: string; color: string; voice: string; hp(): number; regen: number; ranged: boolean; special: string }> = {
+  espadachin: { name: 'Espadachín', color: '#c23a4a', voice: 'swordsman', hp: () => C.player.maxHp, regen: 1, ranged: false, special: 'Escudo' },
+  maga: { name: 'Maga', color: '#8a5cf0', voice: 'mage', hp: () => 85, regen: 1.3, ranged: true, special: 'Hadas' },
+  artificiero: { name: 'Artificiero', color: '#e8822e', voice: 'artificer', hp: () => 110, regen: 1, ranged: false, special: 'Gancho' },
+};
+export const CHAR_IDS = Object.keys(CHARS) as CharId[];
+
+export type AmuletId = 'agua' | 'fuego' | 'tierra' | 'viento';
+/** Pétalos de la flor de amuletos: uno por ranura. */
+export const SLOTS = { arriba: 'Explosión', centro: 'Magia cargada', abajo: 'Caída y escudo', izquierda: 'Dash y aire', derecha: 'Ataques básicos' } as const;
+export const AMULETS: Record<AmuletId, { name: string; slot: keyof typeof SLOTS; color: string; glow: string; text: string; opens: string }> = {
+  agua: { name: 'Amuleto de agua', slot: 'centro', color: '#3aa8ff', glow: '#bfefff', text: 'La magia cargada se vuelve agua: mucho más daño, y aturde a los treants.', opens: '' },
+  fuego: { name: 'Amuleto de fuego', slot: 'arriba', color: '#ff7a2a', glow: '#ffd27a', text: 'La explosión se convierte en tres bolas de fuego que persiguen a los enemigos.', opens: 'Quema las telarañas gruesas.' },
+  tierra: { name: 'Amuleto de tierra', slot: 'abajo', color: '#c9a35a', glow: '#f2dca0', text: 'Caer desde muy alto crea una onda. El escudo mágico dura dos segundos más.', opens: 'Rompe el suelo agrietado.' },
+  viento: { name: 'Amuleto de viento', slot: 'izquierda', color: '#7fe8c8', glow: '#e0fff4', text: 'Todos planean: mantén saltar tras el doble salto. El dash llega más lejos y hay uno más en el aire.', opens: 'Lleva a cualquier sitio que veas desde lo alto.' },
+};
+export const AMULET_IDS = Object.keys(AMULETS) as AmuletId[];

@@ -49,7 +49,28 @@ export const CONFIG = {
   shop: { potion: 30, shard: 150, shardHp: 5, shardMax: 8 },
   coins: { magnet: 4.6, life: 20 },
   world: { bellTime: 14, sleep: 62 },
-  amulets: { waterMult: 1.6 },
+  amulets: {
+    waterMult: 1.6, fireOrbs: 3, fireDamage: 35, fireRadius: 4.5, fireSpeed: 21,
+    earthFall: 6, earthRadius: 5.8, earthDamage: 25, earthShield: 2,
+    windDash: 1.25, windTime: 1.15, windSprint: 1.5, glideFall: 3.4,
+  },
+  // Relevo del equipo (S) y mejoras de estrellas
+  swap: { cooldown: 3, benchRegen: 2, invuln: 0.7, quakeRadius: 7.5, quakeDamage: 22, tornadoDamage: 10, tornadoRadius: 5.5, bombDamage: 20, bombRadius: 3.4 },
+  stars: { damage: [1, 1.2, 1.45], pace: [1, 0.92, 0.84], cost: [100, 200] },
+  mage: {
+    sparkDamage: 9, sparkFinalDamage: 15, sparkSpeed: 28, sparkRange: 17, castTime: 0.24, comboWindow: 0.45, sparkRadius: 0.42, sparkSeek: 3.6, morphChance: 0.05,
+    chargeDelay: 0.3, chargeTime: 0.9, butterflies: 7, butterflyDamage: 10, butterflySpeed: 18, butterflySpread: 0.9,
+    windRange: 7, windBounce: 26, windDamage: 8, gustRadius: 4.4, trailMax: 8, trailInterval: 0.08,
+  },
+  fairies: { duration: 20, cooldown: 8, fireRate: 0.32, range: 17, damage: 8, heal: 4, chargedMult: 2 },
+  artificer: {
+    whip1: 10, whip2: 10, whip3: 16, whipRange: 4.8, whipTime: 0.34, comboWindow: 0.45,
+    chargeDelay: 0.3, aimTime: 0.5, bouncerSpeed: 19, bouncerGravity: 34, bouncerBounces: 3, bouncerFuse: 2.4, bouncerDamage: 40, bouncerRadius: 4.2, bouncerBoost: 24,
+    bombDamage: 22, bombRadius: 3, bombBoost: 24, bombCooldown: 0.35,
+    hookRange: 19, hookSpeed: 78, hookCooldown: 0.18, zipSpeed: 40, pullSpeed: 40, assaultSpeed: 46, assaultDamage: 28, assaultSplash: 18, grabDamage: 18,
+    swingLength: 3.4, swingPump: 34, swingMax: 30, swingBoost: 1.15, swingLift: 17, hangTime: 0.6,
+    rocketSpeed: 29, rocketTurn: 1.5, rocketDamage: 30, rocketRadius: 4.2,
+  },
   hazards: { spike: 15, lava: 25, water: 0 },
   lock: { range: 24, loseRange: 34, tapTime: 0.22 },
   enemies: {
@@ -64,7 +85,8 @@ export const CONFIG = {
   spider: { hp: 35, range: 15, webCooldown: 3.2, eggCooldown: 2.2, webTime: 2, hideTime: 9, contactDamage: 10 },
   spiderling: { hp: 8, speed: 6.2, contactDamage: 5, max: 6, life: 25 },
   fairy: { hp: 1, range: 12.5, drain: 1.5, waveDamage: 10, waveCooldown: 1.6, dodgeChance: 0.15 },
-  drops: { patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4] } as Record<string, [number, number]>,
+  weaver: { hp: 420, scale: 1.9 },
+  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -117,6 +139,14 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['sword.magnetRange', 'Ayuda: distancia', 0, 8, 0.2], ['sword.magnetAngle', 'Ayuda: ángulo', 0, 180, 5],
     ['sword.hitstop', 'Pausa de impacto (s)', 0, 0.2, 0.01], ['sword.chargeTime', 'Carga (s)', 0.2, 2, 0.05],
   ] },
+  { group: 'Maga', items: [
+    ['mage.sparkDamage', 'Chispa: daño', 1, 40, 1], ['mage.castTime', 'Chispa: ritmo (s)', 0.1, 0.8, 0.02], ['mage.sparkSpeed', 'Chispa: velocidad', 8, 60, 1], ['mage.windBounce', 'Ráfaga: impulso', 10, 45, 1], ['fairies.fireRate', 'Hadas: cadencia (s)', 0.1, 1.5, 0.02],
+  ] },
+  { group: 'Artificiero', items: [
+    ['artificer.whip1', 'Cadena: daño', 1, 40, 1], ['artificer.whipTime', 'Cadena: ritmo (s)', 0.15, 0.8, 0.02], ['artificer.hookRange', 'Gancho: alcance', 8, 40, 1], ['artificer.zipSpeed', 'Gancho: velocidad', 10, 80, 1],
+    ['artificer.swingPump', 'Balanceo: impulso', 0, 80, 2], ['artificer.swingLift', 'Balanceo: salto', 5, 35, 1], ['artificer.rocketSpeed', 'Carrera cohete', 12, 45, 1],
+  ] },
+  { group: 'Equipo y amuletos', items: [['swap.cooldown', 'Espera del relevo (s)', 0, 10, 0.5], ['amulets.glideFall', 'Planeo: caída (m/s)', 1, 10, 0.2]] },
   { group: 'Cámara', items: [
     ['camera.distance', 'Distancia', 3, 14, 0.2], ['camera.height', 'Altura', 0.5, 3, 0.05], ['camera.pitch', 'Inclinación', -0.1, 0.9, 0.02],
     ['camera.fov', 'Campo de visión', 40, 90, 1], ['camera.follow', 'Giro automático', 0, 5, 0.1],

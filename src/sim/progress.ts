@@ -1,4 +1,5 @@
 // Lo que se guarda de una partida de la historia. Datos planos y sus cuentas.
+import { AMULETS, CHAR_IDS, CHARS } from '../data/characters.ts';
 import { CONFIG as C } from '../data/config.ts';
 
 export const FOG = 48;
@@ -9,8 +10,10 @@ export interface Progress {
   rests: string[]; last: string | null;
   /** Mapa descubierto: FOG × FOG casillas de '0' y '1'. */
   fog: string; track: string | null; time: number;
+  /** Quién va delante, estrellas de cada uno, gemas gastadas y amuletos guardados sin equipar. */
+  who: string; stars: Record<string, number>; gems: number; off: string[];
 }
-export const newProgress = (): Progress => ({ v: 1, flags: {}, taken: {}, coins: 0, potions: 2, shards: 0, rests: [], last: null, fog: '0'.repeat(FOG * FOG), track: null, time: 0 });
+export const newProgress = (): Progress => ({ v: 1, flags: {}, taken: {}, coins: 0, potions: 2, shards: 0, rests: [], last: null, fog: '0'.repeat(FOG * FOG), track: null, time: 0, who: 'espadachin', stars: {}, gems: 0, off: [] });
 
 /** Valida lo leído del disco: un dato roto no debe impedir jugar. */
 export function readProgress(raw: string | null): Progress | null {
@@ -25,11 +28,16 @@ export function readProgress(raw: string | null): Progress | null {
     if (typeof d.fog === 'string' && d.fog.length === FOG * FOG) p.fog = d.fog;
     if (typeof d.track === 'string') p.track = d.track;
     p.time = num(d.time, 1e9);
+    if (typeof d.who === 'string' && d.who in CHARS) p.who = d.who;
+    for (const id of CHAR_IDS) if (typeof d.stars?.[id] === 'number') p.stars[id] = Math.max(1, Math.min(3, Math.round(d.stars[id])));
+    p.gems = num(d.gems, 99); if (Array.isArray(d.off)) p.off = d.off.filter((a: unknown) => typeof a === 'string' && a in AMULETS);
     return p;
   } catch { return null; }
 }
 const count = (p: Progress, kind: string) => Object.keys(p.taken).filter((k) => k.startsWith(kind + ':')).length;
 export const hearts = (p: Progress) => count(p, 'heart');
 export const manaShards = (p: Progress) => count(p, 'mana');
-export const maxHp = (p: Progress) => C.player.maxHp + Math.floor(hearts(p) / 4) * 10 + p.shards * C.shop.shardHp;
+/** Lo que se suma a la vida y al maná de todo el equipo. */
+export const bonusHp = (p: Progress) => Math.floor(hearts(p) / 4) * 10 + p.shards * C.shop.shardHp;
 export const maxMana = (p: Progress) => C.magic.maxMana + manaShards(p);
+export const gemsLeft = (p: Progress) => Math.max(0, count(p, 'gem') - p.gems);

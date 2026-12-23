@@ -6,18 +6,35 @@ import type { Game } from './game.ts';
 import { hazardAt, hazardNear, type Table } from './level.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { Projectile } from './projectile.ts';
-import type { KitInput } from './kits/kit.ts';
+import { CHARS, type AmuletId, type CharId } from '../data/characters.ts';
+import { Artificer } from './kits/artificer.ts';
+import type { Kit, KitInput } from './kits/kit.ts';
+import { Mage } from './kits/mage.ts';
 import { Swordsman } from './kits/swordsman.ts';
 
 export type HurtResult = 'ignored' | 'blocked' | 'hit';
 
 /** Movimiento, magia, daño y estados comunes a todos los personajes. */
 export class Player extends Actor {
-  kit = new Swordsman(this);
+  // --- Equipo ---
+  who: CharId = 'espadachin';
+  team: CharId[] = ['espadachin'];
+  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this) };
+  kit: Kit = this.kits.espadachin;
+  /** Vida de los que descansan y quiénes han caído. */
+  bench: Partial<Record<CharId, number>> = {}; ko = new Set<CharId>();
+  swapCd = 0; /** Entrada heroica en curso (s). */ entryT = 0;
+  bonusHp = 0; bonusMana = 0;
+  /** Estrellas de cada uno: daño y ritmo. */
+  stars: Partial<Record<CharId, number>> = {};
+  amulets = new Set<AmuletId>();
+  gliding = false; private fallTop = -99;
   maxHp = C.player.maxHp;
   maxMana = C.magic.maxMana;
   /** Amuleto de agua: la magia cargada es de agua. */
-  water = false;
+  get water(): boolean { return this.amulets.has('agua'); }
+  get power(): number { return C.stars.damage[(this.stars[this.who] ?? 1) - 1]; }
+  get pace(): number { return C.stars.pace[(this.stars[this.who] ?? 1) - 1]; }
   hp = this.maxHp;
   mana = C.magic.maxMana;
   potions = C.potion.max;
@@ -32,7 +49,7 @@ export class Player extends Actor {
   private coyote = 0; private jumpBuf = 0;
   /** Carga del salto alto (s) o null. */
   highT: number | null = null;
-  dashT = 0; dashCd = 0; private dashYaw = 0;
+  dashT = 0; dashCd = 0; private dashYaw = 0; private dashV = 0;
   sprinting = false; private sprintLost = 0;
   magicT: number | null = null; private boltCd = 0; private magicReady = false;
   castT = 0;
@@ -67,15 +84,37 @@ export class Player extends Actor {
     return true;
   }
   faceTo(yaw: number): void { this.faceYaw = yaw; this.faceT = 0.3; }
+  maxHpOf(id: CharId): number { return CHARS[id].hp() + this.bonusHp; }
+  /** Recupera saltos y dashes en el aire, y olvida desde dónde caía. */
+  refreshAir(): void { this.airJumps = C.player.maxAirJumps; this.airDashes = C.dash.airDashes + (this.amulets.has('viento') ? 1 : 0); this.fallTop = this.pos.y; }
+
+  // --- Relevo ---
+  /** Pasa al siguiente (1) o al anterior (-1) que siga en pie. */
+  swap(g: Game, dir: 1 | -1): boolean {
+    const n = this.team.length, i = this.team.indexOf(this.who);
+    for (let k = 1; k < n; k++) { const id = this.team[(i + dir * k + n * k) % n]; if (!this.ko.has(id)) { if (this.swapCd > 0) { g.emit('denied', this.center, { text: `Relevo en ${Math.ceil(this.swapCd)} s` }); return false; } this.enter(id, g); this.swapCd = C.swap.cooldown; return true; } }
+    g.emit('denied', this.center, { text: n > 1 ? 'Nadie puede relevarte' : 'Aún viajas solo' }); return false;
+  }
+  private enter(id: CharId, g: Game): void {
+    if (!this.ko.has(this.who)) this.bench[this.who] = this.hp;
+    this.kit.swapOut(g); this.setWho(id); this.highT = null; this.magicT = null; this.dashT = 0; this.sprinting = false; this.hurtT = 0; this.webT = 0; this.faceYaw = null;
+    this.entryT = 0.55; this.invulnT = Math.max(this.invulnT, C.swap.invuln); g.emit('swap', this.center, { kind: id }); g.story?.swapped(id);
+  }
+  /** Cambia de cuerpo sin entrada (cargar partida, mesas). */
+  setWho(id: CharId): void { this.who = id; this.kit = this.kits[id]; this.maxHp = this.maxHpOf(id); this.hp = Math.min(this.maxHp, this.bench[id] ?? this.maxHp); delete this.bench[id]; }
+  reviveAll(k: number): void { this.ko.clear(); for (const id of this.team) if (id !== this.who) this.bench[id] = Math.max(this.bench[id] ?? 0, this.maxHpOf(id) * k); }
+
   endSprint(): void { this.sprinting = false; }
   setSafe(): void { this.safe = { ...this.pos }; }
   /** Se detiene del todo (escenas, viajes). */
-  halt(g: Game): void { this.kit.cancel(g); this.kit.skate = null; this.endSprint(); this.dashT = 0; this.highT = null; this.magicT = null; this.resting = null; this.vel.x = this.vel.z = 0; }
-  get topSpeed(): number { return C.player.runSpeed * (this.sprinting ? C.sprint.speedMult : 1); }
+  halt(g: Game): void { this.kit.cancel(g); this.kit.stopRide(); this.endSprint(); this.dashT = 0; this.gliding = false; this.highT = null; this.magicT = null; this.resting = null; this.vel.x = this.vel.z = 0; }
+  get topSpeed(): number { return C.player.runSpeed * (this.sprinting ? (this.amulets.has('viento') ? C.amulets.windSprint : C.sprint.speedMult) : 1); }
 
   update(dt: number, g: Game, f: InputFrame, camYaw: number): void {
-    for (const k of ['webT', 'drainT', 'invulnT', 'mercyT', 'hurtT', 'dashCd', 'boltCd', 'castT', 'shieldT', 'potionCd', 'landT', 'coyote', 'jumpBuf'] as const) this[k] = Math.max(0, this[k] - dt);
-    this.kit.tick(dt, g);
+    for (const k of ['swapCd', 'webT', 'drainT', 'invulnT', 'mercyT', 'hurtT', 'dashCd', 'boltCd', 'castT', 'shieldT', 'potionCd', 'landT', 'coyote', 'jumpBuf'] as const) this[k] = Math.max(0, this[k] - dt);
+    for (const id of this.team) { this.kits[id].tick(dt, g); if (id !== this.who && !this.ko.has(id)) this.bench[id] = Math.min(this.maxHpOf(id), (this.bench[id] ?? this.maxHpOf(id)) + C.swap.benchRegen * dt); }
+    // El golpe de la entrada llega cuando toca suelo o aparece.
+    if (this.entryT > 0) { const was = this.entryT; this.entryT -= dt; if (was > 0.3 && this.entryT <= 0.3 && !this.dead) { this.kit.enter(g); g.emit('entry', this.pos, { kind: this.who }); } }
     if (this.dead) { this.updateDead(dt, g); return; }
 
     if (this.resting) { this.updateRest(dt, g, f); return; }
@@ -87,9 +126,10 @@ export class Player extends Actor {
     this.nearTable = g.level.tables.find((t) => dist2(t, this.pos) < 2.6 && Math.abs(t.y - this.pos.y) < 1.5) ?? null;
 
     this.updateFocus(dt, g, f);
+    if (f.pressed.swap && g.story !== null || f.pressed.swap && this.team.length > 1) { if (f.held.focus) this.focusUsed = true; this.swap(g, f.held.focus ? -1 : 1); }
     const free = this.hurtT <= 0;
     const inp: KitInput = { f, move: this.move, moving, locked: !!g.lock };
-    if (free) {
+    if (free && this.entryT <= 0.3) {
       this.updateJump(dt, g, f);
       this.updateDash(g, f, moving);
       this.kit.update(dt, g, inp);
@@ -112,6 +152,7 @@ export class Player extends Actor {
   }
 
   private updateJump(dt: number, g: Game, f: InputFrame): void {
+    if (f.pressed.jump && this.kit.onJump(g)) return;
     if (f.pressed.jump) {
       if (f.held.focus && this.onGround && !this.kit.busy()) { this.highT = 0; this.endSprint(); } else this.jumpBuf = C.player.jumpBuffer;
     }
@@ -153,8 +194,9 @@ export class Player extends Actor {
     const yaw = moving ? yawOf(this.move.x, this.move.z) : this.yaw;
     if (this.sprinting && this.onGround && this.speed >= C.player.runSpeed * C.sprint.speedMult * 0.9 && this.kit.superDash(g, yaw)) { this.dashCd = C.dash.cooldown; return; }
     if (!this.onGround) this.airDashes--;
+    const w = this.amulets.has('viento'); this.dashV = C.dash.speed * (w ? C.amulets.windDash : 1);
     this.kit.cancel(g); this.highT = null; this.magicT = null;
-    this.dashT = C.dash.duration; this.dashCd = C.dash.cooldown + C.dash.duration; this.dashYaw = yaw;
+    this.dashT = C.dash.duration * (w ? C.amulets.windTime : 1); this.dashCd = C.dash.cooldown + C.dash.duration; this.dashYaw = yaw;
     this.yaw = yaw; this.faceYaw = null; this.vel.y = 0;
     g.emit('dash', this.center);
   }
@@ -163,14 +205,14 @@ export class Player extends Actor {
     const M = C.magic;
     if (f.pressed.special && f.held.focus && this.spend(M.explosionCost, g)) {
       this.castT = 0.35; this.webT = 0;
-      g.areaDamage(this.center, M.explosionRadius, M.explosionDamage, 16, 'explosion');
-      for (const pr of g.projectiles) if (pr.owner === 'enemy' && Math.hypot(pr.pos.x - this.pos.x, pr.pos.z - this.pos.z) < M.explosionRadius) pr.dead = true;
-      g.hitstop = Math.max(g.hitstop, 0.05);
-      g.emit('explosion', this.center, { r: M.explosionRadius });
+      const fire = this.amulets.has('fuego');
+      if (fire) this.fireOrbs(g); else g.areaDamage(this.center, M.explosionRadius, M.explosionDamage, 16, 'explosion', 9);
+      if (!fire) for (const pr of g.projectiles) if (pr.owner === 'enemy' && Math.hypot(pr.pos.x - this.pos.x, pr.pos.z - this.pos.z) < M.explosionRadius) pr.dead = true;
+      if (!fire) { g.hitstop = Math.max(g.hitstop, 0.05); g.emit('explosion', this.center, { r: M.explosionRadius }); }
     }
     if (f.pressed.magic) {
       if (f.held.focus) {
-        if (this.spend(M.shieldCost, g)) { this.shieldT = M.shieldDuration; this.castT = 0.3; g.emit('magicShield', this.center); }
+        if (this.spend(M.shieldCost, g)) { this.shieldT = M.shieldDuration + (this.amulets.has('tierra') ? C.amulets.earthShield : 0); this.castT = 0.3; g.emit('magicShield', this.center); }
         this.magicT = null;
       } else { this.magicT = 0; this.magicReady = false; }
     }
@@ -190,6 +232,13 @@ export class Player extends Actor {
     g.emit(big ? 'boltCharged' : 'bolt', ctr);
   }
 
+  /** Amuleto de fuego: tres bolas que buscan a un enemigo cada una, o algo que arda. */
+  private fireOrbs(g: Game): void {
+    const A = C.amulets, c = this.center, foes = g.enemies.filter((e) => !e.dead && !e.concealed && dist2(e.pos, this.pos) < 25 && g.physics.sees(c, e.center)).sort((a, b) => dist2(a.pos, this.pos) - dist2(b.pos, this.pos)), burn = g.props.burnable(c, 16), yaw = g.lock ? yawOf(g.lock.pos.x - c.x, g.lock.pos.z - c.z) : this.yaw;
+    for (let i = 0; i < A.fireOrbs; i++) { const a = yaw + (i - 1) * 0.9, wood = burn && (i === 1 || !foes.length); g.projectiles.push(new Projectile({ kind: 'fire', owner: 'player', pos: { x: c.x + Math.sin(a) * 0.8, y: c.y + 0.5, z: c.z + Math.cos(a) * 0.8 }, vel: { x: Math.sin(a) * A.fireSpeed, y: 5, z: Math.cos(a) * A.fireSpeed }, radius: 0.4, damage: 0, range: 34, target: wood ? null : foes[i % Math.max(1, foes.length)] ?? null, to: wood ? burn : null, wait: 0.12, blast: { r: A.fireRadius, damage: A.fireDamage, knock: 9, source: 'fuego' } })); }
+    g.emit('fire', c);
+  }
+
   private useItem(g: Game): void {
     if (g.story?.use()) return;
     if (this.nearTable) { this.rest(this.nearTable, g); return; }
@@ -200,7 +249,7 @@ export class Player extends Actor {
     g.emit('potion', this.center);
   }
   private rest(t: Table, g: Game): void {
-    this.hp = Math.max(this.hp, this.maxHp * C.rest.healTo);
+    this.hp = Math.max(this.hp, this.maxHp * C.rest.healTo); this.reviveAll(g.story ? 1 : C.rest.healTo);
     this.mana = this.maxMana; if (!g.story) this.potions = C.potion.max;
     this.checkpoint = { pos: { ...this.pos }, yaw: yawOf(t.x - this.pos.x, t.z - this.pos.z), name: t.name };
     g.emit('rest', this.center, { text: t.name, kind: g.story ? 'mesa' : undefined });
@@ -226,7 +275,7 @@ export class Player extends Actor {
     if (this.kit.drives()) this.kit.drive(dt, g, inp);
     else if (this.dashT > 0) {
       this.dashT -= dt;
-      this.vel.x = Math.sin(this.dashYaw) * C.dash.speed; this.vel.z = Math.cos(this.dashYaw) * C.dash.speed;
+      this.vel.x = Math.sin(this.dashYaw) * this.dashV; this.vel.z = Math.cos(this.dashYaw) * this.dashV;
       this.vel.y = 0;
       if (this.dashT <= 0) {
         // Al acabar el dash con la dirección pulsada se sigue en sprint.
@@ -243,7 +292,7 @@ export class Player extends Actor {
       let mult = this.kit.moveMult() * (this.highT !== null ? 0 : 1) * (strafe && !this.kit.guarding ? 0.85 : 1) * (this.webT > 0 ? 0.45 : 1);
       if (!free) mult = 0;
       const tx = this.move.x * this.topSpeed * mult, tz = this.move.z * this.topSpeed * mult;
-      const rate = (this.onGround ? P.groundAccel : P.airAccel * (inp.moving ? 1 : 0.45)) * (free ? (this.kit.atk && this.onGround ? 0.35 : 1) : 0.25);
+      const rate = (this.onGround ? P.groundAccel : P.airAccel * (inp.moving ? 1 : 0.45)) * (free ? (this.kit.atk && this.onGround ? 0.35 : 1) : 0.25) * (this.kit.launching && !this.onGround ? 0.3 : 1);
       const dx = tx - this.vel.x, dz = tz - this.vel.z, l = Math.hypot(dx, dz) || 1, st = approach(0, l, rate * dt) / l;
       this.vel.x += dx * st; this.vel.z += dz * st;
       if (free && this.faceYaw === null) {
@@ -252,13 +301,18 @@ export class Player extends Actor {
       }
     }
     if (this.dashT <= 0) this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
+    // Planeo: mantener saltar después del doble salto.
+    const was = this.gliding; this.gliding = free && !this.onGround && this.airJumps <= 0 && inp.f.held.jump && this.vel.y < 0 && this.dashT <= 0 && !this.kit.drives() && !this.kit.atk && (this.kit.glides || this.amulets.has('viento'));
+    if (this.gliding) { this.vel.y = Math.max(this.vel.y, -C.amulets.glideFall); this.fallTop = this.pos.y; if (!was) g.emit('glide', this.center); }
+    this.fallTop = Math.max(this.fallTop, this.pos.y);
     const wasGround = this.onGround, impact = this.integrate(dt, g.physics);
     if (this.onGround) {
-      this.airJumps = P.maxAirJumps; this.airDashes = C.dash.airDashes; this.jumping = false;
+      const fall = this.fallTop - this.pos.y; this.refreshAir(); this.jumping = false;
+      if (this.amulets.has('tierra') && fall > C.amulets.earthFall && !wasGround) { const A = C.amulets; g.areaDamage(this.pos, A.earthRadius, A.earthDamage + Math.min(20, fall), 13, 'tierra', 8); g.emit('quake', this.pos, { r: A.earthRadius }); g.hitstop = Math.max(g.hitstop, 0.05); }
       if (impact > 4) { this.landT = 0.22; this.landPower = clamp(impact / 32, 0.15, 1); g.emit('land', this.pos, { a: this.landPower }); }
     } else if (wasGround && this.vel.y <= 0) this.coyote = C.player.coyoteTime;
     this.kit.afterMove(g);
-    if (this.onGround && !this.kit.skate && this.speed > 1) {
+    if (this.onGround && !this.kit.skate && !this.kit.rocket && this.speed > 1) {
       const before = Math.floor(this.runPhase / Math.PI);
       this.runPhase += (this.speed * dt) / (this.sprinting ? 0.95 : 0.78);
       if (Math.floor(this.runPhase / Math.PI) !== before) g.emit('step', this.pos, { a: this.sprinting ? 1 : 0.6 });
@@ -274,7 +328,7 @@ export class Player extends Actor {
     const can = this.stillT > M.meditateDelay && !g.inDanger() && this.drainT <= 0 && !g.story?.busy && this.hp > this.maxHp * M.meditateMinHp;
     if (can && needs && !this.meditating) { this.meditating = true; g.emit('meditate', this.center); }
     if (this.meditating && (!can || !needs)) { this.meditating = false; if (!needs) g.emit('recovered', this.center, { text: '¡Recuperado!' }); }
-    if (this.drainT <= 0) this.gainMana((this.meditating ? M.meditateMana : this.stillT > M.stillDelay ? M.regenStill : M.regenBase) * dt);
+    if (this.drainT <= 0) this.gainMana((this.meditating ? M.meditateMana : this.stillT > M.stillDelay ? M.regenStill : M.regenBase) * CHARS[this.who].regen * dt);
     if (this.meditating && this.hp < cap) this.hp = Math.min(cap, this.hp + M.meditateHp * dt);
   }
 
@@ -283,7 +337,7 @@ export class Player extends Actor {
     if (hz || this.pos.y < -30) {
       this.damage(hz ? C.hazards[hz.kind] : 10, g);
       g.emit(hz?.kind === 'water' ? 'splash' : 'hazard', this.pos, { kind: hz?.kind });
-      this.kit.cancel(g); this.kit.skate = null; this.sprinting = false; this.dashT = 0;
+      this.kit.cancel(g); this.kit.stopRide(); this.sprinting = false; this.dashT = 0;
       if (!this.dead) { this.pos = { ...this.safe }; this.vel = { x: 0, y: 0, z: 0 }; this.invulnT = this.mercyT = C.player.invulnTime; g.emit('respawn', this.center); g.snapCamera = true; }
       return;
     }
@@ -297,8 +351,11 @@ export class Player extends Actor {
     if (v <= 0) return;
     this.hp -= v;
     if (this.hp > 0) return;
-    this.hp = 0; this.dead = true; this.deadT = 0; g.setLock(null);
-    g.emit('ko', this.center);
+    this.hp = 0; g.emit('ko', this.center, { kind: this.who });
+    // Si queda alguien en pie, entra al momento; si no, cae el equipo.
+    this.ko.add(this.who); const n = this.team.length, i = this.team.indexOf(this.who);
+    for (let k = 1; k < n; k++) { const id = this.team[(i + k) % n]; if (this.ko.has(id)) continue; g.emit('relay', this.center, { text: `¡${CHARS[id].name} al relevo!` }); this.enter(id, g); this.invulnT = this.mercyT = 1.5; return; }
+    this.dead = true; this.deadT = 0; g.setLock(null);
   }
 
   hurt(dmg: number, from: V3, g: Game, o: { projectile?: boolean; attacker?: Enemy } = {}): HurtResult {
@@ -325,9 +382,9 @@ export class Player extends Actor {
     if (this.deadT > 1.8) this.respawn(g);
   }
   respawn(g: Game): void {
-    this.dead = false; this.hp = Math.max(1, this.maxHp * 0.5); this.mana = Math.max(this.mana, 5);
+    this.dead = false; this.reviveAll(0.5); this.hp = Math.max(1, this.maxHp * 0.5); this.entryT = 0; this.mana = Math.max(this.mana, 5);
     this.pos = { ...this.checkpoint.pos }; this.vel = { x: 0, y: 0, z: 0 }; this.yaw = this.checkpoint.yaw; this.safe = { ...this.pos };
-    this.kit.cancel(g); this.kit.skate = null; this.kit.thrown = null; this.sprinting = false; this.invulnT = this.mercyT = 1.5; this.dashT = 0; this.hurtT = 0; this.webT = 0; this.resting = null; this.faceYaw = null;
+    this.kit.cancel(g); this.kit.stopRide(); this.kit.thrown = null; this.sprinting = false; this.fallTop = this.pos.y; this.invulnT = this.mercyT = 1.5; this.dashT = 0; this.hurtT = 0; this.webT = 0; this.resting = null; this.faceYaw = null;
     g.setLock(null); g.snapCamera = true;
     g.emit('respawn', this.center);
   }

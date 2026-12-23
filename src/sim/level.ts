@@ -7,19 +7,22 @@ export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light' | 'shelf' | 'moss
 export interface Block { x: number; y: number; z: number; w: number; h: number; d: number; yaw?: number; pitch?: number; roll?: number; kind: Kind }
 export interface Pillar { x: number; y: number; z: number; r: number; h: number; kind: Kind }
 export interface Hazard { kind: 'spike' | 'lava' | 'water'; x: number; z: number; w: number; d: number; y: number }
-export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy';
+export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy' | 'frog';
 /** `camp`: grupo que, al vencerlo entero, no vuelve y abre su cofre. */
-export interface Spawn { type: EnemyType; x: number; z: number; y?: number; camp?: string; summoned?: boolean }
+export interface Spawn { type: EnemyType; x: number; z: number; y?: number; camp?: string; summoned?: boolean;
+  /** Versión enorme; `arena`: lo ha traído una sala de desafío. */ elite?: boolean; arena?: string }
+/** Sala de desafío: al entrar se cierra y llegan oleadas. */
+export interface ArenaDef { id: string; name: string; x: number; y: number; z: number; r: number; waves: { type: EnemyType; x: number; z: number; y?: number; elite?: boolean }[][]; needs?: string }
 export interface Table { name: string; x: number; y: number; z: number; yaw: number }
 export interface Sign { x: number; y: number; z: number; title: string; text: string }
 /** `y`: solo por encima de esa altura (copas…). */
 export interface Zone { name: string; x: number; z: number; r: number; y?: number; below?: number }
 export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom';
 export interface Tree { x: number; y: number; z: number; s: number; yaw: number; kind: TreeKind }
-export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp';
+export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'camp';
 export interface Building { type: BuildingType; x: number; y: number; z: number; yaw: number; s?: number; color?: string; roof?: string; len?: number; sign?: string }
 export interface PropDef {
-  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect';
+  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem';
   id: string; x: number; y: number; z: number; yaw?: number;
   coins?: number; gives?: 'heart' | 'mana'; lock?: string; group?: string; v?: number; r?: number; h?: number; path?: V3[]; text?: string; name?: string; needs?: string; color?: string;
 }
@@ -41,9 +44,10 @@ export interface Level {
   /** Cuerpos invisibles (los modelos se dibujan aparte). `thin`: la cámara los ignora. */
   solids: Block[]; posts: (Pillar & { thin?: boolean })[];
   trees: Tree[]; buildings: Building[]; props: PropDef[]; npcs: NpcDef[];
+  arenas: ArenaDef[];
   paint(x: number, z: number): Paint;
 }
-export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }) };
+export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }) };
 
 const SIZE = 192, CELLS = 128, CELL = SIZE / CELLS;
 /** 1 dentro del círculo, 0 fuera, con borde suave. */

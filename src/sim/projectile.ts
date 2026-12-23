@@ -3,10 +3,13 @@ import { clamp, dist3, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { Enemy } from './enemies/enemy.ts';
 
-export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic';
+export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire';
+export interface Blast { r: number; damage: number; knock: number; source: string; /** Impulso si estalla junto a sus pies. */ boost?: number }
 export interface ProjectileOptions {
   kind: ProjectileKind; owner: 'player' | 'enemy'; pos: V3; vel: V3; radius: number; damage: number; range: number;
   pierce?: boolean; target?: Enemy | null; gravity?: number; bounces?: number; source?: Enemy; water?: boolean; ghost?: boolean;
+  /** Busca al enemigo más cercano a esta distancia, pasados `wait` segundos. */ seek?: number; wait?: number; to?: V3 | null;
+  fuse?: number; blast?: Blast; tint?: number; mana?: number; morph?: number;
 }
 
 /** Proyectil esférico. `owner` decide a quién daña; reflejarlo lo cambia. */
@@ -21,18 +24,23 @@ export class Projectile {
   gravity: number; bounces: number; source: Enemy | null; water: boolean;
   /** Atraviesa el escenario (ondas sónicas). */
   ghost: boolean;
+  readonly o: ProjectileOptions; private age = 0;
   constructor(o: ProjectileOptions) {
-    this.kind = o.kind; this.owner = o.owner; this.pos = { ...o.pos }; this.vel = o.vel; this.radius = o.radius;
+    this.o = o; this.kind = o.kind; this.owner = o.owner; this.pos = { ...o.pos }; this.vel = o.vel; this.radius = o.radius;
     this.damage = o.damage; this.range = o.range; this.pierce = !!o.pierce; this.target = o.target ?? null;
     this.gravity = o.gravity ?? 0; this.bounces = o.bounces ?? 0; this.source = o.source ?? null; this.water = !!o.water; this.ghost = !!o.ghost;
   }
 
   update(dt: number, g: Game): void {
-    this.t += dt;
+    this.t += dt; this.age += dt; const o = this.o;
+    if (o.fuse && this.age > o.fuse) { this.end(g, true); return; }
+    if (o.seek && this.age > (o.wait ?? 0) && (!this.target || this.target.dead || this.hit.has(this.target))) this.target = g.nearestEnemy(this.pos, o.seek, (e) => !e.concealed && !this.hit.has(e));
     const sp = Math.hypot(this.vel.x, this.vel.y, this.vel.z);
     // Corrige un poco hacia su objetivo (la profundidad cuesta más de apuntar que el 2D).
-    if (this.target && !this.target.dead && !this.hit.has(this.target)) {
-      const c = this.target.center, d = dist3(c, this.pos) || 1, k = clamp(dt * (this.kind === 'berry' ? 12 : 5), 0, 1);
+    const goal = this.age <= (o.wait ?? 0) ? null : this.target && !this.target.dead && !this.hit.has(this.target) ? this.target.center : o.to ?? null;
+    if (goal) {
+      const c = goal, d = dist3(c, this.pos) || 1, k = clamp(dt * (this.kind === 'berry' || o.seek || o.to ? 11 : this.kind === 'fire' ? 9 : 5), 0, 1);
+      if (o.to && c === o.to && d < 0.9) { this.end(g, true); return; }
       this.vel.x += ((c.x - this.pos.x) / d * sp - this.vel.x) * k;
       this.vel.y += ((c.y - this.pos.y) / d * sp - this.vel.y) * k;
       this.vel.z += ((c.z - this.pos.z) / d * sp - this.vel.z) * k;
@@ -42,11 +50,11 @@ export class Projectile {
     const wall = this.ghost ? null : g.physics.cast(this.pos, this.vel.x, this.vel.y, this.vel.z, step + this.radius * 0.5);
     this.pos.x += this.vel.x * dt; this.pos.y += this.vel.y * dt; this.pos.z += this.vel.z * dt;
     this.travelled += step;
-    if (wall && this.bounces > 0) {
+    if (wall && this.bounces > 0 && !(o.blast && g.props.fragile(this.pos, 1.6))) {
       const dot = this.vel.x * wall.nx + this.vel.y * wall.ny + this.vel.z * wall.nz;
       this.vel = { x: (this.vel.x - 2 * dot * wall.nx) * 0.8, y: (this.vel.y - 2 * dot * wall.ny) * 0.72, z: (this.vel.z - 2 * dot * wall.nz) * 0.8 };
       this.pos = { x: wall.x + wall.nx * this.radius, y: wall.y + wall.ny * this.radius, z: wall.z + wall.nz * this.radius };
-      this.bounces--; g.emit('step', this.pos, { a: 0.3, kind: 'baya' });
+      this.bounces--; g.emit('step', this.pos, { a: 0.3, kind: this.kind === 'bouncer' ? 'bomba' : 'baya' });
     } else if (wall || this.travelled > this.range) { this.end(g, !!wall); return; }
     if (this.owner === 'player') {
       if (g.props.touch(g, this.pos, this.radius) && !this.pierce) { this.end(g, true); return; }
@@ -55,7 +63,8 @@ export class Projectile {
         this.hit.add(e);
         if (this.kind === 'berry') { e.berryBack(this, g); this.end(g, true); return; }
         const l = Math.hypot(this.vel.x, this.vel.z) || 1;
-        e.takeDamage(this.damage, { x: this.vel.x / l, z: this.vel.z / l }, this.kind === 'bolt' ? 5 : 12, g, { source: this.water ? 'agua' : this.kind });
+        e.takeDamage(this.damage, { x: this.vel.x / l, z: this.vel.z / l }, this.kind === 'bolt' || this.kind === 'spark' || this.kind === 'star' ? 5 : 12, g, { source: this.water ? 'agua' : this.kind });
+        if (o.mana) g.player.gainMana(o.mana); if (o.morph && g.rng.chance(o.morph)) g.morph(e); if (o.blast) { this.end(g, true); return; }
         if (this.kind === 'crescent') g.player.gainMana(0.5);
         if (!this.pierce) { this.dead = true; return; }
       }
@@ -77,8 +86,9 @@ export class Projectile {
   private end(g: Game, burst: boolean): void {
     if (this.dead) return;
     this.dead = true;
+    if (this.o.blast && this.owner === 'player') { g.blast(this.pos, this.o.blast); return; }
     if (this.kind === 'egg') { if (burst) g.hatch(this.pos); return; }
-    g.emit(this.kind === 'berry' ? 'pop' : 'fizzle', this.pos, { kind: this.kind, r: 1.4 });
+    g.emit(this.kind === 'berry' ? 'pop' : 'fizzle', this.pos, { kind: this.kind, r: 1.4, color: this.kind === 'butterfly' || this.kind === 'spark' ? '#d8b8ff' : undefined });
     // Las bayas estallan: también dañan si caen cerca.
     if (this.kind === 'berry' && this.owner === 'enemy' && dist3(g.player.center, this.pos) < 1.7) g.player.hurt(this.damage, this.pos, g, { projectile: true });
   }

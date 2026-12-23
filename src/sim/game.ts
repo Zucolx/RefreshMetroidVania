@@ -6,7 +6,8 @@ import { addToPhysics, buildTestLevel, type Level, type Spawn, type Table } from
 import { Player } from './player.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { createEnemy } from './enemies/types.ts';
-import type { Projectile } from './projectile.ts';
+import type { Blast, Projectile } from './projectile.ts';
+import { Arenas } from './arena.ts';
 import type { EventType, GameEvent } from './events.ts';
 import type { Progress } from './progress.ts';
 import { Props } from './props.ts';
@@ -23,7 +24,7 @@ export class Game {
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
   events: GameEvent[] = [];
-  props: Props;
+  props: Props; arenas: Arenas;
   /** Solo en el mundo abierto; el campo de pruebas no tiene historia. */
   story: Story | null = null;
   /** Enemigo fijado. */
@@ -40,12 +41,13 @@ export class Game {
 
   constructor(o: { level?: Level; seed?: number; enemies?: boolean; progress?: Progress } = {}) {
     this.level = o.level ?? buildTestLevel();
-    this.props = new Props(this.level.props);
+    this.props = new Props(this.level.props); this.arenas = new Arenas(this.level.arenas);
     this.rng = new Rng(o.seed ?? 7);
     addToPhysics(this.level, this.physics);
     const s = this.level.start;
     this.player = new Player(this, { x: s.x, y: this.level.height(s.x, s.z) + 0.05, z: s.z }, s.yaw);
     if (o.progress) this.story = new Story(this, o.progress);
+    this.props.close(this);
     if (o.enemies !== false) for (const sp of this.level.spawns) if (!sp.camp || !this.story?.has('camp:' + sp.camp)) this.spawn(sp);
   }
 
@@ -69,7 +71,7 @@ export class Game {
     // En una escena el mundo sigue, pero nadie pelea.
     if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.lock = null; return; } }
     this.player.update(dt, this, f, camYaw);
-    this.props.update(dt, this);
+    this.props.update(dt, this); this.arenas.update(dt, this);
     const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
     for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);
     for (const p of this.projectiles) if (!p.dead) p.update(dt, this);
@@ -84,11 +86,14 @@ export class Game {
   }
 
   private bury(e: Enemy): void {
-    this.kills++; this.physics.remove(e.capsule);
+    this.physics.remove(e.capsule);
+    // La rana en la que se ha convertido ocupa su lugar.
+    if (this.enemies.some((o) => !o.dead && o.type === 'frog' && o.spawn === e.spawn)) return;
+    this.kills++; if (e.spawn.arena) { if (this.story && !e.lost) this.props.drop(this, e.center, e.spawn.elite ? C.drops.weaver[0] : 2); return; }
     const camp = e.spawn.camp;
     if (!e.spawn.summoned && !camp) this.respawns.push({ spawn: e.spawn, t: 0 });
     if (!this.story) { if (camp) this.respawns.push({ spawn: e.spawn, t: 0 }); return; }
-    const d = C.drops[e.type]; if (d && !e.lost) this.props.drop(this, e.center, Math.round(this.rng.range(d[0], d[1])));
+    const d = C.drops[e.origin ?? e.type]; if (d && !e.lost) this.props.drop(this, e.center, Math.round(this.rng.range(d[0], d[1])));
     if (camp && !this.enemies.some((o) => !o.dead && o.spawn.camp === camp)) this.story.campCleared(camp);
   }
   /** Un huevo se abre: nace una arañita. */
@@ -159,11 +164,22 @@ export class Game {
     const yaw = p.move.x || p.move.z ? yawOf(p.move.x, p.move.z) : p.yaw;
     return { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
   }
-  areaDamage(o: V3, r: number, dmg: number, knock: number, source: string): void {
+  /** Explosión de una bomba o bola de fuego: daña, rompe lo rompible y puede impulsarte. */
+  blast(at: V3, b: Blast): void {
+    this.areaDamage(at, b.r, b.damage, b.knock, b.source, 8); this.emit('blast', at, { r: b.r, kind: b.source }); this.hitstop = Math.max(this.hitstop, 0.03);
+    const p = this.player, d = dist3(at, p.pos); if (b.boost && !p.dead && d < 3.4 && at.y < p.pos.y + 0.6) { p.vel.y = Math.max(p.vel.y, b.boost * (1 - d * 0.12)); p.onGround = false; p.jumping = false; p.refreshAir(); this.emit('pogo', p.pos); }
+  }
+  /** La Maga convierte a un enemigo en rana. */
+  morph(e: Enemy): void {
+    if (e.dead || e.spawn.elite || e.type === 'frog' || e.hp <= 0) return; e.dead = e.lost = true; this.releaseToken(e);
+    const f = createEnemy(this, { ...e.spawn, type: 'frog', x: e.pos.x, y: e.pos.y + 0.2, z: e.pos.z }); f.origin = e.type; f.spawn = e.spawn; this.enemies.push(f); this.emit('morph', e.center, { text: '¡Croac!' });
+  }
+  areaDamage(o: V3, r: number, dmg: number, knock: number, source: string, lift?: number): void {
+    this.props.blast(this, o, r, source);
     for (const e of [...this.enemies]) {
       const dx = e.pos.x - o.x, dz = e.pos.z - o.z, d = Math.hypot(dx, dz) || 1;
       if (e.dead || dist3(e.center, o) - e.radius > r) continue;
-      e.takeDamage(dmg, { x: dx / d, z: dz / d }, knock, this, { source, lift: source === 'explosion' ? 9 : undefined });
+      e.takeDamage(dmg, { x: dx / d, z: dz / d }, knock, this, { source, lift });
     }
   }
 

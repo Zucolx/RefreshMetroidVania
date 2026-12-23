@@ -6,8 +6,9 @@ import type { InputFrame } from '../core/input.ts';
 import { dist2, dist3, yawOf, type V3 } from '../core/math.ts';
 import { CRYSTALS, INGREDIENTS, INTRO, TEXTS, TIPS, VILLAGERS } from '../data/story.ts';
 import type { Game } from './game.ts';
-import type { NpcDef, Table } from './level.ts';
-import { FOG, maxHp, maxMana, type Progress } from './progress.ts';
+import type { ArenaDef, NpcDef, Table } from './level.ts';
+import { AMULET_IDS, AMULETS, CHAR_IDS, CHARS, type AmuletId, type CharId } from '../data/characters.ts';
+import { bonusHp, FOG, gemsLeft, maxMana, type Progress } from './progress.ts';
 import type { Prop } from './props.ts';
 
 type Step = (dt: number, f: InputFrame) => boolean;
@@ -29,7 +30,7 @@ export class Story {
   /** Vecino con el que se habla (la cámara lo encuadra). */
   partner: NpcDef | null = null;
   /** Ventana que la partida pide abrir. */
-  request: 'shop' | 'map' | null = null;
+  request: 'shop' | 'map' | 'anvil' | null = null;
   onSave = (_p: Progress): void => {};
   private g: Game;
   private scene: Scene | null = null; private step: Step | null = null;
@@ -37,11 +38,11 @@ export class Story {
   private choice = 0;
 
   constructor(g: Game, data: Progress) {
-    this.g = g; this.data = data; this.apply();
+    this.g = g; this.data = data; if (this.has('equipo')) { g.player.team = [...CHAR_IDS]; if (data.who in CHARS) g.player.setWho(data.who as CharId); } this.apply();
     g.player.hp = g.player.maxHp; g.player.mana = g.player.maxMana; g.player.potions = data.potions;
     for (const c of g.props.of('crystal')) c.on = this.has('crystal_' + c.def.id);
     for (const b of g.props.of('bell')) b.on = this.has('bell:' + b.def.group);
-    for (const k of ['chest', 'heart', 'mana', 'score'] as const) for (const p of g.props.of(k)) p.on = !!data.taken[k + ':' + p.def.id];
+    for (const k of ['chest', 'heart', 'mana', 'score', 'gem'] as const) for (const p of g.props.of(k)) p.on = !!data.taken[k + ':' + p.def.id];
     for (const p of g.props.of('ingredient')) p.on = this.has('ing_' + p.def.id);
     for (const p of g.props.of('amulet')) p.on = this.has('amulet_' + p.def.id);
     for (const q of this.quests()) if (!q.done) this.known.add(q.id);
@@ -54,8 +55,21 @@ export class Story {
   flag(f: string): boolean { if (this.has(f)) return false; this.data.flags[f] = true; return true; }
   count(prefix: string): number { return Object.keys(this.data.flags).filter((k) => k.startsWith(prefix)).length; }
   get busy(): boolean { return !!this.scene || !!this.intro; }
-  save(): void { this.data.potions = this.g.player.potions; this.onSave(this.data); }
-  apply(): void { const p = this.g.player; p.maxHp = maxHp(this.data); p.maxMana = maxMana(this.data); p.water = this.has('amulet_agua'); p.hp = Math.min(p.hp, p.maxHp); }
+  save(): void { this.data.potions = this.g.player.potions; this.data.who = this.g.player.who; this.onSave(this.data); }
+  apply(): void { const p = this.g.player; p.bonusHp = bonusHp(this.data); p.maxHp = p.maxHpOf(p.who); p.maxMana = maxMana(this.data); p.stars = { ...this.data.stars }; p.amulets = new Set(AMULET_IDS.filter((a) => this.has('amulet_' + a) && !this.data.off.includes(a))); p.hp = Math.min(p.hp, p.maxHp); }
+  get owned(): AmuletId[] { return AMULET_IDS.filter((a) => this.has('amulet_' + a)); }
+  /** Pone o quita un amuleto de su pétalo (cada pétalo admite uno). */
+  toggleAmulet(id: AmuletId): void {
+    const off = new Set(this.data.off);
+    if (off.has(id)) { off.delete(id); for (const o of this.owned) if (o !== id && AMULETS[o].slot === AMULETS[id].slot) off.add(o); } else off.add(id);
+    this.data.off = [...off]; this.apply(); this.save();
+  }
+  /** ¿Está este vecino en su sitio? Los compañeros dejan la taberna al unirse. */
+  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
+  // --- Yunque de Dura ---
+  starsOf(id: CharId): number { return this.data.stars[id] ?? 1; }
+  cannotForge(id: CharId): string | null { const s = this.starsOf(id); if (s >= 3) return 'Al máximo'; if (gemsLeft(this.data)) return null; const m = C.stars.cost[s - 1] - this.data.coins; return m > 0 ? `Te faltan ${m} monedas` : null; }
+  forge(id: CharId): void { if (this.cannotForge(id)) return; const s = this.starsOf(id); if (gemsLeft(this.data)) this.data.gems++; else this.data.coins -= C.stars.cost[s - 1]; this.data.stars[id] = s + 1; this.apply(); this.g.emit('star', this.g.player.center, { a: s + 1 }); this.save(); }
   addCoins(v: number): void { this.data.coins += v; }
   private say(type: 'toast' | 'banner' | 'tip', text: string, kind?: string): void { this.g.emit(type, this.g.player.center, { text, kind }); }
   tip(id: string): void { if (this.flag('tip_' + id)) this.say('tip', TIPS[id]); }
@@ -75,6 +89,14 @@ export class Story {
     if (h('q_alquimista')) out.push({ id: 'alquimista', title: 'El encargo del alquimista', done: h('alch_done'),
       text: ing >= 3 ? 'Lleva los ingredientes al Alquimista' : `Ingredientes del bosque: ${ing}/3 (${Object.entries(INGREDIENTS).filter(([k]) => !h('ing_' + k)).map(([, v]) => v.name.toLowerCase()).join(', ')})`,
       at: ing >= 3 ? npc('alquimista') : near(this.g.props.of('ingredient').filter((p) => !p.on)) });
+    // --- Fase 3: con el equipo completo ---
+    if (h('equipo')) {
+      const pr = (kind: string, id: string) => this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)?.pos ?? null;
+      if (h('q_molino') || h('amulet_viento')) out.push({ id: 'molino', title: 'La brisa dormida', done: h('amulet_viento'), text: 'Sube al Peñón del Viento con el gancho del Artificiero: está junto al molino', at: pr('amulet', 'viento') });
+      if (h('q_cantera') || h('gate:cantera')) out.push({ id: 'cantera', title: 'La cantera muda', done: h('amulet_fuego'), text: !h('gate:cantera') ? 'Abre el derrumbe de la cantera con una bomba del Artificiero' : !h('arena:forja') ? 'Entra en la Forja fría y sobrevive' : 'Recoge el amuleto de fuego', at: !h('gate:cantera') ? pr('rubble', 'cantera') : pr('amulet', 'fuego') });
+      if (h('amulet_fuego')) out.push({ id: 'nido', title: 'Lo que teje la oscuridad', done: h('amulet_tierra'), text: !h('gate:nido') ? 'Quema la telaraña gruesa que hay tras el tronco caído' : !h('arena:nido') ? 'Vence a la Tejedora en su nido' : 'Recoge el amuleto de tierra', at: !h('gate:nido') ? pr('web', 'nido') : pr('amulet', 'tierra') });
+      if (h('amulet_tierra')) out.push({ id: 'hondo', title: 'Suelo hueco', done: h('fase3'), text: `Rompe los suelos agrietados cayendo desde muy alto: ${this.count('gate:hondo')}/2`, at: near(this.g.props.of('slab').filter((p) => !p.on)) });
+    }
     return out;
   }
   tracked(): Quest | null { const l = this.quests().filter((q) => !q.done); return this.data.track === 'none' ? null : l.find((q) => q.id === this.data.track) ?? l[0] ?? null; }
@@ -155,6 +177,7 @@ export class Story {
     this.flag('friends'); this.tip('mapa');
   }
   private *friendsHint(): Scene {
+    if (this.has('friends2') && !this.has('equipo')) { yield this.mage('Ya está todo listo. Nos vamos contigo.'); yield* this.join(); return; }
     if (this.has('friends2')) { yield this.mage('Ya casi está todo listo. Aprovecha para despedirte de quien haga falta.'); yield this.smith('Y si te sobra tiempo, el bosque aún esconde cosas. Yo no dejaría un cofre cerrado a mi espalda.'); return; }
     const c = this.g.props.of('crystal').filter((k) => !k.on).map((k) => CRYSTALS[k.def.id]);
     if (this.has('sala')) { yield this.mage('Las tres raíces arden. He sentido abrirse la Gran sala desde aquí. Baja con cuidado.'); return; }
@@ -171,7 +194,15 @@ export class Story {
     this.flag('friends2'); this.data.coins += 60; this.g.emit('omen', this.g.player.center);
     yield this.wait(1.6);
     yield this.narr('Sobre el bosque, el Ojo se abre un poco más. Por primera vez, parece mirar hacia aquí.');
-    this.say('banner', 'Fin de la fase 2|La Maga y el Artificiero se unirán al equipo en la próxima fase. El bosque sigue abierto.');
+    yield* this.join();
+  }
+  /** La Maga y el Artificiero se unen: a partir de aquí, relevo. */
+  private *join(): Scene {
+    yield this.smith('Bueno, jefe. Tú dirás quién va delante.');
+    this.flag('equipo'); const p = this.g.player; p.team = [...CHAR_IDS]; this.g.emit('swap', p.center, { kind: 'equipo' });
+    this.say('banner', 'Equipo completo|La Maga y el Artificiero se unen a la expedición'); yield this.wait(0.8);
+    yield this.mage('En la aldea hay gente que necesita ayuda. El Panadero mira al molino como si fuera un enfermo, y la Guardia no pega ojo por la cantera.');
+    this.tip('relevo');
   }
   private *alchemist(): Scene {
     const n = this.count('ing_');
@@ -193,6 +224,19 @@ export class Story {
   private *chat(n: NpcDef): Scene {
     const l = VILLAGERS[n.id].find(([ok]) => ok(this.has))![1];
     for (const t of l) yield this.line(n.name, t, n.voice, n.id);
+    if (n.id === 'panadero' && this.has('equipo')) this.flag('q_molino'); if (n.id === 'guardia' && this.has('equipo')) this.flag('q_cantera');
+  }
+  private dura = (text: string) => this.line('Dura la minera', text, 'dwarf', 'dura');
+  private *smithy(): Scene {
+    if (!this.has('dura')) {
+      yield this.dura('¡Por mis barbas! ¿Eso ha sido una bomba o un suspiro del volcán? Llevamos cuatro días comiendo piedra.');
+      yield this.smith('Una bomba. Mezcla propia.');
+      yield this.dura('Me gustas. Soy Dura. Vinimos a por hierro y nos encontramos con la Forja fría: ahí abajo hay algo que no quiere que nadie encienda un fuego.');
+      yield this.dura('Los míos se han vuelto a la fragua, pero yo no me voy sin mi yunque. Tráeme plata y te dejo las armas como deben estar.');
+      this.flag('dura'); this.tip('yunque');
+    } else if (this.has('amulet_fuego')) yield this.dura('Has encendido la Forja. Un fuego así solo lo había visto en el volcán… Cuídalo, y que él te cuide a ti.');
+    else yield this.dura('La Forja fría está al fondo de la cantera. Cuando entras, se cierra. Yo que tú llevaría a los tres con la tripa llena.');
+    yield this.ask('Dura la minera', '¿Le damos al yunque?', ['Mejorar armas', 'Ahora no'], 'dwarf', 'dura'); if (this.choice === 0) this.request = 'anvil';
   }
   private *inspect(text: string): Scene { yield this.narr(text); }
   private *hall(): Scene {
@@ -203,6 +247,14 @@ export class Story {
     yield this.narr('En lo hondo del bosque, las raíces de la Gran sala se retiran. Algo respira debajo.');
   }
   private *takeAmulet(p: Prop): Scene {
+    const id = p.def.id as AmuletId;
+    if (id !== 'agua') {
+      p.set(true); this.flag('amulet_' + id); this.apply(); this.g.emit('pickup', { ...p.pos, y: p.pos.y + 1.4 }, { kind: 'amulet' }); yield this.wait(1.2); this.say('banner', `${AMULETS[id].name}|${AMULETS[id].text}`);
+      if (id === 'viento') { yield this.narr('Abajo, el molino cruje, protesta… y empieza a girar.'); yield this.mage('Lo noto en la ropa. Con esto, hasta vosotros aprenderéis a caer con elegancia.'); }
+      if (id === 'fuego') { yield this.smith('Calentito. Por fin alguien del equipo que me entiende.'); yield this.hero('Hay telarañas en el bosque que no se cortan. Quizá ardan.'); }
+      if (id === 'tierra') { yield this.hero('Pesa. Como si el suelo tirase de mí.'); yield this.mage('El Alquimista habló de huecos bajo el bosque. Si caes con esa fuerza encima, puede que el suelo no aguante.'); }
+      this.tip(id); return;
+    }
     p.set(true); this.flag('amulet_agua'); this.apply(); this.g.player.mana = this.g.player.maxMana;
     this.g.emit('pickup', { ...p.pos, y: p.pos.y + 1.4 }, { kind: 'amulet' }); yield this.wait(1.2);
     this.say('banner', 'Amuleto de agua|Tu magia cargada se vuelve agua: mucho más daño, y aturde a los treants');
@@ -214,13 +266,13 @@ export class Story {
   private talk(n: NpcDef): void {
     const p = this.g.player; this.partner = n; p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); p.faceYaw = null;
     const friend = n.id === 'maga' || n.id === 'artificiero';
-    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : this.chat(n));
+    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : this.chat(n));
   }
   private updateNear(): void {
     const g = this.g, p = g.player; this.near = null;
     if (p.dead || p.resting || !p.onGround) return;
     let best = 1; const offer = (pos: V3, r: number, n: Omit<Near, 'pos'>) => { const k = dist2(pos, p.pos) / r; if (k < best && Math.abs(pos.y - p.pos.y) < 2.4) { best = k; this.near = { ...n, pos }; } };
-    for (const n of g.level.npcs) offer(n, 2.7, { label: 'Hablar', name: n.name, act: () => this.talk(n) });
+    for (const n of g.level.npcs) if (this.present(n)) offer(n, 2.7, { label: 'Hablar', name: n.name, act: () => this.talk(n) });
     for (const t of g.level.tables) offer(t, 2.6, { label: 'Sentarse a descansar', name: t.name, table: t, act: () => {} });
     for (const o of g.props.list) {
       const d = o.def;
@@ -228,7 +280,11 @@ export class Story {
       else if (d.kind === 'inspect') offer(o.pos, d.r ?? 2.5, { label: 'Examinar', name: d.name!, act: () => this.play(this.inspect(d.text!)) });
       else if (d.kind === 'magicDoor') offer(o.pos, 2.3, { label: 'Viajar', name: 'Puerta mágica', act: () => { g.emit('door', o.pos); this.request = 'map'; } });
       else if (d.kind === 'shop') offer(o.pos, d.r ?? 2.4, { label: 'Comprar', name: 'Tienda', act: () => { this.request = 'shop'; } });
-      else if (d.kind === 'amulet' && !o.on && !this.has('sala')) offer(o.pos, 3, { label: 'Examinar', name: 'Jaula de raíces', act: () => this.play(this.inspect(`Las raíces se cierran alrededor de algo que late. ${3 - this.count('crystal_') === 1 ? 'Falta una raíz de luz' : `Faltan ${3 - this.count('crystal_')} raíces de luz`} por despertar.`)) });
+      else if (d.kind === 'rubble' && !o.on) offer(o.pos, d.r! + 1.6, { label: 'Examinar', name: 'Derrumbe', act: () => this.play(this.inspect(TEXTS.rubble)) });
+      else if (d.kind === 'web' && !o.on) offer(o.pos, d.r! + 1.6, { label: 'Examinar', name: 'Telaraña gruesa', act: () => this.play(this.inspect(TEXTS.nest)) });
+      else if (d.kind === 'slab' && !o.on) offer(o.pos, 3, { label: 'Examinar', name: 'Suelo agrietado', act: () => this.play(this.inspect(TEXTS.cracked)) });
+      else if (d.kind === 'anvil' && this.has('dura')) offer(o.pos, 2.4, { label: 'Mejorar armas', name: 'Yunque de Dura', act: () => { this.request = 'anvil'; } });
+      else if (d.kind === 'amulet' && d.id === 'agua' && !o.on && !this.has('sala')) offer(o.pos, 3, { label: 'Examinar', name: 'Jaula de raíces', act: () => this.play(this.inspect(`Las raíces se cierran alrededor de algo que late. ${3 - this.count('crystal_') === 1 ? 'Falta una raíz de luz' : `Faltan ${3 - this.count('crystal_')} raíces de luz`} por despertar.`)) });
     }
   }
   /** Tecla de usar. Devuelve true si aquí se ha hecho algo. */
@@ -254,12 +310,13 @@ export class Story {
   private pick(): void {
     const g = this.g, p = g.player; if (p.dead) return;
     for (const o of g.props.list) {
-      const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet')) continue;
+      const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem')) continue;
       if (dist3(p.center, { ...o.pos, y: o.pos.y + 0.9 }) > (k === 'amulet' ? 1.7 : 1.35)) continue;
-      if (k === 'amulet') { if (this.has('sala')) { this.play(this.takeAmulet(o)); return; } continue; }
+      if (k === 'amulet') { if (this.has(o.def.id === 'agua' ? 'sala' : o.def.needs ?? 'intro')) { this.play(this.takeAmulet(o)); return; } continue; }
       o.set(true); g.emit('pickup', { ...o.pos, y: o.pos.y + 0.8 }, { kind: k });
       if (k === 'ingredient') { this.flag('ing_' + o.def.id); const n = this.count('ing_'); this.say('toast', `${INGREDIENTS[o.def.id].name} (${n}/3)${n >= 3 ? ' · Están todos' : ''}`); }
       else if (k === 'score') { this.data.taken['score:' + o.def.id] = true; this.play(this.readScore()); }
+      else if (k === 'gem') { this.data.taken['gem:' + o.def.id] = true; this.say('banner', 'Gema estelar|Paga una mejora entera en el yunque de Dura'); }
       else this.treasure(k, o.def.id);
       this.save(); if (this.scene) return;
     }
@@ -301,6 +358,13 @@ export class Story {
     if (what === 'potion' ? this.g.player.potions >= C.potion.max : this.data.shards >= C.shop.shardMax) return what === 'potion' ? 'No te caben más' : 'No quedan a la venta';
     const m = C.shop[what] - this.data.coins; return m > 0 ? `Te faltan ${m} monedas` : null;
   }
+  gateOpened(p: Prop): void {
+    this.flag('gate:' + p.def.id); this.say('toast', p.def.kind === 'rubble' ? 'El derrumbe salta por los aires' : p.def.kind === 'web' ? 'La telaraña arde' : 'El suelo se hunde'); this.save(); this.checkQuests();
+    if (p.def.kind === 'slab' && this.count('gate:hondo') >= 2 && this.flag('fase3')) { this.checkQuests(); this.say('banner', 'Fin de la fase 3|El Ojo sigue abierto, pero Brisaclara y su bosque ya no guardan secretos para ti… o casi.'); this.save(); }
+  }
+  arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); }
+  /** Consejo de cada personaje la primera vez que entra. */
+  swapped(id: CharId): void { if (id !== 'espadachin') this.tip(id); }
   /** Campamento limpio: no vuelve y su cofre se abre. */
   campCleared(id: string): void { this.unlock('camp:' + id, 'Campamento despejado: el cofre se abre'); this.checkQuests(); }
 }

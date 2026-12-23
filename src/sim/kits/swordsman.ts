@@ -3,32 +3,14 @@ import { clamp, dist2, dist3, turnTo, wrap, yawOf, type V3 } from '../../core/ma
 import type { Game } from '../game.ts';
 import type { Enemy } from '../enemies/enemy.ts';
 import { Projectile } from '../projectile.ts';
-import type { Prop } from '../props.ts';
-import { Kit, type KitInput } from './kit.ts';
+import { Kit, type Attack, type AttackType, type KitInput } from './kit.ts';
 
-export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged';
-export interface Attack { type: AttackType; t: number; dur: number; hit: Set<Enemy>; parried: Set<Enemy>; props: Set<Prop>; done: boolean }
-export interface ThrownShield { pos: V3; dir: V3; seg: number; bounces: number; t: number; back: boolean; target: Enemy | null; hit: Set<Enemy>; last: Enemy | null }
 
 const COMBO: AttackType[] = ['slash1', 'slash2', 'spin'];
 
 export class Swordsman extends Kit {
-  atk: Attack | null = null;
-  combo = 0;
-  comboT = 0;
-  buffer = 0;
   private wantUp = false;
-  /** Carga de la media luna (s desde que se mantiene atacar). */
-  charge = 0;
-  charging = false;
-  charged = false;
-  guarding = false;
-  guardT = 0;
   guardCd = 0;
-  blockFlash = 0;
-  thrown: ThrownShield | null = null;
-  skate: { yaw: number; release: number; t: number } | null = null;
-  flip = 0;
 
   busy(): boolean { return !!this.atk || this.charging || this.guarding || !!this.skate; }
   invulnerable(): boolean { return !!this.skate; }
@@ -36,6 +18,13 @@ export class Swordsman extends Kit {
     if (this.guarding) return C.guard.moveMult;
     if (this.atk) return this.p.onGround ? 0.22 : 0.75;
     return this.charging ? 0.55 : 1;
+  }
+  stopRide(): void { this.skate = null; }
+  swapOut(g: Game): void { super.swapOut(g); this.thrown = null; }
+  /** Entrada: cae del cielo sobre su escudo y lo lanza. */
+  enter(g: Game): void {
+    const p = this.p, S = C.swap; g.areaDamage(p.pos, S.quakeRadius, S.quakeDamage, 9, 'quake', 7); g.emit('quake', p.pos, { r: S.quakeRadius }); g.hitstop = Math.max(g.hitstop, 0.05);
+    if (g.nearestEnemy(p.center, C.guard.throwRange, (e) => !e.concealed)) this.throwShield(g);
   }
   cancel(g: Game): void {
     this.atk = null; this.charge = 0; this.charging = this.charged = false; this.buffer = 0;
@@ -94,7 +83,7 @@ export class Swordsman extends Kit {
   private start(type: AttackType, g: Game): void {
     const p = this.p, S = C.sword;
     const dur = type === 'slash1' ? S.duration1 : type === 'slash2' ? S.duration2 : type === 'spin' ? S.duration3 : type === 'up' ? C.upArc.duration : type === 'pogo' ? 0.34 : 0.36;
-    this.atk = { type, t: 0, dur, hit: new Set(), parried: new Set(), props: new Set(), done: false };
+    this.atk = { type, t: 0, dur: type === 'pogo' || type === 'charged' ? dur : dur * p.pace, hit: new Set(), parried: new Set(), props: new Set(), done: false };
     p.webT = Math.max(0, p.webT - 0.45);
     this.comboT = dur + S.comboWindow;
     this.charging = false;
@@ -174,7 +163,7 @@ export class Swordsman extends Kit {
     if (!struck) return;
     a.done = true;
     p.vel.y = C.pogo.bounceVel; p.onGround = false; p.jumping = false;
-    p.airJumps = C.player.maxAirJumps; p.airDashes = C.dash.airDashes; p.invulnT = Math.max(p.invulnT, 0.12);
+    p.refreshAir(); p.invulnT = Math.max(p.invulnT, 0.12);
     g.hitstop = Math.max(g.hitstop, C.sword.hitstop);
     g.emit('pogo', p.pos);
   }
@@ -279,7 +268,7 @@ export class Swordsman extends Kit {
     // Choque: onda y voltereta hacia atrás.
     this.skate = null; this.flip = 0.5;
     p.vel.x = -x * 8; p.vel.z = -z * 8; p.vel.y = 17; p.onGround = false; p.jumping = false;
-    p.airJumps = C.player.maxAirJumps; p.airDashes = C.dash.airDashes; p.invulnT = Math.max(p.invulnT, 0.5);
+    p.refreshAir(); p.invulnT = Math.max(p.invulnT, 0.5);
     for (const e of g.enemies) {
       const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
       if (e.dead || d > C.guard.skateWaveRadius + e.radius || Math.abs(e.pos.y - p.pos.y) > 2.5) continue;

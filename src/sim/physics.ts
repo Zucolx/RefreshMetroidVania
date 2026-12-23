@@ -54,8 +54,8 @@ export class Physics {
     this.world.createCollider(RAPIER.ColliderDesc.cylinder(h / 2, r).setTranslation(c.x, c.y, c.z).setCollisionGroups(thin ? THIN : STATIC));
   }
   /** Tapón que se puede quitar (barreras, jaulas). */
-  gate(c: V3, w: number, h: number, d: number, yaw = 0): () => void {
-    const col = this.world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(c.x, c.y, c.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setCollisionGroups(STATIC));
+  gate(c: V3, w: number, h: number, d: number, yaw = 0, round = false): () => void {
+    const col = this.world.createCollider((round ? RAPIER.ColliderDesc.cylinder(h / 2, w / 2) : RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2)).setTranslation(c.x, c.y, c.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setCollisionGroups(STATIC));
     return () => { this.world.removeCollider(col, false); this.commit(); };
   }
   /** Deja listo el escenario para las consultas. */

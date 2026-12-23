@@ -9,7 +9,7 @@ export interface Spot { x: number; y: number; z: number }
 export class Explorer {
   private layers = new Map<string, Spot[]>(); reached = new Set<Spot>();
   private g: Game;
-  constructor(g: Game) { this.g = g; }
+  constructor(g: Game) { this.g = g; for (const p of g.props.list) p.t = 0; }
   private at(i: number, j: number): Spot[] {
     const k = i + ',' + j; let l = this.layers.get(k); if (l) return l;
     l = []; const x = i * CELL, z = j * CELL; let y = 60;
@@ -32,7 +32,7 @@ export class Explorer {
         for (const t of this.at(i + di, j + dj)) {
           const dy = t.y - s.y, far = Math.hypot(di, dj) > 3.2; if (dy > (far && !b ? 2 : up) || this.reached.has(t)) continue;
           const y = Math.max(s.y, t.y) + 1.1;
-          if (!P.sees({ x: s.x, y: s.y + 0.5, z: s.z }, { x: s.x, y, z: s.z }) || !P.sees({ x: s.x, y, z: s.z }, { x: t.x, y, z: t.z })) continue;
+          if (!P.sees({ x: s.x, y: s.y + 0.5, z: s.z }, { x: s.x, y, z: s.z }) || !P.sees({ x: s.x, y, z: s.z }, { x: t.x, y, z: t.z }) || !P.sees({ x: t.x, y, z: t.z }, { x: t.x, y: t.y + 0.5, z: t.z })) continue;
           this.reached.add(t); q.push(t);
         }
       }

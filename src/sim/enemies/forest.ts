@@ -15,6 +15,7 @@ export class Treant extends Enemy {
   chain = 0;
   constructor(g: Game, s: Spawn) { super(g, s, 0.8, 1.9, C.treant.hp); this.type = 'treant'; this.state = 'hidden'; this.knockMult = 0.35; }
   get concealed(): boolean { return this.state === 'hidden'; }
+  get heavy(): boolean { return true; }
   reveal(g: Game): void { if (this.state !== 'hidden') return; this.state = 'reveal'; this.timer = 0.6; g.emit('reveal', this.center); g.story?.tip('bosque'); }
   takeDamage(d: number, dir: { x: number; z: number }, k: number, g: Game, o: DamageOpts): void {
     if (this.state === 'chain') return;
@@ -81,11 +82,21 @@ export class Spider extends Enemy {
       if (this.state !== 'aim') { this.state = 'aim'; this.timer = 0.45; g.emit('aim', this.center); return; }
       if (this.timer > 0) return;
       this.state = 'chase'; this.web = S.webCooldown * g.rng.range(0.8, 1.2);
-      g.projectiles.push(new Projectile({ kind: 'web', owner: 'enemy', pos: this.center, vel: toward(this.center, p.center, 15), radius: 0.45, damage: 0, range: 24, source: this })); g.emit('bite', this.center);
+      // La Tejedora lanza un abanico de tres.
+      for (const q of this.spawn.elite ? [-0.35, 0, 0.35] : [0]) { const v = toward(this.center, p.center, 15), k = Math.cos(q), j = Math.sin(q); g.projectiles.push(new Projectile({ kind: 'web', owner: 'enemy', pos: this.center, vel: { x: v.x * k + v.z * j, y: v.y, z: v.z * k - v.x * j }, radius: 0.45, damage: 0, range: 24, source: this })); } g.emit('bite', this.center);
     } else if (p.webT > 0 && this.egg <= 0 && g.enemies.filter((e) => e.type === 'spiderling' && !e.dead).length < C.spiderling.max) {
       this.egg = S.eggCooldown; const t = 0.8, c = this.center, G = 24;
       g.projectiles.push(new Projectile({ kind: 'egg', owner: 'enemy', pos: c, radius: 0.25, damage: 0, range: 40, gravity: G, source: this, vel: { x: (p.pos.x - c.x) / t + g.rng.range(-2, 2), y: (p.pos.y - c.y) / t + G * t / 2, z: (p.pos.z - c.z) / t + g.rng.range(-2, 2) } }));
     }
+  }
+}
+
+/** Rana: un enemigo hechizado por la Maga. Huye a saltos y desaparece si no la rematas. */
+export class Frog extends Enemy {
+  constructor(g: Game, s: Spawn) { super(g, s, 0.35, 0.5, 1); this.type = 'frog'; this.state = 'return'; this.timer = 3.2; this.knockMult = 2; }
+  think(dt: number, g: Game): void {
+    const p = g.player; this.timer -= dt; if (this.timer <= 0) { this.lost = true; this.die(g); return; }
+    if (this.onGround) { this.brake(dt, 60); if (this.timer % 0.55 < dt) { const y = yawOf(this.pos.x - p.pos.x, this.pos.z - p.pos.z) + g.rng.range(-0.8, 0.8); this.yaw = y; this.vel = { x: Math.sin(y) * 7, y: 13, z: Math.cos(y) * 7 }; this.onGround = false; } }
   }
 }
 

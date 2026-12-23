@@ -29,10 +29,14 @@ export class Enemy extends Actor {
   private flungHit = new Set<Enemy>();
   scale = 1;
   knockMult = 1;
+  /** Demasiado pesado para tirar de él: el gancho lleva al Artificiero hasta allí. */
+  get heavy(): boolean { return this.scale > 1.4; }
   /** Se mueve por su cuenta, sin gravedad ni choques. */
   flying = false;
   /** Desaparece sin dejar monedas (arañitas que se cansan). */
   lost = false;
+  /** Lo que era antes de ser rana. */
+  origin: Spawn['type'] | null = null;
   /** Camuflado: ni se fija ni atrae la puntería. */
   get concealed(): boolean { return false; }
   t = Math.random() * 10;
@@ -77,6 +81,7 @@ export class Enemy extends Actor {
 
   takeDamage(dmg: number, dir: Dir, knock: number, g: Game, o: DamageOpts): void {
     if (this.dead) return;
+    if (o.source !== 'seed' && o.source !== 'flung') dmg = Math.round(dmg * g.player.power);
     this.hp -= dmg;
     this.flash = 0.12; this.showHp = 4;
     // Los golpes empujan un poco, pero no interrumpen (como en RE·IMAGE).
