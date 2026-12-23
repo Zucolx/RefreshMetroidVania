@@ -78,22 +78,36 @@ function archetypes(): Record<TreeKind, Def> {
   };
 }
 
+interface Cell { kind: TreeKind; x: number; z: number; leaves: THREE.InstancedMesh; trunks: THREE.InstancedMesh; near: boolean }
+/** Cerca, un sector por malla con todo el detalle y sombra. Lejos, una sola malla por especie. */
 export class Trees {
   readonly group = new THREE.Group();
-  private cells: { m: THREE.InstancedMesh; x: number; z: number; near: THREE.BufferGeometry; far: THREE.BufferGeometry; low: boolean }[] = []; private trunks: { m: THREE.InstancedMesh; x: number; z: number; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[] = [];
+  private cells: Cell[] = []; private far = new Map<TreeKind, { leaves: THREE.InstancedMesh; trunks: THREE.InstancedMesh }>(); private reach = 1; private key = '';
   constructor(l: Level) {
-    const A = archetypes(), mat = leafMaterial(), depth = leafDepth(), bark = toon({ vertexColors: true, rim: 0.25, key: 'tronco', patch: (s) => seeThrough(s, '#include <color_fragment>') }), S = 48, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), by = new Map<string, Level['trees']>();
-    for (const t of l.trees) { const k = `${t.kind}|${Math.floor(t.x / S)}|${Math.floor(t.z / S)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(t); }
+    const A = archetypes(), mat = leafMaterial(), depth = leafDepth(), bark = toon({ vertexColors: true, rim: 0.25, key: 'tronco', patch: (s) => seeThrough(s, '#include <color_fragment>') }), S = 48, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), by = new Map<string, Level['trees']>(), total = new Map<TreeKind, number>();
+    for (const t of l.trees) { const k = `${t.kind}|${Math.floor(t.x / S)}|${Math.floor(t.z / S)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(t); total.set(t.kind, (total.get(t.kind) ?? 0) + 1); }
     for (const [k, list] of by) {
       const [kind, i, j] = k.split('|'), a = A[kind as TreeKind], tr = new THREE.InstancedMesh(a.trunk, bark, list.length), lv = new THREE.InstancedMesh(a.near, mat, list.length); lv.customDepthMaterial = depth;
       list.forEach((t, n) => { M.compose(new THREE.Vector3(t.x, t.y, t.z), Q.setFromAxisAngle(UP, t.yaw), new THREE.Vector3(t.s, t.s * (0.92 + hash(n, 3) * 0.2), t.s)); tr.setMatrixAt(n, M); lv.setMatrixAt(n, M); const c = a.tint[Math.floor(hash(Math.round(t.x), Math.round(t.z)) * a.tint.length)]; lv.setColorAt(n, C.setRGB(c[0], c[1], c[2])); });
       for (const m of [tr, lv]) { m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); this.group.add(m); }
-      const x = (+i + 0.5) * S, z = (+j + 0.5) * S; this.cells.push({ m: lv, x, z, near: a.near, far: a.far, low: false }); this.trunks.push({ m: tr, x, z, near: a.trunk, far: a.pole });
+      this.cells.push({ kind: kind as TreeKind, x: (+i + 0.5) * S, z: (+j + 0.5) * S, leaves: lv, trunks: tr, near: true });
+    }
+    for (const [kind, n] of total) {
+      const a = A[kind], lv = new THREE.InstancedMesh(a.far, mat, n), tr = new THREE.InstancedMesh(a.pole, bark, n); lv.setColorAt(0, C.set('#ffffff'));
+      // Se dibujan detrás de lo cercano: casi todo lo que tapa lo cercano ni se pinta.
+      for (const m of [lv, tr]) { m.frustumCulled = false; m.receiveShadow = false; m.renderOrder = 5; m.count = 0; this.group.add(m); } this.far.set(kind, { leaves: lv, trunks: tr });
     }
   }
-  update(t: number, cam: THREE.Vector3): void {
-    windU.value = t;
-    for (const c of this.cells) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)), low = d > 58; if (low !== c.low) { c.low = low; c.m.geometry = low ? c.far : c.near; } c.m.castShadow = d < 58; }
-    for (const c of this.trunks) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)); c.m.visible = d < 170; c.m.geometry = d < 50 ? c.near : c.far; c.m.castShadow = d < 58; }
+  quality(q: string): void { this.reach = q === 'baja' ? 0.72 : 1; this.key = ''; }
+  update(t: number, cam: THREE.Vector3, limit = 1e9, dir?: THREE.Vector3): void {
+    windU.value = t; const N = 58 * this.reach, max = limit + 34; let key = '';
+    // Rumbo de la cámara a saltos de 20°: lo que queda claramente a la espalda no entra en las mallas lejanas.
+    const q = dir ? Math.round(Math.atan2(dir.x, dir.z) / 0.35) * 0.35 : 0, sx = Math.sin(q), sz = Math.cos(q), flat = !!dir && Math.abs(dir.y) < 0.6;
+    for (const c of this.cells) { const d = Math.max(Math.abs(c.x - cam.x), Math.abs(c.z - cam.z)); c.near = d < (c.near ? N + 4 : N); c.leaves.visible = c.trunks.visible = c.near; const ex = c.x - cam.x, ez = c.z - cam.z, back = flat && (ex * sx + ez * sz) < -0.2 * Math.hypot(ex, ez); key += c.near ? '1' : d < max && !back ? '0' : '-'; }
+    // Los lejanos solo se recolocan cuando algún sector cambia de grupo.
+    if (key === this.key) return; this.key = key; const n = new Map<TreeKind, number>();
+    // De cerca a lejos: lo tapado se descarta antes de calcular su color.
+    const near = (c: Cell) => (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2; for (const c of this.cells.filter((_, i) => key[i] === '0').sort((a, b) => near(a) - near(b))) { const f = this.far.get(c.kind)!, at = n.get(c.kind) ?? 0; f.leaves.instanceMatrix.array.set(c.leaves.instanceMatrix.array, at * 16); f.leaves.instanceColor!.array.set(c.leaves.instanceColor!.array, at * 3); f.trunks.instanceMatrix.array.set(c.trunks.instanceMatrix.array, at * 16); n.set(c.kind, at + c.leaves.count); }
+    for (const [k, f] of this.far) { const q = n.get(k) ?? 0; for (const m of [f.leaves, f.trunks]) { m.count = q; m.visible = q > 0; m.instanceMatrix.needsUpdate = true; } f.leaves.instanceColor!.needsUpdate = true; }
   }
 }

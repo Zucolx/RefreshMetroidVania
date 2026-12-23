@@ -22,6 +22,12 @@ function column(r: number, h: number, color: string, flow: number): THREE.Mesh<T
     fragmentShader: 'varying vec2 u; varying vec3 n, v; uniform float t, a, f; uniform vec3 c; void main(){ float e = abs(dot(normalize(n), normalize(v))); float s = smoothstep(0.55, 1.0, sin(u.x * 50.0 + sin(u.y * 7.0) * 2.0 + u.y * 9.0) * 0.5 + sin(u.y * 26.0 - t * f + u.x * 19.0) * 0.5 + 0.35); gl_FragColor = vec4(mix(c, vec3(1.0), s * 0.5), (0.10 + s * 0.4) * e * (1.0 - u.y) * smoothstep(0.0, 0.06, u.y) * a); }' }));
 }
 
+/**
+ * Resplandor de un objeto. No es una luz de verdad: `PropsView` tiene dos luces
+ * fijas y las lleva a los resplandores más cercanos. Si el número de luces
+ * cambiara, se recompilarían todos los materiales (un tirón enorme).
+ */
+class Glow extends THREE.Object3D { color: THREE.Color; intensity: number; distance: number; decay: number; constructor(c: THREE.ColorRepresentation, i: number, d: number, k: number) { super(); this.color = new THREE.Color(c); this.intensity = i; this.distance = d; this.decay = k; } }
 export interface View { g: THREE.Group; update(dt: number, t: number, p: Prop, game: Game): void }
 const make: Partial<Record<Prop['def']['kind'], (p: Prop) => View>> = {
   chest(p) {
@@ -49,7 +55,7 @@ const make: Partial<Record<Prop['def']['kind'], (p: Prop) => View>> = {
   },
   crystal() {
     const g = new THREE.Group(), k = new StaticKit(); for (let i = 0; i < 6; i++) { const a = i * PI / 3; k.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[1.15, -0.2], [0.75, 0.25], [0.45, 0.75], [0.28 + (i % 2) * 0.1, 1.35]].map(([r, y]) => new THREE.Vector3(Math.sin(a + y * 0.5) * r, y, Math.cos(a + y * 0.5) * r))), 9, 0.1, 6), '#6d5361', [0, 0, 0], undefined, { top: '#7fa06a' }); }
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.46).scale(0.8, 1.7, 0.8), toon({ color: '#5a5670', rim: 0.8 })); m.position.y = 1.15; m.castShadow = true; const h = halo('#7ffff0', 5, 0), ray = column(0.8, 13, '#7ffff0', 7); h.position.y = 1.2; const pl = new THREE.PointLight('#7ffff0', 0, 14, 1.4); pl.position.y = 1.6; g.add(mesh(k), withOutline(m, 1), h, ray, pl); let e = 0;
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.46).scale(0.8, 1.7, 0.8), toon({ color: '#5a5670', rim: 0.8 })); m.position.y = 1.15; m.castShadow = true; const h = halo('#7ffff0', 5, 0), ray = column(0.8, 13, '#7ffff0', 7); h.position.y = 1.2; const pl = new Glow('#7ffff0', 0, 14, 1.4); pl.position.y = 1.6; g.add(mesh(k), withOutline(m, 1), h, ray, pl); let e = 0;
     return { g, update(dt, t, o) { e += ((o.on ? 1 : 0) - e) * Math.min(1, dt * 4); const hit = o.since < 0.4 ? 1 - o.since / 0.4 : 0; (m.material as THREE.MeshToonMaterial).color.set('#5a5670').lerp(C.set('#6ff5e6'), e); (m.material as THREE.MeshToonMaterial).emissive.setRGB(0.1 * e + hit, 0.5 * e + hit, 0.48 * e + hit); m.rotation.y = t * (0.2 + e); m.position.y = 1.15 + Math.sin(t * 1.5) * 0.07 * e; m.scale.setScalar(1 + hit * 0.3); h.material.opacity = e * (0.55 + Math.sin(t * 2.4) * 0.12); ray.visible = e > 0.02; ray.material.uniforms.t.value = t; ray.material.uniforms.a.value = e * 0.8; pl.intensity = e * 14; } };
   },
   bell() {
@@ -66,7 +72,7 @@ const make: Partial<Record<Prop['def']['kind'], (p: Prop) => View>> = {
   amulet() {
     const g = new THREE.Group(), k = new StaticKit(), cage = new THREE.Group(); k.cyl(1, 1.3, 0.35, '#8b8793', [0, 0.15, 0], undefined, 10, { top: '#9fb39a' }); k.cyl(0.55, 0.75, 0.75, '#9a96a2', [0, 0.65, 0], undefined, 10); k.cyl(0.75, 0.62, 0.16, '#b3afb8', [0, 1.06, 0], undefined, 10);
     for (let i = 0; i < 9; i++) { const a = i * 0.698, q = new StaticKit(); q.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[1.6, -0.3], [1.75, 1], [1.25, 2.3], [0.15, 2.9]].map(([r, y]) => new THREE.Vector3(Math.sin(y * 0.4) * 0.3, y, r))), 12, 0.13, 6), '#6d5361', [0, 0, 0], undefined, { top: '#7fa06a' }); const m = mesh(q), h = new THREE.Group(); h.rotation.y = a; h.add(m); cage.add(h); }
-    const gem = new THREE.Group(), drop = withOutline(new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), toon({ color: '#3aa8ff', rim: 1.2 })), 0.9); const dp = drop.geometry.getAttribute('position'); for (let i = 0; i < dp.count; i++) { const y = dp.getY(i); if (y > 0) { const s = 1 - (y / 0.24) ** 1.4 * 0.95; dp.setX(i, dp.getX(i) * s); dp.setZ(i, dp.getZ(i) * s); dp.setY(i, y * 1.8); } } drop.geometry.computeVertexNormals(); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 8, 28), toon({ color: GOLD, rim: 0.8 })); gem.add(drop, ring, halo('#6fd0ff', 3.4, 0.8)); gem.position.y = 1.75; const ray = column(0.7, 16, '#8fdcff', 6), pl = new THREE.PointLight('#6fd0ff', 12, 18, 1.4); pl.position.y = 2.2; g.add(mesh(k), cage, gem, ray, pl); let open = -1;
+    const gem = new THREE.Group(), drop = withOutline(new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), toon({ color: '#3aa8ff', rim: 1.2 })), 0.9); const dp = drop.geometry.getAttribute('position'); for (let i = 0; i < dp.count; i++) { const y = dp.getY(i); if (y > 0) { const s = 1 - (y / 0.24) ** 1.4 * 0.95; dp.setX(i, dp.getX(i) * s); dp.setZ(i, dp.getZ(i) * s); dp.setY(i, y * 1.8); } } drop.geometry.computeVertexNormals(); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 8, 28), toon({ color: GOLD, rim: 0.8 })); gem.add(drop, ring, halo('#6fd0ff', 3.4, 0.8)); gem.position.y = 1.75; const ray = column(0.7, 16, '#8fdcff', 6), pl = new Glow('#6fd0ff', 12, 18, 1.4); pl.position.y = 2.2; g.add(mesh(k), cage, gem, ray, pl); let open = -1;
     return { g, update(dt, t, o, game) { const want = game.story?.has('sala') ? 1 : 0; if (open < 0) open = want; open += Math.sign(want - open) * Math.min(Math.abs(want - open), dt * 0.7); cage.children.forEach((c) => { c.children[0].rotation.x = open * 1.25; c.children[0].position.y = -open * 0.6; }); gem.visible = ray.visible = !o.on; gem.position.y = 1.75 + Math.sin(t * 1.6) * 0.1; gem.rotation.y = t * 0.8; ray.material.uniforms.t.value = t; ray.material.uniforms.a.value = open; pl.intensity = o.on ? 4 : 12; } };
   },
   magicDoor(p) {
@@ -94,7 +100,7 @@ function extraProps(): typeof make {
     amulet(p) {
       if (p.def.id === 'agua') return water(p);
       const c = { fuego: ['#ff7a2a', '#ffd27a'], tierra: ['#c9a35a', '#f2dca0'], viento: ['#7fe8c8', '#e0fff4'] }[p.def.id]!, g = new THREE.Group(), k = new StaticKit(), gem = new THREE.Group(), id = p.def.id; k.cyl(1, 1.3, 0.3, '#8b8793', [0, 0.12, 0], undefined, 10, { top: '#a5a3ac' }); k.cyl(0.55, 0.75, 0.7, '#9a96a2', [0, 0.6, 0], undefined, 10); k.cyl(0.75, 0.62, 0.16, '#b3afb8', [0, 1, 0], undefined, 10);
-      const core = withOutline(new THREE.Mesh(id === 'fuego' ? new THREE.ConeGeometry(0.22, 0.6, 7).translate(0, 0.08, 0) : id === 'tierra' ? new THREE.DodecahedronGeometry(0.27) : new THREE.TorusKnotGeometry(0.17, 0.06, 48, 8, 2, 3), toon({ color: c[0], rim: 1.2 })), 0.9), ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 8, 28), toon({ color: GOLD, rim: 0.8 })), pl = new THREE.PointLight(c[0], 10, 14, 1.4), ray = column(0.7, 12, c[1], 6); gem.add(core, ring, halo(c[0], 3.2, 0.7)); pl.position.y = 2; g.add(mesh(k), gem, ray, pl);
+      const core = withOutline(new THREE.Mesh(id === 'fuego' ? new THREE.ConeGeometry(0.22, 0.6, 7).translate(0, 0.08, 0) : id === 'tierra' ? new THREE.DodecahedronGeometry(0.27) : new THREE.TorusKnotGeometry(0.17, 0.06, 48, 8, 2, 3), toon({ color: c[0], rim: 1.2 })), 0.9), ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 8, 28), toon({ color: GOLD, rim: 0.8 })), pl = new Glow(c[0], 10, 14, 1.4), ray = column(0.7, 12, c[1], 6); gem.add(core, ring, halo(c[0], 3.2, 0.7)); pl.position.y = 2; g.add(mesh(k), gem, ray, pl);
       return { g, update(_d, t, o, game) { const ok = !o.def.needs || !!game.story?.has(o.def.needs); gem.visible = !o.on; gem.position.y = 1.75 + Math.sin(t * 1.6) * 0.1; gem.rotation.y = t * 0.9; ray.visible = ok && !o.on; ray.material.uniforms.t.value = t; pl.intensity = o.on ? 0 : ok ? 10 : 3; } };
     },
   };
@@ -104,10 +110,16 @@ export const propModel = (p: Prop): View | null => make[p.def.kind]?.(p) ?? null
 export class PropsView {
   private views = new Map<Prop, View>(); private coins = new Map<Coin, THREE.Mesh>(); private scene: THREE.Scene;
   private coinGeo = [0.17, 0.25].map((r) => { const k = new StaticKit(); k.cyl(r, r, 0.05, '#dfe5ee', [0, 0, 0], [PI / 2, 0, 0], 16); k.cyl(r * 0.72, r * 0.72, 0.07, '#b9c2d0', [0, 0, 0], [PI / 2, 0, 0], 14); return k.build(); }); private coinMat = toon({ vertexColors: true, rim: 1 });
-  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); } }
+  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
+  private lamps = [0, 1].map(() => new THREE.PointLight('#ffffff', 0, 14, 1.4)); private glows: { o: Glow; v: View }[] = [];
+  private light(c: { x: number; y: number; z: number }): void {
+    const near = this.glows.filter((k) => k.v.g.visible && k.o.intensity > 0.2).map((k) => ({ ...k, d: Math.hypot(k.v.g.position.x - c.x, k.v.g.position.z - c.z) })).filter((k) => k.d < 45).sort((a, b) => a.d - b.d);
+    this.lamps.forEach((l, i) => { const k = near[i]; if (!k) { l.intensity = 0; return; } k.o.getWorldPosition(l.position); l.color.copy(k.o.color); l.distance = k.o.distance; l.decay = k.o.decay; l.intensity = k.o.intensity * Math.min(1, (45 - k.d) / 10); });
+  }
   update(dt: number, t: number, g: Game): void {
     const c = g.player.pos;
     for (const [p, v] of this.views) { const d = Math.max(Math.abs(p.pos.x - c.x), Math.abs(p.pos.z - c.z)), big = p.def.kind === 'crystal' || p.def.kind === 'anchor' || p.def.kind === 'rubble' || p.def.kind === 'web' || p.def.kind === 'slab' || p.def.kind === 'wind' || p.def.kind === 'ingredient' || p.def.kind === 'amulet'; if (d > (big ? 130 : 70)) { v.g.visible = false; continue; } v.g.visible = true; v.g.position.set(p.pos.x, p.pos.y, p.pos.z); v.update(dt, t, p, g); }
+    this.light(c);
     for (const [k, m] of this.coins) if (k.dead) { this.scene.remove(m); this.coins.delete(k); }
     for (const k of g.props.coins) { let m = this.coins.get(k); if (!m) { m = new THREE.Mesh(this.coinGeo[k.value >= 5 ? 1 : 0], this.coinMat); m.castShadow = true; this.scene.add(m); this.coins.set(k, m); } m.position.set(k.pos.x, k.pos.y, k.pos.z); m.rotation.y = k.t * 7; m.visible = k.t < 16 || Math.sin(k.t * 20) > 0; }
   }

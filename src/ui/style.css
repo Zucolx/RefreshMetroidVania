@@ -36,7 +36,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: .08em .45em; border-radi
 .menu { display: grid; gap: 8px; justify-items: start; } .menu button { min-width: 250px; text-align: left; padding: 12px 20px; font-size: 19px; font-weight: 600; border-radius: 6px; background: #ffffffcc; border-left: 5px solid transparent; } .menu button:hover, .menu button:focus-visible { background: var(--pri); color: #fff; border-left-color: var(--acc); outline: none; }
 
 /* --- Ventanas --- */
-.modal { position: absolute; inset: 0; background: #1e1e1e80; display: grid; place-items: center; }
+.modal { position: absolute; inset: 0; z-index: 5; background: #1e1e1e80; display: grid; place-items: center; }
 .win { width: min(960px, 94vw); height: min(640px, 92vh); background: var(--bg); border-radius: 10px; display: grid; grid-template-columns: 220px 1fr; overflow: hidden; box-shadow: 0 16px 60px #0006; }
 .win nav { background: var(--ink); color: #fff; padding: 22px 0; display: flex; flex-direction: column; gap: 2px; } .win nav h2 { font-size: 21px; padding: 0 22px 14px; color: var(--acc); }
 .win nav button { text-align: left; padding: 12px 22px; font-size: 16px; border-left: 4px solid transparent; } .win nav button:hover, .win nav button:focus-visible { background: #ffffff1f; outline: none; } .win nav button.on { border-left-color: var(--acc); background: var(--pri); font-weight: 600; } .win nav .sep { flex: 1; }
@@ -112,3 +112,4 @@ input[type=range] { accent-color: var(--pri); width: 100%; height: 22px; } .seg 
 @media (max-width: 900px), (max-height: 520px) { .schemes { grid-template-columns: 1fr; } }
 .danger { position: absolute; left: 0; top: 0; width: 0; height: 0; } .danger i { position: absolute; left: -10px; top: -20px; border-left: 26px solid #e8304a; border-top: 20px solid transparent; border-bottom: 20px solid transparent; filter: drop-shadow(0 0 3px #1e1e1e) drop-shadow(0 0 2px #fff); animation: danger .35s infinite alternate; } @keyframes danger { from { transform: translateX(-7px); } to { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) { .danger i { animation: none; } }
+.keys .trio { display: flex; gap: 3px; justify-content: flex-end; }

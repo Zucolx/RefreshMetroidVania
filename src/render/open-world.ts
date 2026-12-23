@@ -44,9 +44,9 @@ export class OpenWorld implements WorldLike {
       fragmentShader: 'uniform vec3 k; uniform float a; varying float v; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float f = smoothstep(1.0, 0.0, d); gl_FragColor = vec4(mix(k, vec3(1.0), f * f * 0.6), (f * f * 0.8 + smoothstep(0.35, 0.2, d) * 0.5) * v * a); }' });
     const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 3; return o;
   }
-  quality(q: string): void { this.ground.quality(q); this.decor.quality(q); this.motes.visible = q !== 'baja'; }
+  quality(q: string): void { this.ground.quality(q); this.decor.quality(q); this.trees.quality(q); this.motes.visible = q !== 'baja'; }
 
-  update(t: number, focus: THREE.Vector3, cam: THREE.Vector3): void {
+  update(t: number, focus: THREE.Vector3, cam: THREE.Vector3, dir?: THREE.Vector3): void {
     const dt = clamp(t - this.last, 0, 0.1); this.last = t; const p = focus, dh = Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]);
     const hall = smooth(clamp((29 - dh) / 7, 0, 1)) * smooth(clamp((3 - p.y) / 7, 0, 1)), high = smooth(clamp((p.y - 18) / 10, 0, 1)) * (p.z > 0 ? 1 : 0), forest = smooth(clamp((p.z + 14) / 34, 0, 1)) * (1 - hall) * (1 - high);
     const to = { hall, high: high * (1 - hall), forest, town: 0 }; to.town = Math.max(0, 1 - to.hall - to.high - to.forest);
@@ -54,7 +54,7 @@ export class OpenWorld implements WorldLike {
     for (const k of ['town', 'forest', 'hall', 'high'] as const) this.w[k] = jump ? to[k] : damp(this.w[k], to[k], 1.4, dt);
     mix((m) => m.fog, this.fog.color); this.fog.near = num((m) => m.near); this.fog.far = num((m) => m.far); mix((m) => m.hemi, this.hemi.color); mix((m) => m.under, this.hemi.groundColor); this.hemi.intensity = num((m) => m.amb); mix((m) => m.sun, this.sun.color); this.sun.intensity = num((m) => m.power);
     const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; const b = (t % 19) / 0.35; u.open.value = damp(u.open.value, (b < 2 ? Math.abs(1 - b) : 1) * this.eye, 12, dt); this.sky.mesh.position.copy(cam);
-    this.ground.update(t, cam, p); heroU.value.set(p.x, p.y + 0.95, p.z); this.trees.update(t, cam); this.decor.update(t, cam); this.buildings.update(t); this.tables.update(t); this.water.uniforms.t.value = t; this.water.uniforms.glow.value = this.w.hall * 0.45;
+    this.ground.update(t, cam, p); heroU.value.set(p.x, p.y + 0.95, p.z); this.trees.update(t, cam, this.fog.far, dir); this.decor.update(t, cam); this.buildings.update(t); this.tables.update(t, cam); this.water.uniforms.t.value = t; this.water.uniforms.glow.value = this.w.hall * 0.45;
     const mu = (this.motes.material as THREE.ShaderMaterial).uniforms; mu.t.value = t; mu.c.value.copy(cam); mu.s.value = this.w.hall * 1.5 + this.w.forest * 1.15 + this.w.town * 0.6 + this.w.high * 0.7; mu.a.value = 0.35 + this.w.forest * 0.3 + this.w.hall * 0.65; mu.k.value.set('#fff3c0').lerp(A.set('#8ffff0'), this.w.hall);
     // La sombra sigue al jugador a saltos de texel, para que no tiemble.
     const s = this.shadowSpan / this.sun.shadow.mapSize.x * 4, q = (v: number) => Math.round(v / s) * s; this.sun.target.position.set(q(p.x), q(p.y), q(p.z)); this.sun.position.set(q(p.x) + 38, q(p.y) + 74, q(p.z) - 46);

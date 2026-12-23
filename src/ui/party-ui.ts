@@ -17,7 +17,7 @@ export const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 const COMMON: [string, string][] = [
   ['Moverse y saltar', '{move} · {jump} · {jump} otra vez en el aire'], ['Dash y sprint', '{dash}; sigue con la dirección pulsada para esprintar'], ['Salto alto', '{focus} + mantén {jump} y suelta; a plena carga suelta una onda'],
-  ['Magia', '{magic}; mantén para cargarla'], ['Escudo mágico', '{focus} + {magic}: protege y devuelve proyectiles'], ['Explosión', '{focus} + {special}; suelta de las telarañas'],
+  ['Magia', '{magic}; mantén para cargarla'], ['Escudo mágico', '{focus} + {magic}: protege y devuelve proyectiles'], ['Ataque en picado', 'atacar en el aire con un enemigo justo debajo (esquema 3D)'], ['Explosión', '{boom}; suelta de las telarañas'],
   ['Relevo', '{swap} siguiente · {focus} + {swap} anterior · {char1} {char2} {char3} directo'], ['Enfoque automático', 'en combate apunta solo a quien más importa; tú mandas con la dirección'], ['Fijar enemigo', 'toque de {focus}; {camLeft} y {camRight} cambian de objetivo'], ['Centrar la cámara', 'toque de {focus} sin enemigos cerca; con el gancho, mira a la anilla'], ['Usar, hablar o poción', '{item}'], ['Meditar', 'quédate quieto tres segundos'],
 ];
 export const TECHS: Record<CharId, [string, string][]> = {

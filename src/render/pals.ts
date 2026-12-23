@@ -9,9 +9,10 @@ import { toon } from './toon.ts';
 const W: Weight = [[0, 1]];
 export const WING_COLORS = ['#7fd8ff', '#c08bff', '#ffffff', '#ff9ad8', '#9fffe0', '#ffe08a', '#a8b8ff', '#d8a8ff', '#ffe14a'];
 export function wingGeometry(): THREE.ShapeGeometry { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.1, 0.28, 0.36, 0.3, 0.32, 0.08); s.bezierCurveTo(0.28, -0.02, 0.12, -0.02, 0, 0); s.bezierCurveTo(0.1, -0.05, 0.24, -0.14, 0.17, -0.23); s.bezierCurveTo(0.08, -0.24, 0.02, -0.1, 0, 0); return new THREE.ShapeGeometry(s, 8); }
+let wings: THREE.ShapeGeometry | null = null;
 export class Butterfly {
   readonly g = new THREE.Group(); private w: THREE.Mesh[] = [];
-  constructor(c: string, size = 1) { const m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }), geo = wingGeometry(); for (const s of [1, -1]) { const w = new THREE.Mesh(geo, m); w.scale.x = s; w.rotation.x = -Math.PI / 2; const h = new THREE.Group(); h.add(w); this.g.add(h); this.w.push(w); } this.g.add(halo(c, 0.8, 0.4)); this.g.scale.setScalar(size); }
+  constructor(c: string, size = 1) { const m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }), geo = (wings ??= wingGeometry()); for (const s of [1, -1]) { const w = new THREE.Mesh(geo, m); w.scale.x = s; w.rotation.x = -Math.PI / 2; const h = new THREE.Group(); h.add(w); this.g.add(h); this.w.push(w); } this.g.add(halo(c, 0.8, 0.4)); this.g.scale.setScalar(size); }
   flap(t: number): void { this.g.children[0].rotation.z = Math.sin(t * 26) * 0.9; this.g.children[1].rotation.z = -Math.sin(t * 26) * 0.9; }
 }
 

@@ -132,7 +132,17 @@ export class Effects {
     }
   }
 
+  /** Un modelo por tipo de proyectil; cada disparo es una copia que comparte geometría y material. */
+  private molds = new Map<string, THREE.Group>();
   private shot(p: Projectile): THREE.Group {
+    if (p.kind === 'butterfly') { const g = this.build(p); this.scene.add(g); return g; }
+    const k = [p.kind, p.owner, p.o.tint ?? '', p.water ? 'a' : '', p.radius.toFixed(2)].join('|'); let m = this.molds.get(k); if (!m) this.molds.set(k, (m = this.build(p))); const g = m.clone(); this.scene.add(g); return g;
+  }
+  /** Una muestra de cada proyectil, para preparar sus sombreadores al cargar. */
+  samples(): THREE.Group {
+    const g = new THREE.Group(); for (const kind of ['bolt', 'charged', 'crescent', 'web', 'egg', 'berry', 'sonic', 'spark', 'butterfly', 'star', 'bomb', 'fire'] as const) { const p = { kind, owner: 'player', o: {}, radius: 0.4, damage: 9, water: false } as unknown as Projectile; g.add(this.build(p)); this.flutter.delete(p); } return g;
+  }
+  private build(p: Projectile): THREE.Group {
     const g = new THREE.Group(), mat = (c: string, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1 });
     if (p.kind === 'crescent') {
       const s = new THREE.Shape(); s.absarc(0, 0, 1.45, -1.25, 1.25, false); s.quadraticCurveTo(0.75, 0, Math.cos(-1.25) * 1.45, Math.sin(-1.25) * 1.45);
@@ -154,7 +164,7 @@ export class Effects {
       g.add(new THREE.Mesh(new THREE.SphereGeometry(r * 0.62, 14, 10), mat('#ffffff')), new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(c, 0.55)));
       const tail = new THREE.Mesh(new THREE.ConeGeometry(r * 0.75, r * 4.5, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -r * 2.2), mat(c, 0.35)); g.add(tail);
     }
-    this.scene.add(g); return g;
+    return g;
   }
 
   update(dt: number, g: Game): void {

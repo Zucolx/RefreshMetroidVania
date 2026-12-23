@@ -8,6 +8,8 @@ export interface InputFrame {
   held: Record<Action, boolean>;
   pressed: Partial<Record<Action, boolean>>;
   released: Partial<Record<Action, boolean>>;
+  /** Atacar en el aire sobre un enemigo cae en picado (esquema 3D). */
+  plunge?: boolean;
 }
 
 export const emptyHeld = () => Object.fromEntries(ACTION_IDS.map((a) => [a, false])) as Record<Action, boolean>;
@@ -102,7 +104,7 @@ export class Input {
     const t = e.target as HTMLElement | null;
     // En un menú, los botones y deslizadores se quedan con sus teclas.
     if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && e.code !== 'Tab' && e.code !== 'Escape') return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || (e.altKey && isDown && e.code !== 'AltLeft' && !ACTION_IDS.some((a) => controls.keys[a].includes(e.code)))) return;
     if (ACTION_IDS.some((a) => controls.keys[a].includes(e.code)) && !(t && t.tagName === 'BUTTON' && e.code === 'Enter')) e.preventDefault();
     if (e.repeat) return;
     if (isDown) { this.keys.add(e.code); this.device = 'keyboard'; } else this.keys.delete(e.code);
@@ -149,6 +151,7 @@ export class Input {
     }
   }
 
+  holding(a: Action): boolean { return this.down[a]; }
   /** Consume una pulsación suelta (menús, pausa…). */
   consume(a: Action): boolean {
     if (!this.acc.pressed[a]) return false;
@@ -157,7 +160,7 @@ export class Input {
   }
 
   step(): InputFrame {
-    const f: InputFrame = { ...stickFrom(this.down, this.axis.x + this.touchStick.x, this.axis.y + this.touchStick.y), held: { ...this.down }, ...this.acc };
+    const f: InputFrame = { ...stickFrom(this.down, this.axis.x + this.touchStick.x, this.axis.y + this.touchStick.y), held: { ...this.down }, ...this.acc, plunge: controls.scheme === 'raton' };
     // Un toque más corto que un paso cuenta como mantenido en ese paso.
     for (const a of Object.keys(f.pressed) as Action[]) f.held[a] = true;
     this.acc = { pressed: {}, released: {} };

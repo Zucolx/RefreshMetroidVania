@@ -1,6 +1,7 @@
 // Edificios y construcciones del mundo. Las medidas coinciden con los cuerpos
 // de data/world.ts: lo que se ve es lo que se pisa.
 import * as THREE from 'three';
+import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 import { hash, noise } from '../data/world.ts';
 import type { Building, Level } from '../sim/level.ts';
 import { StaticKit } from './static-kit.ts';
@@ -152,11 +153,12 @@ function fallenTrunk(k: StaticKit, b: Building): void {
 export class Buildings {
   readonly group = new THREE.Group(); private sails: THREE.Object3D[] = []; private water: THREE.Mesh[] = [];
   constructor(l: Level) {
-    const near = new StaticKit(), glow = new StaticKit(), wglow = new StaticKit(), g = this.group, wilds = new Map<string, StaticKit>();
+    const wglow = new Map<string, StaticKit>(), g = this.group, wilds = new Map<string, StaticKit>();
     // Lo de fuera de la aldea va por sectores, para no dibujar lo que no se ve.
-    const wildAt = (x: number, z: number) => { const k = `${Math.floor(x / 64)},${Math.floor(z / 64)}`; return wilds.get(k) ?? wilds.set(k, new StaticKit()).get(k)!; };
+    // Por sectores: lo que queda fuera de la imagen o más allá de la niebla no se dibuja.
+    const cell = (m: Map<string, StaticKit>, x: number, z: number) => { const k = `${Math.floor(x / 40)},${Math.floor(z / 40)}`; return m.get(k) ?? m.set(k, new StaticKit()).get(k)!; }, wildAt = (x: number, z: number) => cell(wilds, x, z);
     for (const b of l.buildings) {
-      const town = b.z < -78, k = town ? near : wildAt(b.x, b.z), G = town ? glow : wglow;
+      const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;
         case 'block': { k.at(b.x, b.y, b.z, b.yaw); const w = b.w!, h = b.h!, d = b.d!, wood = b.color === 'wood'; k.box(w, h, d, wood ? '#9a6e48' : '#9a96a0', [0, h / 2, 0], undefined, { top: wood ? '#b98c5e' : '#b8b4ba' }); if (wood) for (let x = -w / 2 + 0.5; x < w / 2; x += 0.6) k.box(0.05, 0.03, d + 0.02, '#6b4a35', [x, h, 0]); else { k.box(w + 0.16, 0.18, d + 0.16, '#a9a5ae', [0, h - 0.09, 0], undefined, { top: '#c2bfc4' }); k.box(w + 0.12, 0.3, d + 0.12, '#85818c', [0, 0.05, 0]); } break; }
@@ -201,10 +203,10 @@ export class Buildings {
     for (const b of l.blocks) { const wild = wildAt(b.x, b.z); wild.at(b.x, b.y, b.z, b.yaw ?? 0); wild.add(new THREE.CylinderGeometry(b.w * 0.56, b.w * 0.62, b.d, 9, 4).rotateX(PI / 2).scale(1, b.h / b.w * 0.95, 1), '#7b6256', [0, 0, 0], [b.pitch ?? 0, 0, 0], { top: '#83a862' }); }
     const mat = toon({ vertexColors: true, rim: 0.12, key: 'obra', patch: (s) => {
       // Trazo de pincel muy leve: quita el aspecto plano a paredes, corteza y roca.
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nfloat oh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }\nfloat on(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(oh(i), oh(i+vec2(1,0)), f.x), mix(oh(i+vec2(0,1)), oh(i+vec2(1,1)), f.x), f.y); }')
+      s.uniforms.uNoise = { value: noiseTexture() }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + noiseGLSL('on'))
         .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 wa = abs(vWorldN); vec2 wq = wa.y > 0.7 ? vWorldP.xz : vec2(wa.x > wa.z ? vWorldP.z : vWorldP.x, vWorldP.y); float br = on(wq * vec2(5.0, 1.3)) * 0.6 + on(wq * vec2(14.0, 3.0) + 7.0) * 0.4; diffuseColor.rgb *= 0.91 + 0.18 * br;');
     } }), gm = new THREE.MeshBasicMaterial({ vertexColors: true });
-    for (const [k, m] of [[near, mat], ...[...wilds.values()].map((w) => [w, mat] as const), [glow, gm], [wglow, gm]] as const) if (!k.empty) { const o = new THREE.Mesh(k.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; g.add(o); }
+    for (const [k, m] of [...[...wilds.values()].map((w) => [w, mat] as const), ...[...wglow.values()].map((w) => [w, gm] as const)]) if (!k.empty) { const o = new THREE.Mesh(k.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; g.add(o); }
   }
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;
   update(t: number): void { this.turn += Math.min(0.1, t - this.lastT) * 0.45 * this.wind; this.lastT = t; for (const s of this.sails) s.rotation.z = 0.4 - this.turn; this.water.forEach((w, i) => { (w.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(t * 9 + i * 2) * 0.2; }); }

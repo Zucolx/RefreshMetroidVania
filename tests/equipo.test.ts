@@ -109,3 +109,7 @@ test('la anilla llama a la cámara al ir hacia ella, no al pasar de largo ni en 
   const w = new Team('artificiero'), o = w.prop('anchor', 'penon0').pos, k = w.p.kits.artificiero as Artificer; w.put({ x: -72, y: 9, z: -138 }); w.cam = Math.atan2(o.x - w.p.pos.x, o.z - w.p.pos.z); w.run(0.05); const look = (t: number) => { let r: V3 | null = null; for (let i = 0; i < t * 60; i++) r = k.interest(w.g); return r; };
   assert.equal(look(0.2), null, 'espera'); assert.ok(look(0.6)); w.p.move = { x: -Math.sin(w.cam), z: -Math.cos(w.cam) }; k.interest(w.g); assert.equal(look(0.1), null); w.p.move = { x: 0, z: 0 }; w.g.combatT = 1; assert.equal(look(1), null);
 });
+test('esquema 3D: Q lanza la explosión, y atacar en el aire sobre un enemigo cae en picado', () => {
+  const w = new Team(), e = w.foe('treant', 3); w.p.mana = 15; w.tap('burst', 0.1); assert.ok(e.maxHp - e.hp >= 70); assert.equal(Math.round(w.p.mana), 10); e.dead = true; w.run(0.5);
+  const air = (plunge: boolean) => { const q = new Team(); q.foe('patroller', 0.2); q.p.pos.y = FIELD.y + 3.4; q.p.onGround = false; const f = { ...q.inp.tap('attack').step(), plunge }; q.g.step(STEP, f, 0); return q.p.kit.atk?.type; }; assert.equal(air(true), 'pogo'); assert.notEqual(air(false), 'pogo');
+});

@@ -40,6 +40,7 @@ export class Sky {
           #include <colorspace_fragment>
         }`,
     });
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(450, 40, 24), this.mat); this.mesh.renderOrder = -1; this.mesh.frustumCulled = false;
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(450, 40, 24), this.mat); this.mesh.renderOrder = 50; // el último de los opacos: solo se calcula donde de verdad se ve
+     this.mesh.frustumCulled = false;
   }
 }

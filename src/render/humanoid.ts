@@ -204,7 +204,7 @@ export function buildHumanoid(look: Look): HumanoidModel {
   rig.root.add(mesh, out);
   mesh.bind(rig.skeleton, new THREE.Matrix4()); out.bind(rig.skeleton, new THREE.Matrix4());
   mesh.castShadow = true; mesh.receiveShadow = true;
-  mesh.frustumCulled = out.frustumCulled = false;
+  mesh.frustumCulled = out.frustumCulled = false; out.userData.line = true;
   const materials = [mat];
 
   // --- Capa: lámina con dos cadenas de huesos ---

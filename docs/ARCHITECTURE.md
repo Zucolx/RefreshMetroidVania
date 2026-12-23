@@ -53,6 +53,24 @@ private *ejemplo(): Scene {
 
 El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio, que se valida al leerlo.
 
+## Enfoque y cámara
+
+`Game.updateFocus` decide diez veces por segundo quién participa en la pelea (`threats`) y a quién se apunta (`focus`). Puntúa distancia, dirección pedida, si está atacando y si ya lo has golpeado, y favorece al que ya estaba enfocado para que no baile. `lock` es otra cosa: el enemigo fijado a mano, que siempre manda. Los ataques usan `aimTarget` (lo que tienes delante y, si no hay nada, el enfoque).
+
+`FollowCamera` recibe la pelea (`foes`, `focus`) o un punto de interés (`interest`, la anilla del gancho) y mezcla el encuadre con pesos suaves. Con el ratón (`free`) solo acompaña: nunca gira mientras lo mueves.
+
+Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del ratón son teclas normales llamadas `Mouse0`, `Mouse1` y `Mouse2`.
+
+## Rendimiento
+
+- **Nada se compila en partida.** `GameView.warm` dibuja una vez todo lo que puede aparecer mientras carga. El número de luces es fijo: los objetos que brillan usan `Glow` y `PropsView` mueve dos luces reales a los más cercanos. Añadir una `PointLight` suelta provocaría un tirón.
+- **Pocos dibujos.** Lo quieto se funde en una malla por sector. Los árboles lejanos van en una malla por especie. Las mesas y los proyectiles comparten modelo.
+- **Detalle por distancia** (`detail.ts`): sin contorno a partir de 24 m, sin sombra a partir de 34 m, y animación a saltos de lejos o fuera de la imagen.
+- **Lo que no se ve no se calcula:** la distancia de dibujo sigue a la niebla y el cielo se pinta el último.
+- **Resolución dinámica** (`GameView.adapt`): de 100 a 60 % según el tiempo de cuadro. Si bajarla no ayuda, la devuelve.
+
+`?rapido` se salta la preparación inicial, para desarrollo.
+
 ## Equipo, puertas y salas
 
 - **Relevo:** `Player` es uno solo y cambia de `Kit`. Guarda la vida de quien descansa en `bench` y quién ha caído en `ko`. Movimiento, magia y cámara son comunes.

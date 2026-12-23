@@ -8,6 +8,8 @@ import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import type { Artificer } from '../sim/kits/artificer.ts';
 import type { Enemy } from '../sim/enemies/enemy.ts';
+import { createEnemy } from '../sim/enemies/types.ts';
+import type { EnemyType } from '../sim/level.ts';
 import { Effects } from './effects.ts';
 import { enemyView, type EnemyView } from './enemy-view.ts';
 import { PlayerView } from './player-view.ts';
@@ -16,6 +18,7 @@ import { OpenWorld } from './open-world.ts';
 import { PalsView } from './pals.ts';
 import { ArenaView } from './arena-view.ts';
 import { PropsView } from './props-view.ts';
+import { detail } from './detail.ts';
 import { FOG, WorldView, type WorldLike } from './world.ts';
 
 const SHAKE: Partial<Record<GameEvent['type'], number>> = { blast: 0.14, quake: 0.2, break: 0.24, rocket: 0.12, arena: 0.16, crystal: 0.12, bounce: 0.05, parry: 0.1, hurt: 0.16, crash: 0.24, explosion: 0.24, shockwave: 0.22, hazard: 0.14, charged: 0.07, kill: 0.06 };
@@ -70,7 +73,7 @@ export class GameView {
 
   applyQuality(): void {
     const q = C.render.quality; if (q === this.quality) return; this.quality = q;
-    this.renderer.setPixelRatio(q === 'baja' ? Math.min(devicePixelRatio, 1) * 0.8 : q === 'media' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2));
+    this.ratio = q === 'baja' ? Math.min(devicePixelRatio, 1) * 0.8 : q === 'media' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 2); this.renderer.setPixelRatio(this.ratio * this.scale);
     this.renderer.shadowMap.enabled = q !== 'baja'; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.world.sun.castShadow = q !== 'baja'; this.world.sun.shadow.mapSize.setScalar(q === 'alta' ? 2048 : 1024); this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null;
     this.world.quality?.(q);
@@ -93,7 +96,7 @@ export class GameView {
   update(dt: number, simDt: number, g: Game, look: { x: number; y: number }, zoom: number): void {
     this.applyQuality();
     const w = innerWidth, h = innerHeight; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setSize(w, h, false); }
-    this.t += dt;
+    this.t += dt; this.frame++;
     if (g.snapCamera && this.titleShot === null) this.snap(g);
     const cine = this.titleShot === null ? this.cine(g) : null;
     if (cine) {
@@ -114,8 +117,10 @@ export class GameView {
     if (simDt > 0) {
       this.player.update(frozen, g, frozen * C.general.speed);
       for (const [e, v] of this.enemies) if (!g.enemies.includes(e)) { this.scene.remove(v.group); v.group.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); }); this.enemies.delete(e); }
-      for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } const far = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z) > 72 && g.level.style === 'mundo'; v.group.visible = !far; if (!far) v.update(simDt, frozen * C.general.speed, g); }
-      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g);
+      for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } const d = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z), far = d > 72 && g.level.style === 'mundo'; v.group.visible = !far; if (far) continue; detail(v.group, d); v.group.visible = v.group.visible && this.inSight(e.pos, 3 * e.scale, d);
+        // Lejos o fuera de la imagen se anima a saltos: no se nota y cuesta la mitad o menos.
+        const every = !v.group.visible ? 4 : d > 45 ? 3 : d > 26 ? 2 : 1; v.owed += simDt; v.owedSim += frozen * C.general.speed; if ((this.frame + e.id) % every === 0) { const vis = v.group.visible; v.update(v.owed, v.owedSim, g); v.group.visible = v.group.visible && vis; v.owed = v.owedSim = 0; } }
+      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g);
     }
     // Más campo de visión a gran velocidad
     const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.skate || g.player.kit.rocket ? 11 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.partner ? 14 : 0);
@@ -127,7 +132,7 @@ export class GameView {
     this.reticle.visible = !!aim && !cine;
     if (aim) { const c = aim.center; this.reticle.position.set(c.x, c.y, c.z); this.reticle.quaternion.copy(this.camera.quaternion); this.reticle.rotateZ(this.t * 1.2); for (const m of this.marks) m.opacity = 0.5 + 0.5 * this.soft; this.reticle.scale.setScalar((0.55 + 0.45 * this.soft) * (0.9 + Math.sin(this.t * 6) * 0.05) * Math.max(0.8, this.camera.position.distanceTo(this.reticle.position) / 9)); }
     this.hitboxes(g);
-    this.world.update(this.t, this.player.group.position, this.camera.position);
+    this.world.update(this.t, this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.shadows();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -138,7 +143,7 @@ export class GameView {
     for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } v.group.visible = Math.hypot(e.pos.x - focus.x, e.pos.z - focus.z) < 80; if (v.group.visible) v.update(dt, dt, g); }
     this.props.update(dt, this.t, g); this.npcs.update(dt, g);
     this.camera.aspect = w / h; this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
-    this.world.update(this.t, this.player.group.position, this.camera.position); this.renderer.render(this.scene, this.camera);
+    this.world.update(this.t, this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.renderer.shadowMap.autoUpdate = true; this.renderer.render(this.scene, this.camera);
   }
 
   private wasCine = false; private side = 1;
@@ -163,12 +168,56 @@ export class GameView {
   }
 
   readonly tmp = new THREE.Vector3();
+  /**
+   * Prepara todo durante la carga: compila los sombreadores y sube a la gráfica
+   * lo que aún no se ha visto. Sin esto, el primer enemigo o la primera magia dan un tirón.
+   */
+  async warm(g: Game): Promise<void> {
+    this.applyQuality(); const extra = new THREE.Group(), kinds: EnemyType[] = ['patroller', 'wolf', 'shooter', 'treant', 'spider', 'spiderling', 'fairy', 'frog'], p = g.player.pos;
+    for (const k of kinds) { const e = createEnemy(g, { type: k, x: p.x, z: p.z }); extra.add(enemyView(e).group); g.physics.remove(e.capsule); } extra.add(this.fx.samples()); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
+    const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    this.camera.position.set(p.x, p.y + 2, p.z - 5); this.camera.lookAt(p.x, p.y + 1, p.z); this.camera.updateMatrixWorld();
+    try { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 8000))]); this.renderer.setSize(16, 16, false); this.renderer.shadowMap.needsUpdate = true; this.renderer.render(this.scene, this.camera); } catch (e) { console.warn('Preparación incompleta', e); }
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } this.scene.remove(extra); this.w = 0;
+  }
+  // --- Rendimiento ---
+  /** Escala de resolución (0,6…1): baja sola si el equipo va justo y se recupera después. */
+  scale = 1; private mean = 16; private before = 0; private vain = 0; private stuck = false; private ratio = 1; private slow = 0; private quick = 0; private tick = 0; private litBy = new THREE.Vector3(1e9, 0, 0);
+  /** Ajusta la resolución al tiempo real de cada cuadro. Devuelve true si ya no puede bajar más. */
+  adapt(ms: number): boolean {
+    if (ms > 200) return false; this.mean += (ms - this.mean) * 0.06; this.slow = ms > 19.5 ? this.slow + 1 : Math.max(0, this.slow - 1.5); this.quick = ms < 17.6 ? this.quick + 1 : 0;
+    // 33,3 ms clavados son una pantalla o un ahorro de batería a 30 Hz: bajar la calidad no serviría.
+    if (this.stuck) return this.mean > 26 && Math.abs(this.mean - 33.3) > 1.2;
+    if (this.slow > 40) {
+      this.slow = 0; if (this.scale <= 0.62) return this.mean > 26;
+      // Si dos bajadas seguidas no han servido, el límite no es la resolución (pantalla a 30 Hz, procesador…): se devuelve.
+      this.vain = this.scale < 1 && this.mean > this.before * 0.95 ? this.vain + 1 : 0; this.before = this.mean;
+      if (this.vain >= 2) { this.stuck = true; this.scale = 1; this.resize(); return false; }
+      this.scale = Math.max(0.6, this.scale - (this.mean > 30 ? 0.15 : 0.08)); this.resize();
+    }
+    else if (this.quick > 300 && this.scale < 1) { this.quick = 0; this.scale = Math.min(1, this.scale + 0.06); this.resize(); }
+    return false;
+  }
+  private resize(): void { this.renderer.setPixelRatio(this.ratio * this.scale); this.renderer.setSize(this.w || innerWidth, this.h || innerHeight, false); }
+  /** Lo que tapa la niebla no se dibuja. */
+  private fit(): void { const f = this.scene.fog as THREE.Fog | null; this.camera.far = f?.isFog ? Math.min(900, f.far * 1.06 + 12) : 900; this.camera.updateProjectionMatrix(); }
+  /** Las sombras no necesitan rehacerse en cada cuadro: en calidad media, uno de cada dos. */
+  private shadows(): void {
+    const s = this.renderer.shadowMap; if (!s.enabled) return; this.tick++; const moved = this.litBy.distanceToSquared(this.world.sun.target.position) > 0.01;
+    s.autoUpdate = false; if (this.quality === 'alta' || moved || this.tick % 2 === 0) { s.needsUpdate = true; this.litBy.copy(this.world.sun.target.position); }
+  }
   private hitboxes(g: Game): void {
     const list = C.debug.showHitboxes ? [g.player, ...g.enemies] : [];
     while (this.boxes.length < list.length) { const b = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(1, 1, 1, 12)), new THREE.LineBasicMaterial({ color: '#c5a059', depthTest: false })); this.scene.add(b); this.boxes.push(b); }
     this.boxes.forEach((b, i) => { const a = list[i]; b.visible = !!a; if (a) { b.position.set(a.pos.x, a.pos.y + a.height / 2, a.pos.z); b.scale.set(a.radius, a.height, a.radius); } });
   }
 
+  private frame = 0;
+  /** ¿Puede verse una bola de radio r? (con margen para las sombras cercanas) */
+  private inSight(p: V3, r: number, d: number): boolean {
+    if (d < 9) return true; const c = this.camera.position, e = this.camera.matrixWorld.elements, x = p.x - c.x, y = p.y + 1 - c.y, z = p.z - c.z, f = -(x * e[8] + y * e[9] + z * e[10]); if (f < -r) return false;
+    const k = Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect, side = Math.abs(x * e[0] + y * e[1] + z * e[2]); return side < f * k + (r + 1.5) * Math.sqrt(1 + k * k);
+  }
   /** Punto del mundo → píxeles; null si queda detrás. */
   project(x: number, y: number, z: number): { x: number; y: number } | null {
     const v = P.set(x, y, z).project(this.camera);

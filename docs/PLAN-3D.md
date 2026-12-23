@@ -248,6 +248,7 @@ Cada fase acaba en algo jugable.
 - **La Tejedora** es un enemigo nuevo, más duro que una araña y por debajo de un jefe. No existía en RE·IMAGE.
 - **El editor** trabaja sobre el mundo real y añade piezas. No cambia el terreno ni borra lo que ya hay.
 - La «tienda» nueva es el yunque de Dura; la del pueblo sigue igual.
+- **Controles** (a petición, tras la primera prueba): el esquema por defecto pasa a ser WASD y ratón, parecido al de Genshin Impact; el original queda como «Clásico». Se añaden enfoque automático, cámara de combate y una pasada de rendimiento.
 
 ## 10. Riesgos
 

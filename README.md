@@ -28,33 +28,42 @@ Con `pnpm dev` en marcha, http://localhost:5173/tools/visor.html abre un visor d
 
 ## Controles
 
-| Acción | Teclado | Mando |
-|---|---|---|
-| Moverse | Flechas | Stick izquierdo o cruceta |
-| Saltar | X | A |
-| Atacar | C | X |
-| Dash | D | B |
-| Hablar, abrir, sentarse; si no hay nada cerca, poción | Z | Y |
-| Magia | V | RB |
-| Especial: escudo, hadas o gancho | F | RT |
-| Relevo: siguiente · con enfoque, el anterior | S | LB |
-| Enfoque | A | LT |
-| Cámara | Q y W, o arrastrar el ratón | Stick derecho |
-| Mapa y menú · pausa · ajustes · reaparecer | Intro · Esc · Tab · R | View · Menu · — · — |
+Hay dos esquemas de teclado y se cambia de uno a otro en *Controles*. El de por defecto es el **3D**, parecido al de Genshin Impact. El **clásico** es el original del juego, todo en el teclado.
 
-**Enfoque** hace dos cosas. Un toque fija al enemigo más cercano o, si no hay ninguno, centra la cámara. Mantenido, cambia lo que hacen las demás teclas: golpe alto o hacia abajo (C), escudo mágico (V), explosión (F) y salto alto (X).
+| Acción | 3D (WASD y ratón) | Clásico | Mando |
+|---|---|---|---|
+| Moverse | W A S D | Flechas | Stick izquierdo o cruceta |
+| Cámara · acercar | Ratón · rueda | Q y W (va sola) | Stick derecho |
+| Atacar (mantener: cargado) | Clic izquierdo | C | X |
+| Dash y sprint | Mayús o clic derecho | D | B |
+| Saltar | Espacio | X | A |
+| Habilidad: escudo, hadas o gancho | E | F | RT |
+| Explosión | Q | A + F | LT + RT |
+| Magia a distancia | R | V | RB |
+| Hablar, abrir, sentarse, poción | F o Z | Z | Y |
+| Elegir personaje | 1, 2 y 3 | 1, 2 y 3 | — |
+| Relevo al siguiente | X | S | LB |
+| Enfoque | V o clic de la rueda | A | LT |
+| Mapa · misiones · amuletos | M · J · C | Intro · J · K | View |
+| Pausa · ajustes · cursor | Esc · Tab · Alt | Esc · Tab | Menu |
 
-Todo se puede reasignar en *Controles*. La lista de técnicas de cada personaje está en el menú (Intro).
+**Enfoque automático.** En combate, el juego apunta solo al enemigo que más importa: el que miras o hacia el que te mueves, el que está atacando y el que ya has golpeado. No te quita el control: si empujas hacia otro lado, cambia. Se puede desactivar en *Controles*.
+
+**Tecla de enfoque.** Un toque fija a ese enemigo; con uno fijado, un tirón del ratón pasa al siguiente. Mantenida, cambia lo que hacen otras teclas: golpe alto o hacia abajo (atacar), escudo mágico (magia) y salto alto (saltar). En el esquema 3D, atacar en el aire con un enemigo debajo cae en picado sin pulsar nada más.
+
+**Cámara.** En combate se aleja y sube para enseñar a los que te rodean, y una flecha roja avisa si te atacan desde fuera de la imagen. Con el Artificiero, al acercarte a una anilla la busca y la encuadra.
+
+Todo se puede reasignar, también los botones del ratón. La lista de técnicas de cada personaje está en el menú.
 
 ## El equipo
 
 | | Espadachín | Maga | Artificiero |
 |---|---|---|---|
 | Vida | 100 | 85 | 110 |
-| Ataque (C) | Espada, tres golpes | Chispas a distancia | Cadena larga |
-| Cargado (C mantenida) | Media luna | Mariposas que persiguen | Bomba rebotadora |
-| Enfoque + C en el aire | Golpe abajo que rebota | Viento bajo los pies | Bomba que impulsa |
-| Especial (F) | Escudo que se lanza | Dos hadas: una cura, otra ataca | Gancho a anillas, muros y enemigos |
+| Ataque | Espada, tres golpes | Chispas a distancia | Cadena larga |
+| Ataque cargado | Media luna | Mariposas que persiguen | Bomba rebotadora |
+| Ataque hacia abajo | Golpe abajo que rebota | Viento bajo los pies | Bomba que impulsa |
+| Habilidad | Escudo que se lanza | Dos hadas: una cura, otra ataca | Gancho a anillas, muros y enemigos |
 | Dash a toda velocidad | Patineta de escudo | Rastro de mariposas | Carrera cohete |
 
 Cada uno tiene su vida y se recupera despacio mientras descansa. Si uno cae, entra el siguiente; solo se pierde si caen los tres.
@@ -69,7 +78,7 @@ Cada uno tiene su vida y se recupera despacio mientras descansa. Si uno cae, ent
 - **Enemigos del bosque:** el treant se camufla de arbusto y sus bayas se devuelven de un tajo; la araña enreda; el hada roba maná.
 - **Mesas:** al sentarte recuperas vida y maná, se guarda la partida, se descubre el mapa y puedes viajar allí desde el menú.
 
-La partida se guarda sola al descansar, al terminar una escena y al recoger tesoros. Si el juego va lento, baja la calidad por su cuenta (se puede desactivar en *Opciones*).
+La partida se guarda sola al descansar, al terminar una escena y al recoger tesoros. Si el juego va lento, primero baja un poco la resolución y la recupera cuando puede; solo si no basta, baja la calidad (se puede desactivar en *Opciones*).
 
 ## Editor del mundo
 

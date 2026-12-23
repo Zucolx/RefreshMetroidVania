@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/math.ts';
 import { noise, PLACES, WATER } from '../data/world.ts';
 import type { Level } from '../sim/level.ts';
+import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 import { toon } from './toon.ts';
 
 const MAP = 640, SECTOR = 32;
@@ -23,7 +24,7 @@ export class Ground {
     this.map = this.bake(l);
     const n = l.cells + 1, h = new Uint16Array(n * n); for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) h[z * n + x] = THREE.DataUtils.toHalfFloat(l.node(x, z));
     this.height = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.HalfFloatType); this.height.magFilter = this.height.minFilter = THREE.LinearFilter; this.height.needsUpdate = true;
-    this.U = { uMap: { value: this.map }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 } };
+    this.U = { uMap: { value: this.map }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() } };
     this.terrain(l);
     [this.grass, this.grassGeo] = this.tufts(false, 15000); [this.flowers, this.flowerGeo] = this.tufts(true, 1500);
     this.group.add(this.grass, this.flowers);
@@ -58,7 +59,7 @@ export class Ground {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform sampler2D uMap; uniform float uSize;
         float gh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-        float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(gh(i), gh(i+vec2(1,0)), f.x), mix(gh(i+vec2(0,1)), gh(i+vec2(1,1)), f.x), f.y); }`)
+        ${noiseGLSL('gn')}`)
         .replace('#include <color_fragment>', `
         vec2 jit = vec2(gn(vWorldP.xz * 1.5) + gn(vWorldP.xz * 4.1) * 0.5, gn(vWorldP.zx * 1.5 + 9.0) + gn(vWorldP.zx * 4.1) * 0.5) - 0.75;
         vec4 gm = texture2D(uMap, (vWorldP.xz + jit * 1.1) / uSize + 0.5); float far1 = 1.0 - smoothstep(25.0, 90.0, length(vViewPosition));
@@ -87,7 +88,7 @@ export class Ground {
       for (let z = 0; z < Q; z++) for (let x = 0; x < Q; x++) put(z * Q + x, sx * SECTOR + x, sz * SECTOR + z, 0);
       for (let q = 0; q < Q; q++) { const X = sx * SECTOR, Z = sz * SECTOR, b = Q * Q; put(b + q, X + q, Z, 2.5); put(b + Q + q, X + q, Z + SECTOR, 2.5); put(b + 2 * Q + q, X, Z + q, 2.5); put(b + 3 * Q + q, X + SECTOR, Z + q, 2.5); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setIndex(this.index[0]); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); const s = SECTOR * c; this.sectors.push({ m, x: (sx + 0.5) * s - l.size / 2, z: (sz + 0.5) * s - l.size / 2, lod: 0 });
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 10; this.group.add(m); const s = SECTOR * c; this.sectors.push({ m, x: (sx + 0.5) * s - l.size / 2, z: (sz + 0.5) * s - l.size / 2, lod: 0 });
     }
   }
 
@@ -134,12 +135,11 @@ export class Ground {
 /** Láminas de agua: color por profundidad, espuma en la orilla y reflejos de dibujo. */
 export function waterMesh(l: Level, height: THREE.Texture): { group: THREE.Group; mat: THREE.ShaderMaterial } {
   const group = new THREE.Group(), mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, glow: { value: 0 } },
+    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, glow: { value: 0 } },
     vertexShader: '#include <fog_pars_vertex>\nvarying vec3 w; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); w = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `#include <fog_pars_fragment>
       varying vec3 w; uniform float t, uSize, uN, glow; uniform sampler2D uH;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      ${noiseGLSL('n')}
       void main(){
         float gy = texture2D(uH, ((w.xz / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r, dp = w.y - gy; if (dp < -0.05) discard;
         vec3 v = normalize(cameraPosition - w); float fr = pow(1.0 - max(v.y, 0.0), 3.0);

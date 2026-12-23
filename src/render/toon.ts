@@ -69,7 +69,7 @@ export function outlineMaterial(k = 1, color: THREE.ColorRepresentation = 0x1a14
 /** Añade la línea exterior a una malla normal. */
 export function withOutline(mesh: THREE.Mesh, k = 1): THREE.Mesh {
   const o = new THREE.Mesh(mesh.geometry, outlineMaterial(k));
-  o.raycast = () => {};
+  o.raycast = () => {}; o.userData.line = true;
   mesh.add(o);
   return mesh;
 }

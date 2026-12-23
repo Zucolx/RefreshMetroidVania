@@ -133,6 +133,8 @@ export class Player extends Actor {
     if (!moving) this.move = { x: 0, z: 0 };
     this.nearTable = g.level.tables.find((t) => dist2(t, this.pos) < 2.6 && Math.abs(t.y - this.pos.y) < 1.5) ?? null;
 
+    // En el esquema 3D, atacar en el aire con alguien debajo es el golpe hacia abajo.
+    if (f.plunge && f.pressed.attack && !f.held.focus && !this.onGround && this.below(g)) { f = { ...f, held: { ...f.held, focus: true } }; this.focusUsed = true; }
     this.updateFocus(dt, g, f);
     if (f.pressed.swap && g.story !== null || f.pressed.swap && this.team.length > 1) { if (f.held.focus) this.focusUsed = true; this.swap(g, f.held.focus ? -1 : 1); }
     for (const [k, id] of DIRECT) if (f.pressed[k]) this.swapTo(g, id);
@@ -150,6 +152,12 @@ export class Player extends Actor {
     this.updateGroundState(dt, g);
   }
 
+  /** ¿Hay alguien justo debajo y nadie delante a la misma altura? */
+  private below(g: Game): boolean {
+    const c = this.pos; let down = false;
+    for (const e of g.enemies) { if (e.dead || e.concealed) continue; const d = dist2(e.pos, c) - e.radius, top = e.pos.y + e.height * e.scale; if (d < 1.3 && top < c.y + 0.35 && c.y - top < 6) down = true; else if (d < 2.4 && Math.abs(e.center.y - this.center.y) < 1.3) return false; }
+    return down;
+  }
   // --- Enfoque: toque = fijar; mantenida = técnica ---
   private updateFocus(dt: number, g: Game, f: InputFrame): void {
     if (f.pressed.focus) { this.focusT = 0; this.focusUsed = false; }
@@ -212,7 +220,7 @@ export class Player extends Actor {
 
   private updateMagic(dt: number, g: Game, f: InputFrame): void {
     const M = C.magic;
-    if (f.pressed.special && f.held.focus && this.spend(M.explosionCost, g)) {
+    if ((f.pressed.burst || f.pressed.special && f.held.focus) && this.spend(M.explosionCost, g)) {
       this.castT = 0.35; this.webT = 0;
       const fire = this.amulets.has('fuego');
       if (fire) this.fireOrbs(g); else g.areaDamage(this.center, M.explosionRadius, M.explosionDamage, 16, 'explosion', 9);

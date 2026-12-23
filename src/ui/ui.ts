@@ -81,7 +81,7 @@ export class UI {
   /** Teclas dentro de los menús: flechas, saltar o Intro para aceptar, Esc para volver. */
   menuInput(): void {
     const i = this.input, box = this.screen === 'title' ? this.title : this.modal;
-    if (this.screen === 'menu' && (i.consume('pause') || i.consume('menu') || i.consume('dash'))) { this.back(); return; }
+    if (this.screen === 'menu' && (i.consume('pause') || i.consume('menu') || (controls.scheme === 'clasico' && i.consume('dash')))) { this.back(); return; }
     const list = [...box.querySelectorAll<HTMLElement>('button:not(:disabled), input')].filter((e) => e.offsetParent && e.tabIndex >= 0), cur = document.activeElement as HTMLElement, at = list.indexOf(cur);
     const go = (d: number) => { const n = list[(at + d + list.length) % list.length]; n?.focus(); n?.scrollIntoView({ block: 'nearest' }); snd.move(); };
     if (i.consume('down')) go(1); if (i.consume('up')) go(at < 0 ? 0 : -1);
@@ -185,6 +185,8 @@ export class UI {
   private keysIn(s: string): string {
     const pad = this.input.device === 'gamepad', name = (a: Action) => (pad ? padName : keyName)(a);
     const T: Record<string, string> = { move: 'Palanca', jump: 'Saltar', attack: 'Atacar', dash: 'Dash', magic: 'Magia', special: CHARS[this.g.player.who].special, swap: 'Relevo', focus: 'Enfoque', item: 'Usar', menu: '❚❚', pause: '❚❚' };
+    // La explosión tiene tecla propia en el esquema 3D; en los demás, enfoque + habilidad.
+    const own = this.input.device === 'keyboard' ? controls.keys.burst.length : pad ? controls.pad.burst.length : 0; s = s.replace(/\{boom\}/g, own ? '{burst}' : '{focus} + {special}');
     return s.replace(/\{(\w+)\}/g, (_, k: string) => {
       if (this.input.device === 'touch' && T[k]) return `<kbd>${T[k]}</kbd>`;
       if (k === 'move') return pad ? '<kbd>Stick</kbd>' : ['up', 'left', 'down', 'right'].map((a) => `<kbd>${controls.keys[a as Action].map(tokenName)[0] ?? '—'}</kbd>`).join('');
@@ -214,7 +216,9 @@ export class UI {
     const g = this.g, p = g.player, D = this.input.device;
     this.party.update(v, !!g.story?.busy || !!p.resting); if (this.specialKey) this.specialKey.textContent = CHARS[p.who].special; this.swapKey?.classList.toggle('hide', p.team.length < 2);
     if (D !== this.device || this.who !== p.who + p.team.length) { this.who = p.who + p.team.length; this.device = D; this.tipKey = ''; this.story?.redraw();
-      this.keys.innerHTML = ((p.team.length > 1 ? ['jump', 'attack', 'dash', 'item', 'magic', 'special', 'focus', 'swap'] : ['jump', 'attack', 'dash', 'item', 'magic', 'special', 'focus']) as Action[]).map((a) => `${this.keysIn(`{${a}}`)}<span>${{ jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', special: CHARS[p.who].special, focus: 'Enfoque', swap: 'Relevo' }[a as string]}</span>`).join('') + `${this.keysIn('{lab}')}<span>Ajustes</span>`; }
+      const list: Action[] = ['attack', 'jump', 'dash', 'special', 'magic', 'burst', 'item', 'focus']; if (p.team.length > 1) list.push('swap');
+      const L: Partial<Record<Action, string>> = { jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', burst: 'Explosión', special: CHARS[p.who].special, focus: 'Enfoque', swap: 'Relevo' }, bound = (a: Action) => D === 'touch' || controls[D === 'gamepad' ? 'pad' : 'keys'][a].length > 0;
+      this.keys.innerHTML = list.filter((a) => a !== 'burst' || (D !== 'touch' && bound(a))).map((a) => a === 'swap' && D === 'keyboard' && bound('char1') ? `<div class="trio">${this.keysIn('{char1}{char2}{char3}')}</div><span>Relevo</span>` : `${this.keysIn(`{${a}}`)}<span>${L[a]}</span>`).join('') + `${this.keysIn('{lab}')}<span>Ajustes</span>`; }
     const w = `${(p.hp / p.maxHp) * 100}%`; this.set('hp', this.hp[1], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('hpl', this.hp[0], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('mp', this.mp, 'width', `calc((100% - 4px) * ${(p.mana / p.maxMana).toFixed(3)})`); void w;
     const ht = `${Math.ceil(p.hp)} / ${p.maxHp}`; if (this.hpText.textContent !== ht) this.hpText.textContent = ht;
     const ps = String(p.potions); if (this.pots.dataset.n !== ps) { this.pots.dataset.n = ps; this.pots.innerHTML = Array.from({ length: C.potion.max }, (_, i) => `<span class="${i < p.potions ? '' : 'off'}"></span>`).join(''); this.pots.setAttribute('aria-label', `${ps} pociones`); }
@@ -245,11 +249,11 @@ export class UI {
     this.info.classList.toggle('hide', !C.debug.showInfo || this.screen !== 'play');
   }
   frame(ms: number, v: GameView): void {
-    // Si no llega a unos 40 FPS durante varios segundos, baja un escalón de calidad.
-    if (C.render.auto && this.screen === 'play' && ms < 250 && !document.hidden) { this.slow = ms > 26 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 150) { this.slow = 0; const q = C.render.quality; if (q !== 'baja') { C.render.quality = q === 'alta' ? 'media' : 'baja'; this.toast(`Calidad ${C.render.quality}: el equipo iba justo`, 3); saveSettings(); } } }
+    // Primero baja la resolución poco a poco; solo si no basta, un escalón de calidad.
+    if (C.render.auto && this.screen === 'play' && ms < 250 && !document.hidden) { this.slow = v.adapt(ms) ? this.slow + 1 : Math.max(0, this.slow - 0.02); if (this.slow > 4) { this.slow = 0; const q = C.render.quality; if (q !== 'baja') { C.render.quality = q === 'alta' ? 'media' : 'baja'; this.toast(`Calidad ${C.render.quality}: el equipo iba justo`, 3); saveSettings(); } } }
     this.frames.push(ms); if (this.frames.length < 30) return;
     if (C.debug.showInfo) { const f = this.frames, avg = f.reduce((a, b) => a + b, 0) / f.length, worst = Math.max(...f), p = this.g.player, i = v.renderer.info.render;
-      this.fps.textContent = `${Math.round(1000 / avg)} FPS · peor ${worst.toFixed(0)} ms`; this.dbg.textContent = `${i.calls} dibujos · ${Math.round(i.triangles / 1000)} mil triángulos\nposición ${p.pos.x.toFixed(1)}, ${p.pos.y.toFixed(1)}, ${p.pos.z.toFixed(1)}\nvelocidad ${p.speed.toFixed(1)} m/s`; }
+      this.fps.textContent = `${Math.round(1000 / avg)} FPS · peor ${worst.toFixed(0)} ms`; this.dbg.textContent = `${i.calls} dibujos · ${Math.round(i.triangles / 1000)} mil triángulos · resolución ${Math.round(v.scale * 100)} %\nposición ${p.pos.x.toFixed(1)}, ${p.pos.y.toFixed(1)}, ${p.pos.z.toFixed(1)}\nvelocidad ${p.speed.toFixed(1)} m/s`; }
     this.frames = [];
   }
   /** Aviso para capturar el ratón (los navegadores exigen un clic). */

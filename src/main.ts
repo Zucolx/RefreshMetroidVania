@@ -78,6 +78,7 @@ async function boot(): Promise<void> {
     const p = JSON.parse(sessionStorage.getItem('reimage3d.probar') ?? 'null'); if (p && [p.x, p.y, p.z].every(Number.isFinite)) travel(p.x, p.z, p.y); ui.play();
     const b = document.createElement('button'); b.className = 'btn pri volver'; b.textContent = 'Volver al editor'; b.onclick = () => { location.search = '?editor'; }; document.getElementById('ui')!.append(b);
   }
+  if (!q.has('rapido')) await view.warm(game);
   let flick = 0, flickT = 0, lostAt = -1e4;
   // El ratón se suelta con Esc: eso también es una pausa.
   input.onLost = () => { lostAt = performance.now(); if (ui.screen === 'play' && !S?.busy) ui.openMenu('opciones'); };
@@ -98,11 +99,11 @@ async function boot(): Promise<void> {
     input.poll(dt);
     if (input.consume('fullscreen')) platform.toggleFullscreen();
     const mouse = controls.scheme === 'raton' && !platform.coarse && input.device !== 'touch', on = ui.screen === 'play';
-    input.mouseOn = on; input.grab(on && mouse && !ui.lab && !S?.dialog?.options && !game.player.dead); view.mouse = mouse && input.device === 'keyboard'; ui.click(on && !S?.busy && input.needsClick);
+    input.mouseOn = on; input.grab(on && mouse && !ui.lab && !input.holding('cursor') && !S?.dialog?.options && !game.player.dead); view.mouse = mouse && input.device === 'keyboard'; ui.click(on && !S?.busy && input.needsClick);
     // El mismo Esc que soltó el ratón no debe cerrar el menú que acaba de abrir.
     if (performance.now() - lostAt < 250) input.consume('pause');
     if (ui.screen === 'play') {
-      if (!S?.busy) { if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu(home); }
+      if (!S?.busy) { if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu(home); else if (S && input.consume('quests')) ui.openMenu('misiones'); else if (input.consume('gear')) ui.openMenu(S ? 'amuletos' : 'tecnicas'); }
       if (input.consume('lab')) ui.toggleLab();
       if (S?.request) { const r = S.request; S.request = null; ui.openMenu(r === 'shop' ? 'tienda' : r === 'anvil' ? 'yunque' : 'mapa'); }
     }

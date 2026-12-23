@@ -7,6 +7,7 @@ import type { Game } from '../sim/game.ts';
 import type { NpcDef } from '../sim/level.ts';
 import { buildHumanoid, type HumanoidModel } from './humanoid.ts';
 import { applyPose, KEYS, REST, type Pose } from './pose.ts';
+import { detail } from './detail.ts';
 import { halo } from './props-view.ts';
 import { Chain } from './springs.ts';
 import { StaticKit } from './static-kit.ts';
@@ -62,5 +63,7 @@ class NpcView {
 export class NpcsView {
   private list: NpcView[];
   constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => new NpcView(d)); for (const n of this.list) scene.add(n.m.group); }
-  update(dt: number, g: Game): void { for (const n of this.list) { const here = !g.story || g.story.present(n.d), d = here ? Math.hypot(n.d.x - g.player.pos.x, n.d.z - g.player.pos.z) : 999; n.m.group.visible = d < 60; if (d < 60) n.update(dt, g); } }
+  private frame = 0; private owed = new Map<NpcView, number>();
+  update(dt: number, g: Game, sight?: (p: { x: number; y: number; z: number }, r: number, d: number) => boolean): void { this.frame++; for (const [i, n] of this.list.entries()) { const here = !g.story || g.story.present(n.d), d = here ? Math.hypot(n.d.x - g.player.pos.x, n.d.z - g.player.pos.z) : 999; const see = d < 60 && (!sight || sight(n.m.group.position, 2, d)); n.m.group.visible = see; if (!see) continue; detail(n.m.group, d);
+    const every = d > 40 ? 4 : d > 22 ? 2 : 1, o = (this.owed.get(n) ?? 0) + dt; if ((this.frame + i) % every) { this.owed.set(n, o); continue; } this.owed.set(n, 0); n.update(o, g); } }
 }

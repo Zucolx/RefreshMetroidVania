@@ -74,7 +74,7 @@ export class FollowCamera {
     dist = lerp(dist, K.combatDistance * this.zoom + clamp((spread - 5) / 10, 0, 1) * K.combatSpread, this.fight); pitch = lerp(pitch, K.combatPitch, this.fight);
     if (s.interest && this.seek > 0.01) {
       // La anilla entra por arriba: la cámara baja, mira hacia ella y se aleja un poco.
-      const dx = s.interest.x - s.pos.x, dy = s.interest.y - py, dz = s.interest.z - s.pos.z, d = Math.hypot(dx, dz), el = Math.atan2(dy, Math.max(d, 2)), m = Math.min(d * 0.2, 2.6) / (d || 1); ox += dx * m; oz += dz * m; oy = clamp(dy * 0.22, -1, 2.6);
+      const dx = s.interest.x - s.pos.x, dy = s.interest.y - py, dz = s.interest.z - s.pos.z, d = Math.hypot(dx, dz), el = Math.atan2(dy, Math.max(d, 2)), m = Math.min(d * 0.2, 2.6) / (d || 1); ox += dx * m; oz += dz * m; oy = clamp(dy * 0.3, -1, 3.4);
       pitch = lerp(pitch, clamp(K.pitch - el * 0.42, -0.2, 0.42), this.seek); dist += 1.8 * this.seek;
     }
 
