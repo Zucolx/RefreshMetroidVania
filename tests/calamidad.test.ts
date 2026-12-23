@@ -58,18 +58,20 @@ test('Agarre: corriendo, saltando y en el dash, el arma sale por el lado del pul
   }
   assert.equal(seen.size, 9, [...seen].join(', '));
 });
-test('Ataques: la mano empuña el arma del derecho durante los golpes', async () => {
+test('Ataques: la mano empuña el arma del derecho y la punta no atraviesa el suelo', async () => {
   const list = { espadachin: ['slash1', 'slash2', 'spin', 'up', 'pogo', 'charged'], maga: ['cast1', 'cast2', 'cast3', 'burst', 'gust'], rosa: ['brush1', 'brush2', 'brush3', 'brushUp', 'brushDown', 'bucket'] } as const, z = new THREE.Vector3();
   for (const who of ['espadachin', 'maga', 'rosa'] as const) {
     const w = world([], false), p = w.g.player, view = await playerView(); p.team = [who, 'artificiero']; p.setWho(who); w.run(0.5);
     for (const type of list[who]) {
-      p.kit.atk = null; for (let i = 0; i < 60; i++) view.update(STEP, w.g, STEP); let bad = 0, n = 0;
+      p.kit.atk = null; for (let i = 0; i < 60; i++) view.update(STEP, w.g, STEP); let bad = 0, n = 0, low = 9; const arms = view as unknown as Record<'sword' | 'brush', { group: THREE.Group; length: number }>, arm3 = who === 'rosa' ? arms.brush : arms.sword;
       for (let t = 0; t < 0.42; t += STEP, n++) {
         p.kit.atk = { type, t, dur: 0.42, hit: new Set(), parried: new Set(), props: new Set(), done: false }; view.update(STEP, w.g, STEP);
         z.set(0, 0, 1).applyQuaternion(view.model.rig.bones.handR.quaternion); // si el arma sigue la línea del antebrazo, el giro no se aprecia
         if (Math.abs(Math.atan2(z.x, z.z)) * 57.3 > 115 && Math.asin(-z.y) * 57.3 < 65) bad++;
+        view.group.updateMatrixWorld(true); low = Math.min(low, arm3.group.children[0].localToWorld(z.set(0, arm3.length, 0)).y - p.pos.y);
       }
       assert.ok(bad / n < 0.3, `${who} ${type}: del revés ${bad} de ${n} cuadros`);
+      if (who !== 'maga' && type !== 'pogo' && type !== 'brushDown') assert.ok(low > -0.05, `${who} ${type}: la punta baja a ${(low * 100).toFixed(0)} cm`); // esos dos son en el aire
     }
   }
 });

@@ -212,8 +212,8 @@ export class PlayerView {
         spin = w * Math.PI * 2; trail = u > 0.06 && u < 0.7 ? 1 : 0;
         set({ ...swing(-0.9, 0.05), ...reach(-0.75, -0.12, 0.45), hYaw: -0.1, sYaw: 0.3, sPitch: 0.1, hy: -0.2 + 0.12 * end, lx: 0.2, lz: 0.08, rx: -0.2, rz: -0.08, Lx: 0.38, Ly: -0.1, Lz: -0.08, Le: 0.9, Re: 0.9 });
       } else if (a.type === 'up') {
-        const an = lerp(-0.7, 2.0, s);
-        set({ bx: -0.08, by: Math.sin(an), bz: Math.cos(an), Rx: 0.02, Ry: lerp(-0.42, 0.42, s), Rz: 0.12 + Math.cos(an * 0.8) * 0.3, hy: lerp(-0.26, 0.04, s), sPitch: lerp(0.4, -0.22, s), nPitch: lerp(-0.1, -0.35, s), hYaw: -0.2, Lx: 0.2, Ly: -0.3, Lz: -0.2, Re: 0.4, ...(step ? STANCE : {}), rp: 0.5 * s });
+        const an = lerp(-0.1, 2.0, s);
+        set({ bx: -0.08, by: Math.sin(an), bz: Math.cos(an), Rx: 0.02, Ry: lerp(-0.36, 0.42, s), Rz: 0.12 + Math.cos(an * 0.8) * 0.3, hy: lerp(-0.26, 0.04, s), sPitch: lerp(0.4, -0.22, s), nPitch: lerp(-0.1, -0.35, s), hYaw: -0.2, Lx: 0.2, Ly: -0.3, Lz: -0.2, Re: 0.4, ...(step ? STANCE : {}), rp: 0.5 * s });
       } else if (a.type === 'pogo') {
         set({ bx: 0, by: -1, bz: 0.06, Rx: 0.13, Ry: -0.18, Rz: 0.3, Lx: -0.13, Ly: -0.14, Lz: 0.3, Le: 0.9, Re: 0.9, sPitch: 0.3, nPitch: 0.35, lx: 0.12, ly: 0.42, lz: 0.02, lp: 0.7, rx: -0.12, ry: 0.42, rz: -0.12, rp: 0.9 });
         glow = 0.35; trail = a.done ? 0 : 1; rate = 40;
@@ -333,7 +333,7 @@ export class PlayerView {
     const u = clamp(a.t / a.dur, 0, 1), s = easeOut(clamp(u / 0.5, 0, 1)), step = ground && sp < 4;
     if (a.type === 'brush1') { const an = lerp(-2.6, 1.7, s); set({ ...swing(an, lerp(0.3, -0.25, s)), ...reach(lerp(-1.5, 1.36, s), lerp(0.16, -0.2, s), lerp(0.34, 0.44, s)), hYaw: lerp(-0.55, 0.4, s), sYaw: lerp(-0.5, 0.55, s), nYaw: lerp(0.6, -0.4, s), sPitch: 0.18, hy: -0.12, Lx: 0.26, Ly: -0.31, Lz: lerp(0.24, -0.26, s), Le: 0.7, Re: 0.6 }); }
     else if (a.type === 'brush2') { const an = lerp(-1.2, 1.9, s); set({ bx: lerp(0.4, -0.35, s), by: Math.sin(an), bz: Math.cos(an), Rx: lerp(0.14, -0.1, s), Ry: lerp(-0.4, 0.34, s), Rz: lerp(0.1, 0.32, s), hYaw: lerp(0.35, -0.3, s), sYaw: lerp(0.4, -0.35, s), nYaw: lerp(-0.4, 0.3, s), sPitch: lerp(0.35, -0.12, s), hy: lerp(-0.2, -0.02, s), Lx: 0.26, Ly: -0.31, Lz: lerp(-0.2, 0.2, s), Le: 0.7, Re: 0.5 }); }
-    else if (a.type === 'brush3') { const an = lerp(2.95, -0.28, s); set({ bx: 0, by: Math.sin(an), bz: Math.cos(an), Rx: -0.02, Ry: lerp(0.42, -0.28, s), Rz: lerp(0.06, 0.42, s), Lx: lerp(-0.1, -0.06, s), Ly: lerp(0.38, -0.22, s), Lz: lerp(0.1, 0.36, s), Le: 0.5, Re: 0.4, sPitch: lerp(-0.3, 0.5, s), nPitch: lerp(-0.2, -0.1, s), hy: lerp(0.04, -0.26, s) }); }
+    else if (a.type === 'brush3') { const an = lerp(2.95, 0.12, s); set({ bx: 0, by: Math.sin(an), bz: Math.cos(an), Rx: -0.02, Ry: lerp(0.42, -0.28, s), Rz: lerp(0.06, 0.42, s), Lx: lerp(-0.1, -0.06, s), Ly: lerp(0.38, -0.22, s), Lz: lerp(0.1, 0.36, s), Le: 0.5, Re: 0.4, sPitch: lerp(-0.3, 0.5, s), nPitch: lerp(-0.2, -0.1, s), hy: lerp(0.04, -0.26, s) }); }
     else if (a.type === 'brushUp') { const an = lerp(-1.3, 2, s); set({ bx: -0.08, by: Math.sin(an), bz: Math.cos(an), Rx: 0.02, Ry: lerp(-0.42, 0.42, s), Rz: 0.12 + Math.cos(an * 0.8) * 0.3, hy: lerp(-0.26, 0.04, s), sPitch: lerp(0.4, -0.22, s), nPitch: lerp(-0.1, -0.35, s), Lx: 0.24, Ly: -0.26, Lz: -0.2, Re: 0.4 }); }
     else if (a.type === 'brushDown') { set({ bx: 0, by: -1, bz: 0.06, Rx: 0.12, Ry: -0.16, Rz: 0.3, Lx: -0.12, Ly: -0.12, Lz: 0.3, Le: 0.9, Re: 0.9, sPitch: 0.3, nPitch: 0.35, lx: 0.12, ly: 0.42, lz: 0.02, lp: 0.7, rx: -0.12, ry: 0.42, rz: -0.12, rp: 0.9 }); return; }
     else if (a.type === 'bucket') set({ hYaw: lerp(-0.5, 0.3, s), sYaw: lerp(-0.5, 0.4, s), nYaw: lerp(0.6, -0.3, s), sPitch: lerp(-0.16, 0.34, s), hy: -0.1, ...swing(lerp(-2.9, 0.5, s), lerp(0.25, 0, s)), Rx: lerp(-0.14, 0.06, s), Ry: lerp(0.32, -0.06, s), Rz: lerp(0.02, 0.46, s), Re: 0.5, Lx: 0.1, Ly: lerp(0.2, -0.1, s), Lz: lerp(-0.1, 0.4, s), Le: 0.6 });
