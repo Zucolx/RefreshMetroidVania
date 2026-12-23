@@ -3,6 +3,7 @@
 // volumen. No hay ninguna cara pintada encima.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { once } from './geometry.ts';
 import { toon, withOutline } from './toon.ts';
 
 export type Mood = 'normal' | 'pain' | 'calm' | 'fierce';
@@ -53,11 +54,11 @@ const paint = (g: THREE.BufferGeometry, c: string): THREE.BufferGeometry => { co
 
 /** Superficie de la cabeza, más densa por delante. */
 function skull(f: Face, col: Colors, S: ReturnType<typeof sculpt>, lite: boolean): THREE.BufferGeometry {
-  const ys: number[] = [], [A, M, Z] = lite ? [7, 26, 6] : [9, 42, 9]; for (let i = 0; i < A; i++) ys.push(0.124 - 0.079 * (i / A) ** 1.5); for (let i = 0; i < M; i++) ys.push(0.045 - 0.15 * (i / M)); for (let i = 0; i <= Z; i++) ys.push(-0.105 - 0.047 * (1 - (1 - i / Z) ** 1.7));
-  const cols = lite ? 48 : 76, pos: number[] = [], c: number[] = [], idx: number[] = [], skin = new THREE.Color(col.skin), warm = new THREE.Color(tint(col.skin, '#d8583c', 0.42)), lip = new THREE.Color(tint(col.skin, '#b03a3a', 0.3 + 0.32 * (f.lips ?? 0.5))), beard = new THREE.Color(tint(col.skin, col.hair, 0.42)), Q = new THREE.Color();
+  const ys: number[] = [], [A, M, Z] = lite ? [6, 22, 5] : [7, 32, 7]; for (let i = 0; i < A; i++) ys.push(0.124 - 0.079 * (i / A) ** 1.5); for (let i = 0; i < M; i++) ys.push(0.045 - 0.15 * (i / M)); for (let i = 0; i <= Z; i++) ys.push(-0.105 - 0.047 * (1 - (1 - i / Z) ** 1.7));
+  const cols = lite ? 36 : 52, pos: number[] = [], c: number[] = [], idx: number[] = [], skin = new THREE.Color(col.skin), warm = new THREE.Color(tint(col.skin, '#d8583c', 0.42)), lip = new THREE.Color(tint(col.skin, '#b03a3a', 0.3 + 0.32 * (f.lips ?? 0.5))), beard = new THREE.Color(tint(col.skin, col.hair, 0.42)), Q = new THREE.Color();
   const has = (m: string) => f.marks?.includes(m as never);
   for (const y of ys) for (let i = 0; i <= cols; i++) {
-    const q = (i / cols) * 2 - 1, a = Math.PI * (0.4 * q + 0.6 * q ** 3), s = Math.sin(a), k = Math.cos(a), n = k > 0 ? S.E(y) : 2.1, x = S.W(y) * Math.sign(s) * Math.abs(s) ** (2 / n), front = THREE.MathUtils.smoothstep(k, 0.05, 0.4);
+    const q = (i / cols) * 2 - 1, a = Math.PI * (0.3 * q + 0.7 * q ** 3), s = Math.sin(a), k = Math.cos(a), n = k > 0 ? S.E(y) : 2.1, x = S.W(y) * Math.sign(s) * Math.abs(s) ** (2 / n), front = THREE.MathUtils.smoothstep(k, 0.05, 0.4);
     pos.push(x, y, k > 0 ? S.F(y) * k ** (2 / n) + S.relief(x, y) * front : S.K(y) * Math.abs(k) ** (2 / n)); const e = Math.abs(x);
     // Piel lisa: solo un poco de calor en nariz y mejillas, y los labios
     Q.copy(skin).lerp(warm, front * ((has('colorete') ? 0.42 : 0.12) * G(e, y, 0.072, -0.042, 0.024, 0.017) + 0.2 * G(x, y, 0, -0.046, 0.011, 0.008)));
@@ -103,48 +104,54 @@ export const SKIN = (s: THREE.WebGLProgramParametersWithUniforms): void => {
     #include <opaque_fragment>`);
 };
 
-export function buildHead(col: Colors, f: Face = {}, scale = 1, lite = false): HeadModel {
-  const S = sculpt(f), group = new THREE.Group(), body = toon({ vertexColors: true, rim: 0.22, patch: SKIN, key: 'piel' }), hairM = toon({ vertexColors: true, rim: 0.2 }), lit = new THREE.MeshBasicMaterial({ vertexColors: true });
-  group.scale.set(scale, scale * (f.long ?? 1), scale);
-  const e = f.eye ?? {}, ew = 0.0285 * (e.w ?? 1), eh = 0.0205 * (e.h ?? 1), tilt = e.tilt ?? 0.12, lash = '#1a1526', parts: THREE.BufferGeometry[] = [skull(f, col, S, lite)];
+interface HeadParts { head: THREE.BufferGeometry; eyes: THREE.BufferGeometry; lids: THREE.BufferGeometry; brows: [THREE.BufferGeometry, THREE.BufferGeometry]; mouths: Record<Mood, THREE.BufferGeometry>; eh: number; bx: number }
+const EYE_Y = -0.008, BROW_Y = 0.0265;
+/** Talla todas las piezas de una cabeza (una vez por aspecto). */
+function carve(col: Colors, f: Face, lite: boolean): HeadParts {
+  const S = sculpt(f), e = f.eye ?? {}, ew = 0.0285 * (e.w ?? 1), eh = 0.0205 * (e.h ?? 1), tilt = e.tilt ?? 0.12, lash = '#1a1526', parts: THREE.BufferGeometry[] = [skull(f, col, S, lite)], bx = S.eg - 0.002;
   // Orejas: hoja con hueco, algo apuntada
-  for (const s of [1, -1]) { const put = (g: THREE.BufferGeometry, c: string, o: number) => paint(g.rotateZ(-s * 0.34).rotateY(s * 0.62).translate(s * (S.W(-0.01) + 0.004 + o), -0.012, -0.014), c), leaf = (k: number, d: number) => { const g = new THREE.SphereGeometry(1, 16, 12), P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setXYZ(i, P.getX(i) * d, (y > 0 ? y * 1.35 : y) * 0.032 * k * (f.ear ?? 1), P.getZ(i) * 0.02 * k * (y > 0 ? 1 - 0.45 * y : 1)); } return g; }; parts.push(put(leaf(1, 0.008), col.skin, 0), put(leaf(0.62, 0.005), tint(col.skin, '#b04a34', 0.34), 0.0052)); }
+  for (const s of [1, -1]) { const put = (g: THREE.BufferGeometry, c: string, o: number) => paint(g.rotateZ(-s * 0.34).rotateY(s * 0.62).translate(s * (S.W(-0.01) + 0.004 + o), -0.012, -0.014), c), leaf = (k: number, d: number) => { const g = new THREE.SphereGeometry(1, 10, 8), P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setXYZ(i, P.getX(i) * d, (y > 0 ? y * 1.35 : y) * 0.032 * k * (f.ear ?? 1), P.getZ(i) * 0.02 * k * (y > 0 ? 1 - 0.45 * y : 1)); } return g; }; parts.push(put(leaf(1, 0.008), col.skin, 0), put(leaf(0.62, 0.005), tint(col.skin, '#b04a34', 0.34), 0.0052)); }
   const marks = f.marks ?? [], on = (x: number, y: number) => S.depth(x, y);
   if (marks.includes('pecas')) for (const [x, y] of [[0.03, -0.028], [0.041, -0.034], [0.053, -0.027], [0.036, -0.041], [0.049, -0.043], [0.062, -0.036], [0.008, -0.022]] as XY[]) for (const s of [1, -1]) parts.push(patch(line(7, (t) => [s * x + Math.sin(t * 5.4) * 0.0016, y + Math.cos(t * 5.4) * 0.0016]), on, 0.0005, tint(col.skin, '#9a4a2a', 0.5)));
   if (marks.includes('cicatriz')) parts.push(stroke(line(9, (t) => [-0.036 - t * 0.026, -0.022 - t * 0.034 + Math.sin(t * 6) * 0.0008]), (t) => 0.0034 * Math.sin(Math.PI * (0.08 + t * 0.84)), on, 0.0002, 0.0008, tint(col.skin, '#c8604a', 0.55)));
   if (marks.includes('arrugas')) for (const s of [1, -1]) for (const [a, b, c, d, w] of [[0.021, -0.05, 0.036, -0.083, 0.0024], [0.03, -0.0235, 0.056, -0.022, 0.0018], [0.074, 0.004, 0.09, 0.01, 0.0016], [0.074, -0.004, 0.09, -0.007, 0.0016]]) parts.push(stroke(line(8, (t) => [s * (a + (c - a) * t), b + (d - b) * t - Math.sin(t * Math.PI) * 0.003]), (t) => w * Math.sin(Math.PI * (0.1 + t * 0.8)), on, -0.0002, 0.0006, tint(col.skin, '#8a4a36', 0.5)));
-  const head = withOutline(new THREE.Mesh(mergeGeometries(parts), body), 0.62); head.castShadow = head.receiveShadow = true; group.add(head);
 
   // --- Ojos: globo hundido en la cuenca, con el párpado proyectando sombra sobre él ---
-  const eyes: THREE.Group[] = [], lids: THREE.Mesh[] = [], brows: THREE.Group[] = [];
+  const A: THREE.BufferGeometry[] = [], L: THREE.BufferGeometry[] = [], low2: THREE.BufferGeometry[] = [], brows: THREE.BufferGeometry[] = [];
   const hi = (x: number) => { const t = THREE.MathUtils.clamp((x + ew) / (2 * ew), 0, 1); return eh * (Math.sin(Math.PI * t ** 0.8) ** 0.8) * (1.08 - 0.1 * t); }, lo = (x: number) => { const t = THREE.MathUtils.clamp((x + ew) / (2 * ew), 0, 1); return -eh * 0.66 * Math.sin(Math.PI * t ** 1.25) ** 0.95; };
   for (const s of [1, -1]) {
     // Coordenadas del ojo: x hacia fuera, y hacia arriba, giradas para afilar la mirada.
-    const cx = S.eg, cy = -0.008, ct = Math.cos(tilt), st = Math.sin(tilt), out = (x: number, y: number): XY => [s * (cx + x * ct - y * st), cy + x * st + y * ct], ball = (x: number, y: number) => S.depth(s * cx, cy) + 0.0052 - 26 * 0.12 * ((Math.abs(x) - cx) ** 2 * 1.6 + (y - cy) ** 2), g = new THREE.Group();
+    const cx = S.eg, cy = EYE_Y, ct = Math.cos(tilt), st = Math.sin(tilt), out = (x: number, y: number): XY => [s * (cx + x * ct - y * st), cy + x * st + y * ct], ball = (x: number, y: number) => S.depth(s * cx, cy) + 0.0052 - 26 * 0.12 * ((Math.abs(x) - cx) ** 2 * 1.6 + (y - cy) ** 2);
     const almond = [...line(15, (t) => { const x = -ew + 2 * ew * t; return out(x, hi(x)); }), ...line(13, (t) => { const x = ew - 2 * ew * t; return out(x, lo(x)); }).slice(1, -1)], inside = (q: XY[], m = 0.0004): XY[] => q.map(([x, y]) => out(x, Math.min(hi(x) - m, Math.max(lo(x) + m, y)))), oval = (x: number, y: number, a: number, b: number, n = 22): XY[] => line(n + 1, (t) => [x + Math.cos(t * 6.2832) * a, y + Math.sin(t * 6.2832) * b] as XY).slice(0, -1);
     // Iris grande que llena el ojo: borde oscuro, color, pupila y un brillo
-    const ix = -0.002, iy = 0.0005, ir = 0.0158 * (0.45 + 0.55 * (e.w ?? 1)), iv = Math.max(0.0165, eh * 0.98), A: THREE.BufferGeometry[] = [patch(almond, ball, 0, '#fbf9f4')];
+    const ix = -0.002, iy = 0.0005, ir = 0.0158 * (0.45 + 0.55 * (e.w ?? 1)), iv = Math.max(0.0165, eh * 0.98); A.push(patch(almond, ball, 0, '#fbf9f4'));
     A.push(patch(inside(oval(ix, iy, ir, iv)), ball, 0.0006, tint(col.eyes, '#14142c', 0.66)), patch(inside(oval(ix, iy - 0.0012, ir * 0.83, iv * 0.84)), ball, 0.0011, col.eyes), patch(inside(oval(ix, iy - iv * 0.4, ir * 0.6, iv * 0.38)), ball, 0.0015, tint(col.eyes, '#ffffff', 0.36)), patch(inside(oval(ix, iy + 0.0008, ir * 0.43, iv * 0.47)), ball, 0.0019, '#10101f'));
-    A.push(patch(inside(oval(ix - s * 0.0056, iy + iv * 0.4, 0.0046, 0.0055, 14), 0.0016), ball, 0.0027, '#ffffff')); const m = new THREE.Mesh(mergeGeometries(A), lit); g.add(m);
-    const lx = s * cx, lz = 0; g.position.set(lx, cy, lz); m.position.set(-lx, -cy, 0); group.add(g); eyes.push(g);
+    A.push(patch(inside(oval(ix - s * 0.0056, iy + iv * 0.4, 0.0046, 0.0055, 14), 0.0016), ball, 0.0027, '#ffffff'));
     // Párpado de arriba: borde grueso y oscuro que acaba en punta, y pliegue de piel
     const up = line(17, (t) => { const x = -ew * 1.04 + 2.2 * ew * t; return out(x, x > ew ? hi(ew) + (x - ew) * 0.42 : hi(x) + 0.0006); }), low = line(9, (t) => { const x = -ew * 0.1 + 1.08 * ew * t; return out(x, lo(x) - 0.0005); });
-    const L: THREE.BufferGeometry[] = [stroke(up, (t) => 0.002 + 0.0062 * Math.sin(Math.PI * Math.min(1, t * 0.7 + 0.18)) * (t > 0.86 ? (1 - t) / 0.14 : 1), ball, 0.0026, 0.0024, lash)]; if (col.lashes) for (const [t, q] of [[0.72, 0.0068], [0.86, 0.0088]]) { const a = up[Math.round(t * 16)]; L.push(stroke(line(5, (k) => [a[0] + s * q * k, a[1] + q * 0.62 * k + 0.0012 * k * k]), (k) => 0.0026 * (1 - k * 0.9), ball, 0.0028, 0.001, lash)); }
-    const lid = new THREE.Mesh(mergeGeometries(L), hairM); group.add(lid); lids.push(lid); const lw = new THREE.Mesh(stroke(low, (t) => 0.0016 * Math.sin(Math.PI * (0.08 + t * 0.84)), ball, 0.0014, 0.0008, tint(col.skin, '#3a1f26', 0.75)), hairM); group.add(lw);
+    L.push(stroke(up, (t) => 0.002 + 0.0062 * Math.sin(Math.PI * Math.min(1, t * 0.7 + 0.18)) * (t > 0.86 ? (1 - t) / 0.14 : 1), ball, 0.0026, 0.0024, lash)); if (col.lashes) for (const [t, q] of [[0.72, 0.0068], [0.86, 0.0088]]) { const a = up[Math.round(t * 16)]; L.push(stroke(line(5, (k) => [a[0] + s * q * k, a[1] + q * 0.62 * k + 0.0012 * k * k]), (k) => 0.0026 * (1 - k * 0.9), ball, 0.0028, 0.001, lash)); }
+    low2.push(stroke(low, (t) => 0.0016 * Math.sin(Math.PI * (0.08 + t * 0.84)), ball, 0.0014, 0.0008, tint(col.skin, '#3a1f26', 0.75)));
     // Ceja: cuña con volumen, gruesa junto a la nariz y afilada fuera
-    const b = f.brow ?? {}, bt = b.tilt ?? 0.2, bg = new THREE.Group(), by = 0.0265, bx = S.eg - 0.002, bw = 0.0325, br = new THREE.Mesh(stroke(line(13, (t) => { const x = -bw + 2 * bw * t, y = x * bt + (b.arch ?? 0.0045) * Math.sin(Math.PI * Math.min(1, t * 1.12)) - Math.max(0, t - 0.72) * 0.016; return [s * (bx + x), by + y]; }), (t) => 0.0105 * (b.thick ?? 1) * Math.min(1, 0.5 + t * 3) * (1 - 0.86 * t ** 1.8), on, 0.0014, 0.0034, b.color ?? tint(col.hair, '#0e0a14', 0.25)), hairM);
-    bg.position.set(s * bx, by, 0); br.position.set(-s * bx, -by, 0); bg.add(br); group.add(bg); brows.push(bg);
+    const b = f.brow ?? {}, bt = b.tilt ?? 0.2, bw = 0.0325; brows.push(stroke(line(13, (t) => { const x = -bw + 2 * bw * t, y = x * bt + (b.arch ?? 0.0045) * Math.sin(Math.PI * Math.min(1, t * 1.12)) - Math.max(0, t - 0.72) * 0.016; return [s * (bx + x), BROW_Y + y]; }), (t) => 0.0105 * (b.thick ?? 1) * Math.min(1, 0.5 + t * 3) * (1 - 0.86 * t ** 1.8), on, 0.0014, 0.0034, b.color ?? tint(col.hair, '#0e0a14', 0.25)).translate(-s * bx, -BROW_Y, 0));
   }
 
   // --- Boca: una comisura para cada ánimo ---
   const mo = f.mouth ?? {}, mw = 0.0195 * (mo.w ?? 1), my = -0.0815, cv = mo.curve ?? 0.0016, sm = mo.smirk ?? 0, ink = tint(col.skin, '#4a1218', 0.82);
-  const lipsLine = (c: number, k: number, w: number) => stroke(line(15, (t) => { const u = t * 2 - 1; return [u * w, my + c * (u * u - 0.35) * 1.4 + k * u * 0.0022]; }), (t) => 0.0034 * Math.sin(Math.PI * (0.09 + t * 0.82)), on, 0.0004, 0.0009, ink), mouths: Partial<Record<Mood, THREE.Mesh>> = {};
-  const add = (m: Mood, g: THREE.BufferGeometry[]) => { const o = new THREE.Mesh(mergeGeometries(g), lit); o.visible = false; group.add(o); mouths[m] = o; }; add('normal', [lipsLine(cv, sm, mw)]); add('calm', [lipsLine(0.0034, 0, mw * 0.95)]); add('fierce', [lipsLine(-0.0022, sm, mw * 0.95)]);
+  const lipsLine = (c: number, k: number, w: number) => stroke(line(15, (t) => { const u = t * 2 - 1; return [u * w, my + c * (u * u - 0.35) * 1.4 + k * u * 0.0022]; }), (t) => 0.0034 * Math.sin(Math.PI * (0.09 + t * 0.82)), on, 0.0004, 0.0009, ink), mouths = {} as Record<Mood, THREE.BufferGeometry>;
+  const add = (m: Mood, g: THREE.BufferGeometry[]) => { mouths[m] = mergeGeometries([...g, ...low2]); }; add('normal', [lipsLine(cv, sm, mw)]); add('calm', [lipsLine(0.0034, 0, mw * 0.95)]); add('fierce', [lipsLine(-0.0022, sm, mw * 0.95)]);
   const gape: XY[] = line(19, (t) => { const a = t * 6.2832; return [Math.cos(a) * mw * 0.92, my - 0.003 + Math.sin(a) * (Math.sin(a) > 0 ? 0.0052 : 0.0098) + 0.0016 * Math.cos(2 * a)] as XY; }).slice(0, -1); add('pain', [patch(gape, on, 0.0014, '#4a1420'), patch(gape.map(([x, y]) => [x * 0.84, Math.max(y, my - 0.0012)] as XY), on, 0.002, '#fbf6ee'), patch(gape.map(([x, y]) => [x * 0.6, Math.min(y + 0.001, my - 0.0072)] as XY), on, 0.002, '#c8505a')]);
 
-  let shut = 0, mood: Mood = 'normal';
-  // Cejas (giro, altura) y apertura del ojo de cada ánimo.
-  const M: Record<Mood, [number, number, number]> = { normal: [0, 0, 1], fierce: [0.2, -0.0046, 0.8], pain: [-0.3, 0.0005, 0.36], calm: [-0.1, 0.0015, 0.07] };
-  const pose = () => { const [turn, dy, op] = M[mood], open = Math.max(0.05, op * (1 - shut)); eyes.forEach((g) => { g.scale.y = open; g.position.y = -0.008 - (1 - open) * eh * 0.28; }); lids.forEach((l) => { l.position.y = -(1 - open) * eh * 1.12; }); brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * -turn; b.position.y = 0.0265 + dy - shut * 0.0012; }); for (const k of Object.keys(mouths) as Mood[]) mouths[k]!.visible = k === mood; };
+  return { head: mergeGeometries(parts), eyes: mergeGeometries(A).translate(0, -EYE_Y, 0), lids: mergeGeometries(L), brows: [brows[0], brows[1]], mouths, eh, bx };
+}
+
+/** Cejas (giro, altura) y apertura del ojo de cada ánimo. */
+const MOODS: Record<Mood, [number, number, number]> = { normal: [0, 0, 1], fierce: [0.2, -0.0046, 0.8], pain: [-0.3, 0.0005, 0.36], calm: [-0.1, 0.0015, 0.07] };
+export function buildHead(col: Colors, f: Face = {}, scale = 1, lite = false): HeadModel {
+  const G = once(`cabeza ${lite} ${JSON.stringify([col, f])}`, () => carve(col, f, lite)), group = new THREE.Group(), body = toon({ vertexColors: true, rim: 0.22, patch: SKIN, key: 'piel' }), hairM = toon({ vertexColors: true, rim: 0.2 }), lit = new THREE.MeshBasicMaterial({ vertexColors: true });
+  group.scale.set(scale, scale * (f.long ?? 1), scale); const add = (g: THREE.BufferGeometry, m: THREE.Material, fine = false) => { const o = new THREE.Mesh(g, m); o.userData.fine = fine; group.add(o); return o; };
+  const head = withOutline(new THREE.Mesh(G.head, body), 0.62); head.castShadow = head.receiveShadow = true; group.add(head);
+  // Ojos, párpados y boca van en una malla cada uno; las cejas, por separado porque giran al revés.
+  const eyes = add(G.eyes, lit), lids = add(G.lids, hairM), brows = G.brows.map((g, i) => { const b = add(g, hairM, true); b.position.x = (i ? -1 : 1) * G.bx; return b; }), mouth = add(G.mouths.normal, lit, true); let shut = 0, mood: Mood = 'normal';
+  const pose = () => { const [turn, dy, op] = MOODS[mood], open = Math.max(0.05, op * (1 - shut)); eyes.scale.y = open; eyes.position.y = EYE_Y - (1 - open) * G.eh * 0.28; lids.position.y = -(1 - open) * G.eh * 1.12; brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * -turn; b.position.y = BROW_Y + dy - shut * 0.0012; }); mouth.geometry = G.mouths[mood]; };
   pose(); return { group, materials: [body], blink(v) { if (v !== shut) { shut = v; pose(); } }, expression(m) { if (m !== mood) { mood = m; pose(); } } };
 }

@@ -1,16 +1,16 @@
 // Cielo del mundo abierto: degradado, cúmulos de estilo pintado y el Ojo.
 import * as THREE from 'three';
+import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 
 export class Sky {
   readonly mesh: THREE.Mesh; readonly mat: THREE.ShaderMaterial;
   constructor() {
     this.mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { t: { value: 0 }, eye: { value: new THREE.Vector3(0.37, 0.27, 1).normalize() }, open: { value: 1 }, strength: { value: 0 }, top: { value: new THREE.Color('#4f93d6') }, low: { value: new THREE.Color('#cfe6f2') }, sun: { value: new THREE.Vector3(0.43, 0.8, -0.5).normalize() } },
+      uniforms: { uNoise: { value: noiseTexture() }, t: { value: 0 }, eye: { value: new THREE.Vector3(0.37, 0.27, 1).normalize() }, open: { value: 1 }, strength: { value: 0 }, top: { value: new THREE.Color('#4f93d6') }, low: { value: new THREE.Color('#cfe6f2') }, sun: { value: new THREE.Vector3(0.43, 0.8, -0.5).normalize() } },
       vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
       fragmentShader: `uniform float t, open, strength; uniform vec3 eye, top, low, sun; varying vec3 d;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        ${noiseGLSL('n')}
         float fbm(vec2 p){ return n(p)*.5 + n(p*2.1)*.27 + n(p*4.3)*.15 + n(p*8.7)*.08; }
         void main(){
           vec3 v = normalize(d); float y = max(v.y, 0.0);

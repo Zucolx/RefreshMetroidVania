@@ -12,10 +12,12 @@ export abstract class EnemyView {
   protected mats: THREE.MeshToonMaterial[] = [];
   protected t = Math.random() * 9; protected phase = 0;
   private squash = 0; private lastFlash = 0; private spin = 0;
-  readonly e: Enemy;
+  e: Enemy;
   /** Tiempo pendiente de animar (de lejos se actualiza a saltos). */
   owed = 0; owedSim = 0;
   constructor(e: Enemy) { this.e = e; this.group.add(this.body); }
+  /** El modelo pasa a otro enemigo del mismo tipo (ver `reserva` en view.ts). */
+  adopt(e: Enemy): void { this.e = e; this.squash = this.lastFlash = this.spin = this.owed = this.owedSim = 0; this.group.visible = true; }
   protected part(parent: THREE.Object3D, b: MeshBuilder, x = 0, y = 0, z = 0, outline = 1): THREE.Group {
     const m = toon({ vertexColors: true }), mesh = withOutline(new THREE.Mesh(b.build(), m), outline); mesh.castShadow = mesh.receiveShadow = true;
     this.mats.push(m);

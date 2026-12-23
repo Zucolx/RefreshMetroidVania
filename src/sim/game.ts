@@ -123,10 +123,12 @@ export class Game {
   /** Los cuerpos no se amontonan: los enemigos se apartan entre sí y del jugador. */
   private separate(): void {
     const push = (e: Enemy, x: number, z: number) => { const m = this.physics.move(e.capsule, e.pos, x, 0, z, false); e.pos.x += m.x; e.pos.z += m.z; };
-    for (let i = 0; i < this.enemies.length; i++) {
-      const a = this.enemies[i];
+    // Los lejanos duermen: no hay a quién apartar.
+    const near = this.level.style === 'mundo' ? this.enemies.filter((e) => dist2(e.pos, this.player.pos) < C.world.sleep) : this.enemies;
+    for (let i = 0; i < near.length; i++) {
+      const a = near[i];
       if (a.dead || a.flying) continue;
-      for (const b of [this.player, ...this.enemies.slice(i + 1)]) {
+      for (const b of [this.player, ...near.slice(i + 1)]) {
         if (b.dead || (b as Enemy).flying || Math.abs(a.pos.y - b.pos.y) > Math.min(a.height, b.height)) continue;
         const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, d = Math.hypot(dx, dz) || 0.01, gap = a.radius + b.radius - d;
         if (gap > 0) push(a, dx / d * gap * 0.5, dz / d * gap * 0.5);

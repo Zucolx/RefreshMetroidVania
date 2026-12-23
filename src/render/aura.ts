@@ -39,6 +39,7 @@ export class Aura {
     this.k += ((model ? (locked ? 1 : 0.8) : 0) - this.k) * Math.min(1, dt * 10); this.tone.lerp(want, Math.min(1, dt * 3)); time.value = t; power.value = this.k * (locked ? 1 + Math.sin(t * 6) * 0.08 : 1); color.value.copy(this.tone);
   }
   private show(v: boolean): void { if (this.on) for (const m of this.made.get(this.on) ?? []) m.visible = v; }
-  /** Prepara los sombreadores durante la carga. */
-  static warm(model: THREE.Object3D): void { for (const m of shells(model)) m.visible = true; }
+  /** Prepara los sombreadores durante la carga (y luego los esconde). */
+  warm(model: THREE.Object3D): void { const s = shells(model); this.made.set(model, s); for (const m of s) m.visible = true; }
+  cool(model: THREE.Object3D): void { for (const m of this.made.get(model) ?? []) m.visible = false; }
 }

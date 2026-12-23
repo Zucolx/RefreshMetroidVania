@@ -39,7 +39,9 @@ class RegionView {
     const R = this.region, H = l.size / 2, own = <T extends { x: number; z: number }>(a: T[]) => a.filter((o) => l.region(o.x, o.z) === R && Math.abs(o.x - R.cx) <= H && Math.abs(o.z - R.cz) <= H);
     const part: Level = { ...l, trees: own(l.trees), buildings: own(l.buildings), pillars: own(l.pillars), blocks: own(l.blocks), tables: own(l.tables) };
     yield* this.ground.build(l); this.group.add(this.ground.group); yield; this.trees = new Trees(part); this.group.add(this.trees.group); yield; yield* this.buildings.build(part); this.group.add(this.buildings.group); yield* this.decor.build(l, R); this.group.add(this.decor.group);
-    const w = waterMesh(l, R, this.ground.height); this.water = w.mat; this.tables = buildTables(part); this.group.add(w.group, this.tables.group); this.ready = true; this.quality(this.q);
+    const w = waterMesh(l, R, this.ground.height); this.water = w.mat; this.tables = buildTables(part); this.group.add(w.group, this.tables.group); this.ready = true;
+    // Nada de esto se mueve: three no tiene que repasar sus posiciones en cada cuadro.
+    for (const o of [this.ground.group, this.trees.group, this.decor.group, w.group]) { o.updateMatrixWorld(true); o.matrixWorldAutoUpdate = false; } this.quality(this.q);
   }
   /** Trabaja `ms` milisegundos (o hasta acabar). Devuelve true si ya está completa. */
   step(ms: number): boolean { const t = performance.now(); while (!this.ready) { this.work.next(); if (performance.now() - t > ms) break; } return this.ready; }
@@ -70,7 +72,7 @@ export class OpenWorld implements WorldLike {
   /** Avanza las regiones pendientes, primero la más cercana, sin pasarse del tiempo (de golpe si se acaba de viajar junto a una). */
   private prepare(p: { x: number; z: number }): void {
     const jump = Math.hypot(p.x - this.seen.x, p.z - this.seen.z) > 20; this.seen = { x: p.x, z: p.z };
-    const todo = this.regions.filter((r) => !r.ready); if (!todo.length) return; todo.sort((a, b) => a.far(p) - b.far(p)); const r = todo[0], d = r.far(p);
+    const todo = this.regions.filter((r) => !r.ready && r.far(p) < 150); if (!todo.length) return; todo.sort((a, b) => a.far(p) - b.far(p)); const r = todo[0], d = r.far(p);
     if (r.step(d === 0 || (jump && d < 90) ? Infinity : d < 60 ? 14 : 4)) { this.scene.add(r.group); }
   }
   /** Polen de día, luciérnagas en lo hondo: puntos que envuelven a la cámara. */
@@ -98,7 +100,7 @@ export class OpenWorld implements WorldLike {
     { let b: MoodId = 'town'; for (const k of IDS) if (this.w[k] > this.w[b]) b = k; this.accent.set(MOODS[b].aura); }
     const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; u.strength.value = damp(u.strength.value, clamp((this.eye - 1) / 0.28, 0, 1), 1, dt); const b = (t % 19) / 0.35; u.open.value = damp(u.open.value, (b < 2 ? Math.abs(1 - b) : 1) * this.eye, 12, dt); this.sky.mesh.position.copy(cam);
     heroU.value.set(p.x, p.y + 0.95, p.z); windU.value = t; const reach = this.fog.far + 30;
-    for (const r of this.regions) { if (!r.ready) continue; r.group.visible = r.far(cam) < reach; if (!r.group.visible) continue; r.ground.update(t, cam, p); r.trees!.update(t, cam, this.fog.far, dir); r.decor.update(t, cam); r.buildings.update(t); r.tables!.update(t, cam); r.water!.uniforms.t.value = t; r.water!.uniforms.glow.value = this.w.hall * 0.45; }
+    for (const r of this.regions) { if (!r.ready) continue; r.group.visible = r.far(cam) < reach; if (!r.group.visible) continue; r.ground.update(t, cam, p, dir); r.trees!.update(t, cam, this.fog.far, dir); r.decor.update(t, cam); r.buildings.update(t); r.tables!.update(t, cam); r.water!.uniforms.t.value = t; r.water!.uniforms.glow.value = this.w.hall * 0.45; }
     const mu = (this.motes.material as THREE.ShaderMaterial).uniforms; mu.t.value = t; mu.c.value.copy(cam); mu.s.value = this.w.hall * 1.5 + this.w.forest * 1.15 + this.w.town * 0.6 + this.w.high * 0.7 + (this.w.dusk + this.w.castle) * 0.8 + this.w.crypt * 1.3; mu.a.value = 0.35 + this.w.forest * 0.3 + this.w.hall * 0.65; mu.k.value.set('#fff3c0').lerp(A.set('#8ffff0'), this.w.hall).lerp(A.set('#ffcf8a'), this.w.dusk).lerp(A.set('#9fd0ff'), this.w.crypt);
     // La sombra sigue al jugador a saltos de texel, para que no tiemble.
     const s = this.shadowSpan / this.sun.shadow.mapSize.x * 4, q = (v: number) => Math.round(v / s) * s; this.sun.target.position.set(q(p.x), q(p.y), q(p.z)); this.sun.position.set(q(p.x) + 38, q(p.y) + 74, q(p.z) - 46);

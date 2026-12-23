@@ -2,7 +2,7 @@
 // son colores y piezas; la malla se construye por código, con pesos suaves.
 import * as THREE from 'three';
 import { buildHead, SKIN, type Face, type HeadModel, type Mood } from './head.ts';
-import { MeshBuilder, type Ring, type Weight } from './geometry.ts';
+import { MeshBuilder, once, type Ring, type Weight } from './geometry.ts';
 import { B, buildRig, CAPE_LEN, SCARF_LEN, type Family, type Rig } from './skeleton.ts';
 import { outlineMaterial, toon, withOutline } from './toon.ts';
 
@@ -23,8 +23,9 @@ const HEAD_C = 0.134;
 
 export function buildHumanoid(look: Look, lite = false): HumanoidModel {
   const f = look.family, rig = buildRig(f), r = rig.rest, g = f.girth, m = rig.m;
-  const b = new MeshBuilder();
-  const hipY = m.hipY, sY = m.shoulderY;
+  const hipY = m.hipY, sY = m.shoulderY, hc = r.head.y + HEAD_C, k = f.head, key = JSON.stringify(look);
+  /** El cuerpo entero, con sus pesos: se modela una vez por aspecto. */
+  const sculptBody = (): THREE.BufferGeometry => { const b = new MeshBuilder();
 
   // --- Tronco ---
   const chestSide = (t: number) => (x: number): Weight => {
@@ -88,7 +89,6 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
   }
 
   // --- Cuello y cabeza ---
-  const hc = r.head.y + HEAD_C, k = f.head;
   b.tube([{ y: r.head.y + 0.04, rx: 0.042, rz: 0.044, z: -0.004, w: mix(B.neck, B.head, 0.8) }, { y: sY + 0.05, rx: 0.046, rz: 0.047, z: -0.006, w: mix(B.neck, B.chest, 0.4) }], look.skin);
   if (look.hairStyle === 'hood') b.add(new THREE.SphereGeometry(0.13, 20, 16), look.skin, [[B.head, 1]], { at: [0, hc, 0], scale: [k, k, k] });
 
@@ -159,7 +159,8 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
     }
   }
 
-  const skinned = b.build(), mat = toon({ vertexColors: true, patch: SKIN, key: 'piel' });
+  return b.build(); };
+  const skinned = once('cuerpo ' + key, sculptBody), mat = toon({ vertexColors: true, patch: SKIN, key: 'piel' });
   const mesh = new THREE.SkinnedMesh(skinned, mat), out = new THREE.SkinnedMesh(skinned, outlineMaterial());
   const group = new THREE.Group(), tilt = new THREE.Group();
   group.add(tilt); tilt.add(rig.root);
@@ -171,6 +172,7 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
 
   // --- Capa: lámina con dos cadenas de huesos ---
   if (look.cape) {
+    const cg = once(`capa ${key}`, () => {
     const cols = 13, rows = 13, H4 = CAPE_LEN * 4, p: number[] = [], si: number[] = [], sw: number[] = [], idx: number[] = [];
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const u = i / (cols - 1), v = j / (rows - 1), x = u * 2 - 1, half = 0.165 * g + 0.15 * v, curl = Math.max(0, 1 - v * 2.2);
@@ -182,7 +184,7 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
     }
     const cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); cg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); cg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    cg.setIndex(idx); cg.computeVertexNormals();
+    cg.setIndex(idx); cg.computeVertexNormals(); return cg; });
     for (const side of [THREE.FrontSide, THREE.BackSide]) {
       const cm = toon({ color: side === THREE.BackSide ? look.cape : look.capeIn ?? look.cape, side });
       const c = new THREE.SkinnedMesh(cg, cm); rig.root.add(c); c.bind(rig.skeleton, new THREE.Matrix4()); c.castShadow = side === THREE.FrontSide; c.frustumCulled = false; materials.push(cm);

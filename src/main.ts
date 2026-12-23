@@ -61,7 +61,7 @@ const valley = p.x > 192, crypt = valley && p.y < 7 && Math.hypot(p.x - VP.crypt
 
   // Entre dos pasos fijos se dibuja la posición intermedia: suave a 120 o 144 Hz.
   const prev = new Map<object, V3>();
-  const movers = () => [game.player, ...game.enemies, ...game.projectiles];
+  const awake = game.level.style === 'mundo' ? C.world.sleep : 1e9, movers = () => { const p = game.player.pos; return [game.player, ...game.enemies.filter((e) => Math.abs(e.pos.x - p.x) < awake && Math.abs(e.pos.z - p.z) < awake), ...game.projectiles]; };
   const remember = () => { prev.clear(); for (const m of movers()) prev.set(m, { ...m.pos }); };
   const between = (k: number, draw: () => void) => {
     const real: [{ pos: V3 }, V3][] = [];

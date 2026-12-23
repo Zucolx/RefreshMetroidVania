@@ -148,11 +148,13 @@ export class Ground {
 
   quality(q: string): void {
     this.level = q; if (!this.grassGeo) return;
-    const k = q === 'alta' ? 1 : q === 'media' ? 0.55 : 0.2; this.grassGeo.instanceCount = Math.floor(15000 * k); this.flowerGeo.instanceCount = Math.floor(1500 * k); this.U.uR.value = q === 'alta' ? 29 : q === 'media' ? 24 : 17;
+    const k = q === 'alta' ? 1 : q === 'media' ? 0.55 : 0.2; this.grassGeo.instanceCount = Math.floor(9600 * k); this.flowerGeo.instanceCount = Math.floor(960 * k); this.U.uR.value = q === 'alta' ? 23 : q === 'media' ? 20 : 15;
   }
-  update(t: number, cam: THREE.Vector3, player: THREE.Vector3): void {
+  update(t: number, cam: THREE.Vector3, player: THREE.Vector3, dir?: THREE.Vector3): void {
     const R = this.region, by = Math.max(Math.abs(player.x - R.cx), Math.abs(player.z - R.cz)); if (this.grass) this.grass.visible = this.flowers.visible = by < 192 + 32;
     this.U.uT.value = t; this.U.uP.value.copy(player); this.U.uC.value.copy(player).lerp(cam, 0.35);
+    // El corro de hierba se adelanta hacia donde se mira: detrás de la cámara no hace falta.
+    if (dir) { const R2 = this.U.uR.value * 0.56; this.U.uC.value.x += dir.x * R2; this.U.uC.value.z += dir.z * R2; }
     for (const s of this.sectors) { const d = Math.max(Math.abs(s.x - cam.x), Math.abs(s.z - cam.z)), lod = d < 60 ? 0 : d < 120 ? 1 : 2; if (lod !== s.lod) { s.lod = lod; s.m.geometry.setIndex(this.index[lod]); } }
   }
 }

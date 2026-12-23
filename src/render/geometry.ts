@@ -6,6 +6,10 @@ export type Weight = [bone: number, w: number][];
 export interface Ring { x?: number; y: number; z?: number; rx: number; rz: number; w: Weight | ((x: number, z: number) => Weight); front?: number }
 type P3 = [number, number, number];
 
+const kept = new Map<string, unknown>();
+/** Construye algo una sola vez por clave: dos personajes con el mismo aspecto comparten malla. */
+export function once<T>(key: string, make: () => T): T { let v = kept.get(key) as T | undefined; if (v === undefined) kept.set(key, (v = make())); return v; }
+
 export class MeshBuilder {
   private p: number[] = []; private c: number[] = []; private i: number[] = []; private si: number[] = []; private sw: number[] = [];
 

@@ -36,6 +36,19 @@ export class GameView {
   /** Ángulo de la toma de portada (null durante la partida). */
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
+  /** Modelos libres por tipo. Construir uno cuesta varios milisegundos: se reciclan y se preparan de antemano. */
+  private reserve = new Map<string, EnemyView[]>(); private stockT = 0;
+  private static kind = (e: Enemy): string => e.type + (e.spawn.elite ? '*' : '');
+  private take(e: Enemy): EnemyView { const k = GameView.kind(e); let v = this.reserve.get(k)?.pop(); if (v) v.adopt(e); else v = enemyView(e); this.enemies.set(e, v); this.scene.add(v.group); return v; }
+  private store(v: EnemyView, k = GameView.kind(v.e)): void { this.scene.remove(v.group); const l = this.reserve.get(k); if (l) l.push(v); else this.reserve.set(k, [v]); }
+  private drop(e: Enemy, v: EnemyView): void { this.enemies.delete(e); this.store(v); }
+  /** Un modelo nuevo para la reserva, sin que exista el enemigo. */
+  private spare(g: Game, k: string): EnemyView { const p = g.player.pos, e = createEnemy(g, { type: k.replace('*', '') as EnemyType, x: p.x, z: p.z, elite: k.endsWith('*') }); g.physics.remove(e.capsule); return enemyView(e); }
+  /** Rellena la reserva de uno en uno, sin prisa, para que una oleada no dé un tirón. */
+  private stock(g: Game): void {
+    if (g.level.style !== 'mundo' || ++this.stockT % 20) return;
+    for (const [k, n] of STOCK) { if ((this.reserve.get(k)?.length ?? 0) < n) { this.store(this.spare(g, k), k); return; } }
+  }
   private reticle: THREE.Group;
   private boxes: THREE.LineSegments[] = []; private marks: THREE.Material[] = []; private soft = 0;
   private t = 0; private w = 0; private h = 0; private quality = '';
@@ -119,8 +132,11 @@ export class GameView {
     const frozen = g.hitstop > 0 ? 0 : simDt;
     if (simDt > 0) {
       this.player.update(frozen, g, frozen * C.general.speed);
-      for (const [e, v] of this.enemies) if (!g.enemies.includes(e)) { this.scene.remove(v.group); v.group.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); }); this.enemies.delete(e); }
-      for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } const d = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z), far = d > 72 && g.level.style === 'mundo'; v.group.visible = !far; if (far) continue; detail(v.group, d); v.group.visible = v.group.visible && this.inSight(e.pos, 3 * e.scale, d);
+      const alive = new Set(g.enemies), open = g.level.style === 'mundo'; for (const [e, v] of this.enemies) if (!alive.has(e)) this.drop(e, v);
+      this.stock(g);
+      for (const e of g.enemies) {
+        // Solo tiene modelo lo que está cerca: el mapa puede crecer sin que esto cueste más.
+        const d = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z); let v = this.enemies.get(e); if (open && d > 72) { if (v) { if (d > 88) this.drop(e, v); else v.group.visible = false; } continue; } v ??= this.take(e); v.group.visible = true; detail(v.group, d); v.group.visible = v.group.visible && this.inSight(e.pos, 3 * e.scale, d);
         // Lejos o fuera de la imagen se anima a saltos: no se nota y cuesta la mitad o menos.
         const every = !v.group.visible ? 4 : d > 45 ? 3 : d > 26 ? 2 : 1; v.owed += simDt; v.owedSim += frozen * C.general.speed; if ((this.frame + e.id) % every === 0) { const vis = v.group.visible; v.update(v.owed, v.owedSim, g); v.group.visible = v.group.visible && vis; v.owed = v.owedSim = 0; } }
       this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.compass.update(simDt, this.t, g);
@@ -145,7 +161,7 @@ export class GameView {
   still(dt: number, g: Game, focus: V3): void {
     this.applyQuality(); const w = innerWidth, h = innerHeight; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setSize(w, h, false); }
     this.t += dt; g.player.pos = { ...focus }; this.player.group.visible = false; this.player.group.position.set(focus.x, focus.y, focus.z);
-    for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } v.group.visible = Math.hypot(e.pos.x - focus.x, e.pos.z - focus.z) < 80; if (v.group.visible) v.update(dt, dt, g); }
+    for (const e of g.enemies) { const v = this.enemies.get(e) ?? this.take(e); v.group.visible = Math.hypot(e.pos.x - focus.x, e.pos.z - focus.z) < 80; if (v.group.visible) v.update(dt, dt, g); }
     this.props.update(dt, this.t, g); this.npcs.update(dt, g);
     this.camera.aspect = w / h; this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
     this.world.update(this.t, this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.renderer.shadowMap.autoUpdate = true; this.renderer.render(this.scene, this.camera);
@@ -178,12 +194,12 @@ export class GameView {
    * lo que aún no se ha visto. Sin esto, el primer enemigo o la primera magia dan un tirón.
    */
   async warm(g: Game): Promise<void> {
-    this.applyQuality(); const extra = new THREE.Group(), kinds: EnemyType[] = ['patroller', 'wolf', 'shooter', 'treant', 'spider', 'spiderling', 'fairy', 'frog', 'blackFairy', 'orc'], p = g.player.pos;
-    for (const k of kinds) { const e = createEnemy(g, { type: k, x: p.x, z: p.z }); extra.add(enemyView(e).group); g.physics.remove(e.capsule); } extra.add(this.fx.samples()); for (const o of [...extra.children].slice(0, 3)) Aura.warm(o); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
+    this.applyQuality(); const extra = new THREE.Group(), p = g.player.pos, models = STOCK.map(([k]) => [k, this.spare(g, k)] as const);
+    for (const [, v] of models) extra.add(v.group); extra.add(this.fx.samples()); for (const [, v] of models.slice(0, 3)) this.aura.warm(v.group); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
     const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
     this.camera.position.set(p.x, p.y + 2, p.z - 5); this.camera.lookAt(p.x, p.y + 1, p.z); this.camera.updateMatrixWorld();
     try { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 8000))]); this.renderer.setSize(16, 16, false); this.renderer.shadowMap.needsUpdate = true; this.renderer.render(this.scene, this.camera); } catch (e) { console.warn('Preparación incompleta', e); }
-    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } this.scene.remove(extra); this.w = 0;
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } this.scene.remove(extra); for (const [, v] of models.slice(0, 3)) this.aura.cool(v.group); for (const [k, v] of models) this.store(v, k); this.w = 0;
   }
   // --- Rendimiento ---
   /** Escala de resolución (0,6…1): baja sola si el equipo va justo y se recupera después. */
@@ -229,4 +245,6 @@ export class GameView {
     return v.z > 1 || v.z < -1 ? null : { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h };
   }
 }
+/** Modelos listos de cada tipo ('*': versión enorme). */
+const STOCK: [string, number][] = [['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1]];
 const P = new THREE.Vector3(), ACCENT = new THREE.Color('#ff2f78');
