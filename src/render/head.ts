@@ -100,7 +100,9 @@ export interface HeadModel { group: THREE.Group; materials: THREE.MeshToonMateri
 /** Las sombras de la piel tiran a cálido en vez de a gris. */
 export const SKIN = (s: THREE.WebGLProgramParametersWithUniforms): void => {
   s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 dc = diffuseColor.rgb; float sk = smoothstep(0.02, 0.12, dc.r - dc.g) * smoothstep(0.0, 0.06, dc.g - dc.b) * smoothstep(0.3, 0.5, dc.r);
-    float lum = dot(outgoingLight, vec3(0.3, 0.55, 0.15)) / (dot(dc, vec3(0.3, 0.55, 0.15)) + 0.001); outgoingLight *= mix(vec3(1.0), mix(vec3(1.98, 1.72, 1.66), vec3(1.0), smoothstep(0.35, 1.05, lum)), sk); }
+    float lum = dot(outgoingLight, vec3(0.3, 0.55, 0.15)) / (dot(dc, vec3(0.3, 0.55, 0.15)) + 0.001); outgoingLight *= mix(vec3(1.0), mix(vec3(1.98, 1.72, 1.66), vec3(1.0), smoothstep(0.35, 1.05, lum)), sk);
+    // Gelatina (solo los rosas de slime): luz que atraviesa, borde claro y un brillo duro.
+    float gel = smoothstep(0.05, 0.2, dc.b - dc.g) * smoothstep(0.25, 0.5, dc.r - dc.g) * smoothstep(0.55, 0.85, dc.r); if (gel > 0.01) { vec3 vd = normalize(vViewPosition); float fz = 1.0 - max(dot(vd, normal), 0.0), sp = smoothstep(0.952, 0.968, dot(normal, normalize(vd + vec3(0.35, 0.95, 0.35)))); outgoingLight = mix(outgoingLight, outgoingLight * 0.92 + dc * 0.26 + vec3(1.0, 0.74, 0.88) * pow(fz, 2.4) * 0.6 + vec3(1.0, 0.95, 0.98) * sp * 0.8, gel); } }
     #include <opaque_fragment>`);
 };
 

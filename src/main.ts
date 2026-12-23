@@ -33,7 +33,7 @@ async function boot(): Promise<void> {
   if (q.has('editor')) { const { Editor } = await import('./editor/editor.ts'); new Editor(canvas); document.getElementById('carga')?.remove(); return; }
   const progress = campo ? null : loadProgress() ?? newProgress();
   // Prueba desde el editor: equipo completo y sin tocar la partida guardada.
-  if (probar && progress) for (const f of ['intro', 'friends', 'friends2', 'equipo', 'amulet_viento', 'gate:valle', 'alq_une', 'brujula']) progress.flags[f] = true;
+  if (probar && progress) for (const f of ['intro', 'friends', 'friends2', 'equipo', 'amulet_viento', 'gate:valle', 'alq_une', 'rosa_une', 'gate:claro', 'gate:pantano', 'brujula']) progress.flags[f] = true;
   const game = new Game(progress ? { level: applyExtras(buildWorld(), loadExtras()), seed: Date.now() % 1e6, progress } : { seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input);
   input.attach(canvas); applyVolume(); platform.setupNative();
 
@@ -52,8 +52,8 @@ async function boot(): Promise<void> {
   let speech: { update(n: number): void } | null = null, said = '';
   const sound = () => {
     if (!S || ui.screen === 'title') return; const p = game.player.pos;
-const glade = p.z > 192, valley = p.x > 192, crypt = valley && p.y < 7 && Math.hypot(p.x - VP.crypt[0], p.z - VP.crypt[1]) < 20, near = Math.hypot(p.x - VP.castle[0], p.z - VP.castle[1]) < 70;
-    playMusic(S.intro ? 'intro' : game.arenas.active ? 'boss' : game.player.resting ? 'rest' : glade ? 'fairy' : valley ? (near || crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : 'forest'); setAmbience(glade ? 'fairy' : valley ? (crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
+const marsh = p.z > 576, glade = p.z > 192 && !marsh, valley = p.x > 192, crypt = valley && p.y < 7 && Math.hypot(p.x - VP.crypt[0], p.z - VP.crypt[1]) < 20, near = Math.hypot(p.x - VP.castle[0], p.z - VP.castle[1]) < 70;
+    playMusic(S.intro ? 'intro' : game.arenas.active ? 'boss' : game.player.resting ? 'rest' : marsh ? 'swamp' : glade ? 'fairy' : valley ? (near || crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : 'forest'); setAmbience(marsh ? 'swamp' : glade ? 'fairy' : valley ? (crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
     const g = game.level.paint(p.x, p.z), over = p.y - game.level.height(p.x, p.z) > 0.4; setGround(over ? 'wood' : g.path > 0.5 || g.stone > 0.5 ? 'stone' : 'grass');
     const d = S.dialog, it = S.intro, key = d ? d.who + d.text : it ? 'intro' + it.i : ''; if (key !== said) { said = key; speech = d ? new Speech(d.voice, d.text, d.voice === 'villager' ? pitchOf(d.who) : 0) : it ? new Speech('narrator', INTRO[it.i][0]) : null; }
     speech?.update(d ? d.shown : it ? it.t * 42 : 0);

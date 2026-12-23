@@ -24,6 +24,8 @@ const IDLE: Record<string, Partial<Pose>> = {
   guardia: { Rx: -0.2, Ry: -0.13, Rz: 0.18, Re: 0.8, bx: 0, by: 1, bz: 0, Lx: 0.12, Ly: -0.44, Lz: 0.02, sPitch: -0.02, lx: 0.13, rx: -0.13 },
   dura: { Rx: -0.14, Ry: -0.2, Rz: 0.2, Re: 0.8, bx: 0.2, by: 0.9, bz: 0.3, Lx: 0.13, Ly: -0.34, Lz: 0.02, Le: 1, lx: 0.14, rx: -0.14 },
   elvira: { Lx: -0.1, Ly: -0.1, Lz: 0.2, Le: 0.8, Rx: 0.1, Ry: -0.12, Rz: 0.2, Re: 0.8, sPitch: 0.06, nPitch: 0.08, hy: -0.02, bx: 0, by: 1, bz: 0 },
+  juncia: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.06, Ry: -0.12, Rz: 0.19, Re: 0.8, sPitch: 0.09, nPitch: -0.04, hy: -0.03, bx: 0, by: 1, bz: 0.05 },
+  rosa: { Lx: 0.04, Ly: -0.14, Lz: 0.17, Rx: -0.04, Ry: -0.14, Rz: 0.17, Le: 0.8, Re: 0.8, nPitch: 0.08, sPitch: 0.05 },
   reina: { Lx: -0.06, Ly: -0.3, Lz: 0.16, Rx: 0.06, Ry: -0.3, Rz: 0.17, Le: 0.9, Re: 0.9, nPitch: 0.06, ly: -0.05, ry: -0.08, lp: 1, rp: 1.1 },
   lila: { Lx: 0.04, Ly: -0.1, Lz: 0.17, Rx: -0.04, Ry: -0.12, Rz: 0.17, Le: 0.9, Re: 0.9, sPitch: 0.1, nPitch: -0.1, ry: 0.1, rz: -0.2, lp: 1, rp: 1.2 },
   menta: { Lx: 0.15, Ly: -0.42, Lz: 0.02, Rx: -0.02, Ry: -0.2, Rz: 0.2, Re: 0.8, lp: 1, rp: 1, ry: 0.05, rz: -0.12 },
@@ -39,6 +41,7 @@ function held(id: string): THREE.Object3D | null {
   else if (id === 'lenadora') { k.cyl(0.022, 0.026, 0.95, '#8a6243', [0, 0.2, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(-0.04, 0.09); s.lineTo(0.12, 0.13); s.quadraticCurveTo(0.2, 0, 0.12, -0.13); s.lineTo(-0.04, -0.07); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }), '#b8c2d0', [0.02, 0.6, -0.017]); }
   else if (id === 'dura') { k.cyl(0.024, 0.028, 0.8, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.36, 0.17, 0.17, '#8f98a8', [0, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [0.13, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [-0.13, 0.52, 0]); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
+  else if (id === 'juncia') { k.cyl(0.02, 0.022, 0.9, '#7a5a3a', [0, 0.1, 0], undefined, 7); k.add(new THREE.CylinderGeometry(0.05, 0.035, 0.09, 8), '#5a4a3a', [0.03, 0.58, 0], [0, 0, -0.5]); }
   else if (id === 'nela') { k.cyl(0.02, 0.026, 1.05, '#7a5a3a', [0, -0.12, 0], undefined, 7); k.add(new THREE.TorusGeometry(0.06, 0.02, 6, 12, 3.3), '#7a5a3a', [0.06, 0.4, 0]); }
   else return null;
   const m = withOutline(new THREE.Mesh(k.build(), toon({ vertexColors: true, rim: 0.4 })), 0.6); m.castShadow = true; const g = new THREE.Group(), w = new THREE.Group(); g.add(m);

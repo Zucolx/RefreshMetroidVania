@@ -21,7 +21,7 @@ test('el editor descarta datos rotos y limita los valores', () => {
 test('guardar y leer no cambia nada', () => { const l = PIECES.map((p, i) => piece(p.k, { id: 'k' + i, yaw: 1.2 })); assert.deepEqual(readExtras(JSON.stringify(l)), l); });
 test('todas las piezas entran en el nivel y la partida arranca y avanza con ellas', () => {
   const l = PIECES.map((p, i) => piece(p.k, { id: 'k' + i, x: 20 + (i % 6) * 6, z: -84 + Math.floor(i / 6) * 7, y: base.height(20 + (i % 6) * 6, -84 + Math.floor(i / 6) * 7) })), g = play(l), inp = new FakeInput();
-  for (let i = 0; i < 180; i++) g.step(STEP, inp.step(), 0); assert.equal(g.level.spawns.length - base.spawns.length, 10); assert.ok(Number.isFinite(g.player.pos.y));
+  for (let i = 0; i < 180; i++) g.step(STEP, inp.step(), 0); assert.equal(g.level.spawns.length - base.spawns.length, 13); assert.ok(Number.isFinite(g.player.pos.y));
 });
 test('se pisa lo que se ve: bloque, plataforma y columna', () => {
   for (const [k, top] of [['stone', 2], ['wood', 0.4], ['moss', 0], ['rock', 5]] as const) { const e = piece(k, { y: Y + 3 }), g = play([e]); assert.ok(Math.abs(g.physics.ground(X, Y + 20, Z)!.y - (Y + 3 + top)) < 0.05, `${k}: ${g.physics.ground(X, Y + 20, Z)!.y - Y}`); }

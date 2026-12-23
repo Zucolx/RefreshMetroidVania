@@ -39,6 +39,8 @@ export class Enemy extends Actor {
   lost = false;
   /** Frenado por vapores o ácido, y encantado: pelea de tu lado. */
   slowT = 0; charmT = 0; private charmCd = 0;
+  /** Congelado en un cubo de hielo que se puede pisar. */
+  iceT = 0; private block: (() => void) | null = null;
   /** Lo que era antes de ser rana. */
   origin: Spawn['type'] | null = null;
   /** Camuflado: ni se fija ni atrae la puntería. */
@@ -63,6 +65,7 @@ export class Enemy extends Actor {
     this.t += dt;
     this.flash = Math.max(0, this.flash - dt); this.showHp = Math.max(0, this.showHp - dt);
     this.stunCd = Math.max(0, this.stunCd - dt); this.parryT = Math.max(0, this.parryT - dt);
+    if (this.iceT > 0) { this.iced(dt, g); return; }
     if (this.stun > 0 || C.enemies.frozen) {
       this.stun = Math.max(0, this.stun - dt);
       if (this.onGround) this.brake(dt, 30);
@@ -74,6 +77,18 @@ export class Enemy extends Actor {
     if (!this.dead && (hazardAt(g.level, this.pos) || this.pos.y < -30)) this.die(g);
   }
 
+  /** La pintura azul lo hiela; a los grandes solo los frena. */
+  freeze(t: number, g: Game): void {
+    if (this.dead) return; g.releaseToken(this); if (this.spawn.elite) { this.slowT = Math.max(this.slowT, C.painter.eliteSlow); g.emit('text', this.center, { text: '¡Frío!', color: '#a8e4ff' }); return; }
+    if (this.iceT <= 0) g.emit('text', this.center, { text: '¡Helado!', color: '#a8e4ff' }); this.iceT = t; this.parryT = 0; this.vel = { x: 0, y: 0, z: 0 };
+  }
+  private iced(dt: number, g: Game): void {
+    this.iceT -= dt; this.vel = { x: 0, y: 0, z: 0 }; const r = this.radius + 0.3, h = this.height * this.scale + 0.25, p = g.player.pos;
+    // El cubo se vuelve sólido en cuanto no hay nadie dentro.
+    if (!this.block && (dist2(p, this.pos) > r + g.player.radius + 0.05 || p.y > this.pos.y + h - 0.1)) { this.block = g.physics.gate({ x: this.pos.x, y: this.pos.y + h / 2 - 0.05, z: this.pos.z }, r * 2, h, r * 2, 0, true); g.physics.commit(); }
+    if (this.iceT <= 0) { this.thaw(); g.emit('paint', this.center, { kind: 'deshielo', r }); }
+  }
+  thaw(): void { this.iceT = 0; this.block?.(); this.block = null; }
   /** Encantado: va a por el enemigo más cercano y le pega. */
   private befriend(dt: number, g: Game): void {
     this.charmT -= dt; this.charmCd -= dt; this.parryT = 0; g.releaseToken(this); if (this.charmT <= 0) { this.onHurt(g); return; }
@@ -107,7 +122,7 @@ export class Enemy extends Actor {
 
   takeDamage(dmg: number, dir: Dir, knock: number, g: Game, o: DamageOpts): void {
     if (this.dead) return;
-    if (o.source !== 'seed' && o.source !== 'flung') dmg = Math.round(dmg * g.player.power);
+    if (o.source !== 'seed' && o.source !== 'flung') dmg = Math.round(dmg * g.player.power * (this.iceT > 0 ? C.painter.shatter : 1));
     this.hp -= dmg;
     this.flash = 0.12; this.showHp = 4;
     // Los golpes empujan un poco, pero no interrumpen (como en RE·IMAGE).

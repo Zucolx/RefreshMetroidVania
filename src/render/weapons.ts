@@ -14,6 +14,13 @@ export function buildStaff(): { group: THREE.Group; gem: THREE.Mesh; glow: THREE
   const g = new THREE.Group(), w = new THREE.Group(); g.add(m, gem, glow); g.rotation.x = Math.PI / 2; g.position.set(0, -0.07, 0.02); w.add(g); return { group: w, gem, glow };
 }
 
+/** Brocha grande de la Slime Rosa. `paint` es el pelo mojado. */
+export function buildBrush(): { group: THREE.Group; paint: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>; glow: THREE.Sprite; length: number } {
+  const k = new StaticKit(); k.cyl(0.022, 0.034, 1.05, '#c08a54', [0, 0.18, 0], undefined, 9); k.ball(0.036, '#8a5a34', [0, -0.36, 0], [1, 1, 1], 9); k.cyl(0.062, 0.04, 0.16, '#d8dce8', [0, 0.76, 0], undefined, 14); for (const y of [0.71, 0.8]) k.cyl(0.066, 0.066, 0.02, '#a8aebe', [0, y, 0], undefined, 14); const m = withOutline(new THREE.Mesh(k.build(), toon({ vertexColors: true, rim: 0.5 })), 0.6); m.castShadow = true;
+  const g0 = new THREE.SphereGeometry(0.1, 18, 14), p = g0.getAttribute('position'); for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.1, a = Math.atan2(p.getX(i), p.getZ(i)), f = (y > 0 ? 1 - y * y * 0.55 : 0.9) * (1 + 0.07 * Math.sin(a * 9)); p.setXYZ(i, p.getX(i) * f, y > 0 ? y * 0.27 : y * 0.08, p.getZ(i) * f * 0.72); } g0.computeVertexNormals(); const paint = new THREE.Mesh(g0, toon({ color: '#ff5a7a', rim: 1 })); paint.position.y = 0.9; paint.castShadow = true; const glow = halo('#ff5a7a', 0.9, 0); glow.position.y = 1.02;
+  const g = new THREE.Group(), w = new THREE.Group(); g.add(m, withOutline(paint, 0.6), glow); g.rotation.x = Math.PI / 2; g.position.set(0, -0.07, 0.02); w.add(g); return { group: w, paint, glow, length: 1.18 };
+}
+
 const LINKS = 70, V = () => new THREE.Vector3();
 /** Cadena de eslabones a lo largo de una curva. */
 export class ChainView {

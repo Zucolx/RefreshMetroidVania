@@ -37,7 +37,7 @@ export const CONFIG = {
     skateSpeed: 21, skateDamage: 20, skateWaveRadius: 5, skateStun: 1.2, skateTurn: 2.2,
   },
   /** Monturas del dash a tope. `assist`: cuánto esquivan solas los troncos y postes. */
-  ride: { assist: 1, hoverSpeed: 22, hoverTurn: 2.6, hoverHeight: 1.05, hoverFall: 6, hoverJump: 19, surfSpeed: 22, surfTurn: 2.5 },
+  ride: { assist: 1, hoverSpeed: 22, hoverTurn: 2.6, hoverHeight: 1.05, hoverFall: 6, hoverJump: 19, surfSpeed: 22, surfTurn: 2.5, slipSpeed: 22, slipTurn: 2.7 },
   magic: {
     maxMana: 15, regenBase: 0.25, regenStill: 1.5, stillDelay: 0.4,
     meditateDelay: 3, meditateMana: 3, meditateHp: 10, meditateHpCap: 0.75, meditateMinHp: 0.45,
@@ -54,6 +54,7 @@ export const CONFIG = {
   amulets: {
     waterMult: 1.6, fireOrbs: 3, fireDamage: 35, fireRadius: 4.5, fireSpeed: 21,
     earthFall: 6, earthRadius: 5.8, earthDamage: 25, earthShield: 2,
+    mudEvery: 1.5, mudRadius: 1.4, mudTime: 4, mudDps: 9,
     windDash: 1.25, windTime: 1.15, windSprint: 1.5, glideFall: 3.4,
   },
   // Relevo del equipo (S) y mejoras de estrellas
@@ -80,6 +81,14 @@ export const CONFIG = {
     dropDamage: 14, boost: 29, dropCooldown: 0.35, cloudRadius: 3.6, cloudDamage: 10,
     skinTime: 4.5, skinCooldown: 5, holdTime: 0.4, stoneTaken: 0.5, etherDamage: 1.5, vaporEvery: 0.09, vaporRadius: 1.1, vaporTime: 1.8, vaporDps: 8,
   },
+  /** Slime Rosa: brocha, baldazo y ondas de color. */
+  painter: {
+    stroke1: 11, stroke3: 17, range: 2.8, time: 0.3, time3: 0.4, comboWindow: 0.42, drops: 3, dropDamage: 3, dropSpeed: 15,
+    chargeDelay: 0.3, chargeTime: 0.65, bucketDamage: 34, bucketRadius: 3, bucketRange: 16, speed: 18, gravity: 34,
+    cycle: 0.5, cooldown: 1.4, waveSpeed: 22, waveRange: 15, redDamage: 36, redRadius: 3.4, greenDamage: 12, greenRadius: 3, cloudRadius: 2.7, cloudTime: 4.5, cloudDps: 10,
+    blueRadius: 2.6, freeze: 5, eliteSlow: 3, shatter: 1.35, floe: 1.75, floeGap: 2.5, floeTime: 9,
+    blobEvery: 0.1, blobRadius: 0.9, blobTime: 3, blobDps: 8, crashRadius: 3.8, crashDamage: 18,
+  },
   hazards: { spike: 15, lava: 25, water: 0 },
   /** `auto`: el enfoque elige solo al enemigo que importa y la cámara lo encuadra. */
   lock: { range: 24, loseRange: 34, tapTime: 0.22, auto: true, autoRange: 17, keep: 0.65, linger: 1.6,
@@ -101,12 +110,17 @@ export const CONFIG = {
   blackFairy: { hp: 1, range: 14, drain: 3.4, waveDamage: 14, waveCooldown: 1.2, dodgeChance: 0.4 },
   orc: { hp: 130, speed: 4.4, range: 20, leash: 34, axeRange: 2.3, axeDamage: 18, axeCooldown: 1, windup: 0.5, rockDamage: 14, rockCooldown: 2.8, callChance: 0.18 },
   orcChief: { hp: 820, scale: 1.55, axeDamage: 20, leapDamage: 24, leapRadius: 4.8, leapCooldown: 6.5, leapRest: 1.3 },
+  // Pantano
+  goblin: { hp: 58, speed: 6.6, range: 14, leash: 32, reach: 2.1, damage: 12, windup: 0.42, cooldown: 1.1 },
+  greenSlime: { hp: 48, smallHp: 16, hop: 7, jump: 13, every: 0.75, range: 12.5, damage: 9, smallDamage: 5 },
+  bigSlime: { hp: 900, scale: 2.7, slam: 22, touch: 10, radius: 4.8, rest: 1.3, shed: 3 },
+  bug: { hp: 24, range: 14, dive: 20, windup: 0.42, damage: 6, suck: 3, latch: 2.6, rest: 0.8, cooldown: 2.6 },
   // Claro de las hadas
   moth: { hp: 30, range: 13, lightRange: 24, dive: 19, damage: 9, windup: 0.5, cooldown: 2.4, rest: 0.8 },
   moonMoth: { hp: 640, scale: 2.5, range: 60, lightRange: 60, dive: 23, damage: 16, gustDamage: 12, windup: 0.6, cooldown: 1.6, rest: 2.6 },
   fencer: { hp: 420, speed: 7.5, reach: 2.9, damage: 9, lungeDamage: 15, block: 0.5 },
   weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
-  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], orc: [8, 14] } as Record<string, [number, number]>,
+  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -184,7 +198,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
     ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
-    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
+    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
     ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];

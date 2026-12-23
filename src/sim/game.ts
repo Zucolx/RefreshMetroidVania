@@ -14,6 +14,8 @@ import type { EventType, GameEvent } from './events.ts';
 import type { Progress } from './progress.ts';
 import { Props } from './props.ts';
 import { Seeds } from './seeds.ts';
+import { Choir } from './choir.ts';
+import type { Floe, PaintWave } from './paint.ts';
 import { Story } from './story.ts';
 
 export const STEP = 1 / 60;
@@ -31,7 +33,9 @@ export class Game {
   /** Charcos de ácido y vapores. */
   zones: Zone[] = [];
   events: GameEvent[] = [];
-  props: Props; arenas: Arenas; seeds: Seeds;
+  props: Props; arenas: Arenas; seeds: Seeds; choir: Choir;
+  /** Ondas de pintura en marcha y placas de hielo sobre el agua. */
+  paints: PaintWave[] = []; floes: Floe[] = [];
   /** Solo en el mundo abierto; el campo de pruebas no tiene historia. */
   story: Story | null = null;
   /** Enemigo fijado. */
@@ -59,7 +63,7 @@ export class Game {
 
   constructor(o: { level?: Level; seed?: number; enemies?: boolean; progress?: Progress } = {}) {
     this.level = o.level ?? buildTestLevel();
-    this.props = new Props(this.level.props); this.arenas = new Arenas(this.level.arenas); this.seeds = new Seeds(this);
+    this.props = new Props(this.level.props); this.arenas = new Arenas(this.level.arenas); this.seeds = new Seeds(this); this.choir = new Choir(this.props.of('croaker'));
     this.rng = new Rng(o.seed ?? 7);
     addToPhysics(this.level, this.physics);
     const s = this.level.start;
@@ -90,12 +94,13 @@ export class Game {
     if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.seeds.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
     if ((f.pressed.attack || f.pressed.magic || f.pressed.burst || f.pressed.special) && !this.player.kit.riding) this.engage();
     this.player.update(dt, this, f, camYaw);
-    this.props.update(dt, this); this.seeds.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
+    this.props.update(dt, this); this.seeds.update(dt, this); this.choir.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
     const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
     for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);
     for (const p of this.projectiles) if (!p.dead) p.update(dt, this);
     this.projectiles = this.projectiles.filter((p) => !p.dead);
     for (const z of this.zones) z.update(dt, this); if (this.zones.some((z) => z.dead)) this.zones = this.zones.filter((z) => !z.dead);
+    for (const w of this.paints) w.update(dt, this); if (this.paints.some((w) => w.dead)) this.paints = this.paints.filter((w) => !w.dead); for (const f of this.floes) f.update(dt); if (this.floes.some((f) => f.dead)) this.floes = this.floes.filter((f) => !f.dead);
     this.separate();
     for (const e of this.enemies) if (e.dead) this.bury(e);
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
@@ -106,6 +111,7 @@ export class Game {
   }
 
   private bury(e: Enemy): void {
+    e.thaw();
     this.physics.remove(e.capsule);
     // La rana en la que se ha convertido ocupa su lugar.
     if (this.enemies.some((o) => !o.dead && o.type === 'frog' && o.spawn === e.spawn)) return;
@@ -196,7 +202,7 @@ export class Game {
   }
   /** Explosión de una bomba o bola de fuego: daña, rompe lo rompible y puede impulsarte. */
   blast(at: V3, b: Blast, tint?: number): void {
-    const soft = b.source === 'frasco' || b.source === 'acido'; this.areaDamage(at, b.r, b.damage, b.knock, b.source, soft && b.r < 2 ? 0 : 8); this.emit('blast', at, { r: b.r, kind: soft ? 'frasco' : b.source, a: tint }); this.hitstop = Math.max(this.hitstop, soft ? 0.015 : 0.03);
+    const soft = b.source === 'frasco' || b.source === 'acido', ink = b.source === 'pintura'; this.areaDamage(at, b.r, b.damage, b.knock, b.source, soft && b.r < 2 ? 0 : 8); if (ink) this.emit('paint', at, { r: b.r, kind: 'arcoiris' }); else this.emit('blast', at, { r: b.r, kind: soft ? 'frasco' : b.source, a: tint }); this.hitstop = Math.max(this.hitstop, soft ? 0.015 : 0.03);
     const p = this.player, d = dist3(at, p.pos); if (b.boost && !p.dead && d < 3.4 && at.y < p.pos.y + 0.6) { p.vel.y = Math.max(p.vel.y, b.boost * (1 - d * 0.08)); p.onGround = false; p.jumping = false; p.refreshAir(); this.emit('pogo', p.pos); }
   }
   /** Derrama ácido en el suelo bajo un punto. */

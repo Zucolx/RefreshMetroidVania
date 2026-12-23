@@ -1,6 +1,7 @@
 // Sotobosque: arbustos, helechos, setas y rocas repetidos por sectores.
 import * as THREE from 'three';
 import { hash, noise } from '../data/terrain.ts';
+import { WALKS } from '../data/bog.ts';
 import { GP } from '../data/glade.ts';
 import { pathDist, PLACES as P } from '../data/world.ts';
 import type { Building, Level, Region } from '../sim/level.ts';
@@ -24,7 +25,7 @@ function rock(): THREE.BufferGeometry { const k = new StaticKit(); k.add(new THR
 function crystals(): THREE.BufferGeometry { const k = new StaticKit(); for (let i = 0; i < 6; i++) { const a = i * 1.05, h = 0.5 + hash(i, 4) * 0.9; const g = new THREE.CylinderGeometry(0.03, 0.13, h, 5); k.add(g, ['#7ff2e4', '#a6fff0', '#8ad6ff'][i % 3], [Math.sin(a) * 0.24, h * 0.42, Math.cos(a) * 0.24], [Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4]); } return k.build(); }
 
 /** Hueco sin plantas alrededor de cada edificio. */
-const SPACE: Partial<Record<Building['type'], number>> = { cottage: 6, tavern: 10.5, mill: 6, fountain: 6, stall: 6, vault: 4.6, ruinhouse: 5.6, belfry: 6, well: 2.6, tent: 3, bonfire: 2.4, watchtower: 2.6, cart: 2.2, castle: 22, watchruin: 5.4, hay: 1.8, brokenbridge: 6, mushhouse: 4.8, lightfount: 6, bloomlamp: 1.4, dewtree: 9, bigshroom: 1.8, crystals: 2.6, boat: 2, thorngate: 14, mudgate: 14 };
+const SPACE: Partial<Record<Building['type'], number>> = { cottage: 6, tavern: 10.5, mill: 6, fountain: 6, stall: 6, vault: 4.6, ruinhouse: 5.6, belfry: 6, well: 2.6, tent: 3, bonfire: 2.4, watchtower: 2.6, cart: 2.2, castle: 22, watchruin: 5.4, hay: 1.8, brokenbridge: 6, mushhouse: 4.8, lightfount: 6, bloomlamp: 1.4, dewtree: 9, bigshroom: 1.8, crystals: 2.6, boat: 2, thorngate: 14, mudgate: 14, stilthouse: 6.4, mangrove: 17, stump: 3, biglog: 2.4, vent: 3.2, umbrella: 1.6, mudcave: 17, mudpillar: 2, gobhut: 3.4, gobtower: 6, cauldron: 4, workgate: 14 };
 type Put = (k: Kind, x: number, z: number, s: number, seed: number) => void;
 /** Espigas de trigo en manojo. */
 function wheat(): THREE.BufferGeometry {
@@ -33,22 +34,30 @@ function wheat(): THREE.BufferGeometry {
     tri([[x - q, 0, z - w], [x + q, 0, z + w], [x + lx * 0.7, h, z + lz * 0.7]], [0, 0, 0.6]); const X = x + lx * 0.7, Z = z + lz * 0.7; tri([[X - q * 3.4, h * 0.92, Z - w * 3.4], [X + q * 3.4, h * 0.92, Z + w * 3.4], [X + lx * 0.35, h + 0.26, Z + lz * 0.35]], [0.8, 0.9, 1]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
 }
+/** Juncos con sus puros. */
+function reeds(): THREE.BufferGeometry {
+  const p: number[] = [], c: number[] = [], n: number[] = [], A = new THREE.Color('#5a6a34'), Q = new THREE.Color('#b8c06a'), F = new THREE.Color('#6a4228'), D = new THREE.Color(); const tri = (v: number[][], k: (number | THREE.Color)[]) => v.forEach((u, j) => { p.push(...u); n.push(0, 1, 0); const q = k[j]; if (typeof q === 'number') D.copy(A).lerp(Q, q); else D.copy(q); c.push(D.r, D.g, D.b); });
+  for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 0.1 * Math.sqrt(i), x = Math.sin(a) * r, z = Math.cos(a) * r, lx = Math.sin(a) * 0.22, lz = Math.cos(a) * 0.22, h = 1.1 + (i % 4) * 0.22, q = Math.cos(a * 3) * 0.03, w = Math.sin(a * 3) * 0.03; tri([[x - q, 0, z - w], [x + q, 0, z + w], [x + lx, h, z + lz]], [0, 0, 1]); if (i % 3 === 0) { const X = x * 0.6, Z = z * 0.6, H = h + 0.35; tri([[X - 0.012, 0, Z], [X + 0.012, 0, Z], [X, H, Z]], [0.2, 0.2, 0.6]); for (const [dx, dz] of [[0.045, 0], [0, 0.045]]) { tri([[X - dx, H - 0.3, Z - dz], [X + dx, H - 0.3, Z + dz], [X + dx, H, Z + dz]], [F, F, F]); tri([[X - dx, H - 0.3, Z - dz], [X + dx, H, Z + dz], [X - dx, H, Z - dz]], [F, F, F]); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
+}
+const pads = () => { const k = new StaticKit(); for (const [x, z, r] of [[0, 0, 0.62], [0.95, 0.35, 0.44], [-0.5, 0.85, 0.38]]) k.add(new THREE.CylinderGeometry(r, r * 0.94, 0.05, 14, 1, false, x + 0.4, 5.75), '#4f7a3a', [x, 0.02, z], undefined, { top: '#8ab04a' }); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.add(new THREE.SphereGeometry(0.13, 7, 5).scale(0.5, 0.3, 1.1), '#f4c8dc', [0.12 + Math.sin(a) * 0.11, 0.12, Math.cos(a) * 0.11], [-0.7, a, 0], { top: '#fff0f6' }); } k.ball(0.05, '#ffe08a', [0.12, 0.15, 0]); return k.build(); };
 const pumpkin = () => { const k = new StaticKit(); for (const [x, z, s] of [[0, 0, 1], [0.6, 0.3, 0.7]]) { for (let i = 0; i < 6; i++) { const a = i * 1.047; k.ball(0.2 * s, '#e08a34', [x + Math.sin(a) * 0.15 * s, 0.2 * s, z + Math.cos(a) * 0.15 * s], [0.9, 1.1, 0.9], 7, { top: '#f0a850' }); } k.cyl(0.03, 0.05, 0.16 * s, '#6a7a3a', [x, 0.44 * s, z], [0.2, 0, 0.1], 5); } return k.build(); };
 
-type Kind = 'bush' | 'fern' | 'shroom' | 'glow' | 'rock' | 'crystal' | 'wheat' | 'pumpkin' | 'dry' | 'night';
+type Kind = 'bush' | 'fern' | 'shroom' | 'glow' | 'rock' | 'crystal' | 'wheat' | 'pumpkin' | 'dry' | 'night' | 'murk' | 'reed' | 'pad';
+const near2 = (x: number, z: number, a: readonly number[], b: readonly number[]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
 export class Decor {
   readonly group = new THREE.Group(); private cells: { m: THREE.InstancedMesh; x: number; z: number; reach: number }[] = []; private range = 1;
   *build(l: Level, R: Region): Generator<void> {
     const plain = toon({ vertexColors: true, rim: 0.15 }), leaf = leafMaterial(), depth = leafDepth(), flat = toon({ vertexColors: true, side: THREE.DoubleSide, rim: 0, key: 'helecho', patch: (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); } }), lit = new THREE.MeshBasicMaterial({ vertexColors: true });
-    const def: Record<Kind, { g: THREE.BufferGeometry; m: THREE.Material; reach: number; shadow: boolean }> = { bush: { g: bushGeometry(), m: leaf, reach: 85, shadow: true }, fern: { g: fern(), m: flat, reach: 45, shadow: false }, shroom: { g: mushrooms('#c8503f', '#ec7a58'), m: plain, reach: 45, shadow: false }, glow: { g: mushrooms('#4fd6c8', '#a8fff0'), m: lit, reach: 80, shadow: false }, rock: { g: rock(), m: plain, reach: 110, shadow: true }, wheat: { g: wheat(), m: flat, reach: 75, shadow: false }, pumpkin: { g: pumpkin(), m: plain, reach: 60, shadow: false }, night: { g: foliage(BUSH, 44, 0.36, '#4a4a9c', '#c8a8f4', 23), m: leaf, reach: 80, shadow: true }, dry: { g: foliage(BUSH, 40, 0.34, '#8a5a34', '#e0b060', 22), m: leaf, reach: 80, shadow: true }, crystal: { g: crystals(), m: lit, reach: 90, shadow: false } };
-    const S = 56, by = new Map<string, THREE.Matrix4[]>(), put = (k: Kind, x: number, z: number, s: number, seed: number) => { const key = `${k}|${Math.floor(x / S)}|${Math.floor(z / S)}`; (by.get(key) ?? by.set(key, []).get(key)!).push(new THREE.Matrix4().compose(new THREE.Vector3(x, l.height(x, z) - 0.04, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), seed * 6.28), new THREE.Vector3(s, s, s))); };
+    const def: Record<Kind, { g: THREE.BufferGeometry; m: THREE.Material; reach: number; shadow: boolean }> = { bush: { g: bushGeometry(), m: leaf, reach: 85, shadow: true }, fern: { g: fern(), m: flat, reach: 45, shadow: false }, shroom: { g: mushrooms('#c8503f', '#ec7a58'), m: plain, reach: 45, shadow: false }, glow: { g: mushrooms('#4fd6c8', '#a8fff0'), m: lit, reach: 80, shadow: false }, rock: { g: rock(), m: plain, reach: 110, shadow: true }, wheat: { g: wheat(), m: flat, reach: 75, shadow: false }, pumpkin: { g: pumpkin(), m: plain, reach: 60, shadow: false }, murk: { g: foliage(BUSH, 44, 0.36, '#3a5a34', '#a8b45a', 25), m: leaf, reach: 80, shadow: true }, reed: { g: reeds(), m: flat, reach: 62, shadow: false }, pad: { g: pads(), m: plain, reach: 70, shadow: false }, night: { g: foliage(BUSH, 44, 0.36, '#4a4a9c', '#c8a8f4', 23), m: leaf, reach: 80, shadow: true }, dry: { g: foliage(BUSH, 40, 0.34, '#8a5a34', '#e0b060', 22), m: leaf, reach: 80, shadow: true }, crystal: { g: crystals(), m: lit, reach: 90, shadow: false } };
+    const S = 56, by = new Map<string, THREE.Matrix4[]>(), put = (k: Kind, x: number, z: number, s: number, seed: number) => { const key = `${k}|${Math.floor(x / S)}|${Math.floor(z / S)}`; (by.get(key) ?? by.set(key, []).get(key)!).push(new THREE.Matrix4().compose(new THREE.Vector3(x, k === 'pad' ? R.water(x, z) + 0.02 : l.height(x, z) - 0.04, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), seed * 6.28), new THREE.Vector3(s, s, s))); };
     const all = [...l.props.filter((p) => p.kind !== 'wisp'), ...l.tables, ...l.npcs, ...l.spawns], step = 3.1, H = l.size / 2;
     const home = R.id === 'brisaclara', near = (b: { x: number; z: number }) => Math.abs(b.x - R.cx) < H && Math.abs(b.z - R.cz) < H, spots = all.filter(near), houses = l.buildings.filter((b) => near(b) && b.type in SPACE), arenas = l.arenas.filter(near);
     for (let i = 0; i < l.size / step; i++) { if (i % 6 === 5) yield; for (let j = 0; j < l.size / step; j++) {
       const x = R.cx - H + (i + hash(i, j + 3)) * step, z = R.cz - H + (j + hash(i + 7, j)) * step, r = hash(i + 91, j + 13), a = hash(i + 5, j + 55); if (Math.max(Math.abs(x - R.cx), Math.abs(z - R.cz)) > (home ? 178 : 184)) continue;
-      const h = R.height(x, z), sl = Math.hypot(R.height(x + 1, z) - R.height(x - 1, z), R.height(x, z + 1) - R.height(x, z - 1)) / 2; if (sl > 0.7 || h < R.water(x, z) + 0.25) continue;
+      const h = R.height(x, z), sl = Math.hypot(R.height(x + 1, z) - R.height(x - 1, z), R.height(x, z + 1) - R.height(x, z - 1)) / 2; if (sl > 0.7 || h < R.water(x, z) + 0.25 && (R.id !== 'pantano' || h < R.water(x, z) - 1.2)) continue;
       if (spots.some((s) => Math.abs(s.x - x) < 1.7 && Math.abs(s.z - z) < 1.7) || houses.some((b) => Math.hypot(b.x - x, b.z - z) < SPACE[b.type]!)) continue;
-      if (home) this.home(l, put, x, z, r, a); else if (R.id === 'claro') this.glade(R, put, x, z, h, r, a, arenas); else this.valley(R, put, x, z, h, r, a, arenas);
+      if (home) this.home(l, put, x, z, r, a); else if (R.id === 'pantano') this.bog(R, put, x, z, h, r, a, arenas); else if (R.id === 'claro') this.glade(R, put, x, z, h, r, a, arenas); else this.valley(R, put, x, z, h, r, a, arenas);
     } }
     for (const [key, list] of by) { const [k, i, j] = key.split('|'), d = def[k as Kind], m = new THREE.InstancedMesh(d.g, d.m, list.length); list.forEach((q, n) => m.setMatrixAt(n, q)); if (d.m === leaf) m.customDepthMaterial = depth; m.castShadow = d.shadow; m.receiveShadow = true; m.computeBoundingSphere(); this.group.add(m); this.cells.push({ m, x: (+i + 0.5) * S, z: (+j + 0.5) * S, reach: d.reach }); }
   }
@@ -61,6 +70,12 @@ export class Decor {
       if (pathDist(x, z) < 2.7 || Math.hypot(x, z + 122) < 16) return; const n = noise(x / 11 + 3, z / 11), wood = z > -4;
       if (wood) { if (r < 0.08 + n * 0.12) put('bush', x, z, 0.8 + a * 0.7, a); else if (r < 0.34 + n * 0.2) put('fern', x, z, 0.8 + a * 0.6, a); else if (r > 0.95) put('shroom', x, z, 0.8 + a * 1.1, a); else if (r > 0.925) put('rock', x, z, 0.5 + a * 1.1, a); else if (r > 0.905 && z > 40) put('glow', x, z, 0.6 + a * 0.7, a); }
       else if (r < 0.035) put('bush', x, z, 0.7 + a * 0.6, a); else if (r > 0.978) put('rock', x, z, 0.4 + a * 0.9, a);
+  }
+  /** Ciénaga: juncos en la orilla, nenúfares en el agua, helechos grandes y setas de sombra. */
+  private bog(R: Region, put: Put, x: number, z: number, h: number, r: number, a: number, arenas: Level['arenas']): void {
+    const p = R.paint(x, z), wet = R.water(x, z) - h; if (p.stone > 0.4 || arenas.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 1) || WALKS.some((w) => w.some((q, i) => i > 0 && near2(x, z, w[i - 1], q) < 3))) return; if (p.path > 0.45) { if (r > 0.96) put('rock', x, z, 0.35 + a * 0.5, a); return; }
+    if (wet > -0.45) { if (r < 0.4) put('reed', x, z, 0.8 + a * 0.6, a); else if (r > 0.86 && wet > 0.1) put('pad', x, z, 0.7 + a * 0.9, a); return; }
+    const n = noise(x / 12 + 190, z / 12); if (r < 0.05 + n * 0.12) put('fern', x, z, 1 + a * 0.9, a); else if (r < 0.2 + n * 0.1) put('fern', x, z, 0.6 + a * 0.4, a); else if (r > 0.965) put('rock', x, z, 0.4 + a, a); else if (r > 0.93) put('murk', x, z, 0.7 + a * 0.6, a); else if (r > 0.905) put('shroom', x, z, 0.7 + a * 1.4, a); else if (r > 0.885 && p.forest > 0.3) put('reed', x, z, 0.7 + a * 0.4, a);
   }
   /** Noche luminosa: setas que brillan por corros, helechos, cristales junto al jardín y juncos en la orilla. */
   private glade(R: Region, put: Put, x: number, z: number, h: number, r: number, a: number, arenas: Level['arenas']): void {

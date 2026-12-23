@@ -49,6 +49,22 @@ export const LOOKS = {
     family: { ...FAMILIES.alta, girth: 0.94 }, skin: '#ecc8a8', hair: '#8a8088', hairLight: '#c8c0c4', eyes: '#7a6a9a', old: true, lashes: true,
     torso: '#5a5470', trim: '#c9b48a', belt: '#7a5a3a', pants: '#3a3448', boots: '#3a2c28', cuff: '#5a5470', glove: '#ecc8a8', hairStyle: 'bun', robe: 0.85, scarf: '#a8586a',
   },
+  // --- Pantano (colores de RE·IMAGE) ---
+  rosa: {
+    face: { jaw: 0.96, chin: 0.2, long: 0.95, nose: 0.42, noseW: 0.8, ear: 0.4, lips: 0.45, eye: { tilt: 0.05, h: 1.16, w: 1.12 }, brow: { thick: 0.7, tilt: 0.02, arch: 0.008, color: '#6a3a24' }, mouth: { w: 0.95, curve: 0.003 }, marks: ['colorete'] },
+    family: { ...FAMILIES.media, height: 0.92, shoulder: 0.15, girth: 0.94 }, skin: '#ff9ecb', hair: '#7a4a2a', hairLight: '#a06a40', eyes: '#c0307a', lashes: true,
+    torso: '#f6f3f8', trim: '#f6f3f8', belt: '#3f6fb0', pants: '#3f6fb0', boots: '#ff8ac0', cuff: '#ff9ecb', glove: '#ff9ecb', hairStyle: 'long', overalls: true,
+  },
+  juncia: {
+    face: { jaw: 0.98, chin: 1, nose: 1.25, noseW: 1.15, eye: { tilt: -0.02, h: 0.7 }, brow: { thick: 0.95, tilt: 0.06, arch: 0.004, color: '#c8c8c0' }, mouth: { curve: 0.0002, smirk: 0.8 }, lips: 0.15, marks: ['arrugas', 'pecas'] },
+    family: { ...FAMILIES.media, height: 0.9, girth: 1.1 }, skin: '#c89a72', hair: '#c8c8c0', hairLight: '#e8e8e0', eyes: '#4a8a7a', old: true,
+    torso: '#5a7a5a', trim: '#d8c88a', belt: '#5a4430', pants: '#4a5248', boots: '#3a342a', cuff: '#4a6a4e', glove: '#c89a72', hairStyle: 'bun', robe: 0.45, scarf: '#c5a059', hat: { kind: 'witch', color: '#a8945a', band: '#7a1c33' },
+  },
+  goblin: {
+    face: { jaw: 1.12, chin: 0, long: 0.88, nose: 0.6, noseW: 1.6, ear: 0.2, eye: { tilt: 0.22, h: 0.9, w: 1.16 }, brow: { thick: 1.1, tilt: 0.3, arch: 0, color: '#4a5a24' }, mouth: { w: 1.7, curve: 0.004 }, lips: 0.05 },
+    family: { ...FAMILIES.menuda, height: 0.76, girth: 1.08, head: 1.3, shoulder: 0.15 }, skin: '#9cc254', hair: '#5a7a2c', hairLight: '#7a9a3c', eyes: '#ffc02a',
+    torso: '#7a5a3e', trim: '#c8a86a', belt: '#3a2a1e', pants: '#5a4630', boots: '#7aa040', cuff: '#9cc254', glove: '#9cc254', hairStyle: 'short', bald: true, vest: '#5a4030',
+  },
   // --- Claro de las hadas (colores de RE·IMAGE) ---
   esgrimista: {
     face: { jaw: 0.9, chin: 1, long: 1.04, nose: 1.05, noseW: 0.85, ear: 1.9, eye: { tilt: 0.2, h: 0.84, w: 1.02 }, brow: { thick: 0.8, tilt: 0.2, arch: 0.004 }, mouth: { curve: 0.0006, smirk: 0.9 }, lips: 0.16 },

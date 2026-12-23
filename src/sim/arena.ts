@@ -17,7 +17,7 @@ export class Arena {
     if (this.state === 'idle') { if (d.needs && !g.story?.has(d.needs)) return; if (!p.dead && p.onGround && dist2(p.pos, d) < d.r - 2.5 && Math.abs(p.pos.y - d.y) < 4) this.start(g); return; }
     if (p.dead || dist2(p.pos, d) > d.r + 4) { this.reset(g); return; }
     if (this.state === 'wait') { if (this.t > 1.2) this.next(g); return; }
-    if (this.foes.every((e) => e.dead && !g.enemies.some((o) => !o.dead && o.spawn === e.spawn))) { this.state = 'wait'; this.t = 0; if (this.wave + 1 >= d.waves.length) this.finish(g); }
+    if (this.foes.every((e) => e.dead && !g.enemies.some((o) => !o.dead && o.spawn === e.spawn)) && !g.enemies.some((o) => !o.dead && o.spawn.split && o.spawn.arena === d.id)) { this.state = 'wait'; this.t = 0; if (this.wave + 1 >= d.waves.length) this.finish(g); }
   }
   private start(g: Game): void {
     const d = this.def, n = 20, w = (2 * Math.PI * d.r) / n + 0.6; this.state = 'wait'; this.t = 0; this.wave = -1;

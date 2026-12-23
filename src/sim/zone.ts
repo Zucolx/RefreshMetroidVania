@@ -1,13 +1,14 @@
-// Zonas del suelo que dañan y frenan a los enemigos: charcos de ácido y vapores.
+// Zonas del suelo que dañan y frenan a los enemigos: ácido, vapores, veneno, bolas de slime y lodo.
 import { dist2, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { Enemy } from './enemies/enemy.ts';
 
+export type ZoneKind = 'acido' | 'vapor' | 'veneno' | 'baba' | 'lodo';
 export class Zone {
-  readonly kind: 'acido' | 'vapor'; pos: V3; r: number; life: number; readonly total: number; dps: number; dead = false; private next = new Map<Enemy, number>();
-  constructor(kind: 'acido' | 'vapor', pos: V3, r: number, life: number, dps: number) { this.kind = kind; this.pos = { ...pos }; this.r = r; this.life = this.total = life; this.dps = dps; }
+  readonly kind: ZoneKind; pos: V3; r: number; life: number; readonly total: number; dps: number; dead = false; private next = new Map<Enemy, number>();
+  constructor(kind: ZoneKind, pos: V3, r: number, life: number, dps: number) { this.kind = kind; this.pos = { ...pos }; this.r = r; this.life = this.total = life; this.dps = dps; }
   update(dt: number, g: Game): void {
-    this.life -= dt; if (this.life <= 0) { this.dead = true; return; } const T = 0.5, tall = this.kind === 'vapor' ? 1.8 : 1;
+    this.life -= dt; if (this.life <= 0) { this.dead = true; return; } const T = 0.5, tall = this.kind === 'vapor' || this.kind === 'veneno' ? 1.8 : 1;
     for (const e of g.enemies) {
       if (e.dead || e.charmT > 0 || dist2(e.pos, this.pos) > this.r + e.radius || e.pos.y > this.pos.y + tall || e.pos.y + e.height * e.scale < this.pos.y - 0.6) continue;
       e.slowT = Math.max(e.slowT, 0.6);

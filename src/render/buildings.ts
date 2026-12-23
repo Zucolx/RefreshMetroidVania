@@ -5,6 +5,7 @@ import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 import { hash, noise } from '../data/world.ts';
 import type { Building, Level } from '../sim/level.ts';
 import { StaticKit } from './static-kit.ts';
+import { bogBuilding } from './bog-buildings.ts';
 import { gladeBuilding, halos, type Lit } from './glade-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { toon } from './toon.ts';
@@ -164,7 +165,7 @@ export class Buildings {
     let n = 0; for (const b of l.buildings) {
       if (++n % 4 === 0) yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
-      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
+      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;
         case 'block': { k.at(b.x, b.y, b.z, b.yaw); const w = b.w!, h = b.h!, d = b.d!, wood = b.color === 'wood'; k.box(w, h, d, wood ? '#9a6e48' : '#9a96a0', [0, h / 2, 0], undefined, { top: wood ? '#b98c5e' : '#b8b4ba' }); if (wood) for (let x = -w / 2 + 0.5; x < w / 2; x += 0.6) k.box(0.05, 0.03, d + 0.02, '#6b4a35', [x, h, 0]); else { k.box(w + 0.16, 0.18, d + 0.16, '#a9a5ae', [0, h - 0.09, 0], undefined, { top: '#c2bfc4' }); k.box(w + 0.12, 0.3, d + 0.12, '#85818c', [0, 0.05, 0]); } break; }

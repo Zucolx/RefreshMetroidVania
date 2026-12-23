@@ -37,7 +37,7 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack']);
 export class Props {
   list: Prop[];
   coins: Coin[] = [];
@@ -59,7 +59,7 @@ export class Props {
   /** Una explosión alcanza lo que puede romper; con lo demás, avisa. */
   blast(g: Game, at: V3, r: number, source: string): void {
     for (const p of this.list) {
-      const k = p.def.kind; if (p.on || !GATES.has(k) || k === 'portcullis' || k === 'mist') continue;
+      const k = p.def.kind; if (p.on || !GATES.has(k) || k === 'portcullis' || k === 'mist' || k === 'mudbridge') continue;
       const near = dist2(p.pos, at) < r + p.def.r! * (k === 'slab' ? 0.9 : 0.75) && Math.abs(at.y - p.pos.y) < r + (p.def.h ?? 1); if (!near) continue;
       if ((k === 'rubble' && source === 'bomba') || (k === 'web' && source === 'fuego') || (k === 'slab' && source === 'tierra') || (k === 'rust' && source === 'acido')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : k === 'rust' ? 'puddle' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
       else p.since = 0;
@@ -96,6 +96,12 @@ export class Props {
           p.vel.y = Math.min(15, p.vel.y + (C.physics.gravity + 55) * dt); p.onGround = false; p.jumping = false; p.refreshAir();
           if (Math.floor(o.t * 2) !== Math.floor((o.t - dt) * 2)) g.emit('wind', p.pos);
         }
+      } else if (d.kind === 'croaker') {
+        // Caer sobre una rana también cuenta: canta y te devuelve al aire.
+        const y = p.pos.y - o.pos.y; if (!p.dead && p.vel.y <= 0.01 && dist2(o.pos, p.pos) < 1.15 && y > 0.5 && y < 1.5 && !p.kit.riding) { p.vel.y = 19; p.onGround = false; p.jumping = false; p.dashT = 0; p.refreshAir(); g.choir.touch(o, g); }
+      } else if (d.kind === 'crack') {
+        // Solo cabe un cuerpo blando; una vez dentro, ensancha el hueco para los demás.
+        if (!o.on && p.kit.soft && dist2(o.pos, p.pos) < d.r! + 1.3 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('pop', { ...o.pos, y: o.pos.y + 1 }, { r: 1.2, kind: 'slime' }); g.story?.gateOpened(o); }
       } else if (d.kind === 'veil') {
         // Solo cede ante quien no es del todo sólido.
         if (!o.on && p.kit.ethereal && dist2(o.pos, p.pos) < d.r! + 1.3 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('fizzle', { ...o.pos, y: o.pos.y + 1.4 }, { kind: 'velo', color: '#bfe4ff' }); g.story?.gateOpened(o); }
@@ -135,7 +141,7 @@ export class Props {
   /** Golpe de espada (sector) sobre cristales y campanas. */
   strike(g: Game, o: V3, yaw: number, range: number, half: number, y0: number, y1: number, seen: Set<Prop>): void {
     for (const p of this.list) {
-      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell') || seen.has(p)) continue;
+      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell' && p.def.kind !== 'croaker') || seen.has(p)) continue;
       const d = dist2(p.pos, o); if (d > range + 0.6 || p.pos.y > y1 + 0.4 || p.pos.y + 1.4 < y0) continue;
       if (d > 0.9 && Math.abs(wrap(yawOf(p.pos.x - o.x, p.pos.z - o.z) - yaw)) > half + 0.3) continue;
       seen.add(p); this.hit(p, g);
@@ -143,10 +149,11 @@ export class Props {
   }
   /** Proyectiles y escudo. */
   touch(g: Game, at: V3, r: number): boolean {
-    for (const p of this.list) if ((p.def.kind === 'crystal' || p.def.kind === 'bell') && dist3({ ...p.pos, y: p.pos.y + (p.def.kind === 'crystal' ? 0.9 : 0) }, at) < r + 0.85 && p.since > 0.3) { this.hit(p, g); return true; }
+    for (const p of this.list) if ((p.def.kind === 'crystal' || p.def.kind === 'bell' || p.def.kind === 'croaker') && dist3({ ...p.pos, y: p.pos.y + (p.def.kind === 'bell' ? 0 : 0.8) }, at) < r + 0.85 && p.since > 0.3) { this.hit(p, g); return true; }
     return false;
   }
   private hit(p: Prop, g: Game): void {
+    if (p.def.kind === 'croaker') { g.choir.touch(p, g); return; }
     if (p.def.kind === 'crystal') { if (!p.on) g.story?.wake(p); else p.since = Math.min(p.since, 0); return; }
     const key = 'bell:' + p.def.group; p.since = 0; g.emit('bell', p.pos, { a: this.of('bell').indexOf(p) });
     if (g.story?.has(key)) return;

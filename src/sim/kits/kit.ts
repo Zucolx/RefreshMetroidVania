@@ -8,7 +8,7 @@ import type { Prop } from '../props.ts';
 import type { Ride } from './ride.ts';
 
 export interface KitInput { f: InputFrame; move: { x: number; z: number }; moving: boolean; locked: boolean }
-export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud';
+export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud' | 'brush1' | 'brush2' | 'brush3' | 'brushUp' | 'brushDown' | 'bucket';
 export interface Attack { type: AttackType; t: number; dur: number; hit: Set<Enemy>; parried: Set<Enemy>; props: Set<Prop>; done: boolean }
 export interface ThrownShield { pos: V3; dir: V3; seg: number; bounces: number; t: number; back: boolean; target: Enemy | null; hit: Set<Enemy>; last: Enemy | null }
 /** Gancho del Artificiero. `pos` es la punta. */
@@ -26,9 +26,9 @@ export class Kit {
   // Estados propios de cada uno; aquí para que el resto del juego los consulte sin saber quién es.
   guarding = false; guardT = 0; blockFlash = 0;
   thrown: ThrownShield | null = null;
-  /** Monturas del dash a tope: escudo, cohete, levitación y ola. */
-  skate: Ride | null = null; rocket: Ride | null = null; hover: Ride | null = null; surf: Ride | null = null;
-  get riding(): Ride | null { return this.skate ?? this.rocket ?? this.hover ?? this.surf; }
+  /** Monturas del dash a tope: escudo, cohete, levitación, ola y patinaje de slime. */
+  skate: Ride | null = null; rocket: Ride | null = null; hover: Ride | null = null; surf: Ride | null = null; slip: Ride | null = null;
+  get riding(): Ride | null { return this.skate ?? this.rocket ?? this.hover ?? this.surf ?? this.slip; }
   /** Apuntando el gancho a mano (s que lleva) o null. */
   sighting: number | null = null;
   /** Tope de caída mientras se apunta en el aire. */
@@ -63,6 +63,8 @@ export class Kit {
   invulnerable(): boolean { return false; }
   /** Los golpes cuerpo a cuerpo lo atraviesan. */
   get ethereal(): boolean { return false; }
+  /** Cuerpo blando: cabe por las rendijas. */
+  get soft(): boolean { return false; }
   takenMult(): number { return 1; }
   dmgMult(): number { return 1; }
   blocks(_from: V3): boolean { return false; }

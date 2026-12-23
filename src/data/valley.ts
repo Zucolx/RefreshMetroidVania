@@ -115,7 +115,7 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
     [{ type: 'orc', x: 8, z: 0, elite: true }, { type: 'wolf', x: 3, z: 8 }, { type: 'wolf', x: 3, z: -8 }],
   ] });
   props.push({ kind: 'relic', id: 'campana', x: 510, y: 21, z: -36, needs: 'arena:cuartel' }); chest('cuartel', 519, -36, -1.57, { gives: 'heart', coins: 80, lock: 'arena:cuartel' });
-  vault('celda', 526, -24, -2.2, 'rust', { coins: 90 });
+  vault('celda', 526, -24, -2.2, 'rust', { coins: 90 }); vault('grieta', 268, 84, 0.4, 'crack', { gives: 'mana', coins: 40 });
 
   // ================= Castillo =================
   const cas = build('castle', DX, DZ, Math.PI, { y: 36 }); wall(cas, 0, -2, 0, 34, 24, 16); for (const s of [-1, 1]) { const p = local(cas, s * 17, 0, 6); post(p.x, 34, p.z, 5, 36, false); } for (const s of [-1, 1]) { const p = local(cas, s * 6, 0, 9); post(p.x, 35, p.z, 2.4, 20, false); }

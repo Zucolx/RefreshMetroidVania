@@ -22,6 +22,7 @@ import { Aura } from './aura.ts';
 import { CompassView } from './compass-view.ts';
 import { PropsView } from './props-view.ts';
 import { detail } from './detail.ts';
+import { PaintView } from './paint-view.ts';
 import { foliage, leafDepth, leafMaterial } from './trees.ts';
 import { FOG, WorldView, type WorldLike } from './world.ts';
 
@@ -34,7 +35,7 @@ export class GameView {
   readonly cam = new FollowCamera();
   readonly fx: Effects;
   readonly world: WorldLike;
-  readonly player: PlayerView; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private aura = new Aura(); private compass: CompassView;
+  readonly player: PlayerView; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private aura = new Aura(); private paint: PaintView; private compass: CompassView;
   /** Ángulo de la toma de portada (null durante la partida). */
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
@@ -59,7 +60,7 @@ export class GameView {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(FOG);
     this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level, g.player.pos) : new WorldView(this.scene, g.level);
-    this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene);
+    this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene); this.paint = new PaintView(this.scene);
     this.fx = new Effects(this.scene);
     this.reticle = this.makeReticle(); this.scene.add(this.reticle);
     this.snap(g);
@@ -141,7 +142,7 @@ export class GameView {
         const d = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z); let v = this.enemies.get(e); if (open && d > 72) { if (v) { if (d > 88) this.drop(e, v); else v.group.visible = false; } continue; } v ??= this.take(e); v.group.visible = true; detail(v.group, d); v.group.visible = v.group.visible && this.inSight(e.pos, 3 * e.scale, d);
         // Lejos o fuera de la imagen se anima a saltos: no se nota y cuesta la mitad o menos.
         const every = !v.group.visible ? 4 : d > 45 ? 3 : d > 26 ? 2 : 1; v.owed += simDt; v.owedSim += frozen * C.general.speed; if ((this.frame + e.id) % every === 0) { const vis = v.group.visible; v.update(v.owed, v.owedSim, g); v.group.visible = v.group.visible && vis; v.owed = v.owedSim = 0; } }
-      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.compass.update(simDt, this.t, g);
+      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.compass.update(simDt, this.t, g); this.paint.update(simDt, g);
     }
     // Más campo de visión a gran velocidad
     const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.riding ? 11 : 0) - (g.player.kit.sighting !== null ? 8 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.partner ? 14 : 0);
@@ -197,7 +198,7 @@ export class GameView {
    */
   async warm(g: Game): Promise<void> {
     this.applyQuality(); const extra = new THREE.Group(), p = g.player.pos, models = STOCK.map(([k]) => [k, this.spare(g, k)] as const);
-    for (const [, v] of models) extra.add(v.group); extra.add(this.fx.samples(), halos([{ x: 0, y: 1, z: 0, r: 1, c: '#ffffff' }]));
+    for (const [, v] of models) extra.add(v.group); extra.add(this.fx.samples(), this.paint.samples(), halos([{ x: 0, y: 1, z: 0, r: 1, c: '#ffffff' }]));
     // La sombra de una copa suelta (los árboles gigantes) usa su propio sombreador.
     { const m = new THREE.Mesh(foliage([{ x: 0, y: 1, z: 0, r: 1 }], 3, 1, '#ffffff', '#ffffff'), leafMaterial()); m.customDepthMaterial = leafDepth(); m.castShadow = true; extra.add(m); } for (const [, v] of models.slice(0, 3)) this.aura.warm(v.group); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
     const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
@@ -250,5 +251,5 @@ export class GameView {
   }
 }
 /** Modelos listos de cada tipo ('*': versión enorme). */
-const STOCK: [string, number][] = [['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1], ['moth', 3], ['moth*', 1], ['fencer*', 1]];
+const STOCK: [string, number][] = [['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1], ['moth', 3], ['moth*', 1], ['fencer*', 1], ['goblin', 4], ['greenSlime', 4], ['greenSlime*', 1], ['bug', 3]];
 const P = new THREE.Vector3(), ACCENT = new THREE.Color('#ff2f78');

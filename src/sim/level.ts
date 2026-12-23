@@ -7,23 +7,24 @@ export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light' | 'shelf' | 'moss
 export interface Block { x: number; y: number; z: number; w: number; h: number; d: number; yaw?: number; pitch?: number; roll?: number; kind: Kind }
 export interface Pillar { x: number; y: number; z: number; r: number; h: number; kind: Kind }
 export interface Hazard { kind: 'spike' | 'lava' | 'water'; x: number; z: number; w: number; d: number; y: number }
-export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy' | 'frog' | 'blackFairy' | 'orc' | 'moth' | 'fencer';
+export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy' | 'frog' | 'blackFairy' | 'orc' | 'moth' | 'fencer' | 'goblin' | 'greenSlime' | 'bug';
 /** `camp`: grupo que, al vencerlo entero, no vuelve y abre su cofre. */
 export interface Spawn { type: EnemyType; x: number; z: number; y?: number; camp?: string; summoned?: boolean;
   /** No aparece si la partida ya tiene esta marca. */ unless?: string;
-  /** Versión enorme; `arena`: lo ha traído una sala de desafío. */ elite?: boolean; arena?: string }
+  /** Versión enorme; `arena`: lo ha traído una sala de desafío. */ elite?: boolean; arena?: string;
+  /** Slime pequeño, salido de otro: la sala no acaba hasta vencerlo. */ split?: boolean }
 /** Sala de desafío: al entrar se cierra y llegan oleadas. */
 export interface ArenaDef { id: string; name: string; x: number; y: number; z: number; r: number; waves: { type: EnemyType; x: number; z: number; y?: number; elite?: boolean }[][]; /** Marca necesaria para que se cierre. */ needs?: string; /** Subtítulo del rótulo. */ text?: string }
 export interface Table { name: string; x: number; y: number; z: number; yaw: number }
 export interface Sign { x: number; y: number; z: number; title: string; text: string }
 /** `y`: solo por encima de esa altura (copas…). */
 export interface Zone { name: string; x: number; z: number; r: number; y?: number; below?: number }
-export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom' | 'autumn' | 'cypress' | 'bare' | 'luna' | 'lila';
+export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom' | 'autumn' | 'cypress' | 'bare' | 'luna' | 'lila' | 'mangle' | 'sauce';
 export interface Tree { x: number; y: number; z: number; s: number; yaw: number; kind: TreeKind }
-export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost' | 'vault' | 'ruinhouse' | 'belfry' | 'well' | 'aqueduct' | 'crypt' | 'grave' | 'palisade' | 'watchtower' | 'tent' | 'bonfire' | 'totem' | 'castle' | 'watchruin' | 'hay' | 'scarecrow' | 'cart' | 'brokenbridge' | 'mushhouse' | 'lightfount' | 'bloomlamp' | 'dewtree' | 'bigshroom' | 'chrysalis' | 'moonarch' | 'crystals' | 'moonstones' | 'boat' | 'thorngate' | 'mudgate' | 'duelring';
+export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost' | 'vault' | 'ruinhouse' | 'belfry' | 'well' | 'aqueduct' | 'crypt' | 'grave' | 'palisade' | 'watchtower' | 'tent' | 'bonfire' | 'totem' | 'castle' | 'watchruin' | 'hay' | 'scarecrow' | 'cart' | 'brokenbridge' | 'mushhouse' | 'lightfount' | 'bloomlamp' | 'dewtree' | 'bigshroom' | 'chrysalis' | 'moonarch' | 'crystals' | 'moonstones' | 'boat' | 'thorngate' | 'mudgate' | 'duelring' | 'stilthouse' | 'dock' | 'boardwalk' | 'mangrove' | 'biglog' | 'stump' | 'vent' | 'umbrella' | 'lectern' | 'mudcave' | 'mudpillar' | 'gobhut' | 'gobtower' | 'cauldron' | 'workgate';
 export interface Building { type: BuildingType; x: number; y: number; z: number; yaw: number; s?: number; color?: string; roof?: string; len?: number; sign?: string; w?: number; h?: number; d?: number }
 export interface PropDef {
-  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem' | 'rust' | 'veil' | 'portcullis' | 'relic' | 'townbell' | 'seed' | 'lantern' | 'racer' | 'mist' | 'fount';
+  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem' | 'rust' | 'veil' | 'portcullis' | 'relic' | 'townbell' | 'seed' | 'lantern' | 'racer' | 'mist' | 'fount' | 'mudbridge' | 'crack' | 'piece' | 'croaker' | 'pond';
   id: string; x: number; y: number; z: number; yaw?: number;
   coins?: number; gives?: 'heart' | 'mana'; lock?: string; group?: string; v?: number; r?: number; h?: number; path?: V3[]; text?: string; name?: string; needs?: string; color?: string;
 }
@@ -37,6 +38,7 @@ export interface Region {
   node(ix: number, iz: number): number; height(x: number, z: number): number; paint(x: number, z: number): Paint;
   /** Altura del agua en ese punto, o -99. */
   water(x: number, z: number): number;
+  /** Barro que frena (0…1). */ mud?(x: number, z: number): number;
 }
 
 export interface Level {
@@ -56,11 +58,11 @@ export interface Level {
   arenas: ArenaDef[];
   paint(x: number, z: number): Paint;
   /** Regiones del continente (vacío en el campo de pruebas). */
-  regions: Region[]; region(x: number, z: number): Region | null; water(x: number, z: number): number;
+  regions: Region[]; region(x: number, z: number): Region | null; water(x: number, z: number): number; mud(x: number, z: number): number;
   /** ¿Está dentro de los límites del mundo? */
   inside(x: number, z: number): boolean;
 }
-export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }), regions: [], region: () => null, water: () => -99, inside: (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 92 };
+export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }), regions: [], region: () => null, water: () => -99, mud: () => 0, inside: (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 92 };
 
 const SIZE = 192, CELLS = 128, CELL = SIZE / CELLS;
 /** 1 dentro del círculo, 0 fuera, con borde suave. */

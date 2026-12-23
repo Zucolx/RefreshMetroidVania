@@ -10,6 +10,7 @@ export type EventType =
   | 'coin' | 'pickup' | 'chest' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'web' | 'pop' | 'splash' | 'talk' | 'next' | 'door' | 'buy' | 'sonic' | 'reveal'
   | 'swap' | 'entry' | 'relay' | 'spark' | 'burst' | 'gust' | 'glide' | 'fairies' | 'whip' | 'bomb' | 'blast' | 'hook' | 'latch' | 'release' | 'rocket' | 'fire' | 'burn' | 'break' | 'quake' | 'morph' | 'arena' | 'wave' | 'star'
   | 'hover' | 'surf' | 'sight' | 'hurl' | 'slam' | 'compass'
+  | 'paint' | 'croak'
   | 'seed' | 'lantern' | 'racer'
   | 'skin' | 'charm' | 'puddle' | 'relic' | 'toll'
   | 'toast' | 'banner' | 'tip' | 'quest' | 'omen';

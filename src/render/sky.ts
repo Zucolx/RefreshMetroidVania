@@ -7,9 +7,9 @@ export class Sky {
   constructor() {
     this.mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uNoise: { value: noiseTexture() }, t: { value: 0 }, eye: { value: new THREE.Vector3(0.37, 0.27, 1).normalize() }, open: { value: 1 }, strength: { value: 0 }, night: { value: 0 }, dawn: { value: 1 }, top: { value: new THREE.Color('#4f93d6') }, low: { value: new THREE.Color('#cfe6f2') }, sun: { value: new THREE.Vector3(0.43, 0.8, -0.5).normalize() } },
+      uniforms: { uNoise: { value: noiseTexture() }, t: { value: 0 }, eye: { value: new THREE.Vector3(0.37, 0.27, 1).normalize() }, open: { value: 1 }, strength: { value: 0 }, night: { value: 0 }, dawn: { value: 1 }, cover: { value: 0 }, top: { value: new THREE.Color('#4f93d6') }, low: { value: new THREE.Color('#cfe6f2') }, sun: { value: new THREE.Vector3(0.43, 0.8, -0.5).normalize() } },
       vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-      fragmentShader: `uniform float t, open, strength, night, dawn; uniform vec3 eye, top, low, sun; varying vec3 d;
+      fragmentShader: `uniform float t, open, strength, night, dawn, cover; uniform vec3 eye, top, low, sun; varying vec3 d;
         ${noiseGLSL('n')}
         float fbm(vec2 p){ return n(p)*.5 + n(p*2.1)*.27 + n(p*4.3)*.15 + n(p*8.7)*.08; }
         void main(){
@@ -42,6 +42,8 @@ export class Sky {
           // Nubes altas
           vec2 q = v.xz / (y + 0.2);
           float c2 = smoothstep(0.54, 0.7, fbm(q * vec2(0.8, 1.7) + t * 0.005)) * smoothstep(0.18, 0.4, y); col = mix(col, mix(vec3(1.0), low, night), c2 * mix(0.55, 0.25, night));
+          // Cielo encapotado del Pantano: capas de nubes que corren despacio.
+          if (cover > 0.01) { vec2 cq = v.xz / (y + 0.16); float l1 = fbm(cq * 0.55 + t * 0.012), l2 = fbm(cq * 1.25 + vec2(t * 0.02, 3.0)); vec3 cl = mix(low * 1.06, top * 0.86, smoothstep(0.3, 0.75, l1)); cl = mix(cl, low * 1.16, smoothstep(0.52, 0.8, l2) * 0.6); cl = mix(low, cl, smoothstep(0.0, 0.22, y)); col = mix(col, cl, cover * 0.94); }
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }`,

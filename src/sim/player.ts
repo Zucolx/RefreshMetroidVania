@@ -11,7 +11,10 @@ import { Alchemist } from './kits/alchemist.ts';
 import { Artificer } from './kits/artificer.ts';
 import type { Kit, KitInput } from './kits/kit.ts';
 import { Mage } from './kits/mage.ts';
+import { Painter } from './kits/painter.ts';
 import { Swordsman } from './kits/swordsman.ts';
+import type { Bug } from './enemies/bog.ts';
+import { Zone } from './zone.ts';
 
 /** Las teclas 1, 2 y 3 son los puestos del equipo. */
 const DIRECT = ['char1', 'char2', 'char3'] as const;
@@ -22,7 +25,9 @@ export class Player extends Actor {
   // --- Equipo ---
   who: CharId = 'espadachin';
   team: CharId[] = ['espadachin'];
-  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this) };
+  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this) };
+  /** Mosquito agarrado a la espalda. */
+  leech: Bug | null = null; private mudAt = 0;
   kit: Kit = this.kits.espadachin;
   /** Vida de los que descansan y quiénes han caído. */
   bench: Partial<Record<CharId, number>> = {}; ko = new Set<CharId>();
@@ -112,7 +117,7 @@ export class Player extends Actor {
   }
   private enter(id: CharId, g: Game): void {
     if (!this.ko.has(this.who)) this.bench[this.who] = this.hp;
-    this.kit.swapOut(g); this.setWho(id); this.highT = null; this.magicT = null; this.dashT = 0; this.sprinting = false; this.hurtT = 0; this.webT = 0; this.faceYaw = null;
+    this.kit.swapOut(g); this.setWho(id); this.highT = null; this.magicT = null; this.dashT = 0; this.sprinting = false; this.hurtT = 0; this.webT = 0; this.faceYaw = null; this.leech?.shake(g);
     this.entryT = 0.55; this.invulnT = Math.max(this.invulnT, C.swap.invuln); g.emit('swap', this.center, { kind: id }); g.story?.swapped(id);
   }
   /** Cambia de cuerpo sin entrada (cargar partida, mesas). */
@@ -145,6 +150,7 @@ export class Player extends Actor {
     this.updateFocus(dt, g, f);
     if (f.pressed.swap && g.story !== null || f.pressed.swap && this.team.length > 1) { if (f.held.focus) this.focusUsed = true; this.swap(g, f.held.focus ? -1 : 1); }
     DIRECT.forEach((k, i) => { if (f.pressed[k]) { if (this.team[i]) this.swapTo(g, this.team[i]); else g.emit('denied', this.center, { text: 'Aún viajas solo' }); } });
+    if (this.leech && (f.pressed.attack || f.pressed.dash || f.pressed.burst)) this.leech.shake(g);
     const free = this.hurtT <= 0;
     const inp: KitInput = { f, move: this.move, moving, locked: !!g.lock };
     if (free && this.entryT <= 0.3) {
@@ -316,7 +322,7 @@ export class Player extends Actor {
         if (this.sprintLost > C.sprint.keepTime) this.sprinting = false;
       }
       const strafe = !!g.lock && !this.sprinting && this.onGround;
-      let mult = this.kit.moveMult() * (this.highT !== null ? 0 : 1) * (strafe && !this.kit.guarding ? 0.85 : 1) * (this.webT > 0 ? 0.45 : 1);
+      let mult = this.kit.moveMult() * (this.highT !== null ? 0 : 1) * (strafe && !this.kit.guarding ? 0.85 : 1) * (this.webT > 0 ? 0.45 : 1) * this.footing(g);
       if (!free) mult = 0;
       const tx = this.move.x * this.topSpeed * mult, tz = this.move.z * this.topSpeed * mult;
       const rate = (this.onGround ? P.groundAccel : P.airAccel * (inp.moving ? 1 : 0.45)) * (free ? (this.kit.atk && this.onGround ? 0.35 : 1) : 0.25) * (this.kit.launching && !this.onGround ? 0.3 : 1);
@@ -340,6 +346,8 @@ export class Player extends Actor {
       if (this.amulets.has('tierra') && fall > C.amulets.earthFall && !wasGround) { const A = C.amulets; g.areaDamage(this.pos, A.earthRadius, A.earthDamage + Math.min(20, fall), 13, 'tierra', 8); g.emit('quake', this.pos, { r: A.earthRadius }); g.hitstop = Math.max(g.hitstop, 0.05); }
       if (impact > 4) { this.landT = 0.22; this.landPower = clamp(impact / 32, 0.15, 1); g.emit('land', this.pos, { a: this.landPower }); }
     } else if (wasGround && this.vel.y <= 0) this.coyote = C.player.coyoteTime;
+    // Amuleto de lodo: el dash a ras de suelo va dejando charcos.
+    if (this.amulets.has('lodo') && this.dashT > 0 && this.pos.y - g.level.height(this.pos.x, this.pos.z) < 0.5) { this.mudAt -= this.dashV * dt; if (this.mudAt <= 0) { const A = C.amulets; this.mudAt = A.mudEvery; g.zones.push(new Zone('lodo', { ...this.pos, y: this.pos.y + 0.03 }, A.mudRadius, A.mudTime, A.mudDps)); } }
     this.kit.afterMove(g);
     if (this.onGround && !this.kit.riding && this.speed > 1) {
       const before = Math.floor(this.runPhase / Math.PI);
@@ -348,6 +356,13 @@ export class Player extends Actor {
     }
   }
 
+  /** Barro y agua por las rodillas: frenan a quien va a pie. */
+  private footing(g: Game): number {
+    if (!this.onGround || this.pos.y - g.level.height(this.pos.x, this.pos.z) > 0.3) return 1; const lodo = this.amulets.has('lodo'), m = lodo ? 0 : g.level.mud(this.pos.x, this.pos.z), w = g.level.water(this.pos.x, this.pos.z) - this.pos.y;
+    if (m > 0.5) g.story?.tip('barro'); return (1 - 0.5 * m) * (w > 0.3 && !lodo ? 0.82 : 1);
+  }
+  /** Vida que se va sin golpe ni retroceso. */
+  sip(v: number, g: Game): void { if (!this.dead && this.shieldT <= 0) this.damage(v, g); }
   private updateMana(dt: number, g: Game, f: InputFrame, moving: boolean): void {
     const M = C.magic;
     const acting = moving || !this.onGround || this.hurtT > 0 || this.kit.busy() || Object.keys(f.pressed).length > 0 || this.magicT !== null || this.highT !== null || this.speed > 0.8;

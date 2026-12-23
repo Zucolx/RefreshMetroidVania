@@ -6,6 +6,7 @@ import type { Enemy } from '../sim/enemies/enemy.ts';
 import type { Game } from '../sim/game.ts';
 import { EnemyView } from './enemy-base.ts';
 import { FairyView, SpiderView, TreantView } from './forest-view.ts';
+import { BugView, GoblinView, SlimeView } from './bog-view.ts';
 import { FencerView, MothView } from './glade-view.ts';
 import { OrcView } from './orc-view.ts';
 import { FrogView } from './frog-view.ts';
@@ -146,7 +147,7 @@ export type { EnemyView };
 export function enemyView(e: Enemy): EnemyView {
   switch (e.type) {
     case 'wolf': return new WolfView(e); case 'shooter': return new ShooterView(e); case 'treant': return new TreantView(e);
-    case 'spider': case 'spiderling': return new SpiderView(e); case 'fairy': case 'blackFairy': return new FairyView(e); case 'orc': return new OrcView(e); case 'moth': return new MothView(e); case 'fencer': return new FencerView(e); case 'frog': return new FrogView(e);
+    case 'spider': case 'spiderling': return new SpiderView(e); case 'fairy': case 'blackFairy': return new FairyView(e); case 'orc': return new OrcView(e); case 'moth': return new MothView(e); case 'fencer': return new FencerView(e); case 'goblin': return new GoblinView(e); case 'greenSlime': return new SlimeView(e); case 'bug': return new BugView(e); case 'frog': return new FrogView(e);
     default: return new BeetleView(e);
   }
 }

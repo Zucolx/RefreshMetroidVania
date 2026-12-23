@@ -11,8 +11,12 @@ import { applyPose, KEYS, REST, type Pose } from './pose.ts';
 import { Chain } from './springs.ts';
 import { buildGale, buildRocket, buildWave } from './rides.ts';
 import { Trail } from './trail.ts';
-import { buildStaff, ChainView } from './weapons.ts';
+import { buildBrush, buildStaff, ChainView } from './weapons.ts';
+import { HUE_COLORS } from '../sim/paint.ts';
+import type { Painter } from '../sim/kits/painter.ts';
+import { jelly } from './bog-view.ts';
 
+const RAINBOW = ['#ff4a4a', '#ff9a3a', '#ffe23a', '#5ae86a', '#4aa8ff', '#a86aff'];
 const SPARKS = ['#7fd8ff', '#c08bff', '#ffffff'];
 const swing = (a: number, tilt: number) => ({ bx: Math.sin(a) * Math.cos(tilt), by: Math.sin(tilt), bz: Math.cos(a) * Math.cos(tilt) });
 /** Mano de la espada sobre un arco: ángulo horizontal (0 = al frente, + = izquierda), altura y extensión. */
@@ -35,6 +39,7 @@ interface Body { model: HumanoidModel; pose: Pose; chains: Chain[] }
 const STAND: Record<CharId, Partial<Pose>> = {
   espadachin: {}, maga: { Rx: -0.2, Ry: -0.2, Rz: 0.2, Re: 0.5, bx: 0, by: 1, bz: 0.12, Lx: 0.06, Ly: -0.4, Lz: 0.1, hYaw: -0.1, sYaw: 0.05 },
   artificiero: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.12, Ry: -0.38, Rz: 0.1, Re: 0.7, lx: 0.15, rx: -0.15, sPitch: 0.02 },
+  rosa: { hy: -0.05, sPitch: 0.03, nPitch: -0.02, Lx: 0.13, Ly: -0.38, Lz: 0.08, Le: 0.7, Rx: -0.1, Ry: -0.2, Rz: 0.2, Re: 0.6, bx: 0.1, by: 1, bz: -0.25, lx: 0.11, rx: -0.12, hRoll: 0.03 },
   alquimista: { hy: -0.06, sPitch: 0.16, nPitch: -0.12, Lx: 0.06, Ly: -0.34, Lz: -0.18, Le: 0.8, Rx: -0.08, Ry: -0.14, Rz: 0.26, Re: 0.7, lx: 0.1, rx: -0.1 },
 };
 
@@ -44,7 +49,7 @@ export class PlayerView {
   get group(): THREE.Group { return this.model.group; }
   private get pose(): Pose { return this.bodies[this.who].pose; }
   private get chains(): Chain[] { return this.bodies[this.who].chains; }
-  private staff = buildStaff(); private links: ChainView;
+  private staff = buildStaff(); private brush = buildBrush(); private goo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 26, 18), jelly('#ff8ac0', '#ffe0f0')); private links: ChainView;
   private sword = buildSword();
   private shield = buildShield();
   readonly thrown = buildShield(); private under = { rocket: buildRocket(), hover: buildGale(), surf: buildWave() };
@@ -66,7 +71,7 @@ export class PlayerView {
       if (look.scarf) chains.push(new Chain(rig, ['scarfL1', 'scarfL2', 'scarfL3'], so), new Chain(rig, ['scarfR1', 'scarfR2', 'scarfR3'], so));
       this.bodies[id] = { model, pose: { ...REST }, chains }; model.group.visible = false; scene.add(model.group);
     }
-    this.links = new ChainView(scene); this.links.hide(); this.bodies.maga.model.rig.bones.handR.add(this.staff.group);
+    this.links = new ChainView(scene); this.links.hide(); this.bodies.maga.model.rig.bones.handR.add(this.staff.group); this.bodies.rosa.model.rig.bones.handR.add(this.brush.group); this.goo.visible = false; scene.add(this.goo);
     this.model.rig.bones.handR.add(this.sword.group);
     this.shield.visible = false; this.thrown.visible = false;
     this.model.rig.root.add(this.shield);
@@ -159,6 +164,12 @@ export class PlayerView {
       if (k.drink !== null) { set({ sPitch: -0.14, nPitch: -0.45, Rx: -0.03, Ry: 0.16, Rz: 0.17, Re: 0.9, Lx: 0.14, Ly: -0.3, Lz: 0.05 }); rate = 22; }
       if (k.skin?.kind === 'piedra' && !k.atk && !k.charging) { T.sPitch *= 0.3; T.nPitch = 0; }
     }
+    if (me === 'rosa') {
+      const mix = (k as Painter).mix;
+      if (k.charging) { set({ hYaw: -0.5, sYaw: -0.45, nYaw: 0.8, sPitch: -0.06, hy: T.hy - 0.08, Rx: -0.12, Ry: 0.3 + Math.sin(t * 34) * 0.012, Rz: -0.2, Re: 0.8, bx: -0.2, by: 0.5, bz: -0.9, Lx: -0.06, Ly: 0.22, Lz: -0.12, Le: 0.8 }); if (p.onGround && sp < 0.8) set({ lz: 0.24, rz: -0.24 }); rate = 18; }
+      if (mix !== null) { const q = t * 9; set({ sPitch: 0.16, nPitch: 0.05, Rx: -0.06 + Math.sin(q) * 0.09, Ry: -0.02, Rz: 0.32 + Math.cos(q) * 0.09, Re: 0.6, bx: Math.sin(q) * 0.5, by: 0.75, bz: Math.cos(q) * 0.5, Lx: 0.16, Ly: -0.12, Lz: 0.28, Le: 0.8, hy: T.hy - 0.05 }); rate = 24; }
+    }
+    if (k.slip) { const w = Math.sin(t * 5.5); set({ hy: -0.15 + Math.abs(w) * 0.03, hYaw: w * 0.35, sYaw: -w * 0.2, nYaw: -w * 0.15, sPitch: 0.42, nPitch: -0.45, lx: 0.12, lz: w * 0.42, ly: w < 0 ? -w * 0.12 : 0, lp: w < 0 ? -w * 0.9 : 0, rx: -0.12, rz: -w * 0.42, ry: w > 0 ? w * 0.12 : 0, rp: w > 0 ? w * 0.9 : 0, Lx: 0.4, Ly: 0.02 + w * 0.08, Lz: -0.06, Le: 0.9, Rx: -0.4, Ry: 0.02 - w * 0.08, Rz: -0.1, Re: 0.9, bx: -0.6, by: 0.2, bz: -0.85 }); roll = this.bank * 1.7; pitch = 0.12; rate = 18; }
     if (me === 'artificiero' && k.charging) { set({ hYaw: -0.5, sYaw: -0.4, nYaw: 0.8, sPitch: 0.08, hy: T.hy - 0.08, Rx: -0.2, Ry: 0.16, Rz: -0.2, Re: 0.9, Lx: -0.04, Ly: -0.05, Lz: 0.42, Le: 0.5 }); if (p.onGround && sp < 0.8) set({ lz: 0.24, rz: -0.22 }); rate = 18; }
     if (k.hook) {
       const h = k.hook, dy = h.pos.y - p.pos.y - 1.3, dh = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), el = Math.atan2(dy, dh);
@@ -223,11 +234,12 @@ export class PlayerView {
     }
 
     // Entrada heroica: el Espadachín cae del cielo, la Maga gira en el viento y el Artificiero sale del humo.
-    let drop = 0, hidden = false;
+    let drop = 0, hidden = false, gooed = 0;
     if (p.entryT > 0) {
       const e = p.entryT, k1 = clamp((e - 0.3) / 0.25, 0, 1);
       if (me === 'espadachin') { drop = 8 * k1 ** 1.4; if (k1 > 0) set({ hy: -0.16, sPitch: 0.2, lx: 0.08, lz: 0.2, ly: 0.13, lt: -0.7, rx: -0.08, rz: -0.2, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.36, Ly: 0.1, Lz: 0, Rx: -0.36, Ry: 0.1, Rz: 0 }); else set({ hy: -0.34, sPitch: 0.5, nPitch: -0.4 }); }
       else if (me === 'maga') { spin = e * 26; set({ Lx: 0.4, Ly: 0.05, Lz: 0, Rx: -0.3, Ry: 0.2, Rz: 0.05, by: 1, bx: 0, bz: 0 }); }
+      else if (me === 'rosa') { drop = 7 * k1 ** 1.5; hidden = k1 > 0; gooed = k1; set({ hy: -0.3, sPitch: 0.3, Lx: 0.4, Ly: 0.2, Lz: 0, Rx: -0.4, Ry: 0.2, Rz: 0, bx: -0.8, by: 0.6, bz: 0 }); }
       else { hidden = k1 > 0; set({ Rx: -0.08, Ry: 0.46, Rz: 0.05, Re: 0.3, sPitch: -0.08, nPitch: -0.2, hYaw: -0.3, lx: 0.18, rx: -0.18 }); }
       rate = 40;
     }
@@ -264,6 +276,8 @@ export class PlayerView {
     if (ride) { this.shield.position.set(0, 0.06, 0.02); this.shield.rotation.set(-Math.PI / 2, 0, 0); this.shield.scale.setScalar(1.15); }
     // Lo que lleva bajo los pies al montar
     for (const id of ['rocket', 'hover', 'surf'] as const) { const u = this.under[id], on = !!k[id]; u.g.visible = on && this.opacity > 0.4; if (!on) continue; u.g.position.set(p.pos.x, p.pos.y + (id === 'rocket' ? 0.14 : id === 'surf' ? -0.02 : 0.02), p.pos.z); u.g.rotation.set(0, p.yaw, id === 'hover' ? 0 : roll, 'YXZ'); if (id === 'rocket' && !p.onGround) u.g.rotation.x = clamp(-p.vel.y * 0.025, -0.4, 0.4); u.update(t, sp); }
+    // Entrada de la Slime Rosa: cae hecha una bola
+    this.goo.visible = gooed > 0; if (gooed > 0) { this.goo.position.set(p.pos.x, p.pos.y + drop + 0.6, p.pos.z); this.goo.scale.set(1 - gooed * 0.12, 1 + gooed * 0.3, 1 - gooed * 0.12); const u = this.goo.material.uniforms; u.t.value = t; u.w.value = 1; }
     group.updateMatrixWorld(true);
     if (shield) {
       const v = rig.bones.handL.getWorldPosition(this.base); rig.root.worldToLocal(v);
@@ -277,11 +291,11 @@ export class PlayerView {
 
     // Estela de la hoja
     const hand = rig.bones.handR; hand.updateWorldMatrix(true, true);
-    this.sword.group.children[0].localToWorld(this.base.set(0, 0.3, 0)); this.sword.group.children[0].localToWorld(this.tip.set(0, this.sword.length, 0));
-    this.trail.update(dt, this.base, this.tip, trail > 0 && me === 'espadachin', k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
+    const art = me === 'rosa', paintC = art ? this.color(k as Painter, t) : '', blade = art ? this.brush.group.children[0] : this.sword.group.children[0], long = art ? this.brush.length : this.sword.length; blade.localToWorld(this.base.set(0, art ? 0.62 : 0.3, 0)); blade.localToWorld(this.tip.set(0, long, 0));
+    this.trail.update(dt, this.base, this.tip, (trail > 0 && me === 'espadachin') || (art && !!k.atk?.type.startsWith('brush') && k.atk.t / k.atk.dur < 0.75), art ? paintC : k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
     (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
 
-    this.sword.group.visible = this.staff.group.visible = !p.resting;
+    this.sword.group.visible = this.staff.group.visible = this.brush.group.visible = !p.resting; if (art) { this.brush.paint.material.color.set(paintC); const c = (k as Painter).mix !== null || k.charging ? 1 : 0; this.brush.glow.material.color.set(paintC); this.brush.glow.material.opacity = c * (0.6 + Math.sin(t * 12) * 0.15); this.brush.glow.scale.setScalar(1.1 + c * 0.5); this.brush.paint.scale.setScalar(1 + c * 0.35); }
     // Pieles del Alquimista
     const skin = me === 'alquimista' ? k.skin?.kind ?? '' : '', glow3 = skin === 'piedra' ? [0.3, 0.3, 0.35] : skin === 'etereo' ? [0.1, 0.5 + Math.sin(t * 7) * 0.12, 0.48 + Math.sin(t * 7) * 0.12] : [0, 0, 0];
     if (skin !== this.skin) { this.skin = skin; for (const m of this.model.materials) m.color.set(skin === 'piedra' ? '#77777f' : skin === 'etereo' ? '#a8dede' : '#ffffff'); }
@@ -296,10 +310,18 @@ export class PlayerView {
     for (const m of this.model.materials) m.emissive.setRGB(glow3[0] + hurt, glow3[1] + hurt * 0.2, glow3[2] + hurt * 0.2);
     this.group.visible = !(p.mercyT > 0 && !p.dead && p.hurtT <= 0 && k.flip <= 0 && Math.sin(t * 45) > 0.55) && this.opacity > 0.4 && !hidden;
   }
-  /** Gestos de ataque de la Maga y el Artificiero. */
+  /** Color de la brocha: el de la onda que saldría, arcoíris al cargar y uno por brochazo. */
+  private color(k: Painter, t: number): string { return k.mix !== null ? HUE_COLORS[k.hue] : k.charging ? RAINBOW[Math.floor(t * 10) % 6] : k.atk?.type === 'brush1' ? '#ff5a7a' : k.atk?.type === 'brush2' ? '#4ad0ff' : k.atk?.type === 'brush3' ? '#ffd23a' : k.atk?.type === 'brushUp' ? '#7aff8a' : k.atk?.type === 'brushDown' ? '#c08bff' : HUE_COLORS[k.last]; }
+  /** Gestos de ataque de la Maga, el Artificiero, el Alquimista y la Slime Rosa. */
   private others(a: Attack, set: (o: Partial<Pose>) => void, ground: boolean, sp: number): void {
     const u = clamp(a.t / a.dur, 0, 1), s = easeOut(clamp(u / 0.5, 0, 1)), step = ground && sp < 4;
-    if (a.type === 'cast1' || a.type === 'cast2') { const m = a.type === 'cast1' ? 1 : -1, an = lerp(-1.1 * m, 0.25 * m, s); set({ ...reach(an, lerp(0.12, -0.05, s), 0.44), bx: Math.sin(an) * 0.7, by: lerp(0.8, 0.12, s), bz: Math.cos(an), hYaw: lerp(-0.35 * m, 0.2 * m, s), sYaw: lerp(-0.3 * m, 0.25 * m, s), sPitch: 0.08, Lx: 0.2, Ly: -0.2, Lz: lerp(0.2, -0.16, s), Le: 0.6 }); }
+    if (a.type === 'brush1') { const an = lerp(-2, 1.7, s); set({ ...swing(an, lerp(0.3, -0.25, s)), ...reach(an * 0.8, lerp(0.1, -0.2, s), 0.44), hYaw: lerp(-0.55, 0.4, s), sYaw: lerp(-0.5, 0.55, s), nYaw: lerp(0.6, -0.4, s), sPitch: 0.18, hy: -0.12, Lx: 0.24, Ly: -0.2, Lz: lerp(0.24, -0.26, s), Le: 0.7, Re: 0.6 }); }
+    else if (a.type === 'brush2') { const an = lerp(-1.2, 1.9, s); set({ bx: lerp(0.4, -0.35, s), by: Math.sin(an), bz: Math.cos(an), Rx: lerp(0.14, -0.1, s), Ry: lerp(-0.4, 0.34, s), Rz: lerp(0.1, 0.32, s), hYaw: lerp(0.35, -0.3, s), sYaw: lerp(0.4, -0.35, s), nYaw: lerp(-0.4, 0.3, s), sPitch: lerp(0.35, -0.12, s), hy: lerp(-0.2, -0.02, s), Lx: 0.24, Ly: -0.2, Lz: lerp(-0.2, 0.2, s), Le: 0.7, Re: 0.5 }); }
+    else if (a.type === 'brush3') { const an = lerp(2.4, -0.7, s); set({ bx: 0, by: Math.sin(an), bz: Math.cos(an), Rx: -0.02, Ry: lerp(0.46, -0.28, s), Rz: lerp(-0.14, 0.42, s), Lx: lerp(-0.1, -0.06, s), Ly: lerp(0.42, -0.22, s), Lz: lerp(-0.1, 0.36, s), Le: 0.5, Re: 0.4, sPitch: lerp(-0.3, 0.5, s), nPitch: lerp(-0.2, -0.1, s), hy: lerp(0.04, -0.26, s) }); }
+    else if (a.type === 'brushUp') { const an = lerp(-1.3, 2, s); set({ bx: -0.08, by: Math.sin(an), bz: Math.cos(an), Rx: 0.02, Ry: lerp(-0.42, 0.42, s), Rz: 0.12 + Math.cos(an * 0.8) * 0.3, hy: lerp(-0.26, 0.04, s), sPitch: lerp(0.4, -0.22, s), nPitch: lerp(-0.1, -0.35, s), Lx: 0.24, Ly: -0.26, Lz: -0.2, Re: 0.4 }); }
+    else if (a.type === 'brushDown') { set({ bx: 0, by: -1, bz: 0.06, Rx: 0.12, Ry: -0.16, Rz: 0.3, Lx: -0.12, Ly: -0.12, Lz: 0.3, Le: 0.9, Re: 0.9, sPitch: 0.3, nPitch: 0.35, lx: 0.12, ly: 0.42, lz: 0.02, lp: 0.7, rx: -0.12, ry: 0.42, rz: -0.12, rp: 0.9 }); return; }
+    else if (a.type === 'bucket') set({ hYaw: lerp(-0.5, 0.3, s), sYaw: lerp(-0.5, 0.4, s), nYaw: lerp(0.6, -0.3, s), sPitch: lerp(-0.16, 0.34, s), hy: -0.1, ...swing(lerp(-2.2, 0.5, s), lerp(0.4, 0, s)), Rx: lerp(-0.2, 0.06, s), Ry: lerp(0.3, -0.06, s), Rz: lerp(-0.2, 0.46, s), Re: 0.5, Lx: 0.1, Ly: lerp(0.2, -0.1, s), Lz: lerp(-0.1, 0.4, s), Le: 0.6 });
+    else if (a.type === 'cast1' || a.type === 'cast2') { const m = a.type === 'cast1' ? 1 : -1, an = lerp(-1.1 * m, 0.25 * m, s); set({ ...reach(an, lerp(0.12, -0.05, s), 0.44), bx: Math.sin(an) * 0.7, by: lerp(0.8, 0.12, s), bz: Math.cos(an), hYaw: lerp(-0.35 * m, 0.2 * m, s), sYaw: lerp(-0.3 * m, 0.25 * m, s), sPitch: 0.08, Lx: 0.2, Ly: -0.2, Lz: lerp(0.2, -0.16, s), Le: 0.6 }); }
     else if (a.type === 'cast3' || a.type === 'burst') set({ Rx: 0.02, Ry: lerp(0.36, 0, s), Rz: lerp(0, 0.5, s), Re: 0.4, bx: 0, by: lerp(1, 0.05, s), bz: lerp(-0.3, 1, s), sPitch: lerp(-0.2, 0.25, s), Lx: 0.06, Ly: -0.06, Lz: 0.4, Le: 0.7, hy: -0.08 });
     else if (a.type === 'gust') set({ Rx: -0.05, Ry: lerp(0.3, -0.2, s), Rz: 0.3, bx: 0, by: -1, bz: 0.2, Lx: 0.34, Ly: -0.05, Lz: 0.1, Le: 0.9, hy: lerp(0.02, -0.18, s), sPitch: 0.25, ...(ground ? {} : { ly: 0.35, ry: 0.35, lp: 0.8, rp: 0.9 }) });
     else if (a.type === 'lasso') { const q = u * Math.PI * 5; set({ Rx: -0.04 + Math.sin(q) * 0.12, Ry: 0.44, Rz: 0.05 + Math.cos(q) * 0.12, Re: 0.3, sPitch: -0.1, nPitch: -0.3, Lx: 0.26, Ly: -0.2, Lz: 0.1, hy: -0.06 }); }

@@ -43,7 +43,7 @@ test('con el rastrillo bajado no se entra; al levantarlo se cruza andando sin sa
   assert.ok(w.walk([[180, -108], [206, -107], [232, -102], [262, -84], [290, -62], [309, -48]], 30), `llega andando: ${JSON.stringify(w.p.pos)}`); drop = Math.abs(w.p.pos.y - y); assert.ok(drop < 6); y = 0;
 });
 /** Lo que pide una habilidad en el Valle. */
-const GATED = ['cripta', 'valle', 'vault-celda', 'sima'], AIR = ['vigia', 'valdecuervo'];
+const GATED = ['cripta', 'valle', 'vault-celda', 'sima', 'vault-grieta'], AIR = ['vigia', 'valdecuervo'];
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && p.kind !== 'anchor').map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.kind === 'relic' || p.kind === 'score' || p.kind === 'chest' || p.kind === 'gem' || p.kind === 'bounce' ? p.id : '·' }))].filter((s) => IN_VALLEY(s.o));
 test('Valle: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
   const w = new Trip(); w.g.props.open(w.prop('portcullis', 'valle'), w.g); const ex = new Explorer(w.g).run({ x: 0, y: 8, z: -150 }), seen = spots(); assert.ok(seen.length > 25);
