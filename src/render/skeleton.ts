@@ -23,7 +23,7 @@ export type BoneName = (typeof BONES)[number];
 export const B = Object.fromEntries(BONES.map((n, i) => [n, i])) as Record<BoneName, number>;
 
 export interface Measures { hipY: number; thigh: number; shin: number; ankle: number; upper: number; fore: number; shoulderY: number }
-export interface Rig { root: THREE.Group; skeleton: THREE.Skeleton; bones: Record<BoneName, THREE.Bone>; m: Measures; family: Family; rest: Record<BoneName, THREE.Vector3> }
+export interface Rig { root: THREE.Group; skeleton: THREE.Skeleton; bones: Record<BoneName, THREE.Bone>; m: Measures; family: Family; rest: Record<BoneName, THREE.Vector3>; /** Giro actual del hombro del arma (lo lleva `applyPose`). */ roll: number }
 
 export const CAPE_LEN = 0.235, SCARF_LEN = 0.15;
 
@@ -55,5 +55,5 @@ export function buildRig(f: Family): Rig {
     if (p) { bones[p].add(b); b.position.copy(rest[n]).sub(rest[p]); } else { root.add(b); b.position.copy(rest[n]); }
   }
   root.updateMatrixWorld(true);
-  return { root, skeleton: new THREE.Skeleton(BONES.map((n) => bones[n])), bones, rest, family: f, m: { hipY, thigh, shin, ankle, upper, fore, shoulderY: sY } };
+  return { root, skeleton: new THREE.Skeleton(BONES.map((n) => bones[n])), bones, rest, family: f, roll: 0, m: { hipY, thigh, shin, ankle, upper, fore, shoulderY: sY } };
 }

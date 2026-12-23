@@ -32,18 +32,21 @@ test('Presagio: al cerrar un bioma la Calamidad se asoma, y cada vez se fija má
 test('Posturas: con la mano baja o detrás, el codo nunca sube hasta el hombro', () => {
   const r = buildRig(FAMILIES.media), sh = new THREE.Vector3(), el = new THREE.Vector3(), ha = new THREE.Vector3(); let worst = 9, where = '';
   for (let x = 0.05; x < 0.36; x += 0.1) for (let y = -0.44; y <= -0.25; y += 0.06) for (let z = -0.4; z <= 0.1; z += 0.05) for (const e of [0.35, 0.7, 1]) {
-    applyPose(r, { ...REST, Lx: x, Ly: y, Lz: z, Le: e, Rx: -x, Ry: y, Rz: z, Re: e }); r.root.updateMatrixWorld(true);
+    for (let i = 0; i < 12; i++) applyPose(r, { ...REST, Lx: x, Ly: y, Lz: z, Le: e, Rx: -x, Ry: y, Rz: z, Re: e }); r.root.updateMatrixWorld(true);
     for (const s of ['L', 'R'] as const) { r.bones[`arm${s}`].getWorldPosition(sh); r.bones[`fore${s}`].getWorldPosition(el); r.bones[`hand${s}`].getWorldPosition(ha); assert.ok([el, ha].every((v) => Number.isFinite(v.x + v.y + v.z))); if (sh.y - el.y < worst) { worst = sh.y - el.y; where = [x, y, z, e, s].map((k) => (typeof k === 'number' ? k.toFixed(2) : k)).join(' '); } }
   }
   assert.ok(worst > 0.07, `codo a ${worst.toFixed(3)} del hombro en ${where}`); const [y, z] = arm(0, 0); assert.ok(Math.abs(y + 0.485) < 1e-6 && Math.abs(z) < 1e-6);
 });
+// La vista solo necesita un lienzo para pintar los halos: vale uno de mentira.
+async function playerView(): Promise<import('../src/render/player-view.ts').PlayerView> {
+  const g = globalThis as { document?: unknown }, ctx: unknown = new Proxy(() => ctx, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : ctx), apply: () => ctx, set: () => true });
+  g.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx }), createElementNS: () => ({ style: {}, addEventListener() {} }) };
+  return new (await import('../src/render/player-view.ts')).PlayerView(new THREE.Scene());
+}
 test('Agarre: corriendo, saltando y en el dash, el arma sale por el lado del pulgar y la punta va delante', async () => {
-  // La vista solo necesita un lienzo para pintar los halos: vale uno de mentira.
-  const g2 = globalThis as { document?: unknown }, ctx: unknown = new Proxy(() => ctx, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : ctx), apply: () => ctx, set: () => true });
-  g2.document ??= { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx }), createElementNS: () => ({ style: {}, addEventListener() {} }) };
-  const { PlayerView } = await import('../src/render/player-view.ts'), z = new THREE.Vector3(), a = new THREE.Vector3(), fore = new THREE.Quaternion(), seen = new Set<string>();
+  const z = new THREE.Vector3(), a = new THREE.Vector3(), fore = new THREE.Quaternion(), seen = new Set<string>();
   for (const who of ['espadachin', 'maga', 'rosa'] as const) {
-    const w = world([], false), p = w.g.player, view = new PlayerView(new THREE.Scene()); p.team = [who, 'artificiero']; p.setWho(who); const step = () => view.update(STEP, w.g, STEP); w.inp.stick = { x: 0, y: 1 };
+    const w = world([], false), p = w.g.player, view = await playerView(); p.team = [who, 'artificiero']; p.setWho(who); const step = () => view.update(STEP, w.g, STEP); w.inp.stick = { x: 0, y: 1 };
     const check = (name: string, ahead: boolean) => {
       const { bones, root } = view.model.rig; root.updateWorldMatrix(true, true); z.set(0, 0, 1).applyQuaternion(bones.handR.quaternion); const twist = Math.abs(Math.atan2(z.x, z.z)) * 57.3; seen.add(`${who} ${name}`);
       assert.ok(twist < 115, `${who} ${name}: la muñeca gira ${twist.toFixed(0)}°`);
@@ -54,4 +57,19 @@ test('Agarre: corriendo, saltando y en el dash, el arma sale por el lado del pul
     w.inp.tap('dash'); let dash = 0; w.run(1.4, () => { step(); if (p.dashT > 0) dash += STEP; if (p.dashT > 0 && dash > 0.08) check('dash', who !== 'espadachin'); });
   }
   assert.equal(seen.size, 9, [...seen].join(', '));
+});
+test('Ataques: la mano empuña el arma del derecho durante los golpes', async () => {
+  const list = { espadachin: ['slash1', 'slash2', 'spin', 'up', 'pogo', 'charged'], maga: ['cast1', 'cast2', 'cast3', 'burst', 'gust'], rosa: ['brush1', 'brush2', 'brush3', 'brushUp', 'brushDown', 'bucket'] } as const, z = new THREE.Vector3();
+  for (const who of ['espadachin', 'maga', 'rosa'] as const) {
+    const w = world([], false), p = w.g.player, view = await playerView(); p.team = [who, 'artificiero']; p.setWho(who); w.run(0.5);
+    for (const type of list[who]) {
+      p.kit.atk = null; for (let i = 0; i < 60; i++) view.update(STEP, w.g, STEP); let bad = 0, n = 0;
+      for (let t = 0; t < 0.42; t += STEP, n++) {
+        p.kit.atk = { type, t, dur: 0.42, hit: new Set(), parried: new Set(), props: new Set(), done: false }; view.update(STEP, w.g, STEP);
+        z.set(0, 0, 1).applyQuaternion(view.model.rig.bones.handR.quaternion); // si el arma sigue la línea del antebrazo, el giro no se aprecia
+        if (Math.abs(Math.atan2(z.x, z.z)) * 57.3 > 115 && Math.asin(-z.y) * 57.3 < 65) bad++;
+      }
+      assert.ok(bad / n < 0.3, `${who} ${type}: del revés ${bad} de ${n} cuadros`);
+    }
+  }
 });

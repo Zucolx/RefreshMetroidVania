@@ -59,6 +59,31 @@ function limb(a: THREE.Bone, b: THREE.Bone, parent: THREE.Quaternion, l1: number
   b.quaternion.copy(qT.copy(qA).invert().multiply(qB));
 }
 
+const eZ = v(), th = v(), el = v(), side = v(), qI = q(), p0 = v(), pr = v();
+/** Hasta dónde gira la muñeca respecto al codo sin forzarla. */
+const WRIST = 1.2;
+/**
+ * Gira el hombro para que la mano pueda empuñar el arma por el lado del pulgar. El codo da vueltas alrededor de la línea
+ * hombro-mano hasta que el antebrazo no tenga que torcerse; no se mete en el
+ * tronco, y solo sube por encima del hombro si la mano también está alta.
+ * Parte de `pole` y deja en él la dirección nueva del codo. `Z` es la dirección del arma.
+ */
+function shoulder(r: Rig, l1: number, l2: number, hand: number): void {
+  dir.copy(target).sub(joint); const d = THREE.MathUtils.clamp(dir.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002); dir.normalize();
+  p0.copy(pole).addScaledVector(dir, -pole.dot(dir)); if (p0.lengthSq() < 1e-5) return; p0.normalize(); side.crossVectors(dir, p0); goal.copy(joint).addScaledVector(dir, d);
+  const cos = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), sin = Math.sqrt(Math.max(0, 1 - cos * cos)), W = r.family.shoulder; qI.copy(qChest).invert(); const down = clamp((-0.12 - hand) / 0.12, 0, 1); let top = 0.03 - 0.115 * down + 0.17 * smooth(clamp((hand - 0.02) / 0.22, 0, 1)), best = 1e9, roll = 0;
+  const cost = (a: number): number => {
+    pr.copy(p0).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); el.copy(dir).multiplyScalar(cos * l1).addScaledVector(pr, sin * l1);
+    tmp.copy(goal).sub(joint).sub(el).normalize(); eZ.copy(pr).negate().addScaledVector(tmp, pr.dot(tmp)).normalize(); th.copy(Z).addScaledVector(tmp, -Z.dot(tmp)); const side0 = th.length(); th.multiplyScalar(1 / Math.max(side0, 1e-4));
+    const twist = Math.acos(clamp(eZ.dot(th), -1, 1)), over = Math.max(0, twist - WRIST) * clamp((side0 - 0.12) / 0.25, 0, 1); el.applyQuaternion(qI); if (a === 0) top = Math.max(top, el.y);
+    const high = Math.max(0, el.y - top) / (0.05 - 0.015 * down), x = (el.x - W) / (W * 0.95), z = el.z / 0.15, inside = Math.max(0, 1 - x * x - z * z);
+    return over * over * 6 + a * a * 0.12 + high * high + inside * 5 + (a - r.roll) ** 2 * 0.35;
+  };
+  for (let i = 0; i <= 24; i++) { const a = ((i & 1 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 14, c = cost(a); if (c < best) { best = c; roll = a; } }
+  for (const h of [0.11, 0.055, 0.028]) for (const s of [-h, h]) { const c = cost(roll + s); if (c < best) { best = c; roll += s; } }
+  r.roll += clamp((roll - r.roll) * 0.6, -0.42, 0.42); pole.copy(p0).multiplyScalar(Math.cos(r.roll)).addScaledVector(side, Math.sin(r.roll));
+}
+
 /** Aplica la postura a los huesos. `ground`: altura del suelo bajo cada pie respecto al personaje. */
 export function applyPose(r: Rig, p: Pose, ground: { l: number; r: number } = { l: 0, r: 0 }): void {
   const b = r.bones, m = r.m, f = r.family;
@@ -97,9 +122,11 @@ export function applyPose(r: Rig, p: Pose, ground: { l: number; r: number } = { 
     want.copy(pole); goal.copy(target); const low = (L ? p.Ly : p.Ry) < -0.1; up.set(0, 1, 0).applyQuaternion(qChest);
     for (let i = 0; i < (low ? 5 : 1); i++) { pole.copy(want); pole.y -= i * 0.45; pole.applyQuaternion(qChest); target.copy(goal); limb(arm, fore, qChest, m.upper, m.fore, -1); if (tmp.copy(mid).sub(joint).dot(up) < -0.085) break; }
     if (L) { hand.quaternion.identity(); continue; }
+    Z.set(p.bx, p.by, p.bz).applyQuaternion(qChest).normalize(); want.copy(Z); pole.copy(mid).sub(joint);
+    shoulder(r, m.upper, m.fore, p.Ry); limb(arm, fore, qChest, m.upper, m.fore, -1);
     // La mano de la espada se orienta para que la hoja (+z de la mano) apunte donde se pide.
     dir.copy(target).sub(mid).normalize(); // antebrazo
-    Z.set(p.bx, p.by, p.bz).applyQuaternion(qChest).normalize();
+    Z.copy(want);
     Y.copy(dir).addScaledVector(Z, -dir.dot(Z));
     if (Y.lengthSq() < 0.02) Y.set(0, -1, 0).applyQuaternion(qChest).addScaledVector(Z, Z.y);
     Y.normalize().negate(); X.crossVectors(Y, Z);

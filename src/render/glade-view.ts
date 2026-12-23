@@ -73,14 +73,15 @@ export class FencerView extends EnemyView {
   }
   animate(dt: number): void {
     const e = this.e, T: Pose = { ...REST }, set = (o: Partial<Pose>) => Object.assign(T, o), sin = Math.sin(e.yaw), cos = Math.cos(e.yaw), vx = e.vel.x * cos - e.vel.z * sin, vz = e.vel.x * sin + e.vel.z * cos; let rate = 16; if (e.state !== this.was) { this.was = e.state; this.total = Math.max(0.05, e.timer); } const u = clamp(1 - e.timer / this.total, 0, 1);
-    // Guardia de perfil: brazo libre atrás, punta al frente
-    const guard: Partial<Pose> = { hy: -0.1 + Math.sin(this.t * 3) * 0.012, hYaw: 0.75, sYaw: 0.2, nYaw: -0.9, sPitch: 0.04, lx: 0.1, lz: -0.26, lt: 0.9, rx: -0.02, rz: 0.28, rt: -0.7, Rx: 0.02, Ry: -0.1, Rz: 0.34, Re: 0.5, bx: -0.35, by: 0.22, bz: 0.9, Lx: 0.16, Ly: 0.12, Lz: -0.3, Le: 1 }; set(guard);
+    // Guardia de perfil: brazo libre atrás, punta al frente. Con el pecho girado, «al frente» se calcula con `ahead`.
+    const ahead = (turn: number, r: number, y: number, tip: number): Partial<Pose> => ({ Rx: -Math.sin(turn) * r, Ry: y, Rz: Math.cos(turn) * r, bx: -Math.sin(turn), by: tip, bz: Math.cos(turn) });
+    const guard: Partial<Pose> = { hy: -0.1 + Math.sin(this.t * 3) * 0.012, hYaw: 0.75, sYaw: 0.2, nYaw: -0.9, sPitch: 0.04, lx: 0.1, lz: -0.26, lt: 0.9, rx: -0.02, rz: 0.28, rt: -0.7, ...ahead(0.95, 0.33, -0.1, 0.2), Re: 0.5, Lx: 0.16, Ly: 0.12, Lz: -0.3, Le: 1 }; set(guard);
     if (e.state === 'idle') set({ ...REST, Rx: -0.14, Ry: -0.3, Rz: 0.12, bx: 0.1, by: -0.9, bz: 0.3, Lx: 0.13, Ly: -0.35, Lz: 0.03, Le: 1, lx: 0.13, lt: 0.3, rx: -0.13, rt: -0.4, hy: -0.01 });
     else if (e.state === 'salute') { const q = Math.sin(clamp(u * 1.3, 0, 1) * Math.PI); set({ hYaw: 0.1, sYaw: 0, nYaw: 0, nPitch: 0.1 * q, Rx: 0.06, Ry: lerp(-0.2, 0.02, q), Rz: 0.26, bx: 0, by: 1, bz: 0.05, lz: 0.02, rz: 0, hy: -0.02 }); }
     else if (e.speed > 0.8 && e.state === 'chase') { stride(this.phase / 0.5, vx / e.speed, vz / e.speed, 0.2, 0.08, 0.1, T); T.hy = -0.1; }
-    if (e.state === 'windup' || e.state === 'load') { const l = e.state === 'load', s = Math.sin(this.t * 50) * 0.008; set({ hy: l ? -0.24 : -0.15, lz: l ? -0.42 : -0.3, rz: 0.16, sPitch: l ? 0.16 : 0, Rx: -0.12 + s, Ry: 0.02, Rz: l ? -0.12 : 0.06, Re: 0.9, bx: -0.12, by: 0.06, bz: 1, Lx: 0.2, Ly: 0.2, Lz: -0.26 }); }
-    if (e.state === 'thrust' || e.state === 'lunge') { const q = easeOut(clamp(u * 2.4, 0, 1)); set({ hy: -0.22, hz: 0.1, hYaw: 0.95, sYaw: 0.35, nYaw: -1.2, sPitch: 0.16, rz: lerp(0.3, 0.62, q), lz: -0.5, lp: 0.7, Rx: 0.06, Ry: 0.02, Rz: lerp(0.2, 0.62, q), bx: -0.1, by: 0, bz: 1, Lx: 0.2, Ly: -0.12, Lz: -0.42, Le: 0.2 }); rate = 46; }
-    if (e.state === 'recover') set({ hy: -0.2, sPitch: 0.34, nPitch: 0.1, Rx: -0.06, Ry: -0.26, Rz: 0.26, by: -0.5, bz: 0.8, bx: 0 }); if (e.stun > 0) set({ sPitch: 0.42, nPitch: 0.3, Ry: -0.4, Rz: 0.1, by: -0.9, bz: 0.3, Ly: -0.36, Lz: 0.16, hy: -0.18 });
+    if (e.state === 'windup' || e.state === 'load') { const l = e.state === 'load', s = Math.sin(this.t * 50) * 0.008; set({ hy: l ? -0.24 : -0.15, lz: l ? -0.42 : -0.3, rz: 0.16, sPitch: l ? 0.16 : 0, ...ahead(0.95, (l ? 0.1 : 0.16) + s, 0.04, 0.05), Re: 0.9, Lx: 0.2, Ly: 0.2, Lz: -0.26 }); }
+    if (e.state === 'thrust' || e.state === 'lunge') { const q = easeOut(clamp(u * 2.4, 0, 1)); set({ hy: -0.22, hz: 0.1, hYaw: 0.95, sYaw: 0.35, nYaw: -1.2, sPitch: 0.16, rz: lerp(0.3, 0.62, q), lz: -0.5, lp: 0.7, ...ahead(1.3, lerp(0.2, 0.48, q), 0.02, -0.02), Lx: 0.2, Ly: -0.12, Lz: -0.42, Le: 0.2 }); rate = 46; }
+    if (e.state === 'recover') set({ hy: -0.2, sPitch: 0.34, nPitch: 0.1, ...ahead(0.95, 0.26, -0.26, -0.6) }); if (e.stun > 0) set({ sPitch: 0.42, nPitch: 0.3, Ry: -0.4, Rz: 0.1, by: -0.9, bz: 0.3, Ly: -0.36, Lz: 0.16, hy: -0.18 });
     (this.tip.material as THREE.SpriteMaterial).opacity = e.state === 'load' ? u : e.parryT > 0 ? 0.9 : e.state === 'lunge' ? 0.7 : 0; const f = 1 - Math.exp(-rate * dt); for (const k of KEYS) this.pose[k] += (T[k] - this.pose[k]) * f; applyPose(this.m.rig, this.pose); this.m.group.updateMatrixWorld(true); for (const c of this.chains) c.update(dt, this.t);
   }
 }

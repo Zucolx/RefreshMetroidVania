@@ -77,6 +77,8 @@ Una postura (`render/pose.ts`) dice dónde están manos y pies; la cinemática i
 
 El arma (`bx, by, bz`) sale siempre por el lado del pulgar. Con el brazo colgando, el pulgar mira hacia delante: si pides la punta hacia atrás, la mano se gira del revés. Solo puede ir atrás siguiendo la línea del brazo, como en el dash. La prueba del agarre lo mide.
 
+En los golpes, `shoulder()` gira el hombro del brazo armado: el codo da vueltas alrededor de la línea hombro-mano hasta que la mano empuña el arma sin torcerse. Lo usan también los enemigos y los vecinos. Al crear un golpe desde arriba, deja que la hoja cuelgue hacia atrás más que el antebrazo (`an` cerca de 2,9). Si el pecho va girado, calcula «al frente» descontando ese giro, como `ahead()` en el Esgrimista.
+
 ## Modos de arranque
 
 `core/mode.ts` decide si la página arranca en la historia, el campo de pruebas, el editor o la prueba de un bioma (`data/trials.ts`). El modo se recuerda en la pestaña y se recarga, en vez de cambiar la dirección: así funciona también dentro de otra página. Al añadir un bioma, añade su prueba a `TRIALS`; `tests/pantano.test.ts` comprueba que empieza en suelo firme y con su misión a la vista.
