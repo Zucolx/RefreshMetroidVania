@@ -219,7 +219,7 @@ export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: 
           vec3 rv = reflect(-v, normalize(vec3((r - 0.5) * 0.22, 1.0, (n(p * 1.9 + 3.0) - 0.5) * 0.22))); d += vec3(0.85, 0.92, 1.0) * pow(max(dot(rv, normalize(vec3(0.30, 0.42, 0.86))), 0.0), 60.0) * 1.1; d += s * vec3(0.10, 0.16, 0.26) + vec3(0.45, 0.8, 0.9) * clamp(k, 0.0, 1.0) * 0.4; c = mix(c, d, night);
         }
         c += glow * vec3(0.12, 0.42, 0.5) * (0.6 + 0.4 * r);
-        gl_FragColor = vec4(c, clamp(0.62 + bog * 0.16 + dp * 0.2 + k * 0.3 + fr * 0.25, 0.0, 0.94));
+        gl_FragColor = vec4(c, clamp(0.30 + bog * 0.22 + smoothstep(0.0, 4.5, dp) * 0.34 + s * 0.16 + k * 0.45 + fr * 0.34, 0.0, 0.92));
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,

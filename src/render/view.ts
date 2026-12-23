@@ -87,9 +87,11 @@ export class GameView {
     for (const e of g.threats) if (!e.dead) { const c = e.center; if (e === main) focus = c; foes.push(c); }
     if (main && !focus) foes.push(focus = main.center);
     this.interest = g.player.who === 'artificiero' ? (g.player.kits.artificiero as Artificer).interest(g) : null;
-    return { combat: g.aimT > 0 && g.combatT > 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
+    return { combat: g.aimT > 0 && g.combatT > 0, size: main ? main.radius : 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
   }
-  private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround, target: g.lock ? g.lock.center : null, ...this.attention(g), free: this.mouse, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
+  private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround || p.swim !== null, target: g.lock ? g.lock.center : null, ...this.attention(g), free: this.mouse, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
+  /** La cámara no se mete bajo el agua: la superficie la frena como si fuera suelo. */
+  private overWater(g: Game, o: { x: number; y: number; z: number }, x: number, y: number, z: number): number { if (y > -0.01) return 99; const w = g.level.water(o.x, o.z) + 0.3; if (w < -90) return 99; const d = Math.max(0.6, (o.y - w) / -y); return o.y < w - 1.2 || g.level.height(o.x + x * d, o.z + z * d) > w ? 99 : d; }
   snap(g: Game): void { this.cam.snap(this.subject(g)); this.player.teleported(); g.snapCamera = false; }
 
   applyQuality(): void {
@@ -132,7 +134,7 @@ export class GameView {
       this.cam.pos = { x: this.cam.look.x - Math.sin(a) * D, y: p.y + 1.0, z: this.cam.look.z - Math.cos(a) * D };
       if (this.t > 0.1) g.snapCamera = true;
     } else if (simDt > 0) {
-      this.cam.update(dt, this.subject(g), look, zoom, (o, x, y, z, m) => { const l = Math.hypot(x, y, z) || 1, r = g.physics.cast(o, x / l, y / l, z / l, m, true); return r && { dist: r.dist }; });
+      this.cam.update(dt, this.subject(g), look, zoom, (o, x, y, z, m) => { const l = Math.hypot(x, y, z) || 1, r = g.physics.cast(o, x / l, y / l, z / l, m, true), w = this.overWater(g, o, x / l, y / l, z / l); return r && r.dist < w ? { dist: r.dist } : w < m ? { dist: w } : r && { dist: r.dist }; });
     }
     this.player.opacity = this.cam.closeness < 0.9 ? 0 : 1;
     if (cine) this.player.opacity = 1;

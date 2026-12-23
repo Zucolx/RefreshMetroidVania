@@ -4,7 +4,7 @@ import { FakeInput } from '../src/core/input.ts';
 import type { Action } from '../src/core/controls.ts';
 import { CONFIG as C, DEFAULTS } from '../src/data/config.ts';
 import { INGREDIENTS } from '../src/data/story.ts';
-import { buildWorld, PATHS } from '../src/data/world.ts';
+import { buildWorld, PATHS, WATER } from '../src/data/world.ts';
 import { Game, STEP } from '../src/sim/game.ts';
 import type { EnemyType, Table } from '../src/sim/level.ts';
 import { initPhysics } from '../src/sim/physics.ts';
@@ -111,8 +111,19 @@ test('hada: roba maná, impide meditar y cae de un golpe', () => {
   const w = new World(); C.fairy.dodgeChance = 0; w.put(MEADOW); w.p.mana = 10; const e = w.foe('fairy', MEADOW, 0, 5); w.run(5); assert.ok(w.p.mana < 8, `maná ${w.p.mana}`); assert.ok(!w.p.meditating);
   e.takeDamage(1, { x: 0, z: 0 }, 0, w.g, { source: 'sword' }); assert.ok(e.dead);
 });
-test('caer al agua devuelve a la orilla sin daño', () => {
-  const w = new World(); w.put({ x: 40, y: 2, z: -52 }); w.run(0.5); const hp = w.p.hp; w.p.pos = { x: 40, y: 1, z: -28 }; w.run(1); assert.ok(w.events.includes('splash')); assert.equal(w.p.hp, hp); assert.ok(w.p.pos.z < -40);
+test('caer al agua: se nada, sin daño y sin volver atrás', () => {
+  const w = new World(); w.put({ x: 40, y: 2, z: -52 }); w.run(0.5); const hp = w.p.hp; w.p.pos = { x: 40, y: 1, z: -28 }; w.run(1); assert.ok(w.events.includes('splash')); assert.ok(!w.events.includes('respawn')); assert.equal(w.p.hp, hp); assert.ok(w.p.swim !== null && w.p.pos.z > -32, 'sigue en el río, a flote'); assert.ok(Math.abs(w.p.pos.y - (WATER.river - C.swim.float)) < 0.15);
+  w.inp.stick = { x: 0, y: -1 }; w.run(9); assert.ok(w.p.swim === null && w.p.onGround, 'y sale nadando por su pie'); assert.equal(w.p.hp, hp);
+});
+test('Nadar: brazada, salto para salir, orilla alta y nada de ataques', () => {
+  const w = new World(), afloat = () => { w.put({ x: 40, y: 2, z: -52 }); w.p.pos = { x: 40, y: -1.4, z: -31 }; w.p.vel = { x: 0, y: 0, z: 0 }; w.inp.stick = { x: 0, y: 0 }; w.run(0.6); assert.ok(w.p.swim !== null); };
+  afloat(); const hp = w.p.hp; w.inp.tap('attack'); w.run(0.2); assert.equal(w.p.kit.atk, null); const x0 = w.p.pos.x; w.inp.stick = { x: -1, y: 0 }; w.run(1); const slow = Math.abs(w.p.pos.x - x0); assert.ok(slow > 3 && slow < 7, String(slow));
+  w.inp.tap('dash'); w.run(1); assert.ok(Math.abs(w.p.pos.x - x0) - slow > slow * 1.3, 'la brazada fuerte corre más'); assert.ok(w.p.swim !== null, 'y no saca del agua');
+  afloat(); w.inp.tap('jump'); w.run(0.35); assert.ok(w.p.swim === null && w.p.pos.y > WATER.river + 0.5); w.run(1.5); assert.ok(w.p.swim !== null, 'vuelve a caer al agua'); assert.equal(w.p.hp, hp);
+});
+test('Paredes: el talud de una región no se escala a saltos', () => {
+  for (const dir of [1, -1]) { const w = new World(); let x = 120 * dir; const z = 60; while (Math.abs(x) < 186 && (level.height(x + 1.5 * dir, z) - level.height(x, z)) / 1.5 < 2) x += 0.75 * dir; assert.ok(Math.abs(x) < 186); const y0 = level.height(x - 2 * dir, z); w.put({ x: x - 2 * dir, y: y0, z }, 0.2); let top = 0; w.inp.stick = { x: -dir, y: 0 };
+    for (let i = 0; i < 70; i++) { w.inp.tap('jump'); w.run(0.15); if (w.p.onGround) top = Math.max(top, w.p.pos.y - y0); } assert.ok(top < 7, `sube ${top.toFixed(1)} m`); }
 });
 test('tienda y datos rotos', () => {
   const w = new World(); assert.match(w.s.buy('potion')!, /Te faltan 30/); w.s.data.coins = 200; w.p.potions = 0; assert.equal(w.s.buy('potion'), null); assert.equal(w.s.buy('shard'), null); assert.equal(w.s.data.coins, 20); assert.equal(w.p.maxHp, 105);

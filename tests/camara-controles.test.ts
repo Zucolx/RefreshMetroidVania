@@ -31,6 +31,13 @@ test('no queda detrás de las paredes (casa en ruinas y meseta)', () => {
     assert.ok(b.g.physics.sees({ x: s.pos.x, y: s.pos.y + 1.45, z: s.pos.z }, c.pos), `tapada en ${x},${z} giro ${a}`);
   }
 });
+test('con una pared a la espalda sube y mira desde arriba; con techo bajo, no; al despejarse, vuelve', () => {
+  const wall = (z: number, roof = 99) => ((o: { x: number; y: number; z: number }, x: number, y: number, dz: number, m: number) => { const l = Math.hypot(x, y, dz) || 1, a = dz < 0 ? (z - o.z) / (dz / l) : 1e9, b = y > 0 ? (roof - o.y) / (y / l) : 1e9, d = Math.min(a, b); return d > 0 && d < m ? { dist: d } : null; }) as never, s = subject();
+  const c = new FollowCamera(); c.snap(s); const pitch = c.pitch; spin(c, s, 2.5, wall(-2)); const near = 2 / Math.cos(pitch) - 0.25; assert.ok(c.lift > 0.3, `sube ${c.lift.toFixed(2)}`); assert.ok(c.closeness > near * 1.35, `a ${c.closeness.toFixed(1)} m; pegada estaría a ${near.toFixed(1)}`);
+  spin(c, s, 4, () => null); assert.ok(c.lift < 0.03 && c.closeness > C.camera.distance * 0.9, 'vuelve a su sitio'); const d = new FollowCamera(); d.snap(s); spin(d, s, 2, wall(-2, 2.4)); assert.ok(d.pos.y < 2.4, 'no atraviesa el techo');
+  // Pared a la espalda y un enemigo delante: el personaje sigue dentro de la imagen.
+  for (const z of [-1, -2, -4, -7, -30]) for (const f of [3, 7, 14]) { const e = new FollowCamera(), foe = { x: 0, y: 2, z: f }, q = subject({ combat: true, focus: foe, foes: [foe], size: 2.2 }); e.snap(q); spin(e, q, 3, wall(z)); const a = (o: { x: number; y: number; z: number }) => Math.atan2(e.pos.y - o.y, Math.hypot(o.x - e.pos.x, o.z - e.pos.z) * Math.sign(o.z - e.pos.z || 1)), under = a({ x: 0, y: 0.7, z: 0 }) - a(e.look); assert.ok(under < 0.5 && under > -0.5, `pared a ${-z}, enemigo a ${f}: ${(under * 57.3).toFixed(0)}° bajo el centro`); }
+});
 test('teclas por defecto del autor', () => {
   assert.deepEqual([CLASSIC_KEYS.jump, CLASSIC_KEYS.attack, CLASSIC_KEYS.dash, CLASSIC_KEYS.item].flat(), ['KeyX', 'KeyC', 'KeyD', 'KeyZ']);
   assert.deepEqual([CLASSIC_KEYS.magic, CLASSIC_KEYS.special, CLASSIC_KEYS.swap, CLASSIC_KEYS.focus].flat(), ['KeyV', 'KeyF', 'KeyS', 'KeyA']);

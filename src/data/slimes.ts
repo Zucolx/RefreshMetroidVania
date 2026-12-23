@@ -52,8 +52,12 @@ function own(x: number, z: number): number {
   h = lerp(h, 10.4, disc(x, z, 80, 1186, 3, 5)); const t = trackDist(x, z); h = lerp(h, trackY(x, z), smooth(clamp((TRACK_W + 7 - t) / 6, 0, 1)));
   // Farallón de las burbujas y la isla en su foso
   h = lerp(h, 31, disc(x, z, CX, CZ2, 16, 4.5)); if (Math.hypot(x - IX, z - IZ) < 34) { const lip = smooth(clamp(1.3 - g.d / 7, 0, 1)); h = lerp(h, 1, disc(x, z, IX, IZ, 22.5, 4) * (1 - lip * (Math.hypot(x - IX, z - IZ) > 24.5 ? 1 : 0))); h = lerp(h, 13, disc(x, z, IX, IZ, 7, 3)); }
+  // Tres playas para salir a pie del foso: por lo demás, las orillas son altas
+  { const q = Math.hypot(x - IX, z - IZ); if (q > 17 && q < 44) for (const a of BEACHES) { const s = Math.sin(a), c = Math.cos(a), along = (x - IX) * s + (z - IZ) * c, side = Math.abs((x - IX) * c - (z - IZ) * s), k = smooth(clamp((7.5 - side) / 3.5, 0, 1)) * smooth(clamp((along - 17) / 3, 0, 1)) * smooth(clamp((44 - along) / 8, 0, 1)); if (k > 0) h = lerp(h, SODA - 1.5 + (along - 20) * 0.3, k); } }
   return h;
 }
+/** Rumbos de las playas del foso, desde la isla. */
+const BEACHES = [0.15, 2.45, -2.75];
 const HILLS: [number, number, number, number][] = [[-52, 1040, 22, 7], [74, 1034, 20, 6], [-150, 1040, 24, 8], [110, 1140, 22, 7], [146, 1168, 20, 8], [-24, 1152, 14, 4], [-150, 1180, 22, 8], [-60, 1290, 22, 8], [88, 1262, 24, 8], [140, 1290, 22, 7], [-140, 1290, 20, 7], [96, 998, 18, 5], [-20, 1004, 16, 6], [44, 1140, 12, 3]];
 const water = (x: number, z: number) => (Math.hypot(x - IX, z - IZ) < 29 ? SODA : -99);
 
@@ -76,6 +80,10 @@ export const LAP = { time: 22, start: HOOPS[0] };
 export const CABLES: P2[][] = [[COILS.farallon.at, [-118, 1138], [-84, 1160], [-46, 1186], [-30, 1220], [-8, 1258]], [COILS.isla.at, [104, 1232], [76, 1244], [46, 1258], [36, 1268]], [COILS.trituradora.at, [-84, 1254], [-46, 1268], [-14, 1276]]];
 /** Altura de la boca del matraz sobre el suelo del laboratorio. */
 export const FLASK_TOP = 35;
+
+/** Bancos (ángulo desde la puerta y ancho) y bidones del taller, pegados al muro para no estorbar en la pelea. */
+export const BENCHES: [number, number][] = [[1.72, 4.4], [-1.95, 4.4], [2.62, 4.4]];
+export const BARRELS = [0.72, 0.79, -0.86, -2.5, 3.0];
 
 export function slimeRegion(o: Parts): Region {
   // En el borde manda el terreno del Pantano: las dos mallas coinciden.
@@ -128,8 +136,9 @@ export function slimeRegion(o: Parts): Region {
 
   // --- Taller del Mecha Goblin ---
   const hall = build('workshop', WX, WZ, Math.PI); for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.3) continue; o.solids.push({ x: WX + Math.sin(a) * 26.6, y: hall.y + 5, z: WZ + Math.cos(a) * 26.6, w: 7, h: 13, d: 1.6, yaw: a, kind: 'stone' }); }
+  for (const [a, w] of BENCHES) wall(hall, Math.sin(a) * 24.6, 0, Math.cos(a) * 24.6, w, 1.15, 1.5, a); for (const a of BARRELS) { const q = local(hall, Math.sin(a) * 24.7, 0, Math.cos(a) * 24.7); post(q.x, hall.y, q.z, 0.62, 1.55, false); }
   prop('arc', 'taller', WX, WZ - 25.6, { yaw: Math.PI, r: 9.8, h: 12 }); arenas.push({ id: 'mecha', name: 'Mecha Goblin', x: WX, y: height(WX, WZ), z: WZ, r: 22, boss: 'Aprende de cómo peleas: no hagas siempre lo mismo', needs: 'mecha_listo', waves: [[{ type: 'mecha', x: 0, z: 5, elite: true }]] });
-  props.push({ kind: 'mecha', id: 'taller', x: WX, y: height(WX, WZ), z: WZ + 5, yaw: Math.PI }); npc('metal', 'Slime Metálico', 'metal', WX - 2.6, WZ - 2.4, Math.PI + 0.3, 'metalslime'); chest('taller', WX + 17, WZ + 12, -2.2, { gives: 'heart', coins: 80, lock: 'arena:mecha' }); prop('gem', 'taller', WX - 17, WZ + 13, { needs: 'arena:mecha' });
+  props.push({ kind: 'mecha', id: 'taller', x: WX, y: height(WX, WZ), z: WZ + 5, yaw: Math.PI }); npc('metal', 'Slime Metálico', 'metal', WX - 2.6, WZ - 2.4, Math.PI + 0.3, 'metalslime'); chest('taller', WX + 16, WZ + 11, -2.2, { gives: 'heart', coins: 80, lock: 'arena:mecha' }); prop('gem', 'taller', WX - 17, WZ + 13, { needs: 'arena:mecha' });
   for (const [i, c] of CABLES.entries()) for (let j = 0; j < c.length; j++) { const [x, z] = c[j]; if (j) build('cable', x, z, 0, { w: c[j - 1][0] - x, d: c[j - 1][1] - z, h: height(...c[j - 1]) - height(x, z), len: i }); if (j && j < c.length) post(x, height(x, z) - 0.5, z, 0.22, 7); }
 
   // --- Circuito de gelatina amarilla ---

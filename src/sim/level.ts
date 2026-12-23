@@ -186,6 +186,8 @@ export function addToPhysics(l: Level, ph: Physics): void {
 }
 
 const inside = (h: Hazard, p: { x: number; z: number }, m: number) => Math.abs(p.x - h.x) < h.w / 2 + m && Math.abs(p.z - h.z) < h.d / 2 + m;
+/** Altura del agua en un punto (-99 si no hay). */
+export function surface(l: Level, x: number, z: number): number { let y = l.water(x, z); if (y < -90) for (const h of l.hazards) if (h.kind === 'water' && inside(h, { x, z }, 0)) y = Math.max(y, h.y); return l.height(x, z) > y ? -99 : y; }
 /** ¿Hay un peligro en ese punto del suelo? (para no pisarlo ni guardarlo como sitio seguro) */
 export function hazardNear(l: Level, p: V3, margin = 0): boolean {
   return l.hazards.some((h) => {
@@ -196,6 +198,6 @@ export function hazardNear(l: Level, p: V3, margin = 0): boolean {
     return false;
   });
 }
-export function hazardAt(l: Level, p: V3, margin = 0): Hazard | null {
-  return l.hazards.find((h) => inside(h, p, margin) && p.y < h.y + (h.kind === 'water' ? -0.95 : 0.25) && p.y > h.y - 5) ?? null;
+export function hazardAt(l: Level, p: V3, margin = 0, swims = false): Hazard | null {
+  return l.hazards.find((h) => !(swims && h.kind === 'water') && inside(h, p, margin) && p.y < h.y + (h.kind === 'water' ? -0.95 : 0.25) && p.y > h.y - 5) ?? null;
 }

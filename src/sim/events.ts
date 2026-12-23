@@ -7,7 +7,7 @@ export type EventType =
   | 'bolt' | 'boltCharged' | 'magicShield' | 'explosion' | 'reflect' | 'fizzle' | 'noMana' | 'shockwave'
   | 'hurt' | 'hazard' | 'ko' | 'respawn' | 'potion' | 'rest' | 'meditate' | 'recovered' | 'denied'
   | 'alert' | 'howl' | 'bite' | 'aim' | 'shoot' | 'enemySpawn' | 'stun' | 'lock' | 'unlock' | 'text' | 'recenter'
-  | 'coin' | 'pickup' | 'chest' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'web' | 'pop' | 'splash' | 'talk' | 'next' | 'door' | 'buy' | 'sonic' | 'reveal'
+  | 'coin' | 'pickup' | 'chest' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'web' | 'pop' | 'splash' | 'swim' | 'talk' | 'next' | 'door' | 'buy' | 'sonic' | 'reveal'
   | 'swap' | 'entry' | 'relay' | 'spark' | 'burst' | 'gust' | 'glide' | 'fairies' | 'whip' | 'bomb' | 'blast' | 'hook' | 'latch' | 'release' | 'rocket' | 'fire' | 'burn' | 'break' | 'quake' | 'morph' | 'arena' | 'wave' | 'star'
   | 'hover' | 'surf' | 'sight' | 'hurl' | 'slam' | 'compass'
   | 'paint' | 'croak'

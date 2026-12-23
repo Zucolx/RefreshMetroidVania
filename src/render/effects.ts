@@ -115,7 +115,8 @@ export class Effects {
       case 'bounce': this.ring(e.x, e.y + 0.8, e.z, 2.6, '#ffd06a', 0.4); this.burst({ ...e, y: e.y + 0.9 }, 18, ['#ffe9a8', '#ffd06a', '#ffffff'], { speed: 6, up: 5, size: 0.13, g: 9, life: 0.8 }); break;
       case 'wind': this.burst(e, 5, ['#e8fffb', '#ffffff'], { speed: 1.5, up: 9, size: 0.1, shape: 1, life: 0.6, spread: 1.2 }); break;
       case 'wisp': this.burst(e, 10, ['#9fd8ff', '#ffffff'], { speed: 3, size: 0.1, shape: 1, life: 0.6 }); break;
-      case 'splash': this.ring(e.x, e.y + 0.9, e.z, 2.6, '#d8f6ff', 0.5); this.burst({ ...e, y: e.y + 1 }, 30, ['#ffffff', '#a8e6f2', '#6cc4dc'], { speed: 5, up: 7, size: 0.18, g: 20, life: 0.7 }); break;
+      case 'swim': this.ring(e.x, e.y + 0.04, e.z, e.a ? 1.15 : 0.95, '#e8fbff', e.a ? 0.9 : 1.3); if (e.a) this.burst({ ...e, y: e.y + 0.05 }, 4, ['#ffffff', '#c8f0f8'], { speed: 1.6, up: 1.8, size: 0.08, g: 12, life: 0.4 }); break;
+      case 'splash': this.ring(e.x, e.y + 1.04, e.z, 1.4 + 1.2 * (e.a ?? 1), '#d8f6ff', 0.5); this.burst({ ...e, y: e.y + 1.04 }, Math.round(30 * (e.a ?? 1)), ['#ffffff', '#a8e6f2', '#6cc4dc'], { speed: 5, up: 7, size: 0.18, g: 20, life: 0.7 }); break;
       case 'door': if (e.kind === 'raices') this.burst({ ...e, y: e.y + 2 }, 40, ['#7a5a68', '#a8d06a', '#7ffff0'], { speed: 7, up: 3, size: 0.2, g: 9, life: 1.1, spread: 1.4 }); break;
       case 'buy': this.burst(e, 14, ['#ffe2a0', '#ffffff'], { speed: 3, up: 2, size: 0.1, shape: 1, life: 0.6 }); break;
       case 'swap': this.burst(e, 16, [CHAR[e.kind ?? ''] ?? '#ffffff', '#ffffff'], { speed: 6, size: 0.14, shape: 1, life: 0.45 }); this.ring(e.x, e.y - 0.8, e.z, 2, CHAR[e.kind ?? ''] ?? '#ffe2a0', 0.4); break;

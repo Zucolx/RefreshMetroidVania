@@ -1,7 +1,7 @@
 // Construcciones del Asentamiento slime. Mismas medidas que sus cuerpos en data/slimes.ts.
 import * as THREE from 'three';
 import { hash } from '../data/terrain.ts';
-import { LOOP, TRACK, TRACK_W } from '../data/slimes.ts';
+import { BARRELS, BENCHES, LOOP, TRACK, TRACK_W } from '../data/slimes.ts';
 import type { Building, Level } from '../sim/level.ts';
 import { bandToon, brew, glass } from './gel.ts';
 import type { Lit } from './glade-buildings.ts';
@@ -89,7 +89,7 @@ export function slimeBuilding(k: StaticKit, G: StaticKit, J: StaticKit, b: Build
       // Portada con el escudo goblin y marcas de garra
       for (const q of [-1, 1]) { k.box(2.2, 14.6, 2.6, IRON, [q * 10.2, 5.6, 24.6], [0, q * 0.36, 0], { top: STEEL }); hazard(k, 2.2, 0.7, [q * 10.1, 2.2, 25.95], [0, q * 0.36, 0]); lamp(q * 9.6, 9, 26.6, '#ffb04a', 3.2); } k.box(21, 1.8, 1.8, RUST, [0, 13, 25], undefined, { top: '#c07a4a' }); k.ball(1.9, '#7ab84a', [0, 14.4, 25.4], [1.2, 0.95, 0.5], 18); for (const q of [-1, 1]) { k.add(new THREE.ConeGeometry(0.65, 2.8, 5), '#7ab84a', [q * 3, 15.1, 25.3], [0, 0, q * -1.22]); G.ball(0.4, '#ffd23a', [q * 0.85, 14.8, 26.2], [1.2, 0.75, 0.5], 10); } glow(0, 14.8, 26.6, 3.6, '#ffd23a'); for (let i = 0; i < 6; i++) k.box(0.36, 0.5, 0.24, '#f2ead0', [-1 + i * 0.4, 13.5 + (i % 2) * 0.1, 26.3]);
       // Bancos, bidones, cadenas y la silueta del mecha pintada en el muro del fondo
-      for (const [x, z, r] of [[-19, 9, 1.1], [19, 5, -1.3], [-20, -8, 1.95]] as const) k.sub(() => { k.box(4.4, 0.2, 1.5, '#8a6a4a', [0, 1.05, 0]); for (const q of [-1.9, 1.9]) k.box(0.2, 1, 1.3, IRON, [q, 0.5, 0]); k.box(0.7, 0.4, 0.5, STEEL, [-1.2, 1.35, 0.1], [0, 0.3, 0]); gear(k, 0.36, 0.12, BRASS, [0.2, 1.24, 0], [PI / 2, 0, 0], 8); k.cyl(0.07, 0.07, 1.1, RUST, [1.2, 1.2, 0.2], [PI / 2, 0.6, 0], 7); G.sub(() => G.cyl(0.12, 0.16, 0.32, '#8fe8ff', [1.8, 1.31, -0.3], undefined, 9), [x, 0, z], [0, r, 0]); }, [x, 0, z], [0, r, 0]); for (const [x, z] of [[-16, -16], [-14.6, -17.4], [17, -14], [18, 14], [-9, 21]]) { k.cyl(0.62, 0.62, 1.5, z > 0 ? '#c8452a' : '#4a6a8a', [x, 0.8, z], undefined, 14); for (const y of [0.4, 1.2]) k.add(new THREE.TorusGeometry(0.63, 0.05, 5, 16), IRON, [x, y, z], [PI / 2, 0, 0]); } return true;
+      for (const [a] of BENCHES) { const x = Math.sin(a) * 24.6, z = Math.cos(a) * 24.6, r = a + PI; k.sub(() => { k.box(4.4, 0.2, 1.5, '#8a6a4a', [0, 1.05, 0]); for (const q of [-1.9, 1.9]) k.box(0.2, 1, 1.3, IRON, [q, 0.5, 0]); k.box(0.7, 0.4, 0.5, STEEL, [-1.2, 1.35, 0.1], [0, 0.3, 0]); gear(k, 0.36, 0.12, BRASS, [0.2, 1.24, 0], [PI / 2, 0, 0], 8); k.cyl(0.07, 0.07, 1.1, RUST, [1.2, 1.2, 0.2], [PI / 2, 0.6, 0], 7); G.sub(() => G.cyl(0.12, 0.16, 0.32, '#8fe8ff', [1.8, 1.31, -0.3], undefined, 9), [x, 0, z], [0, r, 0]); }, [x, 0, z], [0, r, 0]); } for (const a of BARRELS) { const x = Math.sin(a) * 24.7, z = Math.cos(a) * 24.7; k.cyl(0.62, 0.62, 1.5, z > 0 ? '#c8452a' : '#4a6a8a', [x, 0.8, z], undefined, 14); for (const y of [0.4, 1.2]) k.add(new THREE.TorusGeometry(0.63, 0.05, 5, 16), IRON, [x, y, z], [PI / 2, 0, 0]); } return true;
     }
     default: return false;
   }

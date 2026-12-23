@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FollowCamera } from '../src/core/camera.ts';
 import { FakeInput } from '../src/core/input.ts';
 import type { Action } from '../src/core/controls.ts';
 import { dist2, yawOf, type V3 } from '../src/core/math.ts';
-import { COILS, HOOPS, LAP, PAGES, ROADS, slickAt, SP, TRACK } from '../src/data/slimes.ts';
+import { BENCHES, COILS, HOOPS, LAP, PAGES, ROADS, slickAt, SP, TRACK } from '../src/data/slimes.ts';
 import type { CharId } from '../src/data/characters.ts';
 import { CONFIG as C, DEFAULTS } from '../src/data/config.ts';
 import { SEALED } from '../src/data/story.ts';
@@ -125,4 +126,8 @@ test('historia: portón, tres bobinas, el jefe y el Slime Metálico se une', () 
 test('historia: si caes contra el jefe, vuelve a esperar; y las páginas y el circuito cierran el bioma', () => {
   const w = new Trip(progress(OPEN, 'gate:taller', 'mecha_visto')), [x, z] = SP.work; w.put({ x, y: level.height(x, z), z: z - 14 }); w.run(0.3).finish(); w.run(1.6); assert.ok(w.g.enemies.some((e) => e.type === 'mecha')); w.put({ x, y: level.height(x, z - 60), z: z - 60 }); w.run(0.3); assert.ok(!w.g.enemies.some((e) => e.type === 'mecha') && !w.s.has('mecha_listo') && !w.s.busy, 'se reinicia sin escena'); w.put({ x, y: level.height(x, z), z: z - 14 }); w.run(0.3).finish(); assert.ok(w.s.has('mecha_listo'));
   const v = new Trip(metal('vuelta:circuito', 'q_paginas', 'camp:s1')); assert.equal(v.g.props.of('page').length, PAGES); for (const p of v.g.props.of('page')) { v.put(p.pos); v.run(0.2).finish(); assert.ok(p.on, p.def.id); } v.npc('profesor'); assert.ok(v.s.has('paginas_fin') && v.s.has('slimes_fin'));
+});
+test('taller: la cámara no se pega al suelo al pelear contra el muro, y los bancos tienen cuerpo', () => {
+  const w = new Trip(progress(OPEN, 'gate:taller')), [x, z] = SP.work; let worst = 99; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, at = { x: x + Math.sin(a) * 20.5, y: level.height(x, z), z: z + Math.cos(a) * 20.5 }; w.put(at); const c = new FollowCamera(), s = { pos: w.p.pos, vel: { x: 0, y: 0, z: 0 }, yaw: a + Math.PI, grounded: true, target: null, busy: false }; c.snap(s); for (let k = 0; k < 90; k++) c.update(1 / 60, s, { x: 0, y: 0 }, 0, ((...q: Parameters<typeof w.g.physics.cast>) => w.g.physics.cast(...q)) as never); worst = Math.min(worst, c.closeness); assert.ok(w.g.physics.sees({ x: s.pos.x, y: s.pos.y + 1.45, z: s.pos.z }, c.pos), `tapada a ${i}`); } assert.ok(worst > 4.4, `a ${worst.toFixed(1)} m`);
+  for (const [a] of BENCHES) { const q = a + Math.PI; assert.ok((w.g.physics.ground(x + Math.sin(q) * 24.6, level.height(x, z) + 4, z + Math.cos(q) * 24.6, 8)?.y ?? 0) > level.height(x, z) + 0.9, 'banco'); }
 });

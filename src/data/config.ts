@@ -98,6 +98,8 @@ export const CONFIG = {
     surfSpeed: 23.5, surfTurn: 2.7, surfDamage: 10, entryDamage: 16, entryRadius: 4.4,
   },
   hazards: { spike: 15, lava: 25, water: 0 },
+  /** Nadar: `deep` es la hondura a la que se deja de hacer pie y `float`, lo que queda bajo el agua. */
+  swim: { deep: 0.95, float: 1.14, speed: 5.6, fast: 8.2, accel: 26, jump: 19.5, lip: 1.5 },
   /** `auto`: el enfoque elige solo al enemigo que importa y la cámara lo encuadra. */
   lock: { range: 24, loseRange: 34, tapTime: 0.22, auto: true, autoRange: 17, keep: 0.65, linger: 1.6,
     /** El modo apuntado se activa al atacar con alguien cerca, o tras estar un rato junto al mismo enemigo. */
@@ -130,7 +132,7 @@ export const CONFIG = {
   scrapBoss: { hp: 700, scale: 2.1, damage: 18, radius: 4, rest: 1.5, nova: 9, novaDamage: 9 },
   sparkgob: { hp: 44, range: 17, leash: 36, speed: 6.8, keep: 9, damage: 9, aim: 0.55, cooldown: 2, ballSpeed: 15, fuse: 1, blast: 2.7, blastDamage: 14, blastFoes: 26 },
   /** Mecha Goblin: cifras de RE·IMAGE en metros, con más vida porque aquí peleáis tres. */
-  mecha: { hp: 1500, speed: 3.9, huntSpeed: 7.4, contactDamage: 12, pounceDamage: 18, pounceRadius: 5, sweepDamage: 16, sweepRange: 6.2, netSpeed: 16, missileDamage: 10, overloadDamage: 10, scanEvery: 7, adaptTime: 9, adaptTimeRage: 7, rebootTime: 3.2, rebootRage: 2.4, rebootMult: 2, antiMagic: 0.15, armor: 0.3, electricMult: 0.6, shockDamage: 10 },
+  mecha: { hp: 2700, speed: 3.9, huntSpeed: 7.4, contactDamage: 12, pounceDamage: 22, pounceRadius: 5, sweepDamage: 20, sweepRange: 6.2, netSpeed: 16, missileDamage: 12, overloadDamage: 12, scanEvery: 7, adaptTime: 9, adaptTimeRage: 7, rebootTime: 3.2, rebootRage: 2.4, rebootMult: 2, antiMagic: 0.15, armor: 0.3, electricMult: 0.6, shockDamage: 10 },
   coil: { hits: 4, cycle: 4.4, live: 2.4, shock: 9 },
   bubble: { speed: 4.6, gap: 7.5 },
   slick: { run: 0.5, ride: 0.42 },

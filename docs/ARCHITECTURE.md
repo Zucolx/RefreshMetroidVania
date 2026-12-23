@@ -41,6 +41,8 @@ El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), u
 - **Gelatina** (`render/gel.ts`): material de cúpulas y plataformas, vidrio, líquido del matraz, pompas, cables y la banda del circuito. Todo lo que use un sombreador nuevo va también en `gelSamples()`, con los mismos atributos de geometría: si sobra o falta una normal, se compila otro en plena partida.
 - **Gelatina rápida** (`level.slick`, `slickAt` en `data/slimes.ts`): de 0 a 1 en cada punto. A pie acelera un poco; montado llena `Ride.boost`, que tarda en gastarse.
 - **Barro** (`level.mud`, `MUD` en `data/bog.ts`): de 0 a 1 en cada punto. `Player.footing` lo convierte en freno, igual que el agua que no cubre.
+- **Agua** (`Player.swim`, `C.swim`): donde no se hace pie se nada. `surface()` da la altura del agua, `updateSwim` decide si se entra o se sale, `swimKeys` deja solo salto, brazada, usar y relevo, y `paddle` mueve y encarama a las orillas bajas. Nadie pierde vida ni vuelve atrás por caer. Los enemigos sí se ahogan. Toda agua honda debe tener una orilla por la que salir, y el explorador de las pruebas (`tests/explorador.ts`) también nada, así que una puerta no puede depender del agua.
+- **Paredes** (`Physics.steep`): por encima de unos 54° el suelo no sostiene. Se resbala y no se recuperan los saltos, así que los taludes que cierran cada región no se escalan.
 - **Resplandores** (`halos` en `render/glade-buildings.ts`): los brillos fijos de una región van en una sola malla. No son luces: el charco de luz bajo cada flor está pintado en el suelo (`LAMPS`).
 
 `tests/explorador.ts` recorre el mundo con los saltos del personaje y avisa si algo queda inalcanzable. Otra prueba camina de la aldea a la salida y escala el Gran Árbol. Pásalas siempre que muevas algo.
@@ -100,6 +102,8 @@ En los golpes, `shoulder()` gira el hombro del brazo armado: el codo da vueltas 
 `Game.updateFocus` decide diez veces por segundo quién participa en la pelea (`threats`) y a quién se apunta (`focus`). Puntúa distancia, dirección pedida, si está atacando y si ya lo has golpeado, y favorece al que ya estaba enfocado para que no baile. Solo hay `focus` mientras dura `aimT`: lo pone `engage()` (atacar con alguien cerca) o `beside()` (un rato junto al mismo enemigo). `render/aura.ts` lo dibuja copiando la malla del contorno, con el color `aura` del ambiente. `lock` es otra cosa: el enemigo fijado a mano, que siempre manda. Los ataques usan `aimTarget` (lo que tienes delante y, si no hay nada, el enfoque).
 
 `FollowCamera` recibe la pelea (`foes`, `focus`) o un punto de interés (`interest`, la anilla del gancho) y mezcla el encuadre con pesos suaves. Con el ratón (`free`) solo acompaña: nunca gira mientras lo mueves.
+
+Con una pared a la espalda (`FollowCamera.climb`), en vez de pegarse al personaje, la cámara sube por la pared y mira desde arriba. La superficie del agua también la frena (`GameView.overWater`).
 
 Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del ratón son teclas normales llamadas `Mouse0`, `Mouse1` y `Mouse2`.
 

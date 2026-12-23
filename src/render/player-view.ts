@@ -71,7 +71,7 @@ export class PlayerView {
   private blinkT = 2;
   private air = 0;
   private base = new THREE.Vector3(); private tip = new THREE.Vector3();
-  private shadowBlend = 0;
+  private shadowBlend = 0; private afloat = 0;
   opacity = 1; private skin = '';
 
   constructor(scene: THREE.Scene) {
@@ -146,12 +146,27 @@ export class PlayerView {
       const w = Math.sin(t * 3) * 0.03; set({ hy: 0.02, sPitch: 0.5, nPitch: -0.35, lx: 0.1, ly: 0.18, lz: -0.3, lp: 1, rx: -0.1, ry: 0.1, rz: -0.38, rp: 1.1, Lx: 0.44, Ly: 0.1 + w, Lz: 0.02, Le: 1, Rx: -0.44, Ry: 0.1 - w, Rz: 0.02, Re: 1, bx: -0.9, by: 0.25, bz: 0.2 }); if (me === 'maga') set({ sPitch: 0.12, nPitch: 0, lz: -0.12, rz: -0.2, Rx: -0.16, Ry: 0.24, Rz: 0.22, bx: 0, by: 1, bz: 0.1 }); pitch = 0.35; rate = 9;
     }
 
+    if (p.swim !== null) {
+      // Nadando: crol con el cuerpo tendido; parado, se sostiene de pie moviendo brazos y piernas.
+      const q = p.stroke, robe = (LOOKS[me] as Look).robe ? 0.6 : 1;
+      if (sp > 1.2) {
+        const c = Math.cos(q), s = Math.sin(q), kick = Math.sin(q * 2.6);
+        set({ hy: 0, hx: 0, hRoll: 0, hYaw: s * 0.16, sYaw: s * 0.34, sRoll: 0, sPitch: 0.05, nPitch: -0.75, nYaw: -s * 0.3, lx: 0.08, ly: 0.04, lz: -0.06 + kick * 0.17 * robe, lp: 1, rx: -0.08, ry: 0.04, rz: -0.06 - kick * 0.17 * robe, rp: 1,
+          Lx: 0.19 + Math.max(0, -s) * 0.14, Ly: 0.05 + c * 0.42, Lz: 0.06 + s * 0.34, Le: 0.45, Rx: -0.19 - Math.max(0, s) * 0.14, Ry: 0.05 - c * 0.42, Rz: 0.06 - s * 0.34, Re: 0.45 });
+        pitch = 1.2; roll = s * 0.12 + this.bank * 0.7; if (p.dashT > 0 || p.sprinting) mood = 'fierce';
+      } else {
+        const a = Math.sin(q), b = Math.cos(q);
+        set({ hy: 0, hYaw: 0, sYaw: 0, sPitch: 0.1, nPitch: -0.12, lx: 0.12, ly: 0.12 + a * 0.08 * robe, lz: 0.1 + b * 0.14 * robe, lp: 0.5, rx: -0.12, ry: 0.12 - a * 0.08 * robe, rz: 0.1 - b * 0.14 * robe, rp: 0.5, Lx: 0.38, Ly: -0.1 + a * 0.04, Lz: 0.16 + b * 0.12, Le: 0.8, Rx: -0.38, Ry: -0.1 + a * 0.04, Rz: 0.16 + b * 0.12, Re: 0.8 }); pitch = 0.1; roll = 0;
+      }
+      rate = 13;
+    }
+
     // --- Acciones comunes ---
     if (p.highT !== null) {
       const c = clamp(p.highT / 1.3, 0, 1), sh = Math.sin(t * 60) * 0.004 * c;
       set({ hy: -0.12 - 0.27 * smooth(c), hx: sh, sPitch: 0.3 + 0.3 * c, nPitch: -0.35, lx: 0.15, rx: -0.15, lz: 0.1, rz: -0.1, Lx: 0.2, Ly: -0.3, Lz: -0.26, Rx: -0.2, Ry: -0.3, Rz: -0.26, bx: -0.45, by: 0.25, bz: 0.85, Le: 0.6, Re: 0.6 }); rate = 16;
     }
-    if (p.dashT > 0) {
+    if (p.dashT > 0 && p.swim === null) {
       set({ hy: -0.1, sPitch: 0.35, nPitch: -0.55, lx: 0.08, ly: 0.12, lz: 0.34, lp: 0.1, rx: -0.08, ry: 0.16, rz: -0.62, rp: 1.1, ...DASH, ...(me === 'maga' || me === 'rosa' ? DASH_POLE : {}) });
       if ((LOOKS[me] as Look).robe) { T.rz *= 0.66; T.ry *= 0.7; } // con túnica, la pierna de atrás no se estira tanto
       pitch = 0.45; rate = 45;
@@ -287,9 +302,10 @@ export class PlayerView {
     // Voltereta alrededor del centro del cuerpo
     let somersault = 0;
     if (this.flipT < 1) { this.flipT = Math.min(1, this.flipT + simDt / 0.42); somersault = smooth(this.flipT) * Math.PI * 2 * this.flipDir; }
-    if (p.onGround) this.flipT = 1;
+    if (p.onGround || p.swim !== null) this.flipT = 1;
     this.shadowBlend = damp(this.shadowBlend, pitch, p.dead ? 60 : 14, dt);
-    const h = p.dead ? 0.1 : somersault ? 0.95 : 0;
+    // A nado gira por la cintura: el cuerpo queda tendido a flor de agua.
+    this.afloat = damp(this.afloat, p.swim !== null ? 1 : 0, p.swim !== null ? 14 : 9, dt); const h = p.dead ? 0.1 : somersault ? 0.95 : this.afloat * 0.98;
     tilt.rotation.set(this.shadowBlend + somersault, 0, roll, 'YXZ');
     tilt.position.set(0, h + (p.dead ? 0.08 : 0), 0); rig.root.position.y = -h;
     if (somersault) { const c = Math.sin(this.flipT * Math.PI); this.pose.ly = Math.max(this.pose.ly, 0.45 * c); this.pose.ry = Math.max(this.pose.ry, 0.42 * c); }
@@ -319,8 +335,8 @@ export class PlayerView {
     this.trail.update(dt, this.base, this.tip, (trail > 0 && me === 'espadachin') || (art && !!k.atk?.type.startsWith('brush') && k.atk.t / k.atk.dur < 0.75), art ? paintC : k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
     (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
 
-    this.sword.group.visible = this.staff.group.visible = this.brush.group.visible = !p.resting; if (art) { this.brush.paint.material.color.set(paintC); const c = (k as Painter).mix !== null || k.charging ? 1 : 0; this.brush.glow.material.color.set(paintC); this.brush.glow.material.opacity = c * (0.6 + Math.sin(t * 12) * 0.15); this.brush.glow.scale.setScalar(1.1 + c * 0.5); this.brush.paint.scale.setScalar(1 + c * 0.35); }
-    this.flask.visible = !p.resting && !k.riding && !k.hook && !p.gliding && !(k.atk && k.atk.t / k.atk.dur > 0.32 && k.atk.type !== 'flask2');
+    this.sword.group.visible = this.staff.group.visible = this.brush.group.visible = !p.resting && p.swim === null; if (art) { this.brush.paint.material.color.set(paintC); const c = (k as Painter).mix !== null || k.charging ? 1 : 0; this.brush.glow.material.color.set(paintC); this.brush.glow.material.opacity = c * (0.6 + Math.sin(t * 12) * 0.15); this.brush.glow.scale.setScalar(1.1 + c * 0.5); this.brush.paint.scale.setScalar(1 + c * 0.35); }
+    this.flask.visible = !p.resting && p.swim === null && !k.riding && !k.hook && !p.gliding && !(k.atk && k.atk.t / k.atk.dur > 0.32 && k.atk.type !== 'flask2');
     // Pieles del Alquimista
     const skin = me === 'alquimista' ? k.skin?.kind ?? '' : '', glow3 = skin === 'piedra' ? [0.3, 0.3, 0.35] : skin === 'etereo' ? [0.1, 0.5 + Math.sin(t * 7) * 0.12, 0.48 + Math.sin(t * 7) * 0.12] : [0, 0, 0];
     if (skin !== this.skin) { this.skin = skin; for (const m of this.model.materials) m.color.set(skin === 'piedra' ? '#77777f' : skin === 'etereo' ? '#a8dede' : '#ffffff'); }

@@ -26,7 +26,8 @@ export class Seeds {
     const o = this.carry, V = o.def.v!; if (p.dead) { this.drop(g, ''); return; }
     // Va detrás del hombro, con un poco de pereza.
     const k = 1 - Math.exp(-9 * dt), t = { x: p.pos.x - Math.sin(p.yaw) * 0.9 + Math.cos(p.yaw) * 0.55, y: p.pos.y + 1.55 + Math.sin(g.time * 2.4) * 0.12, z: p.pos.z - Math.cos(p.yaw) * 0.9 - Math.sin(p.yaw) * 0.55 }; o.pos = { x: o.pos.x + (t.x - o.pos.x) * k, y: o.pos.y + (t.y - o.pos.y) * k, z: o.pos.z + (t.z - o.pos.z) * k };
-    if (!s.busy) this.left -= dt;
+    // Mojada se apaga mucho antes: a nado no se atajan los caminos de flores.
+    if (!s.busy) this.left -= dt * (p.swim !== null ? 3 : 1);
     if (this.left < V - 1 && this.lamps.some((l) => dist2(l, p.pos) < FEED && Math.abs(l.y - p.pos.y) < 4)) { this.left = V; if (this.fed <= 0) { this.fed = 2; g.emit('seed', { ...o.pos }, { kind: 'come' }); } }
     const l = g.props.get('lantern', o.def.id); if (l && !l.on && dist2(l.pos, p.pos) < REACH && Math.abs(l.pos.y - p.pos.y) < 2.6) { this.carry = null; o.set(true); l.set(true); s.lanternLit(l); return; }
     if (this.left <= 0) this.drop(g, 'La semilla se apaga y vuelve a su nido');

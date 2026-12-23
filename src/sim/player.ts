@@ -3,7 +3,7 @@ import type { InputFrame } from '../core/input.ts';
 import { approach, clamp, dist2, turnTo, yawOf, type V3 } from '../core/math.ts';
 import { Actor } from './actor.ts';
 import type { Game } from './game.ts';
-import { hazardAt, hazardNear, type Table } from './level.ts';
+import { hazardAt, hazardNear, surface, type Table } from './level.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { Projectile } from './projectile.ts';
 import { CHARS, type AmuletId, type CharId } from '../data/characters.ts';
@@ -118,7 +118,7 @@ export class Player extends Actor {
   }
   private enter(id: CharId, g: Game): void {
     if (!this.ko.has(this.who)) this.bench[this.who] = this.hp;
-    this.kit.swapOut(g); this.setWho(id); this.highT = null; this.magicT = null; this.dashT = 0; this.sprinting = false; this.hurtT = 0; this.webT = 0; this.faceYaw = null; this.leech?.shake(g);
+    this.swim = null; this.kit.swapOut(g); this.setWho(id); this.highT = null; this.magicT = null; this.dashT = 0; this.sprinting = false; this.hurtT = 0; this.webT = 0; this.faceYaw = null; this.leech?.shake(g);
     this.entryT = 0.55; this.invulnT = Math.max(this.invulnT, C.swap.invuln); g.emit('swap', this.center, { kind: id }); g.story?.swapped(id);
   }
   /** Cambia de cuerpo sin entrada (cargar partida, mesas). */
@@ -154,7 +154,9 @@ export class Player extends Actor {
     if (this.leech && (f.pressed.attack || f.pressed.dash || f.pressed.burst)) this.leech.shake(g);
     const free = this.hurtT <= 0;
     const inp: KitInput = { f, move: this.move, moving, locked: !!g.lock };
-    if (free && this.entryT <= 0.3) {
+    this.updateSwim(dt, g, moving);
+    if (free && this.swim !== null) this.swimKeys(g, f, moving);
+    else if (free && this.entryT <= 0.3) {
       this.updateJump(dt, g, f);
       this.updateDash(g, f, moving);
       this.kit.update(dt, g, inp);
@@ -164,6 +166,31 @@ export class Player extends Actor {
     this.updateMotion(dt, g, inp, free);
     this.updateMana(dt, g, f, moving);
     this.updateGroundState(dt, g);
+  }
+
+  /** Nadando: altura del agua. null: fuera del agua o haciendo pie. */
+  swim: number | null = null; /** Avance de la brazada (para la animación y las ondas). */ stroke = 0; private swimOut = 0; private wake = 0;
+  private updateSwim(dt: number, g: Game, moving: boolean): void {
+    const S = C.swim; this.swimOut = Math.max(0, this.swimOut - dt); const w = surface(g.level, this.pos.x, this.pos.z), deep = w - this.pos.y, in_ = this.swim !== null;
+    if (w < -90 || deep < (in_ ? S.deep - 0.12 : S.deep) || deep > 9 || this.swimOut > 0) { if (in_) { this.swim = null; this.sprinting = false; } return; }
+    if (!in_) {
+      this.kit.cancel(g); this.kit.stopRide(); this.highT = null; this.magicT = null; this.gliding = false; this.dashT = 0; this.endSprint(); this.wake = 0; this.stroke = 0;
+      const hit = -this.vel.y; this.vel.y *= 0.45; g.emit('splash', { x: this.pos.x, y: w - 1, z: this.pos.z }, { a: clamp(hit / 26, 0.25, 1), kind: 'water' }); g.story?.tip('nadar');
+    }
+    this.swim = w; this.onGround = false; this.refreshAir(); this.jumping = false; this.fallTop = this.pos.y; this.stroke += dt * (this.dashT > 0 ? 11 : moving ? (this.sprinting ? 6.4 : 4.7) : 2.2);
+    this.wake -= dt; if (this.wake <= 0) { this.wake = moving ? (this.sprinting ? 0.24 : 0.36) : 1.1; g.emit('swim', { x: this.pos.x, y: w, z: this.pos.z }, { a: moving ? 1 : 0 }); }
+  }
+  /** En el agua solo se nada: salir de un salto, brazada fuerte (dash), usar y relevo. */
+  private swimKeys(g: Game, f: InputFrame, moving: boolean): void {
+    if (f.pressed.jump) { this.swim = null; this.swimOut = 0.3; this.dashT = 0; this.jump(C.swim.jump, g, 'jump'); this.jumping = false; /* un toque basta */ g.emit('splash', { x: this.pos.x, y: this.pos.y + 0.1, z: this.pos.z }, { a: 0.3 }); return; }
+    this.updateDash(g, f, moving); if (f.pressed.item) this.useItem(g);
+  }
+  /** Se mueve por la superficie; al llegar a una orilla baja, se encarama solo. */
+  private paddle(dt: number, g: Game, inp: KitInput, free: boolean): void {
+    const S = C.swim, w = this.swim!, v = free ? (this.sprinting ? S.fast : S.speed) : 0, dx = this.move.x * v - this.vel.x, dz = this.move.z * v - this.vel.z, l = Math.hypot(dx, dz) || 1, st = approach(0, l, S.accel * dt) / l;
+    this.vel.x += dx * st; this.vel.z += dz * st; this.vel.y += ((w - S.float + Math.sin(this.stroke) * 0.03 - this.pos.y) * 46 - this.vel.y * 8.5) * dt; if (!inp.moving) this.sprinting = false; else if (free && this.faceYaw === null) this.yaw = turnTo(this.yaw, yawOf(this.move.x, this.move.z), 7 * dt);
+    const n = this.wall; if (!free || !n || !inp.moving || n.x * this.move.x + n.z * this.move.z > -0.35 || this.vel.y > 4) return;
+    const top = g.physics.ground(this.pos.x - n.x * 0.75, w + S.lip + 0.6, this.pos.z - n.z * 0.75, S.lip + 1.4); if (top && top.ny > 0.62 && top.y < w + S.lip) { this.swim = null; this.swimOut = 0.35; this.vel.y = Math.sqrt(2 * C.physics.gravity * (top.y - this.pos.y + 0.45)); }
   }
 
   /** ¿Hay alguien justo debajo y nadie delante a la misma altura? */
@@ -226,7 +253,7 @@ export class Player extends Actor {
     if (!this.onGround && this.airDashes <= 0) return;
     const yaw = moving ? yawOf(this.move.x, this.move.z) : this.yaw;
     if (this.sprinting && this.onGround && this.speed >= C.player.runSpeed * C.sprint.speedMult * 0.9 && this.kit.superDash(g, yaw)) { this.dashCd = C.dash.cooldown; return; }
-    if (!this.onGround) this.airDashes--;
+    if (!this.onGround && this.swim === null) this.airDashes--;
     const w = this.amulets.has('viento'); this.dashV = C.dash.speed * (w ? C.amulets.windDash : 1);
     this.kit.cancel(g); this.highT = null; this.magicT = null;
     this.dashT = C.dash.duration * (w ? C.amulets.windTime : 1); this.dashCd = C.dash.cooldown + C.dash.duration; this.dashYaw = yaw;
@@ -317,7 +344,8 @@ export class Player extends Actor {
         const v = inp.moving ? this.topSpeed : P.runSpeed * 0.4;
         this.vel.x = Math.sin(this.dashYaw) * v; this.vel.z = Math.cos(this.dashYaw) * v;
       }
-    } else {
+    } else if (this.swim !== null) this.paddle(dt, g, inp, free);
+    else {
       if (this.sprinting) {
         if (!inp.moving && this.onGround) this.sprintLost += dt; else this.sprintLost = 0;
         if (this.sprintLost > C.sprint.keepTime) this.sprinting = false;
@@ -336,12 +364,16 @@ export class Player extends Actor {
         else if (inp.moving && !this.kit.atk) this.yaw = turnTo(this.yaw, yawOf(this.move.x, this.move.z), P.turnRate * (this.onGround ? 1 : 0.7) * dt);
       }
     }
-    if (this.dashT <= 0) this.vel.y = Math.max(-Math.min(C.physics.maxFall, this.kit.fallCap()), this.vel.y - C.physics.gravity * dt);
+    if (this.dashT <= 0 && this.swim === null) this.vel.y = Math.max(-Math.min(C.physics.maxFall, this.kit.fallCap()), this.vel.y - C.physics.gravity * dt);
     // Planeo: mantener saltar después del doble salto.
-    const was = this.gliding; this.gliding = free && !this.onGround && this.airJumps <= 0 && inp.f.held.jump && this.vel.y < 0 && this.dashT <= 0 && !this.kit.drives() && !this.kit.atk && (this.kit.glides || this.amulets.has('viento'));
+    const was = this.gliding; this.gliding = free && this.swim === null && !this.onGround && this.airJumps <= 0 && inp.f.held.jump && this.vel.y < 0 && this.dashT <= 0 && !this.kit.drives() && !this.kit.atk && (this.kit.glides || this.amulets.has('viento'));
     if (this.gliding) { this.vel.y = Math.max(this.vel.y, -C.amulets.glideFall); this.fallTop = this.pos.y; if (!was) g.emit('glide', this.center); }
     this.fallTop = Math.max(this.fallTop, this.pos.y);
-    const wasGround = this.onGround, impact = this.integrate(dt, g.physics);
+    const wasGround = this.onGround, vy = this.vel.y, impact = this.integrate(dt, g.physics), slope = this.onGround && this.swim === null ? g.physics.steep(this.pos, this.radius) : null;
+    if (slope) {
+      // Pared: resbala hacia abajo y no recupera saltos, así que no se escala a brincos.
+      const into = Math.min(0, this.vel.x * slope.x + this.vel.z * slope.z); this.onGround = false; this.wall = slope; this.vel.x += slope.x * (2.4 - into); this.vel.z += slope.z * (2.4 - into); this.vel.y = Math.max(-Math.min(18, this.kit.fallCap()), Math.min(vy, -6));
+    }
     if (this.onGround) {
       const fall = this.fallTop - this.pos.y; this.refreshAir(); this.jumping = false;
       if (this.amulets.has('tierra') && fall > C.amulets.earthFall && !wasGround) { const A = C.amulets; g.areaDamage(this.pos, A.earthRadius, A.earthDamage + Math.min(20, fall), 13, 'tierra', 8); g.emit('quake', this.pos, { r: A.earthRadius }); g.hitstop = Math.max(g.hitstop, 0.05); }
@@ -366,7 +398,7 @@ export class Player extends Actor {
   sip(v: number, g: Game): void { if (!this.dead && this.shieldT <= 0) this.damage(v, g); }
   private updateMana(dt: number, g: Game, f: InputFrame, moving: boolean): void {
     const M = C.magic;
-    const acting = moving || !this.onGround || this.hurtT > 0 || this.kit.busy() || Object.keys(f.pressed).length > 0 || this.magicT !== null || this.highT !== null || this.speed > 0.8;
+    const acting = moving || !this.onGround || this.swim !== null || this.hurtT > 0 || this.kit.busy() || Object.keys(f.pressed).length > 0 || this.magicT !== null || this.highT !== null || this.speed > 0.8;
     this.stillT = acting ? 0 : this.stillT + dt;
     const cap = this.maxHp * M.meditateHpCap;
     const needs = this.mana < this.maxMana || this.hp < cap;
@@ -378,10 +410,10 @@ export class Player extends Actor {
   }
 
   private updateGroundState(dt: number, g: Game): void {
-    const hz = hazardAt(g.level, this.pos);
+    const hz = hazardAt(g.level, this.pos, 0, true);
     if (hz || this.pos.y < -30) {
       this.damage(hz ? C.hazards[hz.kind] : 10, g);
-      g.emit(hz?.kind === 'water' ? 'splash' : 'hazard', this.pos, { kind: hz?.kind });
+      g.emit('hazard', this.pos, { kind: hz?.kind });
       this.kit.cancel(g); this.kit.stopRide(); this.sprinting = false; this.dashT = 0;
       if (!this.dead) { this.pos = { ...this.safe }; this.vel = { x: 0, y: 0, z: 0 }; this.invulnT = this.mercyT = C.player.invulnTime; g.emit('respawn', this.center); g.snapCamera = true; }
       return;
@@ -425,12 +457,13 @@ export class Player extends Actor {
   private updateDead(dt: number, g: Game): void {
     this.deadT += dt;
     this.vel.x *= Math.exp(-4 * dt); this.vel.z *= Math.exp(-4 * dt);
-    this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
+    if (this.swim !== null) this.vel.y = (this.swim - 0.25 - this.pos.y) * 4; // flota
+    else this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
     this.integrate(dt, g.physics);
     if (this.deadT > 1.8) this.respawn(g);
   }
   respawn(g: Game): void {
-    this.dead = false; this.reviveAll(0.5); this.hp = Math.max(1, this.maxHp * 0.5); this.entryT = 0; this.mana = Math.max(this.mana, 5);
+    this.dead = false; this.swim = null; this.reviveAll(0.5); this.hp = Math.max(1, this.maxHp * 0.5); this.entryT = 0; this.mana = Math.max(this.mana, 5);
     this.pos = { ...this.checkpoint.pos }; this.vel = { x: 0, y: 0, z: 0 }; this.yaw = this.checkpoint.yaw; this.safe = { ...this.pos };
     this.kit.cancel(g); this.kit.stopRide(); this.kit.thrown = null; this.sprinting = false; this.fallTop = this.pos.y; this.invulnT = this.mercyT = 1.5; this.dashT = 0; this.hurtT = 0; this.webT = 0; this.resting = null; this.faceYaw = null;
     g.setLock(null); g.snapCamera = true;

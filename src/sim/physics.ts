@@ -13,6 +13,9 @@ const ACTOR = (0x0002 << 16) | 0x0005;
 const QUERY = (0xffff << 16) | 0x0005;
 const CAMERA = (0xffff << 16) | 0x0001;
 
+/** Lo más empinado que se pisa: unos 54°. */
+const TREAD = 0.585, FEET = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+
 export interface MoveResult { x: number; y: number; z: number; grounded: boolean; ceiling: boolean; wall: { x: number; z: number } | null }
 export interface Hit { dist: number; x: number; y: number; z: number; nx: number; ny: number; nz: number }
 
@@ -89,6 +92,17 @@ export class Physics {
   }
   /** Suelo bajo un punto, o null. */
   ground(x: number, y: number, z: number, max = 60): Hit | null { return this.cast({ x, y, z }, 0, -1, 0, max); }
+  /**
+   * ¿Está apoyado en una cuesta que no se puede pisar? El controlador da por buenas las aristas del
+   * terreno aunque la pared sea casi vertical. Devuelve hacia dónde resbala, o null si hay suelo de verdad.
+   */
+  steep(p: V3, r: number): { x: number; z: number } | null {
+    let n: Hit | null = null; for (const [a, b] of FEET) { const h = this.ground(p.x + a * r * 0.85, p.y + 0.5, p.z + b * r * 0.85, 1); if (!h) continue; if (h.ny >= TREAD && h.y > p.y - 0.45) return null; if (h.ny > 0.02 && h.ny < TREAD) n ??= h; }
+    // Nada debajo: cuelga de la pared por un costado. La normal sale del punto más cercano.
+    if (!n) { let best = 1.1; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, h = this.cast({ x: p.x, y: p.y + 0.35, z: p.z }, Math.sin(a), 0, Math.cos(a), best); if (h && h.ny < TREAD && Math.hypot(h.nx, h.nz) > 0.1) { best = h.dist; n = h; } } }
+    if (!n) return null; const l = Math.hypot(n.nx, n.nz) || 1, d = { x: n.nx / l, z: n.nz / l }, low = this.ground(p.x + d.x * 0.65, p.y + 0.5, p.z + d.z * 0.65, 1.2);
+    return low && low.y > p.y - 0.35 ? null : d; // en una grieta o al pie de la pared sí se sostiene
+  }
   sees(a: V3, b: V3): boolean {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz);
     return l < 0.2 || !this.cast(a, dx, dy, dz, l - 0.1);

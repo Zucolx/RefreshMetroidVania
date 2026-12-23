@@ -18,11 +18,14 @@ export interface CameraSubject {
   interest?: V3 | null;
   /** Apuntando a mano: cámara cerca, sobre el hombro. */
   aim?: boolean;
+  /** Radio del enemigo que importa: a los grandes se les mira desde más lejos. */
+  size?: number;
   /** El jugador lleva la cámara con el ratón: la automática solo acompaña. */
   free?: boolean;
 }
 export type CastFn = (from: V3, dx: number, dy: number, dz: number, max: number) => { dist: number } | null;
 
+const RAYS = [[0, 0], [1, 0.2], [-1, 0.2], [0, 0.28], [0, -0.28]] as const;
 export class FollowCamera {
   yaw = 0;
   pitch = C.camera.pitch;
@@ -36,12 +39,14 @@ export class FollowCamera {
   private recentering = 0; private goal: number | null = null;
   /** Cuánto pesa el encuadre de combate (0…1). */
   fight = 0; private seek = 0; private shoulder = 0; private off: V3 = { x: 0, y: 0, z: 0 };
+  /** Lo que ha subido de más porque detrás no cabía (radianes). */
+  lift = 0; private blocked = false;
   private shakeT = 0;
   private shakeA = 0;
   private t = 0;
 
   snap(s: CameraSubject): void {
-    this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0; this.fight = this.seek = 0; this.off = { x: 0, y: 0, z: 0 };
+    this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0; this.lift = 0; this.blocked = false; this.fight = this.seek = 0; this.off = { x: 0, y: 0, z: 0 };
     this.pivot = { x: s.pos.x, y: s.pos.y + C.camera.height, z: s.pos.z };
     this.dist = this.clip = C.camera.distance * this.zoom;
     this.place(0, () => null);
@@ -73,7 +78,7 @@ export class FollowCamera {
       let w = 0; for (const f of foes) { const d = Math.hypot(f.x - s.pos.x, f.z - s.pos.z), k = (f === s.focus ? 1.6 : 1) * clamp(1.5 - d / 16, 0.1, 1.2); ox += (f.x - s.pos.x) * k; oz += (f.z - s.pos.z) * k; w += k; spread = Math.max(spread, Math.min(d, 15)); }
       ox /= w; oz /= w; const l = Math.hypot(ox, oz), m = Math.min(l * 0.32, 2.8) / (l || 1); ox *= m; oz *= m;
     }
-    dist = lerp(dist, K.combatDistance * this.zoom + clamp((spread - 5) / 10, 0, 1) * K.combatSpread, this.fight); pitch = lerp(pitch, K.combatPitch, this.fight);
+    dist = lerp(dist, K.combatDistance * this.zoom + clamp((spread - 5) / 10, 0, 1) * K.combatSpread + clamp((s.size ?? 0) - 1, 0, 2) * 1.3, this.fight); pitch = lerp(pitch, K.combatPitch, this.fight);
     if (s.interest && this.seek > 0.01) {
       // La anilla entra por arriba: la cámara baja, mira hacia ella y se aleja un poco.
       const dx = s.interest.x - s.pos.x, dy = s.interest.y - py, dz = s.interest.z - s.pos.z, d = Math.hypot(dx, dz), el = Math.atan2(dy, Math.max(d, 2)), m = Math.min(d * 0.2, 2.6) / (d || 1); ox += dx * m; oz += dz * m; oy = clamp(dy * 0.3, -1, 3.4);
@@ -128,21 +133,31 @@ export class FollowCamera {
     this.place(dt, cast);
   }
 
+  /** Metros libres hacia atrás con esta inclinación. Cinco rayos (centro y esquinas) para que la imagen no atraviese esquinas. */
+  private room(p: V3, pitch: number, cast: CastFn, rays = 5): number {
+    const cp = Math.cos(pitch), dx = -Math.sin(this.yaw) * cp, dy = Math.sin(pitch), dz = -Math.cos(this.yaw) * cp, rx = Math.cos(this.yaw) * 0.28, rz = -Math.sin(this.yaw) * 0.28; let free = this.dist;
+    for (const [a, b] of RAYS.slice(0, rays)) { const h = cast({ x: p.x, y: p.y, z: p.z }, dx * this.dist + rx * a, dy * this.dist + b, dz * this.dist + rz * a, this.dist); if (h) free = Math.min(free, Math.max(0.6, h.dist - 0.25)); }
+    return free;
+  }
+  /** Con una pared a la espalda no se pega al personaje: sube por ella y mira desde arriba. */
+  private climb(dt: number, p: V3, cast: CastFn): void {
+    const base = this.room(p, this.pitch, cast, 3), full = this.dist; this.blocked = this.shoulder < 0.3 && base < full * (this.blocked ? 0.78 : 0.6); let goal = 0;
+    if (this.blocked) { let best = base; for (const e of [0.2, 0.4, 0.6, 0.78]) { const q = this.pitch + e; if (q > 1.2) break; const v = Math.min(this.room(p, q, cast, 3), full * 0.85) - e * 1.5; if (v > best + 0.25) { best = v; goal = e; } } }
+    this.lift = damp(this.lift, goal, goal > this.lift ? 6 : 2.2, dt);
+  }
+
   private place(dt: number, cast: CastFn): void {
-    const cp = Math.cos(this.pitch), dx = -Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = -Math.cos(this.yaw) * cp;
     const k = this.shoulder * 0.85, p = { x: this.pivot.x - Math.cos(this.yaw) * k, y: this.pivot.y + this.shoulder * 0.25, z: this.pivot.z + Math.sin(this.yaw) * k };
-    // Cinco rayos (centro y esquinas) para que la imagen no atraviese esquinas.
-    let free = this.dist;
-    const rx = Math.cos(this.yaw) * 0.28, rz = -Math.sin(this.yaw) * 0.28;
-    for (const [a, b] of [[0, 0], [1, 0.2], [-1, 0.2], [0, 0.28], [0, -0.28]]) {
-      const h = cast({ x: p.x, y: p.y, z: p.z }, dx * this.dist + rx * a, dy * this.dist + b, dz * this.dist + rz * a, this.dist);
-      if (h) free = Math.min(free, Math.max(0.6, h.dist - 0.25));
-    }
+    if (dt > 0) this.climb(dt, p, cast); const pitch = this.pitch + this.lift, cp = Math.cos(pitch), dx = -Math.sin(this.yaw) * cp, dy = Math.sin(pitch), dz = -Math.cos(this.yaw) * cp;
+    const free = this.room(p, pitch, cast);
     // Se acerca al instante y se aleja despacio.
     this.clip = free < this.clip ? free : lerp(this.clip, free, 1 - Math.exp(-3.5 * dt));
     const d = this.clip;
     this.pos = { x: p.x + dx * d, y: p.y + dy * d, z: p.z + dz * d };
-    this.look = { ...p };
+    // Subida a una pared mira un poco más allá del personaje: si no, solo se vería suelo.
+    // El personaje nunca baja de 21° por debajo del centro: de cerca, el encuadre de combate cede.
+    const s0 = Math.sin(this.yaw), c0 = Math.cos(this.yaw), ahead = this.off.x * s0 + this.off.z * c0, v = dy * d, h = d * cp, low = Math.atan2(v, h - ahead) - 0.37, most = low > 0.04 ? v / Math.tan(low) - h : 99;
+    const far = Math.max(-Math.max(0, ahead) - 0.5, Math.min(this.lift * 4.6, most)); this.look = { x: p.x + s0 * far, y: p.y, z: p.z + c0 * far };
     if (this.shakeT > 0) {
       this.shakeT -= dt;
       const a = this.shakeA * C.camera.shake * Math.max(0, this.shakeT / 0.3);

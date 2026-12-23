@@ -1,10 +1,11 @@
 // Explorador automático: recorre el mundo por capas de suelo con los saltos que
 // el personaje puede dar. Sirve para saber si algo ha quedado inalcanzable.
 import type { Game } from '../src/sim/game.ts';
-import { hazardAt } from '../src/sim/level.ts';
+import { hazardAt, surface } from '../src/sim/level.ts';
+import { CONFIG as C } from '../src/data/config.ts';
 
 const CELL = 1.5, UP = 5.8, REACH = 5; // salto doble con margen; hueco máximo en casillas
-export interface Spot { x: number; y: number; z: number }
+export interface Spot { x: number; y: number; z: number; /** Nadando. */ swim?: boolean }
 
 export class Explorer {
   private layers = new Map<string, Spot[]>(); reached = new Set<Spot>();
@@ -19,6 +20,8 @@ export class Explorer {
       if (h.ny > 0.62 && !this.g.physics.cast({ x, y: h.y + 0.15, z }, 0, 1, 0, 1.6) && !hazardAt(this.g.level, { x, y: h.y, z })) l.push({ x, y: h.y, z });
       y = h.y - 0.9; if (y < -20) break;
     }
+    // El agua honda también se cruza: se nada por arriba y se sale de un salto.
+    const w = surface(this.g.level, x, z); if (w > -90 && this.g.level.inside(x, z)) { const f = w - C.swim.float, b = this.g.physics.ground(x, w + 0.5, z, 12); if ((!b || b.y < w - C.swim.deep) && w - this.g.level.height(x, z) < 9 && !this.g.physics.cast({ x, y: w, z }, 0, 1, 0, 0.9)) l.push({ x, y: f, z, swim: true }); }
     this.layers.set(k, l); return l;
   }
   run(from: Spot): this {
@@ -26,7 +29,7 @@ export class Explorer {
     const q = [start]; this.reached.add(start); const P = this.g.physics;
     const boost = this.g.props.list.filter((p) => p.def.kind === 'bounce' || p.def.kind === 'wind' || p.def.kind === 'bubble').map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.def.r ?? 1, up: p.def.kind === 'wind' || p.def.kind === 'bubble' ? p.def.h! + 4 : p.def.v! ** 2 / 124 + 4 }));
     while (q.length) {
-      const s = q.pop()!, i = cell(s.x), j = cell(s.z), b = boost.find((k) => Math.hypot(k.x - s.x, k.z - s.z) < (k.r > 1.6 && k.r < 4 ? k.r + 1.5 : 3) && Math.abs(k.y - s.y) < 2), up = b ? b.up : UP, R = REACH;
+      const s = q.pop()!, i = cell(s.x), j = cell(s.z), b = boost.find((k) => Math.hypot(k.x - s.x, k.z - s.z) < (k.r > 1.6 && k.r < 4 ? k.r + 1.5 : 3) && Math.abs(k.y - s.y) < 2), up = b ? b.up : s.swim ? 5.2 : UP, R = REACH;
       for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) {
         if ((!di && !dj) || Math.hypot(di, dj) > R + 0.3) continue;
         for (const t of this.at(i + di, j + dj)) {

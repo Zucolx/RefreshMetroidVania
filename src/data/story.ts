@@ -133,6 +133,7 @@ export const TIPS: Record<string, string> = {
   pintura: 'La pintura de la Slime Rosa conduce: a un enemigo manchado, la electricidad del Slime Metálico le duele la mitad más.',
   amarilla: 'La gelatina amarilla acelera. Montado, se corre casi la mitad más, y el impulso dura un poco al salir de ella.',
   flan: 'Los flanes rebotan en toda su superficie. Los más oscuros lanzan más alto.',
+  nadar: 'Sabéis nadar: {jump} os saca del agua de un salto y {dash} es una brazada fuerte. En el agua no se ataca.',
   burbuja: 'Métete en una burbuja y te subirá. {jump} te suelta con un salto entero; arriba del todo, revienta y te impulsa.',
   bobina: 'Mientras la bobina chisporrotea, tocarla quema. Espera a que se calle y golpea: con cuatro golpes cae.',
   chatarrin: 'El Chatarrín marca en el suelo dónde va a caer. Si lo esquivas, se queda panza arriba y recibe casi el doble. Un golpe justo antes de que aterrice también lo tumba.',
