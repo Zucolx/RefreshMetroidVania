@@ -29,14 +29,14 @@ export function loadSettings(): void {
     CONFIG.audio.muted = !!d.audio?.muted;
     if (['baja', 'media', 'alta'].includes(d.quality)) CONFIG.render.quality = d.quality;
     CONFIG.render.auto = d.auto !== false;
-    CONFIG.camera.invertY = !!d.invertY;
+    CONFIG.camera.invertY = !!d.invertY; CONFIG.lock.auto = d.autoFocus !== false;
   } catch { /* dato roto: se empieza con los valores por defecto */ }
 }
 
 export function saveSettings(): void {
   const { volume, music, sfx, voice, muted } = CONFIG.audio;
   platform.storage.setItem(KEY, JSON.stringify({
-    controls: { keys: controls.keys, pad: controls.pad }, lab: overrides(),
+    controls: { scheme: controls.scheme, keys: controls.keys, pad: controls.pad }, autoFocus: CONFIG.lock.auto, lab: overrides(),
     audio: { volume, music, sfx, voice, muted }, quality: CONFIG.render.quality, auto: CONFIG.render.auto, invertY: CONFIG.camera.invertY,
   }));
 }

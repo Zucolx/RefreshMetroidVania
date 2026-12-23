@@ -29,7 +29,7 @@ export class Artificer extends Kit {
 
   // --- Cadena ---
   private lash(step: number, g: Game): void {
-    const A = C.artificer, p = this.p, t = g.lock && dist2(g.lock.pos, p.pos) < 11 ? g.lock : g.aimAssist(p, A.whipRange + 1.5, 70);
+    const A = C.artificer, p = this.p, t = g.lock && dist2(g.lock.pos, p.pos) < 11 ? g.lock : g.aimAssist(p, A.whipRange + 1.5, 70) ?? g.softTarget(p, A.whipRange + 1.5);
     if (t) p.faceTo(yawOf(t.pos.x - p.pos.x, t.pos.z - p.pos.z)); else if (p.move.x || p.move.z) p.faceTo(yawOf(p.move.x, p.move.z));
     this.begin((['whip1', 'whip2', 'whip3'] as const)[step], A.whipTime * p.pace * (step === 2 ? 1.25 : 1)); g.emit('whip', p.center, { a: step });
   }
@@ -61,15 +61,25 @@ export class Artificer extends Kit {
   // --- Gancho ---
   /** A qué se engancharía ahora mismo (la interfaz lo marca). */
   aim(g: Game): { to: V3; enemy: Enemy | null; anchor: boolean; normal: { x: number; z: number } | null } | null {
-    const A = C.artificer, p = this.p, c = p.center, yaw = p.move.x || p.move.z ? yawOf(p.move.x, p.move.z) : g.lock ? p.yaw : g.camYaw, R = A.hookRange;
+    const A = C.artificer, p = this.p, c = p.center, R = A.hookRange, go = p.move.x || p.move.z ? yawOf(p.move.x, p.move.z) : null;
+    // Al explorar cuenta sobre todo lo que miras, corregido por hacia dónde vas.
+    const yaw = g.lock ? go ?? p.yaw : go === null ? g.camYaw : g.camYaw + wrap(go - g.camYaw) * 0.6;
     if (g.lock && dist3(g.lock.center, c) < R && g.physics.sees(c, g.lock.center)) return { to: g.lock.center, enemy: g.lock, anchor: false, normal: null };
     let best: V3 | null = null, bs = Infinity;
     for (const o of g.props.list) { if (o.def.kind !== 'anchor') continue; const d = dist3(o.pos, c), dy = o.pos.y - c.y, a = Math.abs(wrap(yawOf(o.pos.x - c.x, o.pos.z - c.z) - yaw)); if (d > R || d < 2.2 || dy < -5 || (a > 1.35 && Math.hypot(o.pos.x - c.x, o.pos.z - c.z) > 2.5) || (this.hook?.anchor && dist3(this.hook.to, o.pos) < 0.5)) continue; const s = d * (1 + a * 1.1) - dy * 0.5; if (s < bs && g.physics.sees(c, o.pos)) { bs = s; best = o.pos; } }
-    const e = g.aimAssist(p, R, 34); if (e && (p.onGround || !best)) return { to: e.center, enemy: e, anchor: false, normal: null };
+    const e = g.aimAssist(p, R, 34) ?? (g.combatT > 0 ? g.softTarget(p, R, 80) : null); if (e && (p.onGround || !best)) return { to: e.center, enemy: e, anchor: false, normal: null };
     if (best) return { to: { ...best }, enemy: null, anchor: true, normal: null };
     const el = p.onGround ? 0.32 : 0.42, h = g.physics.cast({ x: c.x, y: c.y + 0.5, z: c.z }, Math.sin(yaw) * Math.cos(el), Math.sin(el), Math.cos(yaw) * Math.cos(el), R); if (h && h.dist > 2.5 && h.ny < 0.8) { const l = Math.hypot(h.nx, h.nz) || 1; return { to: h, enemy: null, anchor: false, normal: { x: h.nx / l, z: h.nz / l } }; }
     return null;
   }
+  /** Anilla que merece la atención de la cámara: solo explorando y con intención de usarla. */
+  interest(g: Game): V3 | null {
+    const p = this.p, h = this.hook; if (g.combatT > 0 || g.lock || p.dead) { this.want = 0; return null; }
+    const t = h && h.phase !== 'swing' && h.phase !== 'hang' ? null : this.aim(g), on = !!t?.anchor && (!!h || !p.onGround || dist3(t.to, p.center) < 14); if (!on) { this.want = 0; return h?.anchor ? h.to : null; }
+    // En el suelo espera a que te pares o vayas hacia ella: pasar de largo no mueve la cámara.
+    this.want += 1 / 60; return h || !p.onGround || this.want > 0.45 && (!p.move.x && !p.move.z || Math.abs(wrap(yawOf(t!.to.x - p.pos.x, t!.to.z - p.pos.z) - yawOf(p.move.x, p.move.z))) < 0.6) ? t!.to : null;
+  }
+  private want = 0;
   private fire(g: Game): void {
     const A = C.artificer, p = this.p, t = this.aim(g), c = p.center, yaw = t ? yawOf(t.to.x - c.x, t.to.z - c.z) : p.yaw; this.hookCd = A.hookCooldown; this.atk = null; this.charging = this.charged = false; p.endSprint(); if (!this.hook || this.hook.phase !== 'swing') p.faceTo(yaw);
     const to = t?.to ?? { x: c.x + Math.sin(yaw) * A.hookRange * 0.8, y: c.y + 2.5, z: c.z + Math.cos(yaw) * A.hookRange * 0.8 };

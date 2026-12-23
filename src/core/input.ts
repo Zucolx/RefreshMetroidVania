@@ -29,6 +29,13 @@ export class Input {
   touchStick = { x: 0, y: 0 };
   /** Reasignación en curso: recibe la siguiente tecla o botón. */
   capture: ((kind: 'keys' | 'pad', token: string) => void) | null = null;
+  /** Los botones del ratón cuentan como acciones solo durante la partida. */
+  mouseOn = false;
+  /** El ratón está capturado y mueve la cámara. */
+  locked = false;
+  /** El navegador soltó el ratón sin que lo pidiéramos (Esc, cambio de ventana). */
+  onLost = (): void => {};
+  private surface: HTMLElement | null = null; private wantLock = false; private lockErrors = 0; private lockWorks = false;
   private keys = new Set<string>();
   private touch: Partial<Record<Action, boolean>> = {};
   private pad: Partial<Record<Action, boolean>> = {};
@@ -41,14 +48,48 @@ export class Input {
     addEventListener('keydown', (e) => this.onKey(e, true));
     addEventListener('keyup', (e) => this.onKey(e, false));
     addEventListener('blur', () => this.clear());
+    this.surface = surface;
+    const button = (e: MouseEvent, on: boolean) => { const k = 'Mouse' + e.button; if (on) { this.keys.add(k); this.device = 'keyboard'; } else this.keys.delete(k); this.recompute(); };
     let drag = false;
-    surface.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { drag = true; surface.setPointerCapture(e.pointerId); } });
-    surface.addEventListener('pointerup', () => { drag = false; });
-    surface.addEventListener('pointermove', (e) => {
-      if (drag) { this.look.x += e.movementX * 0.005; this.look.y += e.movementY * 0.004; }
+    surface.addEventListener('mousedown', (e) => {
+      if (this.capture) { this.captureMouse(e); return; }
+      // El primer clic solo captura el ratón: no gasta un ataque.
+      if (this.wantLock && !this.locked && this.canLock) { this.requestLock(); e.preventDefault(); return; }
+      drag = true; if (this.mouseOn) { button(e, true); e.preventDefault(); }
     });
+    addEventListener('mouseup', (e) => { drag = false; button(e, false); });
+    surface.addEventListener('mousemove', (e) => {
+      // Algunos navegadores sueltan saltos enormes al capturar: se ignoran.
+      if (Math.abs(e.movementX) > 350 || Math.abs(e.movementY) > 350) return;
+      if (this.locked) { this.look.x += e.movementX * 0.0026; this.look.y += e.movementY * 0.0022; if (e.movementX || e.movementY) this.device = 'keyboard'; }
+      else if (drag) { this.look.x += e.movementX * 0.005; this.look.y += e.movementY * 0.004; }
+    });
+    // Asignar un botón del ratón: el izquierdo solo vale sobre la propia casilla.
+    addEventListener('mousedown', (e) => { if (this.capture && e.target !== surface) this.captureMouse(e); }, true);
+    document.addEventListener('pointerlockchange', () => {
+      const on = document.pointerLockElement === surface, lost = this.locked && !on; this.locked = on;
+      if (on) { this.lockWorks = true; this.lockErrors = 0; } if (lost && this.wantLock) this.onLost();
+    });
+    document.addEventListener('pointerlockerror', () => { this.lockErrors++; });
     surface.addEventListener('wheel', (e) => { this.zoom += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  private captureMouse(e: MouseEvent): void {
+    const here = (e.target as HTMLElement | null)?.classList?.contains('wait'); if (e.button === 0 && !here) return;
+    e.preventDefault(); e.stopPropagation(); const cb = this.capture!; this.capture = null;
+    // El clic que sigue no debe volver a abrir la casilla.
+    if (e.button === 0) addEventListener('click', (c) => { c.preventDefault(); c.stopPropagation(); }, { capture: true, once: true });
+    cb('keys', 'Mouse' + e.button);
+  }
+  /** Si el navegador no deja capturar el ratón, se juega arrastrando. */
+  get canLock(): boolean { return !!this.surface?.requestPointerLock && (this.lockWorks || this.lockErrors < 2); }
+  get needsClick(): boolean { return this.wantLock && !this.locked && this.canLock; }
+  private requestLock(): void { try { const r = this.surface!.requestPointerLock() as unknown as Promise<void> | undefined; r?.catch?.(() => {}); } catch { this.lockErrors++; } }
+  /** Pide o suelta el ratón según lo que haya en pantalla. */
+  grab(on: boolean): void {
+    if (on === this.wantLock) return; this.wantLock = on;
+    if (on && this.canLock) this.requestLock(); else if (!on && this.locked) document.exitPointerLock();
   }
 
   private onKey(e: KeyboardEvent, isDown: boolean): void {

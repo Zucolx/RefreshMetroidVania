@@ -91,7 +91,7 @@ export class Swordsman extends Kit {
     g.emit('swing', p.center, { kind: type });
     if (type === 'pogo') { p.vel.y = Math.min(p.vel.y, -4); return; }
     // Ayuda de puntería: gira hacia el enemigo fijado o el más a mano.
-    const target = g.lock && dist2(g.lock.pos, p.pos) < 9 ? g.lock : g.aimAssist(p, S.magnetRange, S.magnetAngle);
+    const target = g.lock && dist2(g.lock.pos, p.pos) < 9 ? g.lock : g.aimAssist(p, S.magnetRange, S.magnetAngle) ?? g.softTarget(p, S.magnetRange);
     if (target) p.faceTo(yawOf(target.pos.x - p.pos.x, target.pos.z - p.pos.z));
     else if (p.move.x || p.move.z) p.faceTo(yawOf(p.move.x, p.move.z));
     if (type === 'charged' || type === 'up') return;
@@ -188,7 +188,7 @@ export class Swordsman extends Kit {
     const p = this.p, d = g.aimDir(p, C.guard.throwRange), c = p.center;
     this.guarding = false; this.guardCd = 0;
     p.faceTo(yawOf(d.x, d.z));
-    const target = g.lock ?? g.nearestEnemy(c, C.guard.throwRange, (e) => Math.abs(wrap(yawOf(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - yawOf(d.x, d.z))) < 0.7);
+    const target = g.lock ?? g.softTarget(p, C.guard.throwRange, 60) ?? g.nearestEnemy(c, C.guard.throwRange, (e) => Math.abs(wrap(yawOf(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - yawOf(d.x, d.z))) < 0.7);
     this.thrown = { pos: { x: c.x + d.x * 0.8, y: c.y + 0.2, z: c.z + d.z * 0.8 }, dir: d, seg: 0, bounces: 0, t: 0, back: false, target, hit: new Set(), last: null };
     g.emit('throw', c);
   }

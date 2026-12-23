@@ -18,7 +18,7 @@ export const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const COMMON: [string, string][] = [
   ['Moverse y saltar', '{move} · {jump} · {jump} otra vez en el aire'], ['Dash y sprint', '{dash}; sigue con la dirección pulsada para esprintar'], ['Salto alto', '{focus} + mantén {jump} y suelta; a plena carga suelta una onda'],
   ['Magia', '{magic}; mantén para cargarla'], ['Escudo mágico', '{focus} + {magic}: protege y devuelve proyectiles'], ['Explosión', '{focus} + {special}; suelta de las telarañas'],
-  ['Relevo', '{swap} siguiente · {focus} + {swap} anterior'], ['Fijar enemigo', 'toque de {focus}; {camLeft} y {camRight} cambian de objetivo'], ['Centrar la cámara', 'toque de {focus} sin enemigos cerca'], ['Usar, hablar o poción', '{item}'], ['Meditar', 'quédate quieto tres segundos'],
+  ['Relevo', '{swap} siguiente · {focus} + {swap} anterior · {char1} {char2} {char3} directo'], ['Enfoque automático', 'en combate apunta solo a quien más importa; tú mandas con la dirección'], ['Fijar enemigo', 'toque de {focus}; {camLeft} y {camRight} cambian de objetivo'], ['Centrar la cámara', 'toque de {focus} sin enemigos cerca; con el gancho, mira a la anilla'], ['Usar, hablar o poción', '{item}'], ['Meditar', 'quédate quieto tres segundos'],
 ];
 export const TECHS: Record<CharId, [string, string][]> = {
   espadachin: [['Combo de tres', '{attack} {attack} {attack}'], ['Media luna', 'mantén {attack} y suelta al brillar'], ['Golpe alto', '{focus} + {attack} en el suelo'], ['Golpe abajo (rebota)', '{focus} + {attack} en el aire'], ['Parry', '{attack} justo cuando el enemigo brilla'], ['Escudo estelar', 'mantén {special}; con 1 s o más, al soltar se lanza y rebota'], ['Patineta de escudo', 'esprinta a tope y pulsa {dash}']],

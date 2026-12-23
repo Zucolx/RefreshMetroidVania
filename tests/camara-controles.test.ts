@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FollowCamera, type CameraSubject } from '../src/core/camera.ts';
-import { ACTION_IDS, bind, controls, DEFAULT_KEYS, loadControls, resetControls } from '../src/core/controls.ts';
+import { ACTION_IDS, bind, CLASSIC_KEYS, controls, loadControls, MOUSE_KEYS, resetControls, setScheme } from '../src/core/controls.ts';
 import { applyPreset, CONFIG as C, DEFAULTS, getPath, overrides, TUNABLES } from '../src/data/config.ts';
 import { wrap } from '../src/core/math.ts';
 import { Bench } from './util.ts';
@@ -32,13 +32,35 @@ test('no queda detrás de las paredes (casa en ruinas y meseta)', () => {
   }
 });
 test('teclas por defecto del autor', () => {
-  assert.deepEqual([DEFAULT_KEYS.jump, DEFAULT_KEYS.attack, DEFAULT_KEYS.dash, DEFAULT_KEYS.item].flat(), ['KeyX', 'KeyC', 'KeyD', 'KeyZ']);
-  assert.deepEqual([DEFAULT_KEYS.magic, DEFAULT_KEYS.special, DEFAULT_KEYS.swap, DEFAULT_KEYS.focus].flat(), ['KeyV', 'KeyF', 'KeyS', 'KeyA']);
-  const all = ACTION_IDS.flatMap((a) => DEFAULT_KEYS[a]); assert.equal(new Set(all).size, all.length, 'sin teclas repetidas');
+  assert.deepEqual([CLASSIC_KEYS.jump, CLASSIC_KEYS.attack, CLASSIC_KEYS.dash, CLASSIC_KEYS.item].flat(), ['KeyX', 'KeyC', 'KeyD', 'KeyZ']);
+  assert.deepEqual([CLASSIC_KEYS.magic, CLASSIC_KEYS.special, CLASSIC_KEYS.swap, CLASSIC_KEYS.focus].flat(), ['KeyV', 'KeyF', 'KeyS', 'KeyA']);
+  const all = ACTION_IDS.flatMap((a) => CLASSIC_KEYS[a]); assert.equal(new Set(all).size, all.length, 'sin teclas repetidas');
+});
+test('esquema 3D por defecto, sin teclas repetidas, y el clásico a un paso', () => {
+  assert.equal(controls.scheme, 'raton'); assert.deepEqual([MOUSE_KEYS.up[0], MOUSE_KEYS.attack[0], MOUSE_KEYS.jump[0]], ['KeyW', 'Mouse0', 'Space']);
+  const all = ACTION_IDS.flatMap((a) => MOUSE_KEYS[a]); assert.equal(new Set(all).size, all.length, 'sin teclas repetidas'); setScheme('clasico'); assert.deepEqual(controls.keys, CLASSIC_KEYS); setScheme('raton');
+});
+test('ajustes antiguos: sin cambios estrenan el 3D; con teclas propias se respetan', () => {
+  loadControls({ keys: { ...CLASSIC_KEYS } }); assert.equal(controls.scheme, 'raton'); assert.deepEqual(controls.keys, MOUSE_KEYS);
+  loadControls({ keys: { ...CLASSIC_KEYS, jump: ['KeyJ'] } }); assert.equal(controls.scheme, 'clasico'); assert.deepEqual(controls.keys.jump, ['KeyJ']);
+  loadControls({ scheme: 'raton', keys: { ...MOUSE_KEYS, dash: ['Mouse1'] } }); assert.deepEqual([controls.scheme, controls.keys.dash], ['raton', ['Mouse1']]); setScheme('raton');
+});
+test('en combate se aleja, se inclina y mantiene a la vista al enfocado; al acabar vuelve', () => {
+  const c = new FollowCamera(), s = subject(); c.snap(s); spin(c, s, 1); const d0 = c.closeness, p0 = c.pitch, focus = { x: 0, y: 1, z: -6 }, fight = subject({ combat: true, focus, foes: [focus, { x: 5, y: 1, z: 2 }] });
+  spin(c, fight, 3); assert.ok(c.closeness > d0 + 2, `distancia ${c.closeness}`); assert.ok(c.pitch > p0 + 0.2, `inclinación ${c.pitch}`); assert.ok(Math.abs(wrap(Math.PI - c.yaw)) < 0.8, 'el enemigo de detrás entra en cuadro');
+  spin(c, s, 6); assert.ok(Math.abs(c.closeness - d0) < 0.4); assert.ok(Math.abs(c.pitch - p0) < 0.05);
+});
+test('con el ratón, la cámara de combate no pelea con la mano', () => {
+  const f = { x: 0, y: 1, z: -6 }, s = subject({ combat: true, focus: f, foes: [f], free: true }), c = new FollowCamera(); c.snap(s); c.update(1 / 60, s, { x: 0.4, y: 0.1 }, 0, () => null); const y = c.yaw, p = c.pitch; spin(c, s, 1.5); assert.equal(c.yaw, y); assert.equal(c.pitch, p);
+});
+test('al explorar con el gancho mira hacia la anilla y la mete en la imagen', () => {
+  const at = { x: -6, y: 9, z: 6 }, s = subject({ interest: at }), c = new FollowCamera(); c.snap(s); spin(c, s, 3); assert.ok(Math.abs(wrap(c.yaw + Math.PI / 4)) < 0.25, `giro ${c.yaw}`);
+  const dx = at.x - c.pos.x, dy = at.y - c.pos.y, dz = at.z - c.pos.z, l = Math.hypot(dx, dy, dz), vx = c.look.x - c.pos.x, vy = c.look.y - c.pos.y, vz = c.look.z - c.pos.z, a = Math.acos((dx * vx + dy * vy + dz * vz) / l / Math.hypot(vx, vy, vz)); assert.ok(a < 29 * Math.PI / 180, `ángulo ${(a * 57.3).toFixed(0)}°`);
 });
 test('reasignar quita la tecla a quien la tenía; cargar datos rotos no rompe nada', () => {
+  setScheme('clasico');
   bind('keys', 'jump', 'KeyC'); assert.deepEqual(controls.keys.attack, []); assert.deepEqual(controls.keys.jump, ['KeyC']);
-  loadControls({ keys: { dash: 5 as never } }); assert.deepEqual(controls.keys.dash, ['KeyD']); resetControls(); assert.deepEqual(controls.keys.attack, ['KeyC']);
+  loadControls({ keys: { dash: 5 as never } }); assert.deepEqual(controls.keys.dash, ['KeyD']); resetControls(); assert.deepEqual(controls.keys.attack, ['KeyC']); setScheme('raton');
 });
 test('panel de ajustes: rutas válidas, dentro de rango, y preajustes reversibles', () => {
   Object.assign(C, structuredClone(DEFAULTS));

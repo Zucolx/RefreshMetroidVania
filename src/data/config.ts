@@ -72,7 +72,8 @@ export const CONFIG = {
     rocketSpeed: 29, rocketTurn: 1.5, rocketDamage: 30, rocketRadius: 4.2,
   },
   hazards: { spike: 15, lava: 25, water: 0 },
-  lock: { range: 24, loseRange: 34, tapTime: 0.22 },
+  /** `auto`: el enfoque elige solo al enemigo que importa y la cámara lo encuadra. */
+  lock: { range: 24, loseRange: 34, tapTime: 0.22, auto: true, autoRange: 17, keep: 0.65, linger: 1.6 },
   enemies: {
     meleeStunChance: 0.05, meleeStunTime: 2, meleeStunCooldown: 10,
     knockScale: 0.45, respawnDelay: 20, attackTokens: 1, frozen: false,
@@ -91,6 +92,9 @@ export const CONFIG = {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
     sensitivity: 1, invertY: false, shake: 1,
+    // Combate: más lejos y desde más arriba, para ver a los que rodean
+    combatDistance: 9.6, combatPitch: 0.46, combatSpread: 3.4, combatFollow: 2.4, combatIn: 2.6, combatOut: 0.9,
+    hookFollow: 1.8,
   },
   render: { quality: 'alta' as 'baja' | 'media' | 'alta', auto: true, outline: 0.022 },
   audio: { volume: 0.8, muted: false, music: 0.55, sfx: 0.8, voice: 0.8 },
@@ -150,6 +154,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   { group: 'Cámara', items: [
     ['camera.distance', 'Distancia', 3, 14, 0.2], ['camera.height', 'Altura', 0.5, 3, 0.05], ['camera.pitch', 'Inclinación', -0.1, 0.9, 0.02],
     ['camera.fov', 'Campo de visión', 40, 90, 1], ['camera.follow', 'Giro automático', 0, 5, 0.1],
+    ['camera.combatDistance', 'Combate: distancia', 4, 18, 0.2], ['camera.combatPitch', 'Combate: inclinación', 0, 1.1, 0.02], ['camera.combatFollow', 'Combate: giro automático', 0, 8, 0.2],
     ['camera.lockFollow', 'Giro al fijar', 1, 14, 0.5], ['camera.sensitivity', 'Sensibilidad manual', 0.2, 3, 0.1], ['camera.shake', 'Temblor', 0, 2, 0.1],
   ] },
   { group: 'Enemigos', items: [

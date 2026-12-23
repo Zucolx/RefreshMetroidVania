@@ -94,3 +94,18 @@ test('la Tejedora cae en picado: daña al que se queda, no al que salta, y luego
     for (let i = 0; i < 900 && !down; i++) { const was = e.state; if (jump && e.state === 'mark' && e.timer < 0.15) w.inp.hold('jump'); if (e.state === 'down') { down = true; break; } w.p.webT = 0; w.p.invulnT = 0; w.g.projectiles.length = 0; w.run(STEP); if (was === 'drop' && e.state === 'down') { slam = hp - w.p.hp; hits.push(e.state); } hp = w.p.hp; } return { slam, down }; };
   const still = run(false), jumped = run(true); assert.ok(still.down && still.slam > 0, `quieto: ${JSON.stringify(still)}`); assert.ok(jumped.down && jumped.slam <= 0, `saltando: ${JSON.stringify(jumped)}`);
 });
+test('teclas 1, 2 y 3: relevo directo', () => { const w = new Team(); w.tap('char3', 0.6); assert.equal(w.p.who, 'artificiero'); w.tap('char2', 0.2); assert.equal(w.p.who, 'artificiero', 'en espera'); w.run(3); w.tap('char2', 0.6); assert.equal(w.p.who, 'maga'); });
+test('enfoque automático: elige al que importa, no parpadea y obedece a la dirección', () => {
+  const w = new Team(), a = w.foe('wolf', 5), b = w.foe('wolf', -5.5); for (const e of [a, b]) e.state = 'chase'; w.cam = 0; w.run(0.3); assert.equal(w.g.focus, a, 'el que miras'); assert.ok(w.g.combatT > 0); assert.equal(w.g.threats.length, 2);
+  let changes = 0, last = w.g.focus; for (let i = 0; i < 60; i++) { a.pos.z = FIELD.z + 5 + Math.sin(i) * 0.5; w.run(STEP); if (w.g.focus !== last) { changes++; last = w.g.focus; } } assert.equal(changes, 0, 'no cambia sin motivo');
+  w.inp.stick = { x: 0, y: -1 }; w.run(0.35); assert.equal(w.g.focus, b, 'empujar hacia el otro lo elige'); w.inp.stick = { x: 0, y: 0 }; a.dead = b.dead = true; w.run(0.2); assert.equal(w.g.focus, null); w.run(2); assert.equal(w.g.combatT, 0);
+});
+test('enfoque automático: el ataque va al enemigo aunque estés de lado, y se puede apagar', () => {
+  const w = new Team('maga'), e = w.foe('wolf', 0, 8); e.state = 'chase'; w.cam = 0; w.run(0.6); assert.ok(Math.abs(w.p.yaw - Math.PI / 2) < 0.2, 'se pone en guardia'); w.p.yaw = 0; w.tap('attack', 0.8); assert.ok(e.hp < e.maxHp);
+  C.lock.auto = false; w.run(0.2); assert.equal(w.g.focus, null); w.p.yaw = -Math.PI / 2; const hp = e.hp; w.run(0.3); w.tap('attack', 0.8); assert.equal(e.hp, hp, 'sin ayuda, falla');
+});
+test('quien no te ha visto no abre combate', () => { const w = new Team(); w.foe('patroller', 9); w.run(0.5); assert.equal(w.g.focus, null); assert.equal(w.g.combatT, 0); });
+test('la anilla llama a la cámara al ir hacia ella, no al pasar de largo ni en combate', () => {
+  const w = new Team('artificiero'), o = w.prop('anchor', 'penon0').pos, k = w.p.kits.artificiero as Artificer; w.put({ x: -72, y: 9, z: -138 }); w.cam = Math.atan2(o.x - w.p.pos.x, o.z - w.p.pos.z); w.run(0.05); const look = (t: number) => { let r: V3 | null = null; for (let i = 0; i < t * 60; i++) r = k.interest(w.g); return r; };
+  assert.equal(look(0.2), null, 'espera'); assert.ok(look(0.6)); w.p.move = { x: -Math.sin(w.cam), z: -Math.cos(w.cam) }; k.interest(w.g); assert.equal(look(0.1), null); w.p.move = { x: 0, z: 0 }; w.g.combatT = 1; assert.equal(look(1), null);
+});

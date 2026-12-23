@@ -12,6 +12,7 @@ import type { Kit, KitInput } from './kits/kit.ts';
 import { Mage } from './kits/mage.ts';
 import { Swordsman } from './kits/swordsman.ts';
 
+const DIRECT = [['char1', 'espadachin'], ['char2', 'maga'], ['char3', 'artificiero']] as const;
 export type HurtResult = 'ignored' | 'blocked' | 'hit';
 
 /** Movimiento, magia, daño y estados comunes a todos los personajes. */
@@ -95,6 +96,13 @@ export class Player extends Actor {
     for (let k = 1; k < n; k++) { const id = this.team[(i + dir * k + n * k) % n]; if (!this.ko.has(id)) { if (this.swapCd > 0) { g.emit('denied', this.center, { text: `Relevo en ${Math.ceil(this.swapCd)} s` }); return false; } this.enter(id, g); this.swapCd = C.swap.cooldown; return true; } }
     g.emit('denied', this.center, { text: n > 1 ? 'Nadie puede relevarte' : 'Aún viajas solo' }); return false;
   }
+  /** Relevo directo a un compañero (teclas 1, 2 y 3). */
+  swapTo(g: Game, id: CharId): boolean {
+    if (id === this.who) return false; if (!this.team.includes(id)) { g.emit('denied', this.center, { text: 'Aún viajas solo' }); return false; }
+    if (this.ko.has(id)) { g.emit('denied', this.center, { text: `${CHARS[id].name} está fuera de combate` }); return false; }
+    if (this.swapCd > 0) { g.emit('denied', this.center, { text: `Relevo en ${Math.ceil(this.swapCd)} s` }); return false; }
+    this.enter(id, g); this.swapCd = C.swap.cooldown; return true;
+  }
   private enter(id: CharId, g: Game): void {
     if (!this.ko.has(this.who)) this.bench[this.who] = this.hp;
     this.kit.swapOut(g); this.setWho(id); this.highT = null; this.magicT = null; this.dashT = 0; this.sprinting = false; this.hurtT = 0; this.webT = 0; this.faceYaw = null;
@@ -127,6 +135,7 @@ export class Player extends Actor {
 
     this.updateFocus(dt, g, f);
     if (f.pressed.swap && g.story !== null || f.pressed.swap && this.team.length > 1) { if (f.held.focus) this.focusUsed = true; this.swap(g, f.held.focus ? -1 : 1); }
+    for (const [k, id] of DIRECT) if (f.pressed[k]) this.swapTo(g, id);
     const free = this.hurtT <= 0;
     const inp: KitInput = { f, move: this.move, moving, locked: !!g.lock };
     if (free && this.entryT <= 0.3) {
@@ -297,6 +306,8 @@ export class Player extends Actor {
       this.vel.x += dx * st; this.vel.z += dz * st;
       if (free && this.faceYaw === null) {
         if (g.lock && !this.sprinting) this.yaw = turnTo(this.yaw, yawOf(g.lock.pos.x - this.pos.x, g.lock.pos.z - this.pos.z), P.turnRate * dt);
+        // En guardia: parado, mira a quien importa. Corriendo, manda la dirección.
+        else if (!inp.moving && this.onGround && !this.kit.atk && g.focus && !this.sprinting) this.yaw = turnTo(this.yaw, yawOf(g.focus.pos.x - this.pos.x, g.focus.pos.z - this.pos.z), P.turnRate * 0.6 * dt);
         else if (inp.moving && !this.kit.atk) this.yaw = turnTo(this.yaw, yawOf(this.move.x, this.move.z), P.turnRate * (this.onGround ? 1 : 0.7) * dt);
       }
     }

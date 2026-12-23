@@ -121,7 +121,7 @@ export function buildTestLevel(): Level {
   const sign = (x: number, z: number, title: string, text: string, y = 0) => signs.push({ x, y: height(x, z) + y, z, title, text });
   sign(-5, -44, 'Moverse', '{move} moverse · {jump} saltar, dos veces en el aire · {dash} dash; sigue corriendo para esprintar');
   sign(6, -34, 'Pelear', '{attack} combo de tres · mantén {attack} y suelta: media luna · {magic} magia · {special} escudo');
-  sign(-7, -20, 'Enfoque', 'Toca {focus} para fijar a un enemigo. Con {focus} mantenida: {attack} golpe alto (abajo en el aire), {magic} escudo mágico, {special} explosión, {jump} salto alto');
+  sign(-7, -20, 'Enfoque', 'En combate apunta solo; toca {focus} para fijar a uno. Con {focus} mantenida: {attack} golpe alto (abajo en el aire), {magic} escudo mágico, {special} explosión, {jump} salto alto');
   sign(-26, -34, 'Saltos', 'Mantén {focus} + {jump}, espera y suelta: salto alto. La torre tiene un mirador');
   sign(15, -30, 'Pinchos', 'En el aire, {focus} + {attack} golpea hacia abajo y rebota, también sobre pinchos');
   sign(-14, 24, 'Lava', 'Las columnas permiten cruzar; el rebote también');

@@ -1,7 +1,9 @@
 // Cámara automática en tercera persona. Con las dos manos en el teclado nadie
 // la mueve, así que ella decide: sigue por detrás, encuadra al enemigo fijado,
-// esquiva paredes y mira hacia abajo en las caídas. El ratón, el stick derecho
-// y las teclas de cámara mandan cuando se usan. No depende del render.
+// esquiva paredes y mira hacia abajo en las caídas. En combate se aleja y se
+// inclina para enseñar a los que rodean; al explorar con el gancho, busca la
+// anilla. El ratón, el stick derecho y las teclas de cámara mandan cuando se
+// usan. No depende del render.
 import { CONFIG as C } from '../data/config.ts';
 import { clamp, damp, dampAngle, dist3, lerp, wrap, yawOf, type V3 } from './math.ts';
 
@@ -10,6 +12,12 @@ export interface CameraSubject {
   /** Centro del enemigo fijado. */
   target: V3 | null;
   busy: boolean;
+  /** Hay combate, enemigo que importa y todos los que participan. */
+  combat?: boolean; focus?: V3 | null; foes?: V3[];
+  /** Punto que interesa al explorar (la anilla a la que iría el gancho). */
+  interest?: V3 | null;
+  /** El jugador lleva la cámara con el ratón: la automática solo acompaña. */
+  free?: boolean;
 }
 export type CastFn = (from: V3, dx: number, dy: number, dz: number, max: number) => { dist: number } | null;
 
@@ -23,18 +31,21 @@ export class FollowCamera {
   private dist = C.camera.distance;
   private clip = C.camera.distance;
   private manual = 0;
-  private recentering = 0;
+  private recentering = 0; private goal: number | null = null;
+  /** Cuánto pesa el encuadre de combate (0…1). */
+  fight = 0; private seek = 0; private off: V3 = { x: 0, y: 0, z: 0 };
   private shakeT = 0;
   private shakeA = 0;
   private t = 0;
 
   snap(s: CameraSubject): void {
-    this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0;
+    this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0; this.fight = this.seek = 0; this.off = { x: 0, y: 0, z: 0 };
     this.pivot = { x: s.pos.x, y: s.pos.y + C.camera.height, z: s.pos.z };
     this.dist = this.clip = C.camera.distance * this.zoom;
     this.place(0, () => null);
   }
-  recenter(): void { this.recentering = 0.5; this.manual = 0; }
+  /** Vuelve detrás del personaje, o mira hacia `yaw`. */
+  recenter(yaw: number | null = null): void { this.recentering = 0.5; this.goal = yaw; this.manual = 0; }
   shake(a: number): void { this.shakeA = Math.max(this.shakeA * (this.shakeT > 0 ? 1 : 0), a); this.shakeT = 0.3; }
 
   update(dt: number, s: CameraSubject, look: { x: number; y: number }, zoom: number, cast: CastFn): void {
@@ -47,9 +58,25 @@ export class FollowCamera {
     if (look.x || look.y) {
       this.yaw -= look.x * K.sensitivity;
       this.pitch += look.y * K.sensitivity * (K.invertY ? -1 : 1);
-      this.manual = K.manualHold; this.recentering = 0;
+      this.manual = K.manualHold * (s.free ? 1.6 : 1); this.recentering = 0;
     }
     this.manual = Math.max(0, this.manual - dt);
+
+    // Encuadre de combate: entra rápido y sale con calma.
+    const foes = s.foes ?? [], fighting = !!s.combat || !!s.target; this.fight = damp(this.fight, fighting ? 1 : 0, fighting ? K.combatIn : K.combatOut, dt);
+    this.seek = damp(this.seek, s.interest && !fighting ? 1 : 0, 2.5, dt);
+    let ox = 0, oy = 0, oz = 0, spread = 0;
+    if (fighting && foes.length) {
+      // Centro del grupo, con más peso para los cercanos y para el enfocado.
+      let w = 0; for (const f of foes) { const d = Math.hypot(f.x - s.pos.x, f.z - s.pos.z), k = (f === s.focus ? 1.6 : 1) * clamp(1.5 - d / 16, 0.1, 1.2); ox += (f.x - s.pos.x) * k; oz += (f.z - s.pos.z) * k; w += k; spread = Math.max(spread, Math.min(d, 15)); }
+      ox /= w; oz /= w; const l = Math.hypot(ox, oz), m = Math.min(l * 0.32, 2.8) / (l || 1); ox *= m; oz *= m;
+    }
+    dist = lerp(dist, K.combatDistance * this.zoom + clamp((spread - 5) / 10, 0, 1) * K.combatSpread, this.fight); pitch = lerp(pitch, K.combatPitch, this.fight);
+    if (s.interest && this.seek > 0.01) {
+      // La anilla entra por arriba: la cámara baja, mira hacia ella y se aleja un poco.
+      const dx = s.interest.x - s.pos.x, dy = s.interest.y - py, dz = s.interest.z - s.pos.z, d = Math.hypot(dx, dz), el = Math.atan2(dy, Math.max(d, 2)), m = Math.min(d * 0.2, 2.6) / (d || 1); ox += dx * m; oz += dz * m; oy = clamp(dy * 0.22, -1, 2.6);
+      pitch = lerp(pitch, clamp(K.pitch - el * 0.42, -0.2, 0.42), this.seek); dist += 1.8 * this.seek;
+    }
 
     if (s.target) {
       // Enemigo fijado: los dos en plano, con el jugador un poco a un lado.
@@ -59,22 +86,31 @@ export class FollowCamera {
       if (this.manual <= 0 && d > 0.8) this.yaw = dampAngle(this.yaw, yawOf(dx, dz) + 0.2 + near * 0.4, K.lockFollow, dt);
       const k = Math.min(0.35, 3.5 / Math.max(d, 1));
       px += dx * k; pz += dz * k; py += clamp(s.target.y - py, -2, 4) * 0.35;
-      dist += Math.min(d, 18) * 0.28;
-      pitch = K.pitch + 0.04 + near * 0.16;
+      dist += Math.min(d, 18) * 0.12;
+      pitch += near * 0.08; ox *= 0.4; oz *= 0.4;
     } else if (this.recentering > 0) {
       this.recentering -= dt;
-      this.yaw = dampAngle(this.yaw, s.yaw, K.recenter, dt);
+      this.yaw = dampAngle(this.yaw, this.goal ?? s.yaw, K.recenter, dt);
+    } else if (this.manual <= 0 && s.combat && s.focus) {
+      // Enfoque automático: solo gira si el enemigo se acerca al borde de la imagen.
+      const d = wrap(yawOf(s.focus.x - s.pos.x, s.focus.z - s.pos.z) - this.yaw), a = Math.abs(d), free = s.free ? 0.95 : 0.5;
+      if (a > free) this.yaw += Math.sign(d) * (a - free) * (1 - Math.exp(-K.combatFollow * (s.free ? 0.55 : 1) * dt));
+    } else if (this.manual <= 0 && s.interest && !fighting) {
+      const d = wrap(yawOf(s.interest.x - s.pos.x, s.interest.z - s.pos.z) - this.yaw), a = Math.abs(d); if (a > 0.12) this.yaw += Math.sign(d) * (a - 0.12) * (1 - Math.exp(-K.hookFollow * (s.free ? 0.5 : 1) * dt));
     } else if (this.manual <= 0) {
       // Sigue el rumbo: gira más al ir de lado y nada al venir hacia la cámara.
       const sp = Math.hypot(s.vel.x, s.vel.z);
       if (sp > 1) {
         const d = wrap(yawOf(s.vel.x, s.vel.z) - this.yaw), a = Math.abs(d);
         const side = a < 2.5 ? Math.sin(Math.min(a, Math.PI / 2)) : 0;
-        this.yaw += Math.sign(d) * side * K.follow * Math.min(1, sp / C.player.runSpeed) * dt * (s.busy ? 0.3 : 1);
+        this.yaw += Math.sign(d) * side * K.follow * (s.free ? 0.3 : 1) * Math.min(1, sp / C.player.runSpeed) * dt * (s.busy ? 0.3 : 1);
       }
     }
     if (!s.grounded && s.vel.y < -14) pitch += clamp((-s.vel.y - 14) / 26, 0, 1) * 0.5;
-    if (this.manual <= 0) this.pitch = damp(this.pitch, pitch, 2.5, dt);
+    // Con el ratón, la inclinación que elijas dura; en combate la cámara vuelve a subir.
+    if (this.manual <= 0) this.pitch = damp(this.pitch, pitch, s.free && !fighting && !s.interest ? 0.5 : 2.5, dt);
+    for (const [k, v] of [['x', ox], ['y', oy], ['z', oz]] as const) this.off[k] = damp(this.off[k], v, 3, dt);
+    px += this.off.x; py += this.off.y; pz += this.off.z;
     this.pitch = clamp(this.pitch, -0.45, 1.35);
     this.yaw = wrap(this.yaw);
 

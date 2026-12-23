@@ -1,7 +1,8 @@
 // Interfaz en DOM: portada, HUD, ventana de juego, panel de ajustes y táctil.
 import './style.css';
-import { ACTIONS, ACTION_IDS, bind, controls, keyName, padName, resetControls, tokenName, type Action } from '../core/controls.ts';
+import { ACTIONS, ACTION_IDS, bind, controls, keyName, padName, resetControls, SCHEMES, setScheme, tokenName, type Action, type SchemeId } from '../core/controls.ts';
 import type { Input } from '../core/input.ts';
+import { wrap, yawOf } from '../core/math.ts';
 import { saveSettings } from '../core/save.ts';
 import { applyPreset, CONFIG as C, DEFAULTS, getPath, PRESETS, setPath, TUNABLES } from '../data/config.ts';
 import type { GameEvent } from '../sim/events.ts';
@@ -47,6 +48,7 @@ export class UI {
     this.party = new PartyUI(r, this.hud.querySelector('.face')!, g);
     this.info = el('div', 'info', '', r); this.fps = el('div', 'fps', '', this.info); this.dbg = el('div', 'dbg', '', this.info);
     this.keys = el('div', 'keys', '', r); this.zone = el('div', 'zone', '<h2></h2>', r); this.tip = el('div', 'tip hide', '', r); this.toastEl = el('div', 'toast', '', r);
+    this.clickEl = el('div', 'clic hide', 'Haz clic para mover la cámara con el ratón', r);
     this.touch = this.buildTouch(); this.fade = el('div', 'fade', '', r);
     this.panel = this.buildPanel(); this.modal = this.buildModal();
     this.title = el('div', 'title', '<h1>RE·IMAGE<small>3D</small></h1><p></p>', r);
@@ -114,12 +116,15 @@ export class UI {
       for (const z of this.g.level.zones) go(z.name, ...(at[z.name] ?? [z.x, z.z]) as [number, number]); go('Mirador de la torre', -51, -10, 24.6); go('Recta de velocidad', -66, -76); go('Foso de pinchos', 20, -32);
     }
     if (t === 'controles') {
-      el('h3', '', 'Controles', s); el('p', '', 'Pulsa en una casilla y luego la tecla o el botón que quieras.', s);
+      el('h3', '', 'Controles', s); const sc = el('div', 'schemes', '', s);
+      for (const id of Object.keys(SCHEMES) as SchemeId[]) { const k = SCHEMES[id], on = controls.scheme === id, b = button(`<b>${k.name}</b><span>${k.text}</span>`, 'btn' + (on ? ' on' : ''), () => { if (controls.scheme !== id) setScheme(id); this.device = ''; saveSettings(); this.show('controles'); this.section.querySelector<HTMLElement>('.schemes .on')?.focus(); }, sc); b.setAttribute('aria-pressed', String(on)); }
+      this.choice(s, 'Enfoque automático en combate', [['No', false], ['Sí', true]], C.lock.auto, (v) => { C.lock.auto = v; });
+      el('p', '', 'Pulsa en una casilla y luego la tecla o el botón (del ratón o del mando) que quieras.', s);
       for (const sys of [false, true]) {
         el('h4', '', sys ? 'Sistema' : 'Juego', s);
         for (const a of ACTIONS) { if (('system' in a && a.system) !== sys && !(sys === false && !('system' in a))) continue; const r = el('div', 'row', `<span>${a.label}</span>`, s); for (const kind of ['keys', 'pad'] as const) this.binder(kind, a.id, r); }
       }
-      const r = el('div', 'seg', '', s); r.style.marginTop = '16px'; button('Restablecer controles', 'btn', () => { resetControls(); saveSettings(); this.show('controles'); }, r);
+      const r = el('div', 'seg', '', s); r.style.marginTop = '16px'; button('Restablecer este esquema', 'btn', () => { resetControls(); this.device = ''; saveSettings(); this.show('controles'); }, r);
     }
     if (t === 'opciones') {
       el('h3', '', 'Opciones', s); el('h4', '', 'Sonido', s);
@@ -183,7 +188,7 @@ export class UI {
     return s.replace(/\{(\w+)\}/g, (_, k: string) => {
       if (this.input.device === 'touch' && T[k]) return `<kbd>${T[k]}</kbd>`;
       if (k === 'move') return pad ? '<kbd>Stick</kbd>' : ['up', 'left', 'down', 'right'].map((a) => `<kbd>${controls.keys[a as Action].map(tokenName)[0] ?? '—'}</kbd>`).join('');
-      return ACTION_IDS.includes(k as Action) ? `<kbd>${name(k as Action)}</kbd>` : k;
+      return ACTION_IDS.includes(k as Action) ? `<kbd>${name(k as Action).split(' / ')[0]}</kbd>` : k;
     });
   }
   toast(s: string, t = 1.8): void { this.toastEl.textContent = s; this.toastT = t; this.toastEl.classList.add('on'); }
@@ -230,6 +235,13 @@ export class UI {
       let b = this.bars.get(e); if (!b) { const d = el('div', 'ehp', '<i></i>', this.floats); this.bars.set(e, (b = { e: d, i: d.firstChild as HTMLElement })); }
       const q = v.project(e.pos.x, e.pos.y + e.height * e.scale + 0.45, e.pos.z); b.e.classList.toggle('lock', g.lock === e); b.i.style.width = `${Math.max(0, e.hp / e.maxHp) * 100}%`; b.e.style.transform = q ? `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)` : 'translate(-999px,0)';
     }
+    // Avisos en el borde: alguien fuera de la imagen está a punto de golpearte.
+    let n = 0; if (!g.story?.busy && !p.dead) for (const e of g.threats) {
+      if (n >= 4 || e.dead || !g.isAttacking(e)) continue; const c = e.center, q = v.project(c.x, c.y, c.z); if (q && q.x > 30 && q.x < innerWidth - 30 && q.y > 20 && q.y < innerHeight - 20) continue;
+      const a = wrap(yawOf(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - v.cam.yaw), sx = -Math.sin(a), sy = -Math.cos(a), d = this.dangers[n] ?? (this.dangers[n] = el('div', 'danger', '<i></i>', this.floats)); n++;
+      d.style.transform = `translate(${innerWidth * (0.5 + sx * 0.41)}px, ${innerHeight * (0.5 + sy * 0.38)}px) rotate(${Math.atan2(sy, sx)}rad)`; d.classList.remove('hide');
+    }
+    for (; n < this.dangers.length; n++) this.dangers[n].classList.add('hide');
     this.info.classList.toggle('hide', !C.debug.showInfo || this.screen !== 'play');
   }
   frame(ms: number, v: GameView): void {
@@ -240,5 +252,8 @@ export class UI {
       this.fps.textContent = `${Math.round(1000 / avg)} FPS · peor ${worst.toFixed(0)} ms`; this.dbg.textContent = `${i.calls} dibujos · ${Math.round(i.triangles / 1000)} mil triángulos\nposición ${p.pos.x.toFixed(1)}, ${p.pos.y.toFixed(1)}, ${p.pos.z.toFixed(1)}\nvelocidad ${p.speed.toFixed(1)} m/s`; }
     this.frames = [];
   }
+  /** Aviso para capturar el ratón (los navegadores exigen un clic). */
+  click(on: boolean): void { this.clickT = on ? this.clickT + 1 : 0; this.clickEl.classList.toggle('hide', this.clickT < 20); }
+  private dangers: HTMLElement[] = []; private clickT = 0; private clickEl: HTMLElement;
   resetZone(): void { this.lastZone = ''; }
 }

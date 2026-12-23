@@ -55,7 +55,7 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
 };
 
 export const TIPS: Record<string, string> = {
-  relevo: 'Pulsa {swap} para dar el relevo, o {focus} + {swap} para volver al anterior. Cada uno tiene su propia vida.',
+  relevo: 'Pulsa {swap} para dar el relevo, o {char1}, {char2} y {char3} para elegir. Cada uno tiene su propia vida.',
   maga: 'Maga: {attack} lanza chispas. En el aire, {focus} + {attack} es viento para rebotar. {special} llama a dos hadas. Mantén {jump} tras el doble salto para planear.',
   artificiero: 'Artificiero: {special} lanza el gancho a anillas, muros y enemigos. En el balanceo, {jump} te suelta con impulso. Mantén {attack} y suelta: bomba.',
   viento: 'Con el amuleto de viento, todos planean: mantén {jump} después del doble salto.',
@@ -64,7 +64,7 @@ export const TIPS: Record<string, string> = {
   yunque: 'Las monedas de plata mejoran a cada compañero en el yunque de Dura.',
   hablar: 'Acércate a alguien y pulsa {item} para hablar. Las mesas sirven para descansar y guardar.',
   mapa: 'Pulsa {menu} para ver el mapa. Desde él puedes viajar a cualquier mesa en la que te hayas sentado.',
-  bosque: 'Toca {focus} para fijar a un enemigo. Los arbustos con bayas amarillas están vivos.',
+  bosque: 'En combate el enfoque apunta solo. Toca {focus} para fijar a un enemigo concreto. Los arbustos con bayas amarillas están vivos.',
   arana: 'Las telarañas te frenan: corta con {attack} para soltarte. La explosión ({focus} + {special}) espanta a las arañas.',
   hada: 'El hada blanca te roba maná. Cae de un solo golpe, si la alcanzas.',
   seta: 'Las setas doradas te lanzan por los aires. Al caer puedes volver a saltar.',

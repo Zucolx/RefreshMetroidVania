@@ -1,3 +1,4 @@
+import { controls } from './core/controls.ts';
 import { emptyFrame, Input } from './core/input.ts';
 import { lerp, type V3 } from './core/math.ts';
 import { clearProgress, loadExtras, loadProgress, loadSettings, saveProgress } from './core/save.ts';
@@ -77,21 +78,29 @@ async function boot(): Promise<void> {
     const p = JSON.parse(sessionStorage.getItem('reimage3d.probar') ?? 'null'); if (p && [p.x, p.y, p.z].every(Number.isFinite)) travel(p.x, p.z, p.y); ui.play();
     const b = document.createElement('button'); b.className = 'btn pri volver'; b.textContent = 'Volver al editor'; b.onclick = () => { location.search = '?editor'; }; document.getElementById('ui')!.append(b);
   }
+  let flick = 0, flickT = 0, lostAt = -1e4;
+  // El ratón se suelta con Esc: eso también es una pausa.
+  input.onLost = () => { lostAt = performance.now(); if (ui.screen === 'play' && !S?.busy) ui.openMenu('opciones'); };
   let acc = 0, last = performance.now(), orbit = 0;
   const step = () => {
     const f = input.step();
     if (f.held.camLeft) input.look.x -= 2.6 * STEP; if (f.held.camRight) input.look.x += 2.6 * STEP;
     if (game.lock && (f.pressed.camLeft || f.pressed.camRight)) game.switchLock(f.pressed.camRight ? 1 : -1);
-    if (game.lock) input.look.x = 0;
+    // Con un enemigo fijado, un tirón del ratón pasa al siguiente.
+    if (game.lock) { flick = Math.abs(input.look.x) > 1e-4 ? flick * 0.86 + input.look.x : flick * 0.8; flickT -= STEP; if (Math.abs(flick) > 0.42 && flickT <= 0) { game.switchLock(flick > 0 ? 1 : -1); flick = 0; flickT = 0.35; } input.look.x = 0; } else flick = 0;
     if (f.pressed.respawn && !S?.busy) game.player.respawn(game);
     remember();
     game.step(STEP, f, view.cam.yaw);
   };
-  const flush = () => { const e = game.takeEvents(); for (const k of e) if (k.type === 'swap' && k.kind && k.kind in CHARS) playMotif(CHARS[k.kind as keyof typeof CHARS].voice, { gap: 0.07 }); view.events(e); ui.events(e); playEvents(e, game.player.pos.x, game.player.pos.z); };
+  const flush = () => { const e = game.takeEvents(); for (const k of e) if (k.type === 'swap' && k.kind && k.kind in CHARS) playMotif(CHARS[k.kind as keyof typeof CHARS].voice, { gap: 0.07 }); view.events(e, game); ui.events(e); playEvents(e, game.player.pos.x, game.player.pos.z); };
 
   const frame = (dt: number) => {
     input.poll(dt);
     if (input.consume('fullscreen')) platform.toggleFullscreen();
+    const mouse = controls.scheme === 'raton' && !platform.coarse && input.device !== 'touch', on = ui.screen === 'play';
+    input.mouseOn = on; input.grab(on && mouse && !ui.lab && !S?.dialog?.options && !game.player.dead); view.mouse = mouse && input.device === 'keyboard'; ui.click(on && !S?.busy && input.needsClick);
+    // El mismo Esc que soltó el ratón no debe cerrar el menú que acaba de abrir.
+    if (performance.now() - lostAt < 250) input.consume('pause');
     if (ui.screen === 'play') {
       if (!S?.busy) { if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu(home); }
       if (input.consume('lab')) ui.toggleLab();

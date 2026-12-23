@@ -1,11 +1,12 @@
 // Une la simulación con la pantalla: crea la escena y la pone al día.
 import * as THREE from 'three';
 import { FollowCamera } from '../core/camera.ts';
-import { damp, type V3 } from '../core/math.ts';
+import { damp, yawOf, type V3 } from '../core/math.ts';
 import { INTRO } from '../data/story.ts';
 import { CONFIG as C } from '../data/config.ts';
 import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
+import type { Artificer } from '../sim/kits/artificer.ts';
 import type { Enemy } from '../sim/enemies/enemy.ts';
 import { Effects } from './effects.ts';
 import { enemyView, type EnemyView } from './enemy-view.ts';
@@ -31,7 +32,7 @@ export class GameView {
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
   private reticle: THREE.Group;
-  private boxes: THREE.LineSegments[] = [];
+  private boxes: THREE.LineSegments[] = []; private marks: THREE.Material[] = []; private soft = 0;
   private t = 0; private w = 0; private h = 0; private quality = '';
 
   constructor(canvas: HTMLCanvasElement, g: Game) {
@@ -49,12 +50,22 @@ export class GameView {
     for (let i = 0; i < 4; i++) {
       const s = new THREE.Shape(); s.moveTo(0, 0.52); s.lineTo(0.11, 0.7); s.lineTo(-0.11, 0.7); s.closePath();
       const a = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: '#1e1e1e', depthTest: false, transparent: true, side: THREE.DoubleSide })), b = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: '#c5a059', depthTest: false, transparent: true, side: THREE.DoubleSide }));
-      a.scale.setScalar(1.05); a.position.y = -0.035; a.renderOrder = 8; b.renderOrder = 9; const q = new THREE.Group(); q.rotation.z = (i * Math.PI) / 2; q.add(a, b); g.add(q);
+      this.marks.push(a.material, b.material); a.scale.setScalar(1.05); a.position.y = -0.035; a.renderOrder = 8; b.renderOrder = 9; const q = new THREE.Group(); q.rotation.z = (i * Math.PI) / 2; q.add(a, b); g.add(q);
     }
     g.visible = false; return g;
   }
 
-  private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround, target: g.lock ? g.lock.center : null, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
+  /** El jugador mueve la cámara con el ratón. */
+  mouse = false; /** Anilla que encuadra la cámara (la interfaz también la usa). */ interest: V3 | null = null;
+  /** Qué debe encuadrar la cámara: la pelea o, si se explora, la anilla del gancho. */
+  private attention(g: Game) {
+    const main = g.lock ?? g.focus, foes: V3[] = []; let focus: V3 | null = null;
+    for (const e of g.threats) if (!e.dead) { const c = e.center; if (e === main) focus = c; foes.push(c); }
+    if (main && !focus) foes.push(focus = main.center);
+    this.interest = g.player.who === 'artificiero' ? (g.player.kits.artificiero as Artificer).interest(g) : null;
+    return { combat: g.combatT > 0, focus, foes, interest: this.interest };
+  }
+  private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround, target: g.lock ? g.lock.center : null, ...this.attention(g), free: this.mouse, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
   snap(g: Game): void { this.cam.snap(this.subject(g)); this.player.teleported(); g.snapCamera = false; }
 
   applyQuality(): void {
@@ -67,14 +78,14 @@ export class GameView {
     this.w = 0;
   }
 
-  events(list: GameEvent[]): void {
+  events(list: GameEvent[], g?: Game): void {
     for (const e of list) {
       this.fx.on(e);
       const s = SHAKE[e.type]; if (s) this.cam.shake(s);
       if (e.type === 'land' && (e.a ?? 0) > 0.75) this.cam.shake(0.08);
       if (e.type === 'doubleJump') this.player.flip(1);
       if (e.type === 'crash') this.player.flip(-1);
-      if (e.type === 'recenter') this.cam.recenter();
+      if (e.type === 'recenter') this.cam.recenter(this.interest && g ? yawOf(this.interest.x - g.player.pos.x, this.interest.z - g.player.pos.z) : null);
     }
   }
 
@@ -111,8 +122,10 @@ export class GameView {
     this.camera.fov = damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z);
 
-    this.reticle.visible = !!g.lock;
-    if (g.lock) { const c = g.lock.center; this.reticle.position.set(c.x, c.y, c.z); this.reticle.quaternion.copy(this.camera.quaternion); this.reticle.rotateZ(this.t * 1.2); this.reticle.scale.setScalar((0.9 + Math.sin(this.t * 6) * 0.05) * Math.max(0.8, this.camera.position.distanceTo(this.reticle.position) / 9)); }
+    // Fijado: marca grande que gira. Enfoque automático: la misma, pequeña y discreta.
+    const aim = g.lock ?? (g.combatT > 0 ? g.focus : null); this.soft = damp(this.soft, g.lock ? 1 : 0, 12, dt);
+    this.reticle.visible = !!aim && !cine;
+    if (aim) { const c = aim.center; this.reticle.position.set(c.x, c.y, c.z); this.reticle.quaternion.copy(this.camera.quaternion); this.reticle.rotateZ(this.t * 1.2); for (const m of this.marks) m.opacity = 0.5 + 0.5 * this.soft; this.reticle.scale.setScalar((0.55 + 0.45 * this.soft) * (0.9 + Math.sin(this.t * 6) * 0.05) * Math.max(0.8, this.camera.position.distanceTo(this.reticle.position) / 9)); }
     this.hitboxes(g);
     this.world.update(this.t, this.player.group.position, this.camera.position);
     this.renderer.render(this.scene, this.camera);

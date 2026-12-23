@@ -14,6 +14,8 @@ import { Props } from './props.ts';
 import { Story } from './story.ts';
 
 export const STEP = 1 / 60;
+/** Estados de quien no te ha visto y de quien está atacando. */
+const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding']), ATTACKING = new Set(['aim', 'windup', 'bite', 'mark', 'drop']);
 
 /** Estado completo de la partida. No sabe nada de pantalla, sonido ni teclas. */
 export class Game {
@@ -29,6 +31,12 @@ export class Game {
   story: Story | null = null;
   /** Enemigo fijado. */
   lock: Enemy | null = null;
+  /** Enfoque automático: el enemigo que más importa ahora mismo, o null. */
+  focus: Enemy | null = null;
+  /** Enemigos que participan en la pelea (para la cámara y los avisos). */
+  threats: Enemy[] = [];
+  /** > 0: hay combate. Aguanta un poco al terminar para que la cámara no dé tirones. */
+  combatT = 0; private focusT = 0;
   hitstop = 0;
   time = 0;
   kills = 0;
@@ -69,7 +77,7 @@ export class Game {
     dt *= C.general.speed;
     this.time += dt;
     // En una escena el mundo sigue, pero nadie pelea.
-    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.lock = null; return; } }
+    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = 0; return; } }
     this.player.update(dt, this, f, camYaw);
     this.props.update(dt, this); this.arenas.update(dt, this);
     const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
@@ -82,7 +90,7 @@ export class Game {
     for (const r of this.respawns) r.t += dt;
     const back = this.respawns.filter((r) => r.t > C.enemies.respawnDelay * (this.story ? 4 : 1) && dist2(r.spawn, this.player.pos) > (this.story ? 45 : 16));
     if (back.length) { this.respawns = this.respawns.filter((r) => !back.includes(r)); for (const r of back) this.spawn(r.spawn); }
-    this.updateLock();
+    this.updateLock(); this.updateFocus(dt);
   }
 
   private bury(e: Enemy): void {
@@ -131,7 +139,7 @@ export class Game {
     return best;
   }
   /** Hay enemigos persiguiendo o apuntando cerca del jugador. */
-  inDanger(): boolean { return this.enemies.some((e) => !['idle', 'return', 'walk', 'hidden', 'hiding'].includes(e.state) && dist2(e.pos, this.player.pos) < 24); }
+  inDanger(): boolean { return this.enemies.some((e) => !CALM.has(e.state) && dist2(e.pos, this.player.pos) < 24); }
   /** Enemigos en un sector horizontal, a la vista y entre dos alturas. */
   sector(o: V3, yaw: number, range: number, half: number, y0: number, y1: number): Enemy[] {
     return this.enemies.filter((e) => {
@@ -155,7 +163,15 @@ export class Game {
     return best;
   }
   aimTarget(p: Player, range: number): Enemy | null {
-    return this.lock && dist3(this.lock.center, p.center) < range * 1.3 ? this.lock : this.aimAssist(p, range, 32);
+    if (this.lock && dist3(this.lock.center, p.center) < range * 1.3) return this.lock;
+    // Lo que tienes justo delante manda; si no hay nada, el enfoque automático.
+    return this.aimAssist(p, range, 32) ?? this.softTarget(p, range);
+  }
+  /** El enfoque automático, salvo que estés empujando claramente hacia otro lado. */
+  softTarget(p: Player, range: number, degrees = 110): Enemy | null {
+    const e = this.focus; if (!e || e.dead || dist3(e.center, p.center) - e.radius > range) return null;
+    if (!p.move.x && !p.move.z) return e;
+    return Math.abs(wrap(yawOf(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - yawOf(p.move.x, p.move.z))) < degrees * Math.PI / 180 ? e : null;
   }
   /** Dirección de disparo: al objetivo si lo hay; si no, de frente. */
   aimDir(p: Player, range: number): V3 {
@@ -183,6 +199,30 @@ export class Game {
     }
   }
 
+  // --- Enfoque automático ---
+  private updateFocus(dt: number): void {
+    const p = this.player, L = C.lock; this.combatT = Math.max(0, this.combatT - dt);
+    if (p.dead) { this.focus = null; this.threats = []; return; }
+    if (this.focus && (this.focus.dead || !this.lockable(this.focus, L.autoRange * 1.35))) { this.focus = null; this.focusT = 0; }
+    this.focusT -= dt; if (this.focusT > 0) return; this.focusT = 0.1;
+    // Participan los que ya te han visto o acaban de recibir un golpe tuyo.
+    const c = p.center, near = this.enemies.filter((e) => !e.dead && !e.concealed && !e.lost && e.type !== 'frog' && dist3(e.center, c) < L.range && (!CALM.has(e.state) || e.showHp > 1));
+    this.threats = near.filter((e) => this.physics.sees(c, e.center) || e === this.focus);
+    if (this.threats.length) this.combatT = L.linger;
+    if (!L.auto) { this.focus = null; return; }
+    // Hacia dónde mira la intención: la palanca si te mueves; si no, la cámara.
+    const yaw = p.move.x || p.move.z ? yawOf(p.move.x, p.move.z) : this.camYaw; let best: Enemy | null = null, bs = Infinity;
+    for (const e of this.threats) {
+      const d = Math.max(0, dist2(e.pos, p.pos) - e.radius); if (d > L.autoRange) continue;
+      const a = Math.abs(wrap(yawOf(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - yaw)); let s = (d + 1.5) * (1 + a * 0.55);
+      if (ATTACKING.has(e.state) && d < 9) s *= 0.7; if (e.showHp > 1.5) s *= 0.8; if (e === this.focus) s *= L.keep;
+      if (s < bs) { bs = s; best = e; }
+    }
+    this.focus = best;
+  }
+  /** ¿Está a punto de golpear? (avisos en el borde de la pantalla) */
+  isAttacking(e: Enemy): boolean { return ATTACKING.has(e.state); }
+
   // --- Fijar enemigo ---
   private lockable(e: Enemy, range: number): boolean { return !e.dead && !e.concealed && dist3(e.center, this.player.center) < range; }
   setLock(e: Enemy | null): void {
@@ -192,6 +232,7 @@ export class Game {
   }
   toggleLock(): void {
     if (this.lock) { this.setLock(null); return; }
+    if (this.focus) { this.setLock(this.focus); return; }
     let best: Enemy | null = null, bs = Infinity;
     for (const e of this.enemies) {
       if (!this.lockable(e, C.lock.range)) continue;
