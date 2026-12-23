@@ -33,7 +33,7 @@ async function boot(): Promise<void> {
   if (q.has('editor')) { const { Editor } = await import('./editor/editor.ts'); new Editor(canvas); document.getElementById('carga')?.remove(); return; }
   const progress = campo ? null : loadProgress() ?? newProgress();
   // Prueba desde el editor: equipo completo y sin tocar la partida guardada.
-  if (probar && progress) for (const f of ['intro', 'friends', 'friends2', 'equipo', 'amulet_viento', 'gate:valle', 'alq_une']) progress.flags[f] = true;
+  if (probar && progress) for (const f of ['intro', 'friends', 'friends2', 'equipo', 'amulet_viento', 'gate:valle', 'alq_une', 'brujula']) progress.flags[f] = true;
   const game = new Game(progress ? { level: applyExtras(buildWorld(), loadExtras()), seed: Date.now() % 1e6, progress } : { seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input);
   input.attach(canvas); applyVolume(); platform.setupNative();
 
@@ -92,6 +92,9 @@ const valley = p.x > 192, crypt = valley && p.y < 7 && Math.hypot(p.x - VP.crypt
     // Con un enemigo fijado, un tirón del ratón pasa al siguiente.
     if (game.lock) { flick = Math.abs(input.look.x) > 1e-4 ? flick * 0.86 + input.look.x : flick * 0.8; flickT -= STEP; if (Math.abs(flick) > 0.42 && flickT <= 0) { game.switchLock(flick > 0 ? 1 : -1); flick = 0; flickT = 0.35; } input.look.x = 0; } else flick = 0;
     if (f.pressed.respawn && !S?.busy) game.player.respawn(game);
+    // Apuntando el gancho sin ratón ni stick derecho, la palanca mueve la mira.
+    if (game.player.kit.sighting !== null && !view.mouse && input.device !== 'gamepad') { input.look.x += f.mx * 1.9 * STEP; input.look.y -= f.my * 1.2 * STEP; f.mx = f.my = 0; }
+    const P = view.cam.pos, L = view.cam.look, d = Math.hypot(L.x - P.x, L.y - P.y, L.z - P.z) || 1; game.sight = { from: { ...P }, dir: { x: (L.x - P.x) / d, y: (L.y - P.y) / d, z: (L.z - P.z) / d } };
     remember();
     game.step(STEP, f, view.cam.yaw);
   };

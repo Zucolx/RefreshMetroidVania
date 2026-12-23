@@ -96,12 +96,12 @@ test('la Tejedora cae en picado: daña al que se queda, no al que salta, y luego
 });
 test('teclas 1, 2 y 3: relevo directo', () => { const w = new Team(); w.tap('char3', 0.6); assert.equal(w.p.who, 'artificiero'); w.tap('char2', 0.2); assert.equal(w.p.who, 'artificiero', 'en espera'); w.run(3); w.tap('char2', 0.6); assert.equal(w.p.who, 'maga'); });
 test('enfoque automático: elige al que importa, no parpadea y obedece a la dirección', () => {
-  const w = new Team(), a = w.foe('wolf', 5), b = w.foe('wolf', -5.5); for (const e of [a, b]) e.state = 'chase'; w.cam = 0; w.run(0.3); assert.equal(w.g.focus, a, 'el que miras'); assert.ok(w.g.combatT > 0); assert.equal(w.g.threats.length, 2);
+  const w = new Team(), a = w.foe('wolf', 5), b = w.foe('wolf', -5.5); for (const e of [a, b]) e.state = 'chase'; w.cam = 0; w.run(0.3); w.g.engage(); w.run(0.1); assert.equal(w.g.focus, a, 'el que miras'); assert.ok(w.g.combatT > 0); assert.equal(w.g.threats.length, 2);
   let changes = 0, last = w.g.focus; for (let i = 0; i < 60; i++) { a.pos.z = FIELD.z + 5 + Math.sin(i) * 0.5; w.run(STEP); if (w.g.focus !== last) { changes++; last = w.g.focus; } } assert.equal(changes, 0, 'no cambia sin motivo');
   w.inp.stick = { x: 0, y: -1 }; w.run(0.35); assert.equal(w.g.focus, b, 'empujar hacia el otro lo elige'); w.inp.stick = { x: 0, y: 0 }; a.dead = b.dead = true; w.run(0.2); assert.equal(w.g.focus, null); w.run(2); assert.equal(w.g.combatT, 0);
 });
 test('enfoque automático: el ataque va al enemigo aunque estés de lado, y se puede apagar', () => {
-  const w = new Team('maga'), e = w.foe('wolf', 0, 8); e.state = 'chase'; w.cam = 0; w.run(0.6); assert.ok(Math.abs(w.p.yaw - Math.PI / 2) < 0.2, 'se pone en guardia'); w.p.yaw = 0; w.tap('attack', 0.8); assert.ok(e.hp < e.maxHp);
+  const w = new Team('maga'), e = w.foe('wolf', 0, 8); e.state = 'chase'; w.cam = 0; w.g.engage(); w.run(0.6); assert.ok(Math.abs(w.p.yaw - Math.PI / 2) < 0.2, 'se pone en guardia'); w.p.yaw = 0; w.tap('attack', 0.8); assert.ok(e.hp < e.maxHp);
   C.lock.auto = false; w.run(0.2); assert.equal(w.g.focus, null); w.p.yaw = -Math.PI / 2; const hp = e.hp; w.run(0.3); w.tap('attack', 0.8); assert.equal(e.hp, hp, 'sin ayuda, falla');
 });
 test('quien no te ha visto no abre combate', () => { const w = new Team(); w.foe('patroller', 9); w.run(0.5); assert.equal(w.g.focus, null); assert.equal(w.g.combatT, 0); });

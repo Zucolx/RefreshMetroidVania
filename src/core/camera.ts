@@ -16,6 +16,8 @@ export interface CameraSubject {
   combat?: boolean; focus?: V3 | null; foes?: V3[];
   /** Punto que interesa al explorar (la anilla a la que iría el gancho). */
   interest?: V3 | null;
+  /** Apuntando a mano: cámara cerca, sobre el hombro. */
+  aim?: boolean;
   /** El jugador lleva la cámara con el ratón: la automática solo acompaña. */
   free?: boolean;
 }
@@ -33,7 +35,7 @@ export class FollowCamera {
   private manual = 0;
   private recentering = 0; private goal: number | null = null;
   /** Cuánto pesa el encuadre de combate (0…1). */
-  fight = 0; private seek = 0; private off: V3 = { x: 0, y: 0, z: 0 };
+  fight = 0; private seek = 0; private shoulder = 0; private off: V3 = { x: 0, y: 0, z: 0 };
   private shakeT = 0;
   private shakeA = 0;
   private t = 0;
@@ -78,6 +80,7 @@ export class FollowCamera {
       pitch = lerp(pitch, clamp(K.pitch - el * 0.42, -0.2, 0.42), this.seek); dist += 1.8 * this.seek;
     }
 
+    this.shoulder = damp(this.shoulder, s.aim ? 1 : 0, s.aim ? 9 : 6, dt); if (s.aim) { this.manual = Math.max(this.manual, 0.3); this.fight = damp(this.fight, 0, 6, dt); ox = oy = oz = 0; }
     if (s.target) {
       // Enemigo fijado: los dos en plano, con el jugador un poco a un lado.
       const dx = s.target.x - s.pos.x, dz = s.target.z - s.pos.z, d = Math.hypot(dx, dz);
@@ -120,13 +123,14 @@ export class FollowCamera {
     this.pivot.z = damp(this.pivot.z, pz, 16, dt);
     const gap = Math.abs(py - this.pivot.y);
     this.pivot.y = damp(this.pivot.y, py, (s.grounded ? 9 : 3.5) + clamp(gap - 1.5, 0, 4) * 5, dt);
-    this.dist = damp(this.dist, dist, 5, dt);
+    if (this.shoulder > 0.01) dist = lerp(dist, 3.5, this.shoulder);
+    this.dist = damp(this.dist, dist, s.aim ? 9 : 5, dt);
     this.place(dt, cast);
   }
 
   private place(dt: number, cast: CastFn): void {
     const cp = Math.cos(this.pitch), dx = -Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = -Math.cos(this.yaw) * cp;
-    const p = this.pivot;
+    const k = this.shoulder * 0.85, p = { x: this.pivot.x - Math.cos(this.yaw) * k, y: this.pivot.y + this.shoulder * 0.25, z: this.pivot.z + Math.sin(this.yaw) * k };
     // Cinco rayos (centro y esquinas) para que la imagen no atraviese esquinas.
     let free = this.dist;
     const rx = Math.cos(this.yaw) * 0.28, rz = -Math.sin(this.yaw) * 0.28;

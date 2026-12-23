@@ -72,6 +72,20 @@ export class Story {
   }
   /** ¿Está este vecino en su sitio? Los compañeros dejan la taberna al unirse. */
   present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
+  // --- Brújula Destinofortuna ---
+  /** Elige qué busca ('' la guarda). */
+  setCompass(sort: string): void { if (!this.has('brujula')) return; this.data.compass = sort; if (sort) this.lastSort = sort; this.save(); }
+  toggleCompass(): void { if (!this.has('brujula')) return; const on = !this.data.compass; this.setCompass(on ? this.lastSort : ''); this.g.emit('buy', this.g.player.center); this.say('toast', on ? 'La Destinofortuna despierta' : 'Guardas la Destinofortuna'); }
+  private lastSort = 'todo';
+  private *gift(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, n.voice, n.id);
+    yield say('Espera, hijo. Acércate, que a mi edad las cosas importantes se dicen bajito.');
+    yield say('Esto era de mi marido. La llamaba Destinofortuna. No señala el norte: señala lo que alguien dejó atrás y todavía espera que lo encuentren.');
+    yield this.hero('La aguja se mueve sola.');
+    yield say('Corazones, chispas de maná, cofres que nadie volvió a abrir… Él la siguió toda la vida. El último día la dejó en la mesa y me señalaba a mí.');
+    this.flag('brujula'); this.data.compass = 'todo'; this.g.emit('pickup', this.g.player.center, { kind: 'amulet' }); yield this.wait(0.9);
+    this.say('banner', 'Brújula Destinofortuna|Señala corazones, maná, cofres y gemas por encontrar'); yield say('Llévatela. Las cosas perdidas no se encuentran desde una silla.'); this.tip('brujula');
+  }
   // --- Yunque de Dura ---
   starsOf(id: CharId): number { return this.data.stars[id] ?? 1; }
   cannotForge(id: CharId): string | null { const s = this.starsOf(id); if (s >= 3) return 'Al máximo'; if (gemsLeft(this.data)) return null; const m = C.stars.cost[s - 1] - this.data.coins; return m > 0 ? `Te faltan ${m} monedas` : null; }
@@ -92,6 +106,7 @@ export class Story {
         text: h('amulet_agua') ? 'Vuelve a la taberna y cuéntales lo que has encontrado' : h('sala') ? 'La jaula de raíces se ha abierto: baja a la Gran sala' : `Despierta las raíces de luz del bosque: ${cr}/3 (Montículo, copas del Gran Árbol y tronco caído)`,
         at: h('amulet_agua') ? npc('maga') : h('sala') ? this.g.props.get('amulet', 'agua')?.pos ?? null : near(dark) });
     }
+    if (h('friends')) out.push({ id: 'brujula', title: 'Lo que otros perdieron', done: h('brujula'), text: 'La abuela Nela quiere darte algo. Vive al fondo de la aldea', at: npc('nela') });
     if (h('q_alquimista')) out.push({ id: 'alquimista', title: 'El encargo del alquimista', done: h('alch_done'),
       text: ing >= 3 ? 'Lleva los ingredientes al Alquimista' : `Ingredientes del bosque: ${ing}/3 (${Object.entries(INGREDIENTS).filter(([k]) => !h('ing_' + k)).map(([, v]) => v.name.toLowerCase()).join(', ')})`,
       at: ing >= 3 ? npc('alquimista') : near(this.g.props.of('ingredient').filter((p) => !p.on && p.def.id in INGREDIENTS)) });
@@ -337,7 +352,7 @@ export class Story {
   private talk(n: NpcDef): void {
     const p = this.g.player; this.partner = n; p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); p.faceYaw = null;
     const friend = n.id === 'maga' || n.id === 'artificiero';
-    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
+    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
   }
   private updateNear(): void {
     const g = this.g, p = g.player; this.near = null;

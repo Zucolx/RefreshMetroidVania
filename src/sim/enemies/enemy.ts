@@ -7,6 +7,8 @@ import type { Projectile } from '../projectile.ts';
 
 export interface DamageOpts { source: string; melee?: boolean; lift?: number; stun?: number; fling?: number }
 type Dir = { x: number; z: number };
+/** Destino de un enemigo lanzado con el gancho. */
+export interface Hurl { kind: 'enemigo' | 'muro' | 'suelo'; at: V3; foe: Enemy | null }
 let nextId = 1;
 
 export class Enemy extends Actor {
@@ -26,7 +28,7 @@ export class Enemy extends Actor {
   attackId = 0;
   /** Lanzado por los aires: daña a los enemigos con los que choca. */
   flung = 0;
-  private flungHit = new Set<Enemy>();
+  private flungHit = new Set<Enemy>(); private hurled: Hurl | null = null;
   scale = 1;
   knockMult = 1;
   /** Demasiado pesado para tirar de él: el gancho lleva al Artificiero hasta allí. */
@@ -68,7 +70,7 @@ export class Enemy extends Actor {
     if (this.flying) { this.pos.x += this.vel.x * dt; this.pos.y += this.vel.y * dt; this.pos.z += this.vel.z * dt; return; }
     this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
     if (this.flung > 0) this.updateFlung(dt, g);
-    this.integrate(dt, g.physics);
+    this.integrate(dt, g.physics); if (this.hurled) this.land(g);
     if (!this.dead && (hazardAt(g.level, this.pos) || this.pos.y < -30)) this.die(g);
   }
 
@@ -80,12 +82,25 @@ export class Enemy extends Actor {
     if (this.flying) { this.vel = { x: x * v, y: clamp((goal.pos.y + 1 - this.pos.y) * 3, -6, 6), z: z * v }; } else { const b = v && this.onGround ? this.blocked(g, x, z, 4) : null; if (b === 'wall') this.vel.y = 19; this.steer(b === 'ledge' ? 0 : x * v, b === 'ledge' ? 0 : z * v, 40, dt); }
     if (t && d < stop + 0.5 && this.charmCd <= 0) { this.charmCd = 0.8; t.takeDamage(C.alchemist.charmDamage, { x, z }, 8, g, { source: 'encanto' }); }
   }
+  /** Sale despedido hacia un enemigo o un muro, o va de cabeza al suelo. */
+  launchAt(to: Hurl, g: Game): void {
+    const A = C.artificer, G = C.physics.gravity, dx = to.at.x - this.pos.x, dz = to.at.z - this.pos.z, d = Math.hypot(dx, dz) || 1; this.hurled = to; this.flungHit.clear(); this.onGround = false; this.stun = Math.max(this.stun, 1.4);
+    if (to.kind === 'suelo') { this.flung = 1.5; this.vel = { x: dx / 0.62, y: 17, z: dz / 0.62 }; } else { const T = Math.max(0.12, d / A.throwSpeed), dy = (to.foe ? to.foe.pos.y : this.pos.y + 0.6) - this.pos.y; this.flung = T + 0.5; this.vel = { x: dx / T, y: dy / T + G * T / 2, z: dz / T }; }
+    g.emit('hurl', this.center, { kind: to.kind, text: to.kind === 'enemigo' ? '¡Contra ellos!' : to.kind === 'muro' ? '¡Al muro!' : '¡Al suelo!' });
+  }
+  private land(g: Game): void {
+    const h = this.hurled!, A = C.artificer; if (this.dead) { this.hurled = null; return; }
+    if (h.kind === 'suelo') { if (this.vel.y < 2 && !this.onGround) this.vel.y = Math.min(this.vel.y, -30); if (!this.onGround) return; this.hurled = null; this.flung = 0; g.emit('slam', this.pos, { r: A.slamRadius, kind: 'suelo' }); g.areaDamage(this.pos, A.slamRadius, A.slamDamage, 10, 'bomba', 9); }
+    else if (this.wall && this.vel.x * this.wall.x + this.vel.z * this.wall.z < -4) { const w = this.wall; this.hurled = null; this.flung = 0; g.emit('slam', this.center, { r: 2, kind: 'muro' }); g.hitstop = Math.max(g.hitstop, 0.07); this.vel = { x: w.x * 5, y: 6, z: w.z * 5 }; this.takeDamage(A.wallDamage, w, 0, g, { source: 'bomba', stun: 1.6 }); }
+    else if (this.flung <= 0) this.hurled = null;
+  }
   private updateFlung(dt: number, g: Game): void {
     this.flung -= dt;
-    if (this.onGround && this.flung < 0.8) this.flung = 0;
+    if (this.onGround && this.flung < 0.8 && !this.hurled) this.flung = 0;
     for (const e of g.enemies) {
       if (e === this || e.dead || this.flungHit.has(e) || dist2(e.pos, this.pos) > e.radius + this.radius + 0.3 || Math.abs(e.pos.y - this.pos.y) > 1.6) continue;
       this.flungHit.add(e);
+      if (this.hurled) { const A = C.artificer, v = { x: this.vel.x / (this.speed || 1), z: this.vel.z / (this.speed || 1) }; this.hurled = null; this.flung = 0; g.emit('slam', e.center, { r: 2.4, kind: 'enemigo' }); g.hitstop = Math.max(g.hitstop, 0.08); e.takeDamage(A.throwDamage, v, 14, g, { source: 'bomba', stun: 1 }); this.vel = { x: -v.x * 5, y: 7, z: -v.z * 5 }; this.takeDamage(A.throwDamage * 0.6, { x: 0, z: 0 }, 0, g, { source: 'bomba', stun: 1.2 }); return; }
       e.takeDamage(15, { x: this.vel.x / (this.speed || 1), z: this.vel.z / (this.speed || 1) }, 8, g, { source: 'flung' });
     }
   }

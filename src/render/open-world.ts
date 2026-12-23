@@ -14,19 +14,19 @@ import { heroU } from './toon.ts';
 import { Trees, windU } from './trees.ts';
 import type { WorldLike } from './world.ts';
 
-interface Mood { fog: string; near: number; far: number; hemi: string; under: string; amb: number; sun: string; power: number; top: string; low: string }
+interface Mood { fog: string; near: number; far: number; hemi: string; under: string; amb: number; sun: string; power: number; top: string; low: string; /** Color que resalta aquí a un enemigo apuntado. */ aura: string }
 type MoodId = 'town' | 'forest' | 'hall' | 'high' | 'dusk' | 'gorge' | 'crypt' | 'castle';
 const IDS: MoodId[] = ['town', 'forest', 'hall', 'high', 'dusk', 'gorge', 'crypt', 'castle'];
 const MOODS: Record<MoodId, Mood> = {
-  town: { fog: '#cfe5ef', near: 70, far: 430, hemi: '#e6f1ff', under: '#d3c39c', amb: 1.4, sun: '#fff0cf', power: 2.45, top: '#4a90d8', low: '#d3e9f3' },
-  forest: { fog: '#a5d3cc', near: 26, far: 260, hemi: '#cdeee6', under: '#6c9c74', amb: 1.35, sun: '#fff0c6', power: 2.35, top: '#4694c6', low: '#c2e6dd' },
-  hall: { fog: '#3b7f86', near: 10, far: 120, hemi: '#8fd4da', under: '#2f5a5c', amb: 1.5, sun: '#d2f1f4', power: 1.35, top: '#3a86a8', low: '#8ccac8' },
+  town: { fog: '#cfe5ef', near: 70, far: 430, hemi: '#e6f1ff', under: '#d3c39c', amb: 1.4, sun: '#fff0cf', power: 2.45, top: '#4a90d8', low: '#d3e9f3', aura: '#ff2f6e' },
+  forest: { fog: '#a5d3cc', near: 26, far: 260, hemi: '#cdeee6', under: '#6c9c74', amb: 1.35, sun: '#fff0c6', power: 2.35, top: '#4694c6', low: '#c2e6dd', aura: '#ff2f78' },
+  hall: { fog: '#3b7f86', near: 10, far: 120, hemi: '#8fd4da', under: '#2f5a5c', amb: 1.5, sun: '#d2f1f4', power: 1.35, top: '#3a86a8', low: '#8ccac8', aura: '#ffc53a' },
   // Valle: atardecer que no termina
-  dusk: { fog: '#e8b592', near: 60, far: 430, hemi: '#f2d6d8', under: '#a88a6c', amb: 1.2, sun: '#ffc487', power: 2.6, top: '#5f5a9a', low: '#f4b98c' },
-  gorge: { fog: '#b08a8c', near: 24, far: 230, hemi: '#d8c0d4', under: '#7a6670', amb: 1.25, sun: '#ffb27a', power: 1.9, top: '#54508c', low: '#e0a088' },
-  crypt: { fog: '#33425e', near: 8, far: 90, hemi: '#8fb4e0', under: '#4a5070', amb: 2.3, sun: '#a8c8ff', power: 0.9, top: '#2a3458', low: '#4a5c84' },
-  castle: { fog: '#8a7296', near: 45, far: 330, hemi: '#c8b4dc', under: '#5e5068', amb: 1.15, sun: '#ffb494', power: 2.3, top: '#3a3468', low: '#c87a80' },
-  high: { fog: '#c6e4ea', near: 60, far: 420, hemi: '#e2f3ff', under: '#8fae7a', amb: 1.15, sun: '#fff0cc', power: 2.45, top: '#4590d4', low: '#d3ebf0' },
+  dusk: { fog: '#e8b592', near: 60, far: 430, hemi: '#f2d6d8', under: '#a88a6c', amb: 1.2, sun: '#ffc487', power: 2.6, top: '#5f5a9a', low: '#f4b98c', aura: '#12e0ff' },
+  gorge: { fog: '#b08a8c', near: 24, far: 230, hemi: '#d8c0d4', under: '#7a6670', amb: 1.25, sun: '#ffb27a', power: 1.9, top: '#54508c', low: '#e0a088', aura: '#1ff0d8' },
+  crypt: { fog: '#33425e', near: 8, far: 90, hemi: '#8fb4e0', under: '#4a5070', amb: 2.3, sun: '#a8c8ff', power: 0.9, top: '#2a3458', low: '#4a5c84', aura: '#ffb21f' },
+  castle: { fog: '#8a7296', near: 45, far: 330, hemi: '#c8b4dc', under: '#5e5068', amb: 1.15, sun: '#ffb494', power: 2.3, top: '#3a3468', low: '#c87a80', aura: '#9dff2e' },
+  high: { fog: '#c6e4ea', near: 60, far: 420, hemi: '#e2f3ff', under: '#8fae7a', amb: 1.15, sun: '#fff0cc', power: 2.45, top: '#4590d4', low: '#d3ebf0', aura: '#ff2f6e' },
 };
 
 /** Lo que se dibuja de una región. Se construye por partes, en segundo plano. */
@@ -55,6 +55,7 @@ export class OpenWorld implements WorldLike {
   private w = Object.fromEntries(IDS.map((k) => [k, k === 'town' ? 1 : 0])) as Record<MoodId, number>; private motes: THREE.Points; private last = 0;
   /** Apertura del Ojo (la historia la cambia). */
   eye = 1;
+  readonly accent = new THREE.Color('#ff2f78');
   readonly shadowSpan = 64;
   set windy(v: number) { for (const r of this.regions) r.buildings.wind += (v - r.buildings.wind) * 0.01; }
 
@@ -94,7 +95,8 @@ export class OpenWorld implements WorldLike {
     const jump = this.sky.mesh.position.distanceTo(cam) > 12, mix = (f: (m: Mood) => string, out: THREE.Color) => { out.setRGB(0, 0, 0); for (const k of IDS) if (this.w[k] > 0.001) { A.set(f(MOODS[k])); out.r += A.r * this.w[k]; out.g += A.g * this.w[k]; out.b += A.b * this.w[k]; } }, num = (f: (m: Mood) => number) => IDS.reduce((a, k) => a + f(MOODS[k]) * this.w[k], 0);
     for (const k of IDS) this.w[k] = jump ? to[k] : damp(this.w[k], to[k], 1.4, dt);
     mix((m) => m.fog, this.fog.color); this.fog.near = num((m) => m.near); this.fog.far = num((m) => m.far); mix((m) => m.hemi, this.hemi.color); mix((m) => m.under, this.hemi.groundColor); this.hemi.intensity = num((m) => m.amb); mix((m) => m.sun, this.sun.color); this.sun.intensity = num((m) => m.power);
-    const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; const b = (t % 19) / 0.35; u.open.value = damp(u.open.value, (b < 2 ? Math.abs(1 - b) : 1) * this.eye, 12, dt); this.sky.mesh.position.copy(cam);
+    { let b: MoodId = 'town'; for (const k of IDS) if (this.w[k] > this.w[b]) b = k; this.accent.set(MOODS[b].aura); }
+    const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; u.strength.value = damp(u.strength.value, clamp((this.eye - 1) / 0.28, 0, 1), 1, dt); const b = (t % 19) / 0.35; u.open.value = damp(u.open.value, (b < 2 ? Math.abs(1 - b) : 1) * this.eye, 12, dt); this.sky.mesh.position.copy(cam);
     heroU.value.set(p.x, p.y + 0.95, p.z); windU.value = t; const reach = this.fog.far + 30;
     for (const r of this.regions) { if (!r.ready) continue; r.group.visible = r.far(cam) < reach; if (!r.group.visible) continue; r.ground.update(t, cam, p); r.trees!.update(t, cam, this.fog.far, dir); r.decor.update(t, cam); r.buildings.update(t); r.tables!.update(t, cam); r.water!.uniforms.t.value = t; r.water!.uniforms.glow.value = this.w.hall * 0.45; }
     const mu = (this.motes.material as THREE.ShaderMaterial).uniforms; mu.t.value = t; mu.c.value.copy(cam); mu.s.value = this.w.hall * 1.5 + this.w.forest * 1.15 + this.w.town * 0.6 + this.w.high * 0.7 + (this.w.dusk + this.w.castle) * 0.8 + this.w.crypt * 1.3; mu.a.value = 0.35 + this.w.forest * 0.3 + this.w.hall * 0.65; mu.k.value.set('#fff3c0').lerp(A.set('#8ffff0'), this.w.hall).lerp(A.set('#ffcf8a'), this.w.dusk).lerp(A.set('#9fd0ff'), this.w.crypt);

@@ -6,7 +6,7 @@ import type { Coin, Prop } from '../sim/props.ts';
 import { StaticKit } from './static-kit.ts';
 import { toon, withOutline } from './toon.ts';
 
-const PI = Math.PI, GOLD = '#c5a059', WINE = '#7a1c33';
+const PI = Math.PI, GOLD = '#c5a059';
 const solid = () => toon({ vertexColors: true, rim: 0.4 });
 const mesh = (k: StaticKit, m: THREE.Material = solid(), outline = false) => { const o = new THREE.Mesh(k.build(), m); o.castShadow = o.receiveShadow = true; return outline ? withOutline(o, 0.8) : o; };
 const glowMat = (c: string, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1, blending: o < 1 ? THREE.AdditiveBlending : THREE.NormalBlending });
@@ -16,7 +16,7 @@ export function halo(color: string, size: number, a = 0.6): THREE.Sprite {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(size); return s;
 }
 /** Columna de luz suave (cofres listos, corriente de aire). */
-function column(r: number, h: number, color: string, flow: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+export function column(r: number, h: number, color: string, flow: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   return new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24, 1, true).translate(0, h / 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(color) }, a: { value: 1 }, f: { value: flow } },
     vertexShader: 'varying vec2 u; varying vec3 n, v; void main(){ u = uv; n = normalMatrix * normal; vec4 m = modelViewMatrix * vec4(position, 1.0); v = -m.xyz; gl_Position = projectionMatrix * m; }',
     fragmentShader: 'varying vec2 u; varying vec3 n, v; uniform float t, a, f; uniform vec3 c; void main(){ float e = abs(dot(normalize(n), normalize(v))); float s = smoothstep(0.55, 1.0, sin(u.x * 50.0 + sin(u.y * 7.0) * 2.0 + u.y * 9.0) * 0.5 + sin(u.y * 26.0 - t * f + u.x * 19.0) * 0.5 + 0.35); gl_FragColor = vec4(mix(c, vec3(1.0), s * 0.5), (0.10 + s * 0.4) * e * (1.0 - u.y) * smoothstep(0.0, 0.06, u.y) * a); }' }));
@@ -31,14 +31,23 @@ class Glow extends THREE.Object3D { color: THREE.Color; intensity: number; dista
 export interface View { g: THREE.Group; update(dt: number, t: number, p: Prop, game: Game): void }
 const make: Partial<Record<Prop['def']['kind'], (p: Prop) => View>> = {
   chest(p) {
-    const g = new THREE.Group(), rare = !!p.def.gives, wood = rare ? WINE : '#8a5c3a', b = new StaticKit(), l = new StaticKit(); g.rotation.y = p.def.yaw ?? 0;
-    b.box(1.05, 0.5, 0.68, wood, [0, 0.27, 0]); for (const x of [-0.42, 0, 0.42]) b.box(0.1, 0.54, 0.72, GOLD, [x, 0.27, 0]); b.box(1.09, 0.08, 0.72, GOLD, [0, 0.05, 0]); b.box(0.95, 0.03, 0.58, '#2a1a1a', [0, 0.51, 0]);
-    const lid = new THREE.CylinderGeometry(0.34, 0.34, 1.05, 14, 1, false, PI / 2, PI).rotateZ(PI / 2).rotateX(PI); lid.scale(1, 0.9, 1); l.add(lid, wood, [0, 0, 0.34], [PI, 0, 0]); for (const x of [-0.42, 0, 0.42]) l.add(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 14, 1, false, PI / 2, PI).rotateZ(PI / 2).rotateX(PI), GOLD, [x, 0, 0.34], [PI, 0, 0]);
-    l.box(0.24, 0.26, 0.08, '#e8c878', [0, 0.02, 0.7]); l.box(0.06, 0.1, 0.04, '#2a1a1a', [0, 0, 0.75]);
-    const body = mesh(b, solid(), true), top = new THREE.Group(); top.position.set(0, 0.52, -0.34); top.add(mesh(l, solid(), true)); g.add(body, top);
-    const ch = new StaticKit(); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) ch.add(new THREE.TorusGeometry(0.075, 0.024, 5, 8), '#5a5a68', [-0.5 + i * 0.125, 0.42 + s * (i - 4) * 0.09, 0.4], [i % 2 ? PI / 2 : 0, 0, s * 0.6]); ch.cyl(0.13, 0.13, 0.08, '#6a6a78', [0, 0.42, 0.44], [PI / 2, 0, 0]); const chain = mesh(ch); g.add(chain);
-    const ray = column(0.55, 2.6, rare ? '#ffb0c8' : '#ffe2a0', 6); g.add(ray); let open = p.on ? 1 : 0;
-    return { g, update(dt, t, o, game) { const locked = !!o.def.lock && !game.story?.has(o.def.lock); chain.visible = locked && !o.on; open += ((o.on ? 1 : 0) - open) * Math.min(1, dt * 7); top.rotation.x = -open * 1.9; ray.visible = !locked && !o.on; ray.material.uniforms.t.value = t; body.rotation.z = !o.on && !locked && o.t % 4 < 0.3 ? Math.sin(o.t * 50) * 0.02 : 0; } };
+    // Arcón de tablas con herrajes: tapa de medio barril con la bisagra detrás.
+    const g = new THREE.Group(), rare = !!p.def.gives, wood = rare ? '#8c2440' : '#a06c3e', deep = rare ? '#6a1a33' : '#7e5230', iron = rare ? '#d9ae55' : '#8d93a3', dark = rare ? '#a87c30' : '#5f6472', b = new StaticKit(), l = new StaticKit(), W = 1.12, D = 0.72, H = 0.5, R = D / 2; g.rotation.y = p.def.yaw ?? 0;
+    const barrel = (r: number, w: number, a = 0, s = PI) => new THREE.CylinderGeometry(r, r, w, 18, 1, false, a, s).rotateZ(PI / 2);
+    // Caja: tres tablas por cara, algo metidas entre los herrajes
+    for (let i = 0; i < 3; i++) { const y = 0.13 + i * 0.147, c = i % 2 ? deep : wood; b.box(W - 0.06, 0.14, D - 0.06, c, [0, y, 0]); } b.box(W - 0.14, 0.02, D - 0.14, '#24141a', [0, H - 0.005, 0]);
+    for (const s of [-1, 1]) { b.box(0.13, H, D + 0.02, iron, [s * (W / 2 - 0.055), H / 2 + 0.03, 0]); for (const z of [-1, 1]) b.box(0.09, H - 0.02, 0.04, dark, [s * 0.24, H / 2 + 0.03, z * R]); for (const z of [-1, 1]) { b.box(0.17, 0.08, 0.17, dark, [s * (W / 2 - 0.07), 0.035, z * (D / 2 - 0.07)]); for (const y of [0.16, 0.42]) b.ball(0.026, '#f3e3b4', [s * (W / 2 - 0.055), y, z * (D / 2 + 0.012)], [1, 1, 0.6], 8); } b.add(new THREE.TorusGeometry(0.085, 0.017, 6, 14, PI), dark, [s * (W / 2 + 0.022), 0.33, 0], [PI, PI / 2, 0]); }
+    b.box(W + 0.02, 0.06, D + 0.03, iron, [0, 0.08, 0]); b.box(W + 0.02, 0.055, 0.05, iron, [0, H - 0.01, R]); b.box(W + 0.02, 0.055, 0.05, iron, [0, H - 0.01, -R]);
+    // Tapa: gajos de madera, aros de hierro y cerradura
+    for (let i = 0; i < 6; i++) l.add(barrel(R - 0.012, W - 0.06, i * PI / 6, PI / 6), i % 2 ? deep : wood, [0, 0.02, R]); for (const x of [-1, 1]) { l.add(barrel(R + 0.014, 0.13), iron, [x * (W / 2 - 0.055), 0.02, R]); l.add(barrel(R + 0.024, 0.09), dark, [x * 0.24, 0.02, R]); for (const a of [0.55, 1.57, 2.6]) l.ball(0.026, '#f3e3b4', [x * (W / 2 - 0.055), 0.02 + Math.sin(a) * (R + 0.016), R + Math.cos(a) * (R + 0.016)], [1, 1, 1], 8); } l.box(W, 0.05, D + 0.02, iron, [0, 0.015, R]); l.box(W - 0.14, 0.02, D - 0.14, '#24141a', [0, -0.012, R]);
+    l.box(0.25, 0.25, 0.05, iron, [0, -0.035, D + 0.02]); l.add(new THREE.CylinderGeometry(0.125, 0.125, 0.05, 16, 1, false, 0, PI).rotateX(PI / 2).rotateZ(PI / 2), iron, [0, 0.09, D + 0.02]); if (rare) l.add(new THREE.OctahedronGeometry(0.062).scale(1, 1.25, 0.6), p.def.gives === 'mana' ? '#5aa8ff' : '#ff4f74', [0, 0.09, D + 0.055]); l.cyl(0.028, 0.028, 0.02, '#241418', [0, -0.03, D + 0.05], [PI / 2, 0, 0], 10); l.box(0.022, 0.07, 0.02, '#241418', [0, -0.075, D + 0.045]);
+    const body = mesh(b, solid(), true), top = new THREE.Group(); top.position.set(0, H + 0.01, -R); top.add(mesh(l, solid(), true)); g.add(body, top);
+    // Lo que queda dentro: un puñado de monedas al fondo
+    const loot = new StaticKit(); for (let i = 0; i < 16; i++) { const a = i * 2.4, q = 0.05 + (i % 5) * 0.07; loot.cyl(0.05, 0.05, 0.016, i % 3 ? '#e8d9a8' : '#cfd6e2', [Math.sin(a) * q * 1.5, 0.515 + (i % 3) * 0.012, Math.cos(a) * q * 0.7], [(i % 4) * 0.2, 0, (i % 3) * 0.25], 10); } const gold = mesh(loot); g.add(gold);
+    // Cerrado con cadenas: dos vueltas rectas y un candado
+    const ch = new StaticKit(), link = (x: number, y: number, z: number, r: number, k: number) => ch.add(new THREE.TorusGeometry(0.052, 0.017, 6, 10).scale(1.35, 1, 1), '#6b6f7d', [x, y, z], [k % 2 ? PI / 2 : 0, 0, r]); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) { const t = i / 7; link(s * (0.1 + t * 0.44), 0.42 + t * 0.2 - Math.sin(t * PI) * 0.05, R + 0.075 - t * 0.02, s * 0.42, i); } ch.box(0.2, 0.17, 0.09, '#5a5e6c', [0, 0.36, R + 0.09]); ch.add(new THREE.TorusGeometry(0.066, 0.018, 7, 14, PI), '#8d93a3', [0, 0.445, R + 0.09]); ch.cyl(0.02, 0.02, 0.02, '#1e1e1e', [0, 0.365, R + 0.137], [PI / 2, 0, 0], 8); const chain = mesh(ch, solid(), true); g.add(chain);
+    const h = halo(rare ? '#ffb0c8' : '#ffe2a0', 2, 0.3), ray = column(0.5, 1.9, rare ? '#ffb0c8' : '#ffe2a0', 3); h.position.y = 0.55; g.add(h, ray); let open = p.on ? 1 : 0;
+    return { g, update(dt, t, o, game) { const locked = !!o.def.lock && !game.story?.has(o.def.lock), jolt = !o.on && !locked && o.t % 5 < 0.32 ? Math.sin(o.t * 46) : 0; chain.visible = locked && !o.on; gold.visible = open > 0.05; open += ((o.on ? 1 : 0) - open) * Math.min(1, dt * 7); top.rotation.x = -open * 1.85 - Math.abs(jolt) * 0.035; ray.visible = h.visible = !locked && !o.on; h.material.opacity = 0.24 + Math.sin(t * 2.2) * 0.08; ray.material.uniforms.t.value = t; ray.material.uniforms.a.value = 0.3; body.rotation.z = jolt * 0.012; } };
   },
   heart() {
     const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(0, -0.42); s.bezierCurveTo(-0.5, -0.08, -0.44, 0.36, -0.16, 0.36); s.bezierCurveTo(-0.04, 0.36, 0, 0.26, 0, 0.2); s.bezierCurveTo(0, 0.26, 0.04, 0.36, 0.16, 0.36); s.bezierCurveTo(0.44, 0.36, 0.5, -0.08, 0, -0.42);

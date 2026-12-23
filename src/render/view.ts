@@ -17,6 +17,8 @@ import { NpcsView } from './npc-view.ts';
 import { OpenWorld } from './open-world.ts';
 import { PalsView } from './pals.ts';
 import { ArenaView } from './arena-view.ts';
+import { Aura } from './aura.ts';
+import { CompassView } from './compass-view.ts';
 import { PropsView } from './props-view.ts';
 import { detail } from './detail.ts';
 import { FOG, WorldView, type WorldLike } from './world.ts';
@@ -30,7 +32,7 @@ export class GameView {
   readonly cam = new FollowCamera();
   readonly fx: Effects;
   readonly world: WorldLike;
-  readonly player: PlayerView; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView;
+  readonly player: PlayerView; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private aura = new Aura(); private compass: CompassView;
   /** Ángulo de la toma de portada (null durante la partida). */
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
@@ -42,7 +44,7 @@ export class GameView {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(FOG);
     this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level, g.player.pos) : new WorldView(this.scene, g.level);
-    this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene);
+    this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene);
     this.fx = new Effects(this.scene);
     this.reticle = this.makeReticle(); this.scene.add(this.reticle);
     this.snap(g);
@@ -66,7 +68,7 @@ export class GameView {
     for (const e of g.threats) if (!e.dead) { const c = e.center; if (e === main) focus = c; foes.push(c); }
     if (main && !focus) foes.push(focus = main.center);
     this.interest = g.player.who === 'artificiero' ? (g.player.kits.artificiero as Artificer).interest(g) : null;
-    return { combat: g.combatT > 0, focus, foes, interest: this.interest };
+    return { combat: g.aimT > 0 && g.combatT > 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
   }
   private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround, target: g.lock ? g.lock.center : null, ...this.attention(g), free: this.mouse, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
   snap(g: Game): void { this.cam.snap(this.subject(g)); this.player.teleported(); g.snapCamera = false; }
@@ -88,6 +90,7 @@ export class GameView {
       if (e.type === 'land' && (e.a ?? 0) > 0.75) this.cam.shake(0.08);
       if (e.type === 'doubleJump') this.player.flip(1);
       if (e.type === 'crash') this.player.flip(-1);
+      if (e.type === 'sight' && e.a !== undefined) this.cam.recenter(e.a);
       if (e.type === 'recenter') this.cam.recenter(this.interest && g ? yawOf(this.interest.x - g.player.pos.x, this.interest.z - g.player.pos.z) : null);
     }
   }
@@ -120,15 +123,17 @@ export class GameView {
       for (const e of g.enemies) { let v = this.enemies.get(e); if (!v) { this.enemies.set(e, (v = enemyView(e))); this.scene.add(v.group); } const d = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z), far = d > 72 && g.level.style === 'mundo'; v.group.visible = !far; if (far) continue; detail(v.group, d); v.group.visible = v.group.visible && this.inSight(e.pos, 3 * e.scale, d);
         // Lejos o fuera de la imagen se anima a saltos: no se nota y cuesta la mitad o menos.
         const every = !v.group.visible ? 4 : d > 45 ? 3 : d > 26 ? 2 : 1; v.owed += simDt; v.owedSim += frozen * C.general.speed; if ((this.frame + e.id) % every === 0) { const vis = v.group.visible; v.update(v.owed, v.owedSim, g); v.group.visible = v.group.visible && vis; v.owed = v.owedSim = 0; } }
-      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g);
+      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.compass.update(simDt, this.t, g);
     }
     // Más campo de visión a gran velocidad
-    const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.skate || g.player.kit.rocket ? 11 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.partner ? 14 : 0);
+    const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.riding ? 11 : 0) - (g.player.kit.sighting !== null ? 8 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.partner ? 14 : 0);
     this.camera.fov = damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z);
 
     // Fijado: marca grande que gira. Enfoque automático: la misma, pequeña y discreta.
-    const aim = g.lock ?? (g.combatT > 0 ? g.focus : null); this.soft = damp(this.soft, g.lock ? 1 : 0, 12, dt);
+    // El apuntado se ve en su propia silueta: un aura del color que contrasta con el lugar.
+    const target = g.lock ?? g.focus, own = target && !cine ? this.enemies.get(target) : null, accent = this.world.accent ?? ACCENT; this.aura.update(dt, this.t, own?.group.visible ? own.group : null, !!g.lock, accent); for (let i = 1; i < this.marks.length; i += 2) (this.marks[i] as THREE.MeshBasicMaterial).color.copy(this.aura.tone);
+    const aim = g.lock; this.soft = damp(this.soft, g.lock ? 1 : 0, 12, dt);
     this.reticle.visible = !!aim && !cine;
     if (aim) { const c = aim.center; this.reticle.position.set(c.x, c.y, c.z); this.reticle.quaternion.copy(this.camera.quaternion); this.reticle.rotateZ(this.t * 1.2); for (const m of this.marks) m.opacity = 0.5 + 0.5 * this.soft; this.reticle.scale.setScalar((0.55 + 0.45 * this.soft) * (0.9 + Math.sin(this.t * 6) * 0.05) * Math.max(0.8, this.camera.position.distanceTo(this.reticle.position) / 9)); }
     this.hitboxes(g);
@@ -174,7 +179,7 @@ export class GameView {
    */
   async warm(g: Game): Promise<void> {
     this.applyQuality(); const extra = new THREE.Group(), kinds: EnemyType[] = ['patroller', 'wolf', 'shooter', 'treant', 'spider', 'spiderling', 'fairy', 'frog', 'blackFairy', 'orc'], p = g.player.pos;
-    for (const k of kinds) { const e = createEnemy(g, { type: k, x: p.x, z: p.z }); extra.add(enemyView(e).group); g.physics.remove(e.capsule); } extra.add(this.fx.samples()); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
+    for (const k of kinds) { const e = createEnemy(g, { type: k, x: p.x, z: p.z }); extra.add(enemyView(e).group); g.physics.remove(e.capsule); } extra.add(this.fx.samples()); for (const o of [...extra.children].slice(0, 3)) Aura.warm(o); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
     const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
     this.camera.position.set(p.x, p.y + 2, p.z - 5); this.camera.lookAt(p.x, p.y + 1, p.z); this.camera.updateMatrixWorld();
     try { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 8000))]); this.renderer.setSize(16, 16, false); this.renderer.shadowMap.needsUpdate = true; this.renderer.render(this.scene, this.camera); } catch (e) { console.warn('Preparación incompleta', e); }
@@ -224,4 +229,4 @@ export class GameView {
     return v.z > 1 || v.z < -1 ? null : { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h };
   }
 }
-const P = new THREE.Vector3();
+const P = new THREE.Vector3(), ACCENT = new THREE.Color('#ff2f78');

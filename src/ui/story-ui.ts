@@ -8,7 +8,11 @@ import type { Story } from '../sim/story.ts';
 import { CONFIG as C } from '../data/config.ts';
 import { INTRO } from '../data/story.ts';
 import type { GameView } from '../render/view.ts';
+import { FIND_COLORS } from '../render/compass-view.ts';
+import { FIND_NAMES } from '../sim/compass.ts';
+import { wrap, yawOf } from '../core/math.ts';
 import { button, el } from './dom.ts';
+import { DIAL } from './party-ui.ts';
 
 const MAP = 600;
 export interface MapSource { data: Uint8Array; size: number;  }
@@ -24,8 +28,17 @@ export class StoryUI {
     this.quest = el('div', 'quest', '', r); this.mark = el('div', 'mark hide', '<i></i><span></span>', r); this.act = el('div', 'act hide', '', r); this.banner = el('div', 'banner', '', r); this.hint = el('div', 'tip hint hide', '', r);
     this.dlg = el('div', 'dlg hide', '', r); this.who = el('div', 'who', '', this.dlg); this.txt = el('p', '', '', this.dlg); this.opts = el('div', 'opts', '', this.dlg); this.next = el('div', 'next', '▼', this.dlg); this.dlg.setAttribute('role', 'dialog'); this.dlg.setAttribute('aria-live', 'polite');
     this.intro = el('div', 'intro hide', '<p></p><small></small>', r); const skip = el('button', 'skip', 'Saltar introducción', this.intro); skip.onclick = (e) => { e.stopPropagation(); input.setTouch('pause', true); setTimeout(() => input.setTouch('pause', false), 50); }; this.coins = el('div', 'coins', '<i></i><b>0</b>', hud);
+    this.dial = el('button', 'brux hide', `<div class="dial">${DIAL}</div><div class="what"><b></b><span></span><small></small></div>`, r); this.dial.tabIndex = -1; this.dial.setAttribute('aria-label', 'Guardar la Brújula Destinofortuna'); this.dial.onclick = () => this.s.toggleCompass(); this.aguja = this.dial.querySelector('.aguja')!;
     // Tocar o hacer clic también pasa el texto.
     const tap = () => { input.setTouch('jump', true); setTimeout(() => input.setTouch('jump', false), 50); }; this.dlg.onclick = this.intro.onclick = tap; this.act.onclick = () => { input.setTouch('item', true); setTimeout(() => input.setTouch('item', false), 50); };
+  }
+  private dial: HTMLElement; private aguja: SVGElement; private dialKey = '';
+  /** Brújula: aguja respecto a la cámara, qué es, a cuánto y si está más arriba o más abajo. */
+  private compass(v: GameView, busy: boolean): void {
+    const c = this.g.compass, p = this.g.player, t = c.target, on = !!this.s.data.compass && this.s.has('brujula') && !busy && !p.resting; this.dial.classList.toggle('hide', !on); if (!on) return;
+    if (t) { const a = wrap(yawOf(t.pos.x - p.pos.x, t.pos.z - p.pos.z) - v.cam.yaw); this.aguja.style.transform = `rotate(${(-a * 180 / Math.PI).toFixed(1)}deg)`; this.dial.style.setProperty('--late', `${(1.9 - c.heat * 1.45).toFixed(2)}s`); }
+    const dy = t ? t.pos.y - p.pos.y : 0, far = c.dist < 12 ? 'Muy cerca' : `≈ ${Math.round(c.dist / 5) * 5} m`, k = t ? `${c.find}|${far}|${dy > 5 ? ' ↑' : dy < -5 ? ' ↓' : ''}|${c.hint}` : 'nada'; if (k === this.dialKey) return; this.dialKey = k; const [b, s, m] = this.dial.querySelectorAll('.what > *');
+    b.textContent = t ? FIND_NAMES[c.find] : 'Nada por aquí'; s.textContent = t ? far + (dy > 5 ? ' · más arriba' : dy < -5 ? ' · más abajo' : '') : 'Elige otra búsqueda en Amuletos'; m.textContent = t ? c.hint : ''; this.dial.classList.toggle('near', !!t && c.dist < 40); this.dial.style.setProperty('--tono', t ? FIND_COLORS[c.find] : '#c5a059');
   }
   show(on: boolean): void { this.layer.classList.toggle('hide', !on); }
   redraw(): void { this.actKey = this.questKey = ''; }
@@ -39,7 +52,7 @@ export class StoryUI {
   }
 
   update(dt: number, v: GameView, zoneBusy: boolean): void {
-    const s = this.s, d = s.dialog, p = this.g.player, busy = s.busy;
+    const s = this.s, d = s.dialog, p = this.g.player, busy = s.busy; this.compass(v, busy);
     // Narración inicial
     this.intro.classList.toggle('hide', !s.intro); if (s.intro) { const t = INTRO[s.intro.i][0], n = Math.floor(s.intro.t * 42); if (this.introI !== s.intro.i) { this.introI = s.intro.i; this.intro.querySelector('small')!.innerHTML = this.input.device === 'touch' ? 'Toca para continuar' : this.keysIn('{jump} continuar · {pause} saltar'); } this.type(this.intro.firstElementChild as HTMLElement, t, n); }
     // Diálogo
@@ -92,10 +105,10 @@ export class StoryUI {
     const known = (a: number, b: number) => { const S = this.g.level.size, i = Math.floor(((a - R.cx) / S + 0.5) * FOG), j = Math.floor(((b - R.cz) / S + 0.5) * FOG); return fog[i * FOG + j] === '1'; };
     x.textAlign = 'center'; x.font = '700 13px "Segoe UI", system-ui, sans-serif'; x.lineJoin = 'round'; for (const z of this.g.level.zones) if (z.r < 60 && z.y === undefined && on(z) && known(z.x, z.z)) { const q = this.at(R, z.x, z.z); x.lineWidth = 4; x.strokeStyle = '#fffaf0e0'; const Y = q.y - Math.min(26, z.r * 0.8); x.strokeText(z.name, q.x, Y); x.fillStyle = '#3a2028'; x.fillText(z.name, q.x, Y); }
     for (const n of this.g.level.props) if (n.kind === 'chest' && on(n) && known(n.x, n.z) && !s.data.taken['chest:' + n.id]) { const q = this.at(R, n.x, n.z); if (s.data.rests.length > 1) { x.fillStyle = '#c5a059'; x.strokeStyle = '#3a2a24'; x.lineWidth = 1.5; x.fillRect(q.x - 4, q.y - 3, 8, 6); x.strokeRect(q.x - 4, q.y - 3, 8, 6); } }
-    const pct = (a: number, b: number) => { const q = this.at(R, a, b); return `left:${(q.x / MAP) * 100}%;top:${(q.y / MAP) * 100}%`; }, t = s.tracked(); if (t?.at && on(t.at)) el('i', 'goal', '', w).setAttribute('style', pct(t.at.x, t.at.z)); if (on(p.pos)) el('i', 'me', '', w).setAttribute('style', `${pct(p.pos.x, p.pos.z)};transform:translate(-50%,-50%) rotate(${Math.PI / 2 - p.yaw}rad)`);
+    const pct = (a: number, b: number) => { const q = this.at(R, a, b); return `left:${(q.x / MAP) * 100}%;top:${(q.y / MAP) * 100}%`; }, t = s.tracked(), q = this.g.compass.target; if (q && s.data.compass && on(q.pos)) { const i = el('i', 'hallazgo', '', w); i.setAttribute('style', pct(q.pos.x, q.pos.z)); i.title = `${FIND_NAMES[this.g.compass.find]} (Destinofortuna)`; } if (t?.at && on(t.at)) el('i', 'goal', '', w).setAttribute('style', pct(t.at.x, t.at.z)); if (on(p.pos)) el('i', 'me', '', w).setAttribute('style', `${pct(p.pos.x, p.pos.z)};transform:translate(-50%,-50%) rotate(${Math.PI / 2 - p.yaw}rad)`);
     el('h3', '', R.name, side); const seen = L.regions.filter((r) => s.visited(r.id)); if (seen.length > 1) { const g = el('div', 'seg', '', side); for (const r of seen) { const b = button(r.name.split(' ')[0], 'btn' + (r === R ? ' on' : ''), () => { sec.innerHTML = ''; this.mapTab(sec, travel, r.id); }, g); b.setAttribute('aria-pressed', String(r === R)); } } const danger = this.g.inDanger(); el('p', '', danger ? 'No puedes viajar con enemigos encima.' : 'Elige una mesa para viajar hasta ella.', side);
     for (const k of this.g.level.tables) { if (!on(k)) continue; const been = s.data.rests.includes(k.name); if (!been) { if (known(k.x, k.z)) el('i', 'pin off', '', w).setAttribute('style', pct(k.x, k.z)); continue; } const go = () => travel(k.name), pin = button('', 'pin', go, w); pin.setAttribute('style', pct(k.x, k.z)); pin.title = k.name; pin.tabIndex = -1; const b = button(k.name, 'btn', go, side); pin.disabled = b.disabled = danger; b.onmouseenter = b.onfocus = () => pin.classList.add('on'); b.onmouseleave = b.onblur = () => pin.classList.remove('on'); }
-    if (!L.tables.some((k) => on(k) && s.data.rests.includes(k.name))) el('p', '', 'Aún no te has sentado en ninguna mesa de aquí.', side); el('small', '', 'Las mesas grises están por visitar. Los rectángulos dorados son cofres sin abrir.', side);
+    if (!L.tables.some((k) => on(k) && s.data.rests.includes(k.name))) el('p', '', 'Aún no te has sentado en ninguna mesa de aquí.', side); el('small', '', 'Las mesas grises están por visitar. Los rectángulos dorados son cofres sin abrir.' + (s.has('brujula') ? ' La estrella es lo que señala la Destinofortuna.' : ''), side);
   }
   shop(sec: HTMLElement, again: () => void): void {
     const s = this.s, p = this.g.player; el('h3', '', 'Tienda de la taberna', sec); el('p', '', `Llevas <b>${s.data.coins}</b> monedas de plata.`, sec);

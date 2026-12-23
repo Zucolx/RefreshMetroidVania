@@ -36,6 +36,8 @@ export const CONFIG = {
     throwSpeed: 32, throwRange: 16.5, returnSpeed: 40, throwDamage: 28, returnDamage: 14,
     skateSpeed: 21, skateDamage: 20, skateWaveRadius: 5, skateStun: 1.2, skateTurn: 2.2,
   },
+  /** Monturas del dash a tope. `assist`: cuánto esquivan solas los troncos y postes. */
+  ride: { assist: 1, hoverSpeed: 22, hoverTurn: 2.6, hoverHeight: 1.05, hoverFall: 6, hoverJump: 19, surfSpeed: 22, surfTurn: 2.5 },
   magic: {
     maxMana: 15, regenBase: 0.25, regenStill: 1.5, stillDelay: 0.4,
     meditateDelay: 3, meditateMana: 3, meditateHp: 10, meditateHpCap: 0.75, meditateMinHp: 0.45,
@@ -69,7 +71,8 @@ export const CONFIG = {
     bombDamage: 22, bombRadius: 3, bombBoost: 30, bombCooldown: 0.35,
     hookRange: 19, hookSpeed: 78, hookCooldown: 0.18, zipSpeed: 40, pullSpeed: 40, assaultSpeed: 46, assaultDamage: 28, assaultSplash: 18, grabDamage: 18,
     swingLength: 3.4, swingPump: 34, swingMax: 30, swingBoost: 1.15, swingLift: 17, hangTime: 0.6,
-    rocketSpeed: 29, rocketTurn: 1.5, rocketDamage: 30, rocketRadius: 4.2,
+    rocketSpeed: 25, rocketStart: 34, rocketTurn: 2.1, rocketDamage: 30, rocketRadius: 4.2,
+    aimHold: 0.2, aimAir: 1.6, throwRange: 14, throwSpeed: 26, throwDamage: 30, wallDamage: 26, slamDamage: 22, slamRadius: 3.6,
   },
   alchemist: {
     damage: 9, radius: 1.7, bigDamage: 15, bigRadius: 2.6, castTime: 0.27, comboWindow: 0.45, range: 16, speed: 19, gravity: 34, charmChance: 0.05, charmTime: 8, charmDamage: 14, charmElite: 25,
@@ -79,7 +82,9 @@ export const CONFIG = {
   },
   hazards: { spike: 15, lava: 25, water: 0 },
   /** `auto`: el enfoque elige solo al enemigo que importa y la cámara lo encuadra. */
-  lock: { range: 24, loseRange: 34, tapTime: 0.22, auto: true, autoRange: 17, keep: 0.65, linger: 1.6 },
+  lock: { range: 24, loseRange: 34, tapTime: 0.22, auto: true, autoRange: 17, keep: 0.65, linger: 1.6,
+    /** El modo apuntado se activa al atacar con alguien cerca, o tras estar un rato junto al mismo enemigo. */
+    engageRange: 14, engageTime: 5, dwellRange: 7.5, dwellTime: 4 },
   enemies: {
     meleeStunChance: 0.05, meleeStunTime: 2, meleeStunCooldown: 10,
     knockScale: 0.45, respawnDelay: 20, attackTokens: 1, frozen: false,
@@ -145,7 +150,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   { group: 'Dash', items: [
     ['dash.speed', 'Velocidad', 12, 60, 1], ['dash.duration', 'Duración (s)', 0.08, 0.4, 0.01],
     ['dash.cooldown', 'Espera (s)', 0, 1.5, 0.05], ['guard.skateSpeed', 'Patineta de escudo', 10, 40, 1],
-    ['guard.skateTurn', 'Giro de la patineta', 0.5, 6, 0.1],
+    ['guard.skateTurn', 'Giro de la patineta', 0.5, 6, 0.1], ['ride.hoverSpeed', 'Levitación de la Maga', 10, 40, 1], ['ride.surfSpeed', 'Ola del Alquimista', 10, 40, 1], ['ride.assist', 'Monturas: esquivar solas', 0, 2, 0.1],
   ] },
   { group: 'Espada', items: [
     ['sword.range', 'Alcance (m)', 1, 5, 0.1], ['sword.duration1', 'Tajo 1 y 2 (s)', 0.12, 0.6, 0.01],
@@ -158,7 +163,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   ] },
   { group: 'Artificiero', items: [
     ['artificer.whip1', 'Cadena: daño', 1, 40, 1], ['artificer.whipTime', 'Cadena: ritmo (s)', 0.15, 0.8, 0.02], ['artificer.hookRange', 'Gancho: alcance', 8, 40, 1], ['artificer.zipSpeed', 'Gancho: velocidad', 10, 80, 1],
-    ['artificer.swingPump', 'Balanceo: impulso', 0, 80, 2], ['artificer.swingLift', 'Balanceo: salto', 5, 35, 1], ['artificer.rocketSpeed', 'Carrera cohete', 12, 45, 1],
+    ['artificer.swingPump', 'Balanceo: impulso', 0, 80, 2], ['artificer.swingLift', 'Balanceo: salto', 5, 35, 1], ['artificer.rocketSpeed', 'Carrera cohete', 12, 45, 1], ['artificer.throwRange', 'Lanzar: alcance', 4, 30, 1],
   ] },
   { group: 'Alquimista', items: [
     ['alchemist.damage', 'Frasco: daño', 1, 40, 1], ['alchemist.castTime', 'Frasco: ritmo (s)', 0.1, 0.8, 0.02], ['alchemist.puddleDps', 'Ácido: daño por segundo', 0, 40, 1], ['alchemist.skinTime', 'Transmutación (s)', 1, 15, 0.5], ['alchemist.boost', 'Frasco inestable: impulso', 10, 45, 1],
@@ -170,6 +175,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['camera.combatDistance', 'Combate: distancia', 4, 18, 0.2], ['camera.combatPitch', 'Combate: inclinación', 0, 1.1, 0.02], ['camera.combatFollow', 'Combate: giro automático', 0, 8, 0.2],
     ['camera.lockFollow', 'Giro al fijar', 1, 14, 0.5], ['camera.sensitivity', 'Sensibilidad manual', 0.2, 3, 0.1], ['camera.shake', 'Temblor', 0, 2, 0.1],
   ] },
+  { group: 'Modo apuntado', items: [['lock.engageRange', 'Distancia al atacar', 4, 24, 1], ['lock.engageTime', 'Dura sin atacar (s)', 1, 15, 0.5], ['lock.dwellTime', 'Esperar junto a uno (s)', 1, 12, 0.5], ['lock.dwellRange', 'Distancia al esperar', 2, 15, 0.5]] },
   { group: 'Enemigos', items: [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],

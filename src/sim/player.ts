@@ -52,7 +52,7 @@ export class Player extends Actor {
   private coyote = 0; private jumpBuf = 0;
   /** Carga del salto alto (s) o null. */
   highT: number | null = null;
-  dashT = 0; dashCd = 0; private dashYaw = 0; private dashV = 0;
+  dashT = 0; dashCd = 0; private dashBuf = 0; private dashYaw = 0; private dashV = 0;
   sprinting = false; private sprintLost = 0;
   magicT: number | null = null; private boltCd = 0; private magicReady = false;
   castT = 0;
@@ -126,7 +126,7 @@ export class Player extends Actor {
   get topSpeed(): number { return C.player.runSpeed * (this.sprinting ? (this.amulets.has('viento') ? C.amulets.windSprint : C.sprint.speedMult) : 1); }
 
   update(dt: number, g: Game, f: InputFrame, camYaw: number): void {
-    for (const k of ['swapCd', 'webT', 'drainT', 'invulnT', 'mercyT', 'hurtT', 'dashCd', 'boltCd', 'castT', 'shieldT', 'potionCd', 'landT', 'coyote', 'jumpBuf'] as const) this[k] = Math.max(0, this[k] - dt);
+    for (const k of ['swapCd', 'webT', 'drainT', 'invulnT', 'mercyT', 'hurtT', 'dashCd', 'boltCd', 'castT', 'shieldT', 'potionCd', 'landT', 'coyote', 'jumpBuf', 'dashBuf'] as const) this[k] = Math.max(0, this[k] - dt);
     for (const id of this.team) { this.kits[id].tick(dt, g); if (id !== this.who && !this.ko.has(id)) this.bench[id] = Math.min(this.maxHpOf(id), (this.bench[id] ?? this.maxHpOf(id)) + C.swap.benchRegen * dt); }
     // El golpe de la entrada llega cuando toca suelo o aparece.
     if (this.entryT > 0) { const was = this.entryT; this.entryT -= dt; if (was > 0.3 && this.entryT <= 0.3 && !this.dead) { this.kit.enter(g); g.emit('entry', this.pos, { kind: this.who }); } }
@@ -213,7 +213,9 @@ export class Player extends Actor {
   }
 
   private updateDash(g: Game, f: InputFrame, moving: boolean): void {
-    if (!f.pressed.dash || this.dashCd > 0 || this.kit.drives()) return;
+    // Esprintando, un dash pulsado algo pronto se guarda: la montura sale en cuanto puede.
+    if (f.pressed.dash && this.dashCd > 0 && (this.sprinting || this.dashT > 0)) this.dashBuf = 0.45;
+    if (!f.pressed.dash && !(this.dashBuf > 0 && this.sprinting) || this.dashCd > 0 || this.kit.drives()) return; this.dashBuf = 0;
     if (!this.onGround && this.airDashes <= 0) return;
     const yaw = moving ? yawOf(this.move.x, this.move.z) : this.yaw;
     if (this.sprinting && this.onGround && this.speed >= C.player.runSpeed * C.sprint.speedMult * 0.9 && this.kit.superDash(g, yaw)) { this.dashCd = C.dash.cooldown; return; }
@@ -323,11 +325,11 @@ export class Player extends Actor {
       if (free && this.faceYaw === null) {
         if (g.lock && !this.sprinting) this.yaw = turnTo(this.yaw, yawOf(g.lock.pos.x - this.pos.x, g.lock.pos.z - this.pos.z), P.turnRate * dt);
         // En guardia: parado, mira a quien importa. Corriendo, manda la dirección.
-        else if (!inp.moving && this.onGround && !this.kit.atk && g.focus && !this.sprinting) this.yaw = turnTo(this.yaw, yawOf(g.focus.pos.x - this.pos.x, g.focus.pos.z - this.pos.z), P.turnRate * 0.6 * dt);
+        else if (!inp.moving && this.onGround && !this.kit.atk && this.kit.sighting === null && g.focus && !this.sprinting) this.yaw = turnTo(this.yaw, yawOf(g.focus.pos.x - this.pos.x, g.focus.pos.z - this.pos.z), P.turnRate * 0.6 * dt);
         else if (inp.moving && !this.kit.atk) this.yaw = turnTo(this.yaw, yawOf(this.move.x, this.move.z), P.turnRate * (this.onGround ? 1 : 0.7) * dt);
       }
     }
-    if (this.dashT <= 0) this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
+    if (this.dashT <= 0) this.vel.y = Math.max(-Math.min(C.physics.maxFall, this.kit.fallCap()), this.vel.y - C.physics.gravity * dt);
     // Planeo: mantener saltar después del doble salto.
     const was = this.gliding; this.gliding = free && !this.onGround && this.airJumps <= 0 && inp.f.held.jump && this.vel.y < 0 && this.dashT <= 0 && !this.kit.drives() && !this.kit.atk && (this.kit.glides || this.amulets.has('viento'));
     if (this.gliding) { this.vel.y = Math.max(this.vel.y, -C.amulets.glideFall); this.fallTop = this.pos.y; if (!was) g.emit('glide', this.center); }
@@ -339,7 +341,7 @@ export class Player extends Actor {
       if (impact > 4) { this.landT = 0.22; this.landPower = clamp(impact / 32, 0.15, 1); g.emit('land', this.pos, { a: this.landPower }); }
     } else if (wasGround && this.vel.y <= 0) this.coyote = C.player.coyoteTime;
     this.kit.afterMove(g);
-    if (this.onGround && !this.kit.skate && !this.kit.rocket && this.speed > 1) {
+    if (this.onGround && !this.kit.riding && this.speed > 1) {
       const before = Math.floor(this.runPhase / Math.PI);
       this.runPhase += (this.speed * dt) / (this.sprinting ? 0.95 : 0.78);
       if (Math.floor(this.runPhase / Math.PI) !== before) g.emit('step', this.pos, { a: this.sprinting ? 1 : 0.6 });

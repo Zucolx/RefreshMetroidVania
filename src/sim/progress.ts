@@ -12,8 +12,10 @@ export interface Progress {
   fog: string; fogs: Record<string, string>; track: string | null; time: number;
   /** Quién va delante, estrellas de cada uno, gemas gastadas y amuletos guardados sin equipar. */
   who: string; team: string[]; stars: Record<string, number>; gems: number; off: string[];
+  /** Qué busca la Brújula Destinofortuna ('' = guardada). */
+  compass: string;
 }
-export const newProgress = (): Progress => ({ v: 1, flags: {}, taken: {}, coins: 0, potions: 2, shards: 0, rests: [], last: null, fog: '0'.repeat(FOG * FOG), fogs: {}, track: null, time: 0, who: 'espadachin', team: [], stars: {}, gems: 0, off: [] });
+export const newProgress = (): Progress => ({ v: 1, flags: {}, taken: {}, coins: 0, potions: 2, shards: 0, rests: [], last: null, fog: '0'.repeat(FOG * FOG), fogs: {}, track: null, time: 0, who: 'espadachin', team: [], stars: {}, gems: 0, off: [], compass: '' });
 
 /** Valida lo leído del disco: un dato roto no debe impedir jugar. */
 export function readProgress(raw: string | null): Progress | null {
@@ -32,6 +34,7 @@ export function readProgress(raw: string | null): Progress | null {
     p.time = num(d.time, 1e9);
     if (typeof d.who === 'string' && d.who in CHARS) p.who = d.who;
     for (const id of CHAR_IDS) if (typeof d.stars?.[id] === 'number') p.stars[id] = Math.max(1, Math.min(3, Math.round(d.stars[id])));
+    if (typeof d.compass === 'string' && /^(todo|corazon|mana|cofres|gemas)$/.test(d.compass)) p.compass = d.compass;
     p.gems = num(d.gems, 99); if (Array.isArray(d.off)) p.off = d.off.filter((a: unknown) => typeof a === 'string' && a in AMULETS);
     return p;
   } catch { return null; }

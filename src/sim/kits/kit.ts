@@ -5,6 +5,7 @@ import type { Game } from '../game.ts';
 import type { Enemy } from '../enemies/enemy.ts';
 import type { Player } from '../player.ts';
 import type { Prop } from '../props.ts';
+import type { Ride } from './ride.ts';
 
 export interface KitInput { f: InputFrame; move: { x: number; z: number }; moving: boolean; locked: boolean }
 export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud';
@@ -25,8 +26,13 @@ export class Kit {
   // Estados propios de cada uno; aquí para que el resto del juego los consulte sin saber quién es.
   guarding = false; guardT = 0; blockFlash = 0;
   thrown: ThrownShield | null = null;
-  skate: { yaw: number; release: number; t: number } | null = null;
-  rocket: { yaw: number; t: number } | null = null;
+  /** Monturas del dash a tope: escudo, cohete, levitación y ola. */
+  skate: Ride | null = null; rocket: Ride | null = null; hover: Ride | null = null; surf: Ride | null = null;
+  get riding(): Ride | null { return this.skate ?? this.rocket ?? this.hover ?? this.surf; }
+  /** Apuntando el gancho a mano (s que lleva) o null. */
+  sighting: number | null = null;
+  /** Tope de caída mientras se apunta en el aire. */
+  fallCap(): number { return Infinity; }
   hook: Hook | null = null;
   fairies: { list: FairyPal[]; life: number } | null = null;
   trail: { n: number; spin: number; next: number } | null = null;

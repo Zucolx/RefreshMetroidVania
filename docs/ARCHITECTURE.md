@@ -56,7 +56,7 @@ El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio
 
 ## Enfoque y cámara
 
-`Game.updateFocus` decide diez veces por segundo quién participa en la pelea (`threats`) y a quién se apunta (`focus`). Puntúa distancia, dirección pedida, si está atacando y si ya lo has golpeado, y favorece al que ya estaba enfocado para que no baile. `lock` es otra cosa: el enemigo fijado a mano, que siempre manda. Los ataques usan `aimTarget` (lo que tienes delante y, si no hay nada, el enfoque).
+`Game.updateFocus` decide diez veces por segundo quién participa en la pelea (`threats`) y a quién se apunta (`focus`). Puntúa distancia, dirección pedida, si está atacando y si ya lo has golpeado, y favorece al que ya estaba enfocado para que no baile. Solo hay `focus` mientras dura `aimT`: lo pone `engage()` (atacar con alguien cerca) o `beside()` (un rato junto al mismo enemigo). `render/aura.ts` lo dibuja copiando la malla del contorno, con el color `aura` del ambiente. `lock` es otra cosa: el enemigo fijado a mano, que siempre manda. Los ataques usan `aimTarget` (lo que tienes delante y, si no hay nada, el enfoque).
 
 `FollowCamera` recibe la pelea (`foes`, `focus`) o un punto de interés (`interest`, la anilla del gancho) y mezcla el encuadre con pesos suaves. Con el ratón (`free`) solo acompaña: nunca gira mientras lo mueves.
 
@@ -75,6 +75,9 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 ## Equipo, puertas y salas
 
 - **Quién viaja:** `story.roster` son todos los que se han unido y `player.team`, los tres del equipo. Se cambia con `story.pickTeam()` junto a una mesa y se guarda en la partida.
+- **Monturas:** `kits/ride.ts` tiene la dirección, la velocidad y la esquiva (`dodge`) comunes; cada kit guarda la suya (`skate`, `rocket`, `hover`, `surf`) y `kit.riding` dice si hay alguna. Los modelos están en `render/rides.ts`. `TREE_GAP` separa los árboles para que quepan: respétalo al crear regiones.
+- **Gancho:** `aim()` elige solo; `sight()` usa la mira de la cámara (`game.sight`); `hurlAt()` decide contra qué se lanza lo capturado.
+- **Brújula:** `sim/compass.ts`. Un tesoro tras una puerta de habilidad debe estar en `SEALED` (`data/story.ts`).
 - **Zonas:** `sim/zone.ts` son los charcos de ácido y los vapores.
 - **Relevo:** `Player` es uno solo y cambia de `Kit`. Guarda la vida de quien descansa en `bench` y quién ha caído en `ko`. Movimiento, magia y cámara son comunes.
 - **Puertas de habilidad:** objetos `rubble`, `web`, `slab` y `rust`. Un `blast()` con la fuente adecuada (`bomba`, `fuego`, `tierra`, `acido`) las abre. `veil` se abre al tocarlo con piel etérea y `portcullis`, desde la historia. Al abrirse dejan la marca `gate:<id>`. Una prueba comprueba con el explorador que sin habilidad no se llega a nada de lo sellado y que con ella se llega a todo.
@@ -87,6 +90,8 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 `?probar` juega con el equipo completo y sin guardar.
 
 ## Esqueleto y animación
+
+La cabeza (`render/head.ts`) se esculpe por código: anchura, frente y nuca por altura, más el relieve de cuencas, nariz, pómulos y labios. Ojos, párpados, cejas y boca son piezas con volumen; no hay texturas. Los rasgos de cada cual están en `face`, en `data/looks.ts`, y hay cuatro expresiones: `normal`, `fierce`, `pain` y `calm`.
 
 `render/skeleton.ts` define un esqueleto humanoide de 35 huesos: 21 del cuerpo y 14 de capa y bufanda. Las familias (media, alta, robusta, menuda) cambian proporciones, no huesos, y todos comparten animaciones. El Espadachín usa la media y el tirador la menuda.
 

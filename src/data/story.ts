@@ -64,7 +64,13 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
   ],
 };
 
+/** Tesoros tras una puerta de habilidad: [puerta, pista de la brújula]. */
+export const SEALED: Record<string, [string, string]> = {
+  forja: ['cantera', 'Tras el derrumbe de la cantera'], nido: ['nido', 'Tras la telaraña gruesa'], hondo1: ['hondo1', 'Bajo un suelo agrietado'], hondo2: ['hondo2', 'Bajo un suelo agrietado'], hondo: ['hondo2', 'Bajo un suelo agrietado'],
+  'vault-bodega': ['bodega', 'Tras una reja oxidada'], 'vault-celda': ['celda', 'Tras una reja oxidada'], cripta: ['cripta', 'Tras un velo de ánimas'], valle: ['cripta', 'Tras un velo de ánimas'], sima: ['sima', 'Bajo un suelo agrietado'],
+};
 export const TIPS: Record<string, string> = {
+  brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
   alquimista: 'Alquimista: {attack} lanza frascos en arco; mantén y suelta para dejar ácido, que también disuelve rejas oxidadas. {special}: piel de piedra. Mantén {special}: piel etérea, y los golpes te atraviesan.',
   equipo: 'Ya sois cuatro y en el equipo caben tres. Siéntate en cualquier mesa y pulsa {special} para elegir quién viaja contigo.',
   negra: 'Las hadas negras beben maná mucho más deprisa que las blancas. Acaba con ellas primero, o cúbrete con el escudo mágico.',

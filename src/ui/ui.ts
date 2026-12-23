@@ -35,7 +35,7 @@ export class UI {
   private floats: HTMLElement; private nums: { e: HTMLElement; x: number; y: number; z: number; t: number; dx: number }[] = []; private bars = new Map<Enemy, { e: HTMLElement; i: HTMLElement }>();
   private title: HTMLElement; private modal: HTMLElement; private section!: HTMLElement; private tabs = new Map<Tab, HTMLElement>(); private tab: Tab = 'tecnicas';
   private panel: HTMLElement; private touch: HTMLElement;
-  private specialKey: HTMLElement | null = null; private swapKey: HTMLElement | null = null; private who = '';
+  private specialKey: HTMLElement | null = null; private swapKey: HTMLElement | null = null; private compassKey: HTMLElement | null = null; private who = '';
   private toastT = 0; private zoneT = 0; private lastZone = ''; private tipKey = ''; private device = ''; private frames: number[] = []; private cache: Record<string, string> = {};
   private g: Game; private input: Input; private slow = 0;
 
@@ -95,7 +95,7 @@ export class UI {
   private buildModal(): HTMLElement {
     const m = el('div', 'modal hide', '', this.root), w = el('div', 'win', '', m), n = el('nav', '', '<h2>En pausa</h2>', w); w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Menú');
     button('Continuar', '', () => this.back(), n);
-    const extra = this.g.story ? [['mapa', 'Mapa'], ['misiones', 'Misiones'], ['amuletos', 'Amuletos'], ['equipo', 'Equipo']] as const : [['viajar', 'Viajar']] as const;
+    const extra = this.g.story ? [['mapa', 'Mapa'], ['misiones', 'Misiones'], ['amuletos', 'Amuletos y objetos'], ['equipo', 'Equipo']] as const : [['viajar', 'Viajar']] as const;
     for (const [t, l] of [...extra, ['tecnicas', 'Técnicas'], ['controles', 'Controles'], ['opciones', 'Opciones']] as const) this.tabs.set(t, button(l, '', () => this.show(t), n));
     el('div', 'sep', '', n);
     if (!this.g.story) button('Empezar de nuevo', '', () => { this.returnTo = 'play'; this.onRestart(); this.play(); }, n); button('Ir a la portada', '', () => { this.screen = 'title'; this.onTitle(); this.refresh(); this.title.querySelector('button')!.focus(); }, n);
@@ -119,7 +119,7 @@ export class UI {
     if (t === 'controles') {
       el('h3', '', 'Controles', s); const sc = el('div', 'schemes', '', s);
       for (const id of Object.keys(SCHEMES) as SchemeId[]) { const k = SCHEMES[id], on = controls.scheme === id, b = button(`<b>${k.name}</b><span>${k.text}</span>`, 'btn' + (on ? ' on' : ''), () => { if (controls.scheme !== id) setScheme(id); this.device = ''; saveSettings(); this.show('controles'); this.section.querySelector<HTMLElement>('.schemes .on')?.focus(); }, sc); b.setAttribute('aria-pressed', String(on)); }
-      this.choice(s, 'Enfoque automático en combate', [['No', false], ['Sí', true]], C.lock.auto, (v) => { C.lock.auto = v; });
+      this.choice(s, 'Modo apuntado al atacar', [['No', false], ['Sí', true]], C.lock.auto, (v) => { C.lock.auto = v; });
       el('p', '', 'Pulsa en una casilla y luego la tecla o el botón (del ratón o del mando) que quieras.', s);
       for (const sys of [false, true]) {
         el('h4', '', sys ? 'Sistema' : 'Juego', s);
@@ -177,15 +177,15 @@ export class UI {
     const move = (e: PointerEvent) => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.input.touchStick = { x, y: -y }; this.input.device = 'touch'; knob.style.transform = `translate(${x * 46}px, ${y * 46}px)`; };
     const end = () => { this.input.touchStick = { x: 0, y: 0 }; knob.style.transform = ''; };
     st.onpointerdown = (e) => { st.setPointerCapture(e.pointerId); move(e); }; st.onpointermove = (e) => { if (st.hasPointerCapture(e.pointerId)) move(e); }; st.onpointerup = st.onpointercancel = end;
-    const B: [Action, string, number, number, string][] = [['jump', 'Saltar', 18, 18, 'big'], ['attack', 'Atacar', 104, 22, 'big'], ['dash', 'Dash', 26, 106, ''], ['magic', 'Magia', 100, 110, ''], ['special', 'Escudo', 172, 90, ''], ['focus', 'Enfoque', 194, 20, ''], ['item', 'Usar', 170, 160, ''], ['swap', 'Relevo', 96, 176, '']];
-    for (const [a, l, r, b, c] of B) { const k = el('button', c, l, t); k.style.right = `max(${r}px, calc(env(safe-area-inset-right) + ${r}px))`; k.style.bottom = b + 'px'; const set = (v: boolean) => { this.input.setTouch(a, v); k.classList.toggle('on', v); }; if (a === 'special') this.specialKey = k; if (a === 'swap') this.swapKey = k; k.onpointerdown = (e) => { k.setPointerCapture(e.pointerId); set(true); e.preventDefault(); }; k.onpointerup = k.onpointercancel = () => set(false); }
+    const B: [Action, string, number, number, string][] = [['jump', 'Saltar', 18, 18, 'big'], ['attack', 'Atacar', 104, 22, 'big'], ['dash', 'Dash', 26, 106, ''], ['magic', 'Magia', 100, 110, ''], ['special', 'Escudo', 172, 90, ''], ['focus', 'Enfoque', 194, 20, ''], ['item', 'Usar', 170, 160, ''], ['swap', 'Relevo', 96, 176, ''], ['compass', 'Brújula', 24, 184, 'mini']];
+    for (const [a, l, r, b, c] of B) { const k = el('button', c, l, t); k.style.right = `max(${r}px, calc(env(safe-area-inset-right) + ${r}px))`; k.style.bottom = b + 'px'; const set = (v: boolean) => { this.input.setTouch(a, v); k.classList.toggle('on', v); }; if (a === 'special') this.specialKey = k; if (a === 'swap') this.swapKey = k; if (a === 'compass') this.compassKey = k; k.onpointerdown = (e) => { k.setPointerCapture(e.pointerId); set(true); e.preventDefault(); }; k.onpointerup = k.onpointercancel = () => set(false); }
     const sys = el('button', 'sys', '❚❚', t); sys.style.right = '14px'; sys.style.top = '14px'; sys.setAttribute('aria-label', 'Pausa'); sys.onclick = () => this.openMenu(this.g.story ? 'mapa' : 'tecnicas');
     return t;
   }
 
   private keysIn(s: string): string {
     const pad = this.input.device === 'gamepad', name = (a: Action) => (pad ? padName : keyName)(a);
-    const T: Record<string, string> = { move: 'Palanca', jump: 'Saltar', attack: 'Atacar', dash: 'Dash', magic: 'Magia', special: CHARS[this.g.player.who].special, swap: 'Relevo', focus: 'Enfoque', item: 'Usar', menu: '❚❚', pause: '❚❚' };
+    const T: Record<string, string> = { move: 'Palanca', jump: 'Saltar', attack: 'Atacar', dash: 'Dash', magic: 'Magia', special: CHARS[this.g.player.who].special, swap: 'Relevo', focus: 'Enfoque', item: 'Usar', compass: 'Brújula', menu: '❚❚', pause: '❚❚' };
     // La explosión tiene tecla propia en el esquema 3D; en los demás, enfoque + habilidad.
     const own = this.input.device === 'keyboard' ? controls.keys.burst.length : pad ? controls.pad.burst.length : 0; s = s.replace(/\{boom\}/g, own ? '{burst}' : '{focus} + {special}');
     return s.replace(/\{(\w+)\}/g, (_, k: string) => {
@@ -215,7 +215,7 @@ export class UI {
 
   update(dt: number, v: GameView): void {
     const g = this.g, p = g.player, D = this.input.device;
-    this.party.update(v, !!g.story?.busy || !!p.resting); if (this.specialKey) this.specialKey.textContent = CHARS[p.who].special; this.swapKey?.classList.toggle('hide', p.team.length < 2);
+    this.party.update(v, !!g.story?.busy || !!p.resting); if (this.specialKey) this.specialKey.textContent = CHARS[p.who].special; this.swapKey?.classList.toggle('hide', p.team.length < 2); this.compassKey?.classList.toggle('hide', !g.story?.has('brujula'));
     if (D !== this.device || this.who !== p.who + p.team.length) { this.who = p.who + p.team.length; this.device = D; this.tipKey = ''; this.story?.redraw();
       const list: Action[] = ['attack', 'jump', 'dash', 'special', 'magic', 'burst', 'item', 'focus']; if (p.team.length > 1) list.push('swap');
       const L: Partial<Record<Action, string>> = { jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', burst: 'Explosión', special: CHARS[p.who].special, focus: 'Enfoque', swap: 'Relevo' }, bound = (a: Action) => D === 'touch' || controls[D === 'gamepad' ? 'pad' : 'keys'][a].length > 0;

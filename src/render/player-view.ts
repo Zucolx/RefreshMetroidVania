@@ -5,9 +5,11 @@ import { CONFIG as C } from '../data/config.ts';
 import type { Attack } from '../sim/kits/kit.ts';
 import type { Game } from '../sim/game.ts';
 import { CHAR_IDS, type CharId } from '../data/characters.ts';
+import type { Mood } from './head.ts';
 import { buildHumanoid, buildShield, buildSword, type HumanoidModel, type Look } from './humanoid.ts';
 import { applyPose, KEYS, REST, type Pose } from './pose.ts';
 import { Chain } from './springs.ts';
+import { buildGale, buildRocket, buildWave } from './rides.ts';
 import { Trail } from './trail.ts';
 import { buildStaff, ChainView } from './weapons.ts';
 
@@ -45,7 +47,7 @@ export class PlayerView {
   private staff = buildStaff(); private links: ChainView;
   private sword = buildSword();
   private shield = buildShield();
-  readonly thrown = buildShield();
+  readonly thrown = buildShield(); private under = { rocket: buildRocket(), hover: buildGale(), surf: buildWave() };
   private trail: Trail;
   private t = 0;
   private lean = 0; private bank = 0; private lastYaw = 0;
@@ -68,7 +70,7 @@ export class PlayerView {
     this.model.rig.bones.handR.add(this.sword.group);
     this.shield.visible = false; this.thrown.visible = false;
     this.model.rig.root.add(this.shield);
-    scene.add(this.thrown);
+    scene.add(this.thrown); for (const u of Object.values(this.under)) { u.g.visible = false; scene.add(u.g); }
     this.trail = new Trail(scene);
   }
 
@@ -79,7 +81,7 @@ export class PlayerView {
     const k = p.kit, me = p.who, sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), t = (this.t += dt);
     const vx = p.vel.x * cos - p.vel.z * sin, vz = p.vel.x * sin + p.vel.z * cos, sp = p.speed;
     const T: Pose = { ...REST };
-    let rate = 18, spin = 0, pitch = 0, roll = 0, glow = 0, trail = 0, shield = false, mood: 'normal' | 'pain' | 'calm' = 'normal';
+    let rate = 18, spin = 0, pitch = 0, roll = 0, glow = 0, trail = 0, shield = false, mood: Mood = 'normal';
     const set = (o: Partial<Pose>) => Object.assign(T, o);
 
     // Inclinación al acelerar y al girar
@@ -164,7 +166,7 @@ export class PlayerView {
       else if (h.phase === 'hang') { set({ hy: -0.1, Rx: -0.05, Ry: 0.36, Rz: 0.26, Lx: 0.1, Ly: 0.1, Lz: 0.36, lx: 0.12, ly: 0.42, lz: 0.26, lp: 0.2, rx: -0.12, ry: 0.2, rz: 0.24, rp: 0.3, nPitch: -0.3 }); rate = 24; }
       else { set({ hYaw: 0.35, sYaw: 0.35, nYaw: -0.4, Rx: 0.02, Ry: Math.sin(el) * 0.46, Rz: Math.cos(el) * 0.46, Re: 0.4, Lx: 0.18, Ly: -0.25, Lz: -0.2 }); rate = 40; if (h.phase === 'zip' || h.phase === 'assault') { set({ sPitch: 0.35, nPitch: -0.5, lx: 0.08, ly: 0.16, lz: -0.34, lp: 1.2, rx: -0.08, ry: 0.24, rz: -0.46, rp: 1.3 }); pitch = 0.5 - el * 0.5; } }
     }
-    if (k.rocket) { set({ hy: -0.14, hYaw: 0, sPitch: 0.55, nPitch: -0.75, lx: 0.09, ly: 0.05, lz: 0.2, lp: -0.2, rx: -0.09, ry: 0.06, rz: -0.24, rp: 0.5, Lx: 0.2, Ly: -0.2, Lz: -0.36, Rx: -0.2, Ry: -0.2, Rz: -0.36, Le: 0.6, Re: 0.6 }); pitch = 0.35; rate = 30; }
+    if (k.sighting !== null) { const e = g.sight ? Math.asin(clamp(g.sight.dir.y, -1, 1)) : 0, w = Math.sin(t * 9) * 0.03; set({ hYaw: -0.5, sYaw: -0.35, nYaw: 0.75, sPitch: 0.06 - e * 0.3, nPitch: -e * 0.4, Rx: -0.2 + w, Ry: 0.2, Rz: -0.1 - w, Re: 0.7, Lx: -0.02, Ly: Math.sin(e) * 0.44 - 0.02, Lz: Math.cos(e) * 0.46, Le: 0.3, hy: -0.08 }); if (p.onGround && sp < 0.8) set({ lx: 0.12, lz: 0.22, rx: -0.13, rz: -0.24 }); rate = 20; }
     if (k.atk && me === 'espadachin') {
       const a = k.atk, u = clamp(a.t / a.dur, 0, 1);
       // Preparación breve, tajo muy rápido y final sostenido.
@@ -195,9 +197,13 @@ export class PlayerView {
         glow = 1 - u;
       }
     }
-    if (k.skate) {
+    if (k.hover) {
+      // Levita: cuerpo tendido hacia delante, una pierna recogida y la túnica al viento.
+      const w = Math.sin(t * 2.6) * 0.03; set({ hy: 0.02 + w, hYaw: -0.25, sYaw: 0.1, nYaw: 0.15, sPitch: 0.28, nPitch: -0.42, lx: 0.08, ly: 0.12, lz: -0.3, lp: 1, rx: -0.08, ry: 0.34, rz: -0.12, rp: 1.2, Lx: 0.36, Ly: 0.02 + w, Lz: 0.16, Le: 0.9, Rx: -0.2, Ry: -0.12, Rz: -0.24, Re: 0.6, bx: -0.35, by: 0.25, bz: 1 }); pitch = 0.42; roll = this.bank * 1.8; rate = 12;
+    }
+    if (k.skate || k.rocket || k.surf) {
       const w = Math.sin(t * 7) * 0.03;
-      set({ hy: -0.16, hYaw: -1.25, sYaw: 0.35, nYaw: 0.75, sPitch: 0.24, sRoll: 0, lx: 0.02, lz: 0.26, ly: 0.13, lt: -0.7, rx: 0.02, rz: -0.24, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.38, Ly: 0.0 + w, Lz: 0.12, Rx: -0.38, Ry: -0.06 - w, Rz: -0.02, Le: 0.8, Re: 0.8, bx: -0.8, by: 0.1, bz: -0.55 });
+      set({ hy: -0.16, hYaw: -1.25, sYaw: 0.35, nYaw: 0.75, sPitch: 0.24, sRoll: 0, lx: 0.02, lz: 0.26, ly: 0.13, lt: -0.7, rx: 0.02, rz: -0.24, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.38, Ly: 0.0 + w, Lz: 0.12, Rx: -0.38, Ry: -0.06 - w, Rz: -0.02, Le: 0.8, Re: 0.8, bx: -0.8, by: 0.1, bz: -0.55 }); if (k.rocket) set({ hy: -0.06, ly: 0.23, ry: 0.23, sPitch: 0.36, Ly: 0.12 + w }); if (k.surf) set({ ly: 0.26, ry: 0.22, hy: -0.04 });
       roll = this.bank * 1.6; pitch = 0; rate = 22;
     }
     if (p.resting) {
@@ -226,13 +232,14 @@ export class PlayerView {
       rate = 40;
     }
 
+    if (mood === 'normal' && !p.resting && (k.atk || k.charging || k.guarding || k.sighting !== null || g.aimT > 0 || g.lock)) mood = 'fierce';
     // Suavizado hacia la postura pedida
     const f = 1 - Math.exp(-rate * dt);
     for (const key of KEYS) this.pose[key] += (T[key] - this.pose[key]) * f;
 
     // Pies sobre el terreno
     const ground = { l: 0, r: 0 };
-    if (p.onGround && !k.skate && !p.dead && sp < 7) {
+    if (p.onGround && !k.riding && !p.dead && sp < 7) {
       const at = (x: number, z: number) => { const h = g.physics.ground(p.pos.x + x * cos + z * sin, p.pos.y + 0.5, p.pos.z - x * sin + z * cos, 1); return h ? clamp(h.y - p.pos.y, -0.35, 0.35) : 0; };
       ground.l = at(this.pose.lx, this.pose.lz); ground.r = at(this.pose.rx, this.pose.rz);
       this.pose.hy = Math.min(this.pose.hy, this.pose.hy + Math.min(0, ground.l, ground.r) * f);
@@ -255,6 +262,8 @@ export class PlayerView {
     // Escudo en el antebrazo, o bajo los pies en la patineta
     const ride = !!k.skate || drop > 0; this.shield.visible = shield || ride;
     if (ride) { this.shield.position.set(0, 0.06, 0.02); this.shield.rotation.set(-Math.PI / 2, 0, 0); this.shield.scale.setScalar(1.15); }
+    // Lo que lleva bajo los pies al montar
+    for (const id of ['rocket', 'hover', 'surf'] as const) { const u = this.under[id], on = !!k[id]; u.g.visible = on && this.opacity > 0.4; if (!on) continue; u.g.position.set(p.pos.x, p.pos.y + (id === 'rocket' ? 0.14 : id === 'surf' ? -0.02 : 0.02), p.pos.z); u.g.rotation.set(0, p.yaw, id === 'hover' ? 0 : roll, 'YXZ'); if (id === 'rocket' && !p.onGround) u.g.rotation.x = clamp(-p.vel.y * 0.025, -0.4, 0.4); u.update(t, sp); }
     group.updateMatrixWorld(true);
     if (shield) {
       const v = rig.bones.handL.getWorldPosition(this.base); rig.root.worldToLocal(v);

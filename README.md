@@ -44,10 +44,15 @@ Hay dos esquemas de teclado y se cambia de uno a otro en *Controles*. El de por 
 | Elegir personaje | 1, 2 y 3 | 1, 2 y 3 | — |
 | Relevo al siguiente | X | S | LB |
 | Enfoque | V o clic de la rueda | A | LT |
+| Brújula Destinofortuna | T | E | R3 |
 | Mapa · misiones · amuletos | M · J · C | Intro · J · K | View |
 | Pausa · ajustes · cursor | Esc · Tab · Alt | Esc · Tab | Menu |
 
-**Enfoque automático.** En combate, el juego apunta solo al enemigo que más importa: el que miras o hacia el que te mueves, el que está atacando y el que ya has golpeado. No te quita el control: si empujas hacia otro lado, cambia. Se puede desactivar en *Controles*.
+**Modo apuntado.** Se activa cuando atacas, usas magia o la habilidad con un enemigo cerca, o si pasas más de cuatro segundos junto al mismo. Entonces el juego apunta al que más importa, lo rodea un aura de un color que contrasta con el lugar y la cámara se abre. Se apaga solo a los cinco segundos sin pelear y nunca salta mientras vas montado. Se puede desactivar en *Controles* y ajustar en el panel (Tab).
+
+**Gancho.** Un toque de la habilidad lo lanza a lo que convenga. **Mantenida**, apuntas a mano sobre el hombro y sale al soltar; atacar lo cancela. Lo que captura sale despedido contra el enemigo u obstáculo más cercano y, si no hay nada, contra el suelo.
+
+**Monturas.** Esprinta y pulsa dash otra vez. Duran mientras mantengas la dirección, se puede saltar con ellas y esquivan solas troncos y postes.
 
 **Tecla de enfoque.** Un toque fija a ese enemigo; con uno fijado, un tirón del ratón pasa al siguiente. Mantenida, cambia lo que hacen otras teclas: golpe alto o hacia abajo (atacar), escudo mágico (magia) y salto alto (saltar). En el esquema 3D, atacar en el aire con un enemigo debajo cae en picado sin pulsar nada más.
 
@@ -64,7 +69,7 @@ Todo se puede reasignar, también los botones del ratón. La lista de técnicas 
 | Ataque cargado | Media luna | Mariposas que persiguen | Bomba rebotadora | Charco de ácido que frena |
 | Ataque hacia abajo | Golpe abajo que rebota | Viento bajo los pies | Bomba que impulsa | Frasco que impulsa (en el suelo, nube que aparta) |
 | Habilidad | Escudo que se lanza | Dos hadas: una cura, otra ataca | Gancho a anillas, muros y enemigos | Piel de piedra (mitad de daño) o, si mantienes, piel etérea (los golpes te atraviesan) |
-| Dash a toda velocidad | Patineta de escudo | Rastro de mariposas | Carrera cohete | Rastro de vapores |
+| Montura (dash a toda velocidad) | Patineta de escudo: choca y lanza | Levitación: cruza el agua, aparta y puede atacar | Cohete: el más rápido; explota al chocar | Ola de poción: deja vapores |
 
 Cada uno tiene su vida y se recupera despacio mientras descansa. Si uno cae, entra el siguiente; solo se pierde si caen los tres.
 
@@ -76,6 +81,7 @@ Viajan tres. Cuando se une el Alquimista, siéntate en una mesa y pulsa la tecla
 - **Mejorar para llegar más lejos:** la bomba abre la cantera, el fuego quema la telaraña del nido, la tierra rompe el suelo agrietado y el viento permite planear. El ácido disuelve rejas oxidadas (hay una esperando en Brisaclara) y la piel etérea cruza velos de ánimas.
 - **Salas de desafío:** la Forja fría, el Nido de la Tejedora y el Cuartel orco se cierran y mandan tres oleadas.
 - **Yunque de Dura:** sube a cada personaje a ★★ y ★★★ con monedas o con una gema estelar.
+- **Brújula Destinofortuna:** te la da la abuela Nela tras hablar con tus amigos. Señala el tesoro más a mano, avisa de lo que falta para cogerlo y late más deprisa al acercarte. En *Amuletos y objetos* eliges qué busca: corazones, maná, cofres o gemas.
 - **Explorar:** 28 cofres, 16 fragmentos de corazón, 8 de maná, 4 gemas y 2 partituras. Hay campamentos, campanas, luces que seguir, setas saltarinas y una corriente de aire. Las copas del Gran Árbol se escalan.
 - **Enemigos del bosque:** el treant se camufla de arbusto y sus bayas se devuelven de un tajo; la araña enreda; el hada roba maná.
 - **Enemigos del Valle:** el orco avisa con el hacha y se le puede parar a tiempo; de lejos lanza rocas. El Caudillo salta y levanta una onda que se esquiva saltando. El hada negra bebe maná mucho más deprisa.

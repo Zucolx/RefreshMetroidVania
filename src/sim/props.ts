@@ -86,7 +86,7 @@ export class Props {
       if (d.kind === 'bounce') {
         const y = p.pos.y - o.pos.y;
         if (!p.dead && p.vel.y <= 0.01 && dist2(o.pos, p.pos) < 1.35 && y > 0.45 && y < 1.35) {
-          p.vel.y = d.v!; p.onGround = false; p.jumping = false; p.dashT = 0; p.refreshAir(); p.kit.stopRide();
+          p.vel.y = d.v!; p.onGround = false; p.jumping = false; p.dashT = 0; p.refreshAir(); if (p.kit.hook) p.kit.stopRide();
           o.since = 0; g.emit('bounce', o.pos); g.story?.tip('seta');
         }
       } else if (d.kind === 'wind') {

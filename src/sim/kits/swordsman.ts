@@ -3,6 +3,7 @@ import { clamp, dist2, dist3, turnTo, wrap, yawOf, type V3 } from '../../core/ma
 import type { Game } from '../game.ts';
 import type { Enemy } from '../enemies/enemy.ts';
 import { Projectile } from '../projectile.ts';
+import { newRide, RELEASE, steer } from './ride.ts';
 import { Kit, type Attack, type AttackType, type KitInput } from './kit.ts';
 
 
@@ -244,23 +245,16 @@ export class Swordsman extends Kit {
     if (this.thrown) return false;
     this.cancel(g);
     this.p.endSprint();
-    this.skate = { yaw, release: 0, t: 0 };
+    this.skate = newRide(yaw);
     g.emit('skate', this.p.pos);
     return true;
   }
   drives(): boolean { return !!this.skate; }
-  drive(dt: number, _g: Game, inp: KitInput): void {
-    const s = this.skate!, p = this.p;
-    s.t += dt;
-    if (inp.moving) { s.release = 0; s.yaw = turnTo(s.yaw, yawOf(inp.move.x, inp.move.z), C.guard.skateTurn * dt); }
-    else s.release += dt;
-    p.yaw = s.yaw; p.faceYaw = null;
-    p.vel.x = Math.sin(s.yaw) * C.guard.skateSpeed; p.vel.z = Math.cos(s.yaw) * C.guard.skateSpeed;
-  }
+  drive(dt: number, g: Game, inp: KitInput): void { steer(this.skate!, g, this.p, inp, C.guard.skateSpeed, C.guard.skateTurn, dt); }
   afterMove(g: Game): void {
     const s = this.skate, p = this.p;
     if (!s) return;
-    if (s.release > 0.18 && p.onGround) { this.skate = null; g.emit('skateEnd', p.pos); return; }
+    if (s.release > RELEASE && p.onGround) { this.skate = null; g.emit('skateEnd', p.pos); return; }
     const x = Math.sin(s.yaw), z = Math.cos(s.yaw);
     const wall = p.wall && p.wall.x * x + p.wall.z * z < -0.6 && s.t > 0.05;
     const enemy = g.enemies.some((e) => !e.dead && dist2(e.pos, p.pos) < e.radius + 0.9 && Math.abs(e.pos.y - p.pos.y) < 1.5);

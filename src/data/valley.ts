@@ -3,7 +3,7 @@
 import { clamp, lerp, smooth } from '../core/math.ts';
 import { disc, rect, type Hazard, type Paint, type Region, type TreeKind, type Zone } from '../sim/level.ts';
 import { TEXTS } from './story.ts';
-import { bakeHeights, distTo, fbm, HALF, hash, noise, placer, ridge, segDist, SIZE, type P2, type Parts } from './terrain.ts';
+import { bakeHeights, distTo, fbm, HALF, hash, noise, placer, ridge, roomy, segDist, SIZE, type P2, type Parts } from './terrain.ts';
 
 const CX = 384;
 export const VP = {
@@ -14,12 +14,12 @@ const [AX, AZ] = VP.village, [KX, KZ] = VP.crypt, [FX, FZ] = VP.field, [TX, TZ] 
 export const gorge = (z: number) => 422 + 9 * Math.sin(z * 0.028) + 4 * Math.sin(z * 0.07);
 const FLOOR = -6.65, STREAM = -7.15, POND = 4.6, DECK = 25;
 const RAMPS: [P2, P2, number, number][] = [[[394, 34], [420, 84], 9, FLOOR], [[428, 130], [468, 92], FLOOR, 17.5]];
-const PATHS: P2[][] = [
+export const ROADS: P2[][] = [
   [[180, -108], [206, -107], [232, -102], [262, -84], [290, -62], [AX, AZ], [346, -34], [376, -28], [400, -26]], [[424, -26], [446, -28], [470, -33], [490, -34]],
   [[AX, AZ], [327, -66], [334, -84]], [[376, -28], [384, 0], [392, 26], [394, 34]], [[420, 84], [428, 106], [428, 130]], [[468, 92], [476, 56], [476, 16], [468, -14], [470, -33]],
   [[AX, AZ], [306, -14], [298, 30], [FX, 66]], [[FX, 66], [268, 100], [246, 118]], [[476, 30], [494, 40], [510, 58], [520, 78], [522, 92]], [[298, 30], [322, 60], [340, 84]],
 ];
-const pathDist = distTo(PATHS);
+const pathDist = distTo(ROADS);
 
 function own(x: number, z: number): number {
   const base = 9 + 9 * smooth(clamp((x - 434) / 40, 0, 1));
@@ -149,14 +149,14 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
 
   // --- Árboles ---
   const clear: [number, number, number][] = [[AX, AZ, 36], [KX, KZ, 30], [FX, FZ, 32], [TX, TZ, 13], [OX, OZ, 38], [DX, DZ, 34], [PX, PZ, 16], [SX, SZ, 12], [304, -78, 12], [MX, MZ, 17], [GX, GZ, 7], [EX, EZ, 8]];
-  for (const p of o.props) if (p.x > CX - HALF) clear.push([p.x, p.z, 3.4]); for (const s of o.spawns) if (s.x > CX - HALF) clear.push([s.x, s.z, 3]); for (const t of o.tables) if (t.x > CX - HALF) clear.push([t.x, t.z, 4]); for (const b of o.buildings) if (b.x > CX - HALF) clear.push([b.x, b.z, b.type === 'aqueduct' ? 3 : 6]);
+  for (const p of o.props) if (p.x > CX - HALF) clear.push([p.x, p.z, 5]); for (const s of o.spawns) if (s.x > CX - HALF) clear.push([s.x, s.z, 3]); for (const t of o.tables) if (t.x > CX - HALF) clear.push([t.x, t.z, 4]); for (const b of o.buildings) if (b.x > CX - HALF) clear.push([b.x, b.z, b.type === 'aqueduct' ? 3 : 6]);
   const step = 5.8; for (let i = 0; i < SIZE / step; i++) for (let j = 0; j < SIZE / step; j++) {
     const x = CX - HALF + (i + 0.15 + 0.7 * hash(i + 11, j + 503)) * step, z = -HALF + (j + 0.15 + 0.7 * hash(i + 317, j + 9)) * step, e = Math.max(Math.abs(x - CX), Math.abs(z)); if (e > 187 || x < CX - HALF + 6) continue;
     const edge = e > 150, r = hash(i + 940, j + 71), grove = smooth(clamp((noise(x / 24 + 31, z / 24) - 0.42) * 2.6, 0, 1)); if (r > (edge ? 0.5 : 0.05 + 0.42 * grove)) continue;
-    if (pathDist(x, z) < (edge ? 7 : 4.6) || Math.abs(x - gorge(z)) < 16 || Math.abs(z - HZ) < 6 && x > 250 && x < 412 || RAMPS.some(([a, b]) => segDist(x, z, a, b).d < 7) || clear.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) continue;
+    if (pathDist(x, z) < 7 || !edge && !roomy(trees, x, z) || Math.abs(x - gorge(z)) < 16 || Math.abs(z - HZ) < 6 && x > 250 && x < 412 || RAMPS.some(([a, b]) => segDist(x, z, a, b).d < 7) || clear.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) continue;
     const y = height(x, z), sl = Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3; if (sl > (edge ? 1.1 : 0.75)) continue;
     const q = hash(i + 37, j + 47), kind: TreeKind = edge && y > 14 ? 'pine' : x > 440 ? (q < 0.5 ? 'bare' : q < 0.8 ? 'pine' : 'autumn') : q < 0.62 ? 'autumn' : q < 0.82 ? 'cypress' : 'bare';
-    trees.push({ x, y: y - 0.1, z, s: 0.8 + hash(i + 5, j + 88) * 0.6, yaw: q * 40, kind });
+    trees.push({ x, y: y - 0.1, z, s: (edge ? 0.8 : 0.92) + hash(i + 5, j + 88) * 0.62, yaw: q * 40, kind });
   }
   for (const [x, z] of [[KX - 8, KZ + 20], [KX + 9, KZ + 21], [KX - 22, KZ - 8], [KX + 24, KZ - 4], [KX - 19, KZ - 17], [308, -58], [334, -28]] as P2[]) trees.push({ x, y: height(x, z) - 0.1, z, s: 1.1, yaw: x, kind: x < 312 || x === 334 ? 'bare' : 'cypress' });
   trees.push({ x: PX + 11, y: height(PX + 11, PZ + 4) - 0.1, z: PZ + 4, s: 1.7, yaw: 1, kind: 'autumn' });

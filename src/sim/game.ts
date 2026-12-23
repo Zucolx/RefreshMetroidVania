@@ -1,3 +1,4 @@
+import { Compass } from './compass.ts';
 import { CONFIG as C } from '../data/config.ts';
 import { emptyFrame, type InputFrame } from '../core/input.ts';
 import { Rng, dist2, dist3, wrap, yawOf, type V3 } from '../core/math.ts';
@@ -40,6 +41,11 @@ export class Game {
   threats: Enemy[] = [];
   /** > 0: hay combate. Aguanta un poco al terminar para que la cámara no dé tirones. */
   combatT = 0; private focusT = 0;
+  /** Mira de la cámara (la pone quien dibuja): sirve para apuntar el gancho a mano. */
+  sight: { from: V3; dir: V3 } | null = null;
+  /** Modo apuntado: tiempo que le queda, y a quién se tiene al lado y desde cuándo. */
+  readonly compass = new Compass();
+  aimT = 0; private besideE: Enemy | null = null; besideT = 0;
   hitstop = 0;
   time = 0;
   kills = 0;
@@ -80,9 +86,10 @@ export class Game {
     dt *= C.general.speed;
     this.time += dt;
     // En una escena el mundo sigue, pero nadie pelea.
-    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = 0; return; } }
+    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
+    if ((f.pressed.attack || f.pressed.magic || f.pressed.burst || f.pressed.special) && !this.player.kit.riding) this.engage();
     this.player.update(dt, this, f, camYaw);
-    this.props.update(dt, this); this.arenas.update(dt, this);
+    this.props.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
     const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
     for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);
     for (const p of this.projectiles) if (!p.dead) p.update(dt, this);
@@ -211,19 +218,34 @@ export class Game {
   }
 
   // --- Enfoque automático ---
+  /** Atacar, usar magia o la habilidad con alguien cerca activa el modo apuntado. */
+  engage(): void {
+    const L = C.lock, c = this.player.center; if (this.player.dead || this.player.resting) return;
+    if (!this.enemies.some((e) => this.lockable(e, L.engageRange) && e.type !== 'frog' && this.physics.sees(c, e.center))) return;
+    this.aimT = L.engageTime; this.focusT = 0; this.updateFocus(0);
+  }
+  /** Quedarse un rato junto al mismo enemigo también lo activa. */
+  private beside(dt: number): void {
+    const L = C.lock, p = this.player, near = (e: Enemy, r: number) => this.lockable(e, 30) && e.type !== 'frog' && dist2(e.pos, p.pos) - e.radius < r && Math.abs(e.pos.y - p.pos.y) < 5;
+    if (p.kit.riding) { this.besideE = null; this.besideT = 0; this.aimT = Math.max(0, this.aimT - dt * 3); return; }
+    if (!this.besideE || !near(this.besideE, L.dwellRange * 1.15)) { this.besideT = 0; this.besideE = this.enemies.filter((e) => near(e, L.dwellRange) && this.physics.sees(p.center, e.center)).sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos))[0] ?? null; }
+    if (this.besideE && (this.besideT += dt) >= L.dwellTime) this.aimT = Math.max(this.aimT, 0.7);
+  }
   private updateFocus(dt: number): void {
-    const p = this.player, L = C.lock; this.combatT = Math.max(0, this.combatT - dt);
-    if (p.dead) { this.focus = null; this.threats = []; return; }
+    const p = this.player, L = C.lock; this.combatT = Math.max(0, this.combatT - dt); this.aimT = Math.max(0, this.aimT - dt);
+    if (p.dead) { this.focus = null; this.threats = []; this.aimT = this.besideT = 0; return; } this.beside(dt);
     if (this.focus && (this.focus.dead || !this.lockable(this.focus, L.autoRange * 1.35))) { this.focus = null; this.focusT = 0; }
     this.focusT -= dt; if (this.focusT > 0) return; this.focusT = 0.1;
     // Participan los que ya te han visto o acaban de recibir un golpe tuyo.
     const c = p.center, near = this.enemies.filter((e) => !e.dead && !e.concealed && !e.lost && e.charmT <= 0 && e.type !== 'frog' && dist3(e.center, c) < L.range && (!CALM.has(e.state) || e.showHp > 1));
     this.threats = near.filter((e) => this.physics.sees(c, e.center) || e === this.focus);
     if (this.threats.length) this.combatT = L.linger;
-    if (!L.auto) { this.focus = null; return; }
+    if (!L.auto || this.aimT <= 0) { this.focus = null; return; }
+    // Quien aún no te ha visto también cuenta si está a mano.
+    const list = [...this.threats, ...this.enemies.filter((e) => !this.threats.includes(e) && !e.lost && e.type !== 'frog' && this.lockable(e, L.engageRange) && this.physics.sees(c, e.center))];
     // Hacia dónde mira la intención: la palanca si te mueves; si no, la cámara.
     const yaw = p.move.x || p.move.z ? yawOf(p.move.x, p.move.z) : this.camYaw; let best: Enemy | null = null, bs = Infinity;
-    for (const e of this.threats) {
+    for (const e of list) {
       const d = Math.max(0, dist2(e.pos, p.pos) - e.radius); if (d > L.autoRange) continue;
       const a = Math.abs(wrap(yawOf(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - yaw)); let s = (d + 1.5) * (1 + a * 0.55);
       if (ATTACKING.has(e.state) && d < 9) s *= 0.7; if (e.showHp > 1.5) s *= 0.8; if (e === this.focus) s *= L.keep;

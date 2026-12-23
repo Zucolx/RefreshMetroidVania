@@ -2,7 +2,7 @@
 // Orientación: +z es el este (hacia el bosque y el Ojo) y +x es el norte.
 import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
 import { disc, PLAIN, type Block, type Level, type Paint, type Region, type TreeKind } from '../sim/level.ts';
-import { bakeHeights, CELLS, distTo, emptyParts, fbm, HALF, hash, noise, placer, ridge, segDist, SIZE, type P2, type Parts } from './terrain.ts';
+import { bakeHeights, CELLS, distTo, emptyParts, fbm, HALF, hash, noise, placer, ridge, roomy, segDist, SIZE, type P2, type Parts } from './terrain.ts';
 import { VALLEY, valleyRegion } from './valley.ts';
 export { hash, noise } from './terrain.ts';
 import { TEXTS } from './story.ts';
@@ -220,7 +220,7 @@ function homeRegion(o: Parts): Region {
 
   // --- Árboles ---
   const clear: [number, number, number][] = [[0, -122, 40], [62, -122, 15], [-46, -138, 14], [TX, TZ, 17], [MX, MZ, 13], [LX, LZ, 13], [HX, HZ, 30], [WX, WZ, 22], [RX, RZ, 16], [PX, PZ, 12], [PX - 12, PZ, 6], [100, 93, 12], [114, -74, 12], [49, -57, 9], [QX, QZ, 30], [VX, VZ, 17], [NX, NZ, 27], [-112, 43, 9], [-40, 58, 10], [-58, -78, 10], [AX, AZ, 11], [CX, CZ, 6], [-96, -116, 8], [TX + bx * 31, TZ + bzz * 31, 6]];
-  for (const p of props) if (p.kind !== 'wisp') clear.push([p.x, p.z, 3.2]);
+  for (const p of props) if (p.kind !== 'wisp') clear.push([p.x, p.z, 5]);
   for (const s of spawns) clear.push([s.x, s.z, s.type === 'spider' ? 2.6 : 3]);
   for (const t of tables) clear.push([t.x, t.z, 4]);
   const axis = { x: Math.sin(ty), z: Math.cos(ty) };
@@ -229,11 +229,11 @@ function homeRegion(o: Parts): Region {
     const r = hash(i + 900, j + 77), x = -HALF + (i + 0.15 + 0.7 * hash(i, j + 500)) * step, z = -HALF + (j + 0.15 + 0.7 * hash(i + 300, j)) * step, e = Math.max(Math.abs(x), Math.abs(z));
     if (e > 187) continue;
     const forest = z > -6, edge = e > 150, dens = edge ? 0.55 : forest ? 0.2 + 0.55 * smooth(clamp((noise(x / 21 + 9, z / 21) - 0.3) * 2.2, 0, 1)) : z < -90 ? 0.12 : 0.05;
-    if (r > dens || pathDist(x, z) < (edge ? 7 : 4.6) || Math.abs(z - riverZ(x)) < 12 || clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) continue;
+    if (r > dens || pathDist(x, z) < 7 || !edge && !roomy(trees, x, z) || Math.abs(z - riverZ(x)) < 12 || clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) continue;
     const al = (x - LX) * axis.x + (z - LZ) * axis.z, ac = Math.abs((x - LX) * axis.z - (z - LZ) * axis.x); if (Math.abs(al) < 38 && ac < 9) continue;
     const y = height(x, z), sl = Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3; if (sl > (edge ? 1.1 : 0.75)) continue;
     const q = hash(i + 31, j + 41), kind: TreeKind = edge && y > 12 ? 'pine' : z < -90 ? (q < 0.45 ? 'blossom' : 'oak') : forest ? (q < 0.5 ? 'tall' : q < 0.88 ? 'oak' : 'pine') : 'oak';
-    trees.push({ x, y: y - 0.1, z, s: 0.8 + hash(i + 5, j + 8) * 0.55, yaw: q * 40, kind });
+    trees.push({ x, y: y - 0.1, z, s: (edge ? 0.8 : 0.92) + hash(i + 5, j + 8) * 0.6, yaw: q * 40, kind });
   }
   for (const t of trees) if (Math.max(Math.abs(t.x), Math.abs(t.z)) < 180 && t.s < 2) posts.push({ x: t.x, y: t.y + 3, z: t.z, r: (t.kind === 'tall' ? 0.42 : 0.38) * t.s, h: 7, kind: 'bark', thin: true });
 

@@ -4,7 +4,7 @@ export const ACTIONS = [
   { id: 'up', label: 'Adelante' }, { id: 'down', label: 'Atrás' }, { id: 'left', label: 'Izquierda' }, { id: 'right', label: 'Derecha' },
   { id: 'jump', label: 'Saltar' }, { id: 'attack', label: 'Atacar' }, { id: 'dash', label: 'Dash' },
   { id: 'item', label: 'Usar / objeto' }, { id: 'magic', label: 'Magia (disparo)' }, { id: 'special', label: 'Habilidad' }, { id: 'burst', label: 'Explosión (definitiva)' },
-  { id: 'swap', label: 'Cambiar personaje' }, { id: 'focus', label: 'Enfoque (fijar / técnica)' },
+  { id: 'compass', label: 'Brújula Destinofortuna' }, { id: 'swap', label: 'Cambiar personaje' }, { id: 'focus', label: 'Enfoque (fijar / técnica)' },
   { id: 'char1', label: 'Compañero 1' }, { id: 'char2', label: 'Compañero 2' }, { id: 'char3', label: 'Compañero 3' },
   { id: 'camLeft', label: 'Cámara a la izquierda / enemigo anterior' }, { id: 'camRight', label: 'Cámara a la derecha / enemigo siguiente' },
   { id: 'cursor', label: 'Mostrar el cursor (mantener)', system: true },
@@ -20,7 +20,7 @@ export type Bindings = Record<Action, string[]>;
 export const CLASSIC_KEYS: Bindings = {
   up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
   jump: ['KeyX'], attack: ['KeyC'], dash: ['KeyD'], item: ['KeyZ'],
-  magic: ['KeyV'], special: ['KeyF'], swap: ['KeyS'], focus: ['KeyA'],
+  magic: ['KeyV'], special: ['KeyF'], swap: ['KeyS'], focus: ['KeyA'], compass: ['KeyE'],
   char1: ['Digit1'], char2: ['Digit2'], char3: ['Digit3'],
   camLeft: ['KeyQ'], camRight: ['KeyW'], burst: [], cursor: [], quests: ['KeyJ'], gear: ['KeyK'],
   menu: ['Enter'], pause: ['Escape'], lab: ['Tab'], respawn: ['KeyR'], fullscreen: ['F11'],
@@ -29,7 +29,7 @@ export const CLASSIC_KEYS: Bindings = {
 export const MOUSE_KEYS: Bindings = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   jump: ['Space'], attack: ['Mouse0'], dash: ['ShiftLeft', 'Mouse2'], item: ['KeyF', 'KeyZ'],
-  special: ['KeyE'], burst: ['KeyQ'], magic: ['KeyR'], focus: ['KeyV', 'Mouse1'], swap: ['KeyX'],
+  special: ['KeyE'], burst: ['KeyQ'], magic: ['KeyR'], focus: ['KeyV', 'Mouse1'], swap: ['KeyX'], compass: ['KeyT'],
   char1: ['Digit1'], char2: ['Digit2'], char3: ['Digit3'],
   camLeft: [], camRight: [], cursor: ['AltLeft'], quests: ['KeyJ'], gear: ['KeyC', 'KeyB'],
   menu: ['KeyM', 'Enter'], pause: ['Escape'], lab: ['Tab'], respawn: ['Backspace'], fullscreen: ['F11'],
@@ -44,7 +44,7 @@ export const SCHEMES: Record<SchemeId, { name: string; text: string; keys: Bindi
 export const DEFAULT_PAD: Bindings = {
   up: ['b12'], down: ['b13'], left: ['b14'], right: ['b15'],
   jump: ['b0'], attack: ['b2'], dash: ['b1'], item: ['b3'],
-  magic: ['b5'], special: ['b7'], swap: ['b4'], focus: ['b6'],
+  magic: ['b5'], special: ['b7'], swap: ['b4'], focus: ['b6'], compass: ['b11'],
   char1: [], char2: [], char3: [], camLeft: [], camRight: [], burst: [], cursor: [], quests: [], gear: [],
   menu: ['b8'], pause: ['b9'], lab: [], respawn: [], fullscreen: [],
 };

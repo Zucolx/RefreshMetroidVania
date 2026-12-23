@@ -33,6 +33,11 @@ export function bakeHeights(cx: number, cz: number, terrain: (x: number, z: numb
   };
 }
 
+/** Separación mínima entre troncos en las zonas por las que se corre: cabe una montura con holgura. */
+export const TREE_GAP = 7;
+/** ¿Hay sitio para un árbol más, lejos de los que ya están? */
+export function roomy(trees: Tree[], x: number, z: number, gap = TREE_GAP): boolean { for (const t of trees) if (Math.abs(t.x - x) < gap && Math.abs(t.z - z) < gap && Math.hypot(t.x - x, t.z - z) < gap) return false; return true; }
+
 /** Listas donde cada región deja sus piezas. */
 export interface Parts { blocks: Block[]; pillars: Pillar[]; solids: Block[]; posts: Level['posts']; buildings: Building[]; props: PropDef[]; npcs: NpcDef[]; trees: Tree[]; spawns: Spawn[]; arenas: ArenaDef[]; tables: Table[] }
 export const emptyParts = (): Parts => ({ blocks: [], pillars: [], solids: [], posts: [], buildings: [], props: [], npcs: [], trees: [], spawns: [], arenas: [], tables: [] });

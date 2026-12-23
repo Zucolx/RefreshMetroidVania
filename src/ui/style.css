@@ -117,3 +117,17 @@ input[type=range] { accent-color: var(--pri); width: 100%; height: 22px; } .seg 
 /* --- Elegir equipo --- */
 .seats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 16px; } .seat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; } .seat:disabled { opacity: 1; }
 @media (max-width: 900px), (max-height: 520px) { .seat { padding: 6px; gap: 6px; font-size: 13px; } .seat .pic { width: 30px; height: 30px; } .seat .pic svg { width: 26px; height: 26px; } }
+
+/* --- Mira del gancho --- */
+.sight { position: absolute; left: 50%; top: 50%; color: #fff; } .sight i { position: absolute; width: 34px; height: 34px; left: -17px; top: -17px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px #1e1e1ecc; opacity: .8; } .sight i::after { content: ''; position: absolute; inset: 13px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #1e1e1ecc; }
+.sight b { position: absolute; top: 26px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 13px; background: #1e1e1ed9; padding: 3px 10px; border-radius: 5px; } .sight.ok i { border-color: var(--acc); opacity: 1; width: 28px; height: 28px; left: -14px; top: -14px; } .sight.ok i::after { inset: 10px; background: var(--acc); }
+/* --- Brújula Destinofortuna --- */
+.brux { position: absolute; left: 24px; bottom: 24px; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; background: #ffffffe6; border: 0; border-left: 5px solid var(--tono, #c5a059); border-radius: 10px; color: var(--ink); text-align: left; font: inherit; cursor: pointer; pointer-events: auto; }
+.dial { width: 58px; height: 58px; flex: none; } .dial svg { width: 100%; height: 100%; display: block; } .dial .aguja { transform-origin: 32px 32px; transition: transform .09s linear; } .dial.big { width: 64px; height: 64px; } .dial.big .aguja { transform: rotate(38deg); }
+.brux .what { display: grid; max-width: 190px; font-size: 13px; line-height: 1.35; } .brux .what b { color: var(--pri); font-size: 14px; } .brux .what small { color: #5a5f6b; } .brux .what small:empty { display: none; }
+.brux.near .dial { animation: late var(--late, 1.6s) ease-in-out infinite; border-radius: 50%; } @keyframes late { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--tono, #c5a059) 55%, transparent); } }
+.brujula { flex-wrap: wrap; } .brujula .seg { flex-basis: 100%; flex-wrap: wrap; } .map .hallazgo { position: absolute; width: 20px; height: 20px; transform: translate(-50%, -50%); background: #ffd23a; clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 81% 97%, 50% 75%, 19% 97%, 30% 60%, 0 38%, 38% 36%); filter: drop-shadow(0 0 2px #1e1e1e); }
+.touch .mini { width: 46px; height: 46px; font-size: 10.5px; }
+@media (max-width: 900px), (max-height: 520px) { .brux { left: max(12px, env(safe-area-inset-left)); bottom: auto; top: 190px; padding: 4px 10px 4px 4px; gap: 8px; } .brux .dial { width: 40px; height: 40px; } .brux .what { font-size: 11px; max-width: 130px; } .brux .what b { font-size: 11.5px; } }
+@media (prefers-reduced-motion: reduce) { .brux.near .dial { animation: none; } }
+.brujula > div:nth-child(2) { flex: 1; min-width: 180px; }
