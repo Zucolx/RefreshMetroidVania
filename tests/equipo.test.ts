@@ -91,6 +91,6 @@ test('amuleto de viento: todos planean y hay un dash más en el aire', () => {
 });
 test('la Tejedora cae en picado: daña al que se queda, no al que salta, y luego queda aturdida', () => {
   const run = (jump: boolean) => { const w = new Team(); C.enemies.frozen = false; const e = w.g.spawn({ type: 'spider', x: FIELD.x, z: FIELD.z + 6, y: FIELD.y + 12, elite: true }), hits: string[] = []; w.p.hp = 100; let hp = 100, slam = 0, down = false;
-    for (let i = 0; i < 900 && !down; i++) { const was = e.state; if (jump && e.state === 'mark' && e.timer < 0.15) w.inp.hold('jump'); if (e.state === 'down') { down = true; break; } w.p.webT = 0; w.run(STEP); if (was === 'drop' && e.state === 'down') { slam = hp - w.p.hp; hits.push(e.state); } hp = w.p.hp; } return { slam, down }; };
+    for (let i = 0; i < 900 && !down; i++) { const was = e.state; if (jump && e.state === 'mark' && e.timer < 0.15) w.inp.hold('jump'); if (e.state === 'down') { down = true; break; } w.p.webT = 0; w.p.invulnT = 0; w.g.projectiles.length = 0; w.run(STEP); if (was === 'drop' && e.state === 'down') { slam = hp - w.p.hp; hits.push(e.state); } hp = w.p.hp; } return { slam, down }; };
   const still = run(false), jumped = run(true); assert.ok(still.down && still.slam > 0, `quieto: ${JSON.stringify(still)}`); assert.ok(jumped.down && jumped.slam <= 0, `saltando: ${JSON.stringify(jumped)}`);
 });

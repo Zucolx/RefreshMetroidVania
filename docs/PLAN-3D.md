@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0, 1 y 2 construidas. La fase 2 espera tu prueba: falta decidir si explorar engancha sin seguir la misión.
+> **Estado:** fases 0 a 3 construidas. La fase 3 espera tu prueba: falta decidir si el ciclo de explorar y mejorar engancha y si los tres personajes se sienten distintos.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -240,6 +240,14 @@ Cada fase acaba en algo jugable.
 - La Gran sala es una hondonada a cielo abierto, no una cueva: así el mundo no tiene cortes.
 - Los tres caminos de salida (fragua, valle y claro) están cerrados con motivo dentro de la historia.
 - Quedan a la vista dos secretos para más adelante: una telaraña que pide fuego y un suelo agrietado que pide tierra.
+
+### Qué cambió en la fase 3 respecto al plan
+
+- **Amuletos adelantados.** Fuego, tierra y viento estaban en el volcán, el valle y el castillo. Aquí se consiguen ya, porque sin ellos no había nada que abrir. Las zonas de las fases 4 y 5 necesitarán otra recompensa principal.
+- **Estrellas:** 100, 120 y 145 % de daño en vez de 65, 80 y 100 %. Así nadie empieza más débil que en las fases anteriores.
+- **La Tejedora** es un enemigo nuevo, más duro que una araña y por debajo de un jefe. No existía en RE·IMAGE.
+- **El editor** trabaja sobre el mundo real y añade piezas. No cambia el terreno ni borra lo que ya hay.
+- La «tienda» nueva es el yunque de Dura; la del pueblo sigue igual.
 
 ## 10. Riesgos
 

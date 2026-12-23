@@ -93,6 +93,7 @@ export class Spider extends Enemy {
 
 /** La Tejedora: además de redes y huevos, cae en picado sobre ti. Se esquiva saltando, y al caer queda aturdida. */
 export class Weaver extends Spider {
+  private spotFloor(g: Game): void { this.floor = g.physics.ground(this.home.x, this.anchor - 1, this.home.z, 40)?.y ?? this.floor; }
   private slam = 4; private chain = 0; private floor: number; private spot: V3;
   constructor(g: Game, s: Spawn) { super(g, s); this.floor = this.low - 1.3; this.spot = { ...this.home }; }
   get heavy(): boolean { return true; }
@@ -106,7 +107,7 @@ export class Weaver extends Spider {
       if (s === 'rise') {
         // Sigue al jugador desde lo alto hasta que fija el sitio.
         const o = this.spot, a = p.pos.x - o.x, b = p.pos.z - o.z, d = Math.hypot(a, b), m = Math.min(1, W.roam / (d || 1)); this.home.x = o.x + a * m; this.home.z = o.z + b * m; this.vel.y = clamp((this.anchor - 2.2 - this.pos.y) * 5, -14, 14); this.face(p.pos.x, p.pos.z, 7, dt);
-        if (this.timer <= 0) { this.state = 'mark'; this.timer = W.mark; g.emit('wave', { x: this.home.x, y: this.floor + 0.1, z: this.home.z }, { r: W.slamRadius }); g.emit('aim', this.center); }
+        if (this.timer <= 0) { this.state = 'mark'; this.timer = W.mark; this.spotFloor(g); g.emit('wave', { x: this.home.x, y: this.floor + 0.1, z: this.home.z }, { r: W.slamRadius }); g.emit('aim', this.center); }
       } else if (s === 'mark') { this.vel.y = 0; if (this.timer <= 0) { this.state = 'drop'; this.timer = 1.5; } }
       else if (s === 'drop') {
         this.vel.y = Math.max(-38, this.vel.y - 160 * dt);

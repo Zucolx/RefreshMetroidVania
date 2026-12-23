@@ -65,7 +65,7 @@ export const CONFIG = {
   fairies: { duration: 20, cooldown: 8, fireRate: 0.32, range: 17, damage: 8, heal: 4, chargedMult: 2 },
   artificer: {
     whip1: 10, whip2: 10, whip3: 16, whipRange: 4.8, whipTime: 0.34, comboWindow: 0.45,
-    chargeDelay: 0.3, aimTime: 0.5, bouncerSpeed: 19, bouncerGravity: 34, bouncerBounces: 3, bouncerFuse: 2.4, bouncerDamage: 40, bouncerRadius: 4.2, bouncerBoost: 30,
+    chargeDelay: 0.3, aimTime: 0.3, bouncerSpeed: 19, bouncerGravity: 34, bouncerBounces: 3, bouncerFuse: 2.4, bouncerDamage: 40, bouncerRadius: 4.2, bouncerBoost: 30,
     bombDamage: 22, bombRadius: 3, bombBoost: 30, bombCooldown: 0.35,
     hookRange: 19, hookSpeed: 78, hookCooldown: 0.18, zipSpeed: 40, pullSpeed: 40, assaultSpeed: 46, assaultDamage: 28, assaultSplash: 18, grabDamage: 18,
     swingLength: 3.4, swingPump: 34, swingMax: 30, swingBoost: 1.15, swingLift: 17, hangTime: 0.6,

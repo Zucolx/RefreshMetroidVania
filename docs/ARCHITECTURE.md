@@ -11,12 +11,13 @@ teclas, mando, táctil ─► core/input ─► InputFrame ─► sim/Game.step(
 | Carpeta | Contenido |
 |---|---|
 | `src/core` | Matemáticas, entrada, controles, cámara automática, guardado y plataforma |
-| `src/data` | `config.ts` (todos los números y el panel de ajustes), `looks.ts` (aspecto de personajes), `world.ts` (el mundo) y `story.ts` (textos) |
+| `src/data` | `config.ts` (todos los números y el panel de ajustes), `looks.ts` (aspecto de personajes), `world.ts` (el mundo), `story.ts` (textos), `characters.ts` (equipo y amuletos) y `extras.ts` (piezas del editor) |
 | `src/sim` | Física, nivel, jugador, enemigos, proyectiles, objetos (`props.ts`), historia (`story.ts`), partida (`progress.ts`) y `Game`, que lo une todo |
-| `src/sim/kits` | Lo propio de cada personaje. Hoy, `swordsman.ts` |
+| `src/sim/kits` | Lo propio de cada personaje: `swordsman.ts`, `mage.ts` y `artificer.ts` sobre la base `kit.ts` |
 | `src/render` | Mundo, modelos, animación y efectos |
 | `src/audio` | Sintetizador y música copiados de RE·IMAGE, y `sounds.ts`, que une sucesos con sonidos |
-| `src/ui` | `ui.ts` (portada, HUD, menús, ajustes, táctil) y `story-ui.ts` (diálogos, misiones, mapa, tienda) |
+| `src/ui` | `ui.ts` (portada, HUD, menús, ajustes, táctil) y `story-ui.ts` (diálogos, misiones, mapa, tienda) y `party-ui.ts` (equipo, amuletos, yunque, técnicas) |
+| `src/editor` | Editor del mundo (`?editor`). Se carga aparte |
 | `tests` | Pruebas con `node:test`. `util.ts` tiene `Bench`, una partida que se maneja por código |
 
 ## Convenciones
@@ -51,6 +52,18 @@ private *ejemplo(): Scene {
 ```
 
 El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio, que se valida al leerlo.
+
+## Equipo, puertas y salas
+
+- **Relevo:** `Player` es uno solo y cambia de `Kit`. Guarda la vida de quien descansa en `bench` y quién ha caído en `ko`. Movimiento, magia y cámara son comunes.
+- **Puertas de habilidad:** objetos `rubble`, `web` y `slab`. Un `blast()` con la fuente adecuada (`bomba`, `fuego`, `tierra`) las abre y deja la marca `gate:<id>`. Una prueba comprueba con el explorador que sin habilidad no se llega a nada de lo sellado y que con ella se llega a todo.
+- **Salas de desafío:** una `ArenaDef` en el nivel (centro, radio y oleadas). `sim/arena.ts` cierra, manda enemigos y deja `arena:<id>`. Si cae el equipo, se reinicia.
+
+## Editor
+
+`data/extras.ts` define las piezas. `readExtras` valida lo guardado o importado y `applyExtras` lo convierte en piezas normales del nivel antes de crear la partida, así que física, enemigos y dibujo no saben que vienen del editor. `editor/models.ts` monta cada pieza con los modelos del juego. Para añadir una pieza: su ficha en `PIECES` y su caso en `applyExtras`.
+
+`?probar` juega con el equipo completo y sin guardar.
 
 ## Esqueleto y animación
 
