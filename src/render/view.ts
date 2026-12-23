@@ -48,9 +48,9 @@ export class GameView {
   /** Un modelo nuevo para la reserva, sin que exista el enemigo. */
   private spare(g: Game, k: string): EnemyView { const p = g.player.pos, e = createEnemy(g, { type: k.replace('*', '') as EnemyType, x: p.x, z: p.z, elite: k.endsWith('*') }); g.physics.remove(e.capsule); return enemyView(e); }
   /** Rellena la reserva de uno en uno, sin prisa, para que una oleada no dé un tirón. */
-  private stock(g: Game): void {
-    if (g.level.style !== 'mundo' || ++this.stockT % 20) return;
-    for (const [k, n] of STOCK) { if ((this.reserve.get(k)?.length ?? 0) < n) { this.store(this.spare(g, k), k); return; } }
+  private stock(g: Game, all = false): void {
+    if (g.level.style !== 'mundo' || !all && ++this.stockT % 20) return;
+    for (const [k, n] of STOCK) while ((this.reserve.get(k)?.length ?? 0) < n) { this.store(this.spare(g, k), k); if (!all) return; }
   }
   private reticle: THREE.Group;
   private boxes: THREE.LineSegments[] = []; private marks: THREE.Material[] = []; private soft = 0;
@@ -204,7 +204,7 @@ export class GameView {
     const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
     this.camera.position.set(p.x, p.y + 2, p.z - 5); this.camera.lookAt(p.x, p.y + 1, p.z); this.camera.updateMatrixWorld();
     try { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 8000))]); this.renderer.setSize(16, 16, false); this.renderer.shadowMap.needsUpdate = true; this.renderer.render(this.scene, this.camera); } catch (e) { console.warn('Preparación incompleta', e); }
-    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } this.scene.remove(extra); for (const [, v] of models.slice(0, 3)) this.aura.cool(v.group); for (const [k, v] of models) this.store(v, k); this.w = 0;
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } this.scene.remove(extra); for (const [, v] of models.slice(0, 3)) this.aura.cool(v.group); for (const [k, v] of models) this.store(v, k); this.stock(g, true); this.w = 0;
   }
   // --- Rendimiento ---
   /** Escala de resolución (0,6…1): baja sola si el equipo va justo y se recupera después. */

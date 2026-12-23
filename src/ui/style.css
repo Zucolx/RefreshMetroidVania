@@ -34,6 +34,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: .08em .45em; border-radi
 .title h1 { font-size: clamp(54px, 7.4vw, 116px); line-height: .95; letter-spacing: -.02em; font-weight: 800; color: var(--pri); } .title h1 small { font-size: .42em; vertical-align: super; color: var(--acc); letter-spacing: 0; margin-left: .15em; }
 .title p { font-size: 18px; color: var(--mut); margin: 14px 0 30px; max-width: 30em; line-height: 1.5; }
 .menu { display: grid; gap: 8px; justify-items: start; } .menu button { min-width: 250px; text-align: left; padding: 12px 20px; font-size: 19px; font-weight: 600; border-radius: 6px; background: #ffffffcc; border-left: 5px solid transparent; } .menu button:hover, .menu button:focus-visible { background: var(--pri); color: #fff; border-left-color: var(--acc); outline: none; }
+.menu small { display: block; font-size: 14px; font-weight: 400; opacity: .72; margin-top: 2px; } .menu button:hover small, .menu button:focus-visible small { opacity: .9; } .menu button:has(small) { min-width: 330px; }
 
 /* --- Ventanas --- */
 .modal { position: absolute; inset: 0; z-index: 5; background: #1e1e1e80; display: grid; place-items: center; }
@@ -53,9 +54,11 @@ input[type=range] { accent-color: var(--pri); width: 100%; height: 22px; } .seg 
 .panel .seg { margin-top: 8px; } .panel .btn { min-width: 0; padding: 6px 11px; font-size: 13px; }
 
 /* --- Táctil --- */
-.touch { position: absolute; inset: 0; } .touch .stick { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 18px; width: 150px; height: 150px; border-radius: 50%; background: #1e1e1e33; border: 2px solid #ffffff99; touch-action: none; } .touch .stick i { position: absolute; left: 47px; top: 47px; width: 52px; height: 52px; border-radius: 50%; background: #ffffffd9; }
+.touch { position: absolute; inset: 0; touch-action: none; } .touch .stick { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 18px; width: 150px; height: 150px; border-radius: 50%; background: #1e1e1e33; border: 2px solid #ffffff99; touch-action: none; } .touch .stick i { position: absolute; left: 47px; top: 47px; width: 52px; height: 52px; border-radius: 50%; background: #ffffffd9; }
 .touch button { position: absolute; border-radius: 50%; width: 58px; height: 58px; background: #ffffffb3; border: 2px solid var(--pri); padding: 0; font-size: 11.5px; font-weight: 700; touch-action: none; } .touch button.on { background: var(--acc); } .touch .big { width: 76px; height: 76px; background: #7a1c33cc; color: #fff; } .touch .sys { width: 42px; height: 42px; border-color: var(--ink); }
 
+/* En vertical la palanca encoge para no pisar los botones; en tabletas el equipo deja sitio a la pausa. */
+@media (orientation: portrait) and (max-width: 520px) { .touch .stick { left: 10px; width: 126px; height: 126px; } .touch .stick i { left: 35px; top: 35px; } }
 /* Primero escritorio; después, pantallas pequeñas */
 @media (max-width: 900px), (max-height: 520px) {
   .hud { left: max(12px, env(safe-area-inset-left)); top: 10px; width: 230px; grid-template-columns: 40px 1fr; gap: 4px 8px; } .hud .face { width: 40px; height: 40px; } .hud .face svg { width: 22px; height: 22px; } .bar { height: 14px; } .bar b { line-height: 14px; font-size: 10px; } .bar.mp { height: 8px; }
@@ -134,3 +137,8 @@ input[type=range] { accent-color: var(--pri); width: 100%; height: 22px; } .seg 
 /* Semilla de luz: lo que le queda antes de apagarse */
 .seed { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #1e1e1ed9; padding: 7px 14px 7px 10px; border-radius: 999px; } .seed i { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle, #fff 20%, #ffe08a 60%, #c5a059); box-shadow: 0 0 12px #ffe08a; } .seed div { width: 190px; height: 8px; border-radius: 4px; background: #ffffff2e; overflow: hidden; } .seed b { display: block; height: 100%; width: 100%; border-radius: 4px; background: linear-gradient(90deg, #c5a059, #fff0b0); transition: width .12s linear; } .seed.low b { background: #ff7a6a; } .seed.low { animation: apuro .4s ease-in-out infinite alternate; } @keyframes apuro { to { opacity: .6; } }
 @media (max-width: 760px), (max-height: 480px) { .seed { top: 12px; padding: 5px 10px 5px 8px; } .seed div { width: 130px; height: 6px; } }
+@media (pointer: coarse) { .party { right: 70px; } .keys { display: none; } }
+.party.solo { display: none; }
+@media (orientation: portrait) and (max-width: 520px) { .party { top: 60px; right: 12px; } }
+/* Móvil apaisado: la portada cabe entera en dos columnas. */
+@media (max-height: 520px) { .title { justify-content: flex-start; padding-top: 12px; padding-bottom: 12px; overflow-y: auto; } .title h1 { font-size: 40px; } .title p { margin: 4px 0 10px; } .menu { grid-template-columns: repeat(2, max-content); justify-items: stretch; gap: 6px; } .menu button:has(small) { min-width: 240px; } }

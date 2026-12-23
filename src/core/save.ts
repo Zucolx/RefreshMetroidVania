@@ -8,9 +8,11 @@ import { platform } from './platform.js';
 
 const KEY = 'reimage3d.v1', GAME = 'reimage3d.partida', EDITOR = 'reimage3d.editor';
 
-export const loadProgress = (): Progress | null => readProgress(platform.storage.getItem(GAME));
-export const saveProgress = (p: Progress): void => { platform.storage.setItem(GAME, JSON.stringify(p)); };
-export const clearProgress = (): void => { platform.storage.removeItem(GAME); };
+/** `slot`: partida de prueba de un bioma. Sin él, la partida de verdad. */
+const key = (slot?: string): string => (slot ? `reimage3d.prueba.${slot}` : GAME);
+export const loadProgress = (slot?: string): Progress | null => readProgress(platform.storage.getItem(key(slot)));
+export const saveProgress = (p: Progress, slot?: string): void => { platform.storage.setItem(key(slot), JSON.stringify(p)); };
+export const clearProgress = (slot?: string): void => { platform.storage.removeItem(key(slot)); };
 
 export const loadExtras = (): Extra[] => readExtras(platform.storage.getItem(EDITOR));
 export const saveExtras = (l: Extra[]): void => { platform.storage.setItem(EDITOR, JSON.stringify(l)); };

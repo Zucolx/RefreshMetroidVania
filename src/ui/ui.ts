@@ -2,9 +2,11 @@
 import './style.css';
 import { ACTIONS, ACTION_IDS, bind, controls, keyName, padName, resetControls, SCHEMES, setScheme, tokenName, type Action, type SchemeId } from '../core/controls.ts';
 import type { Input } from '../core/input.ts';
+import { goMode } from '../core/mode.ts';
 import { wrap, yawOf } from '../core/math.ts';
 import { saveSettings } from '../core/save.ts';
 import { applyPreset, CONFIG as C, DEFAULTS, getPath, PRESETS, setPath, TUNABLES } from '../data/config.ts';
+import { TRIALS, type Trial } from '../data/trials.ts';
 import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import type { Enemy } from '../sim/enemies/enemy.ts';
@@ -39,7 +41,7 @@ export class UI {
   private toastT = 0; private zoneT = 0; private lastZone = ''; private tipKey = ''; private device = ''; private frames: number[] = []; private cache: Record<string, string> = {};
   private g: Game; private input: Input; private slow = 0;
 
-  constructor(g: Game, input: Input) {
+  constructor(g: Game, input: Input, trial: Trial | null = null) {
     this.g = g; this.input = input;
     const r = this.root;
     this.floats = el('div', 'floats', '', r); this.vig = el('div', 'vig', '', r);
@@ -56,13 +58,20 @@ export class UI {
     if (g.story) {
       const old = (this.hasSave = Object.keys(g.story.data.flags).length > 0);
       if (old) button('Continuar', '', () => this.play(), m);
-      const fresh = button(old ? 'Nueva partida' : 'Jugar', '', () => { if (!old) { this.play(); return; } if (fresh.dataset.sure) this.onNew(); else { fresh.dataset.sure = '1'; fresh.textContent = 'Borrar y empezar: pulsa otra vez'; } }, m); fresh.onblur = () => { if (fresh.dataset.sure) { delete fresh.dataset.sure; fresh.textContent = 'Nueva partida'; } };
-      button('Campo de pruebas', '', () => { location.search = '?campo'; }, m); button('Editor del mundo', '', () => { location.search = '?editor'; }, m); this.story = new StoryUI(r, this.hud, g, input, (s) => this.keysIn(s));
-    } else { button('Entrar al campo de pruebas', '', () => this.play(), m); button('Volver a la historia', '', () => { location.search = ''; }, m); }
-    this.title.querySelector('p')!.textContent = g.story ? 'El Ojo de la Calamidad. Brisaclara y el Bosque mágico.' : 'Campo de pruebas: afina la sensación con el panel de ajustes (Tab).';
+      const again = trial ? 'Empezar la prueba de nuevo' : 'Nueva partida', fresh = button(old ? again : 'Jugar', '', () => { if (!old) { this.play(); return; } if (fresh.dataset.sure) this.onNew(); else { fresh.dataset.sure = '1'; fresh.textContent = 'Borrar y empezar: pulsa otra vez'; } }, m); fresh.onblur = () => { if (fresh.dataset.sure) { delete fresh.dataset.sure; fresh.textContent = again; } };
+      if (trial) button('Volver a mi partida', '', () => goMode(''), m); else { button('Probar un bioma', '', () => this.trials(m), m); button('Campo de pruebas', '', () => goMode('campo'), m); button('Editor del mundo', '', () => goMode('editor'), m); } this.story = new StoryUI(r, this.hud, g, input, (s) => this.keysIn(s));
+    } else { button('Entrar al campo de pruebas', '', () => this.play(), m); button('Volver a la historia', '', () => goMode(''), m); }
+    this.title.querySelector('p')!.textContent = trial ? `Prueba: ${trial.name}, ${trial.text}. Se guarda aparte: tu partida no cambia.` : g.story ? 'El Ojo de la Calamidad.' : 'Campo de pruebas: afina la sensación con el panel de ajustes (Tab).';
     button('Controles', '', () => this.openMenu('controles'), m); button('Opciones', '', () => this.openMenu('opciones'), m); button('Pantalla completa', '', () => platform.toggleFullscreen(), m);
     if (platform.target === 'steam' || platform.target === 'android') button('Salir', '', () => platform.quit(), m);
     this.refresh(); (m.firstChild as HTMLElement).focus();
+  }
+
+  /** Lista de biomas para probar, en el sitio del menú de la portada. */
+  private trials(m: HTMLElement): void {
+    const back = [...m.children], p = this.title.querySelector('p')!, text = p.textContent; m.replaceChildren(); p.textContent = 'Empieza en la entrada de un bioma, con lo anterior hecho. Se guarda aparte: tu partida no cambia.';
+    for (const t of TRIALS) button(`${t.name}<small>${t.text}</small>`, '', () => { sessionStorage.setItem('reimage3d.empezar', '1'); goMode('bioma=' + t.id); }, m);
+    button('Atrás', '', () => { m.replaceChildren(...back); p.textContent = text; (back.find((b) => b.textContent === 'Probar un bioma') as HTMLElement).focus(); }, m); (m.firstChild as HTMLElement).focus();
   }
 
   // --- Pantallas ---
@@ -175,7 +184,7 @@ export class UI {
   // --- Táctil ---
   private buildTouch(): HTMLElement {
     const t = el('div', 'touch hide', '', this.root), st = el('div', 'stick', '<i></i>', t), knob = st.firstChild as HTMLElement;
-    const move = (e: PointerEvent) => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.input.touchStick = { x, y: -y }; this.input.device = 'touch'; knob.style.transform = `translate(${x * 46}px, ${y * 46}px)`; };
+    const move = (e: PointerEvent) => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } /* A tope antes del borde: el pulgar no mira dónde está. */ const k = Math.min(1 / Math.max(l, 1e-3), 1.3); this.input.touchStick = l > 1 ? { x, y: -y } : { x: x * k, y: -y * k }; this.input.device = 'touch'; knob.style.transform = `translate(${x * 46}px, ${y * 46}px)`; };
     const end = () => { this.input.touchStick = { x: 0, y: 0 }; knob.style.transform = ''; };
     st.onpointerdown = (e) => { st.setPointerCapture(e.pointerId); move(e); }; st.onpointermove = (e) => { if (st.hasPointerCapture(e.pointerId)) move(e); }; st.onpointerup = st.onpointercancel = end;
     const B: [Action, string, number, number, string][] = [['jump', 'Saltar', 18, 18, 'big'], ['attack', 'Atacar', 104, 22, 'big'], ['dash', 'Dash', 26, 106, ''], ['magic', 'Magia', 100, 110, ''], ['special', 'Escudo', 172, 90, ''], ['focus', 'Enfoque', 194, 20, ''], ['item', 'Usar', 170, 160, ''], ['swap', 'Relevo', 96, 176, ''], ['compass', 'Brújula', 24, 184, 'mini']];

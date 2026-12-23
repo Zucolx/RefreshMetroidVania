@@ -75,7 +75,7 @@ export class Ground {
   private *bake(l: Level): Generator<void, THREE.DataTexture> {
     const R = this.region, X0 = R.cx - l.size / 2, Z0 = R.cz - l.size / 2, near = (o: { x: number; z: number }) => Math.abs(o.x - R.cx) <= l.size / 2 && Math.abs(o.z - R.cz) <= l.size / 2, color = SHADES[R.id];
     const d = new Uint8Array(MAP * MAP * 4), S = l.size, px = S / MAP;
-    for (let j = 0; j < MAP; j++) { if (j % 6 === 5) yield; for (let i = 0; i < MAP; i++) {
+    for (let j = 0; j < MAP; j++) { yield; for (let i = 0; i < MAP; i++) {
       const x = (i + 0.5) * px + X0, z = (j + 0.5) * px + Z0, p = R.paint(x, z), h = R.height(x, z), n = noise(x / 7, z / 7), n2 = noise(x / 19 + 40, z / 19);
       let c = color(x, z, p, h, n, n2);
       // Orillas de arena y fondos

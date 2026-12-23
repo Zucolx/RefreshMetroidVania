@@ -24,6 +24,8 @@ Abre http://localhost:5173. El resto de órdenes:
 | `pnpm build` | Genera el juego en `dist/` |
 | `pnpm preview` | Sirve `dist/` para probarlo |
 
+**Probar un bioma.** En la portada, este botón empieza en la entrada del Valle, del Claro o del Pantano con todo lo anterior hecho, o en el Pantano con la Slime Rosa ya unida. Cada prueba se guarda aparte: tu partida no cambia.
+
 Con `pnpm dev` en marcha, http://localhost:5173/tools/visor.html abre un visor de modelos para desarrollo.
 
 ## Controles
@@ -57,6 +59,8 @@ Hay dos esquemas de teclado y se cambia de uno a otro en *Controles*. El de por 
 **Tecla de enfoque.** Un toque fija a ese enemigo; con uno fijado, un tirón del ratón pasa al siguiente. Mantenida, cambia lo que hacen otras teclas: golpe alto o hacia abajo (atacar), escudo mágico (magia) y salto alto (saltar). En el esquema 3D, atacar en el aire con un enemigo debajo cae en picado sin pulsar nada más.
 
 **Cámara.** En combate se aleja y sube para enseñar a los que te rodean, y una flecha roja avisa si te atacan desde fuera de la imagen. Con el Artificiero, al acercarte a una anilla la busca y la encuadra.
+
+**Táctil.** Palanca a la izquierda y botones a la derecha. Un dedo en cualquier otro sitio gira la cámara y dos la acercan o la alejan.
 
 Todo se puede reasignar, también los botones del ratón. La lista de técnicas de cada personaje está en el menú.
 

@@ -44,7 +44,7 @@ export class PartyUI {
     if (k !== this.key) {
       this.key = k; this.face.innerHTML = portrait(p.who); this.face.style.background = CHARS[p.who].color; this.box.innerHTML = ''; this.rows.clear();
       for (const id of p.team) { const e = el('div', 'mate' + (id === p.who ? ' on' : ''), `<div class="pic" style="background:${CHARS[id].color}">${portrait(id)}</div><div><b>${CHARS[id].name}</b><small>${starText(p.stars[id] ?? 1)}</small><div class="mini"><i></i></div></div>`, this.box); this.rows.set(id, { e, bar: e.querySelector('i')!, w: '' }); }
-      if (p.team.length > 1) this.box.append(this.cd); this.box.classList.toggle('hide', p.team.length < 2);
+      if (p.team.length > 1) this.box.append(this.cd); this.box.classList.toggle('solo', p.team.length < 2);
     }
     for (const [id, r] of this.rows) { const hp = id === p.who ? p.hp : p.ko.has(id) ? 0 : p.bench[id] ?? p.maxHpOf(id), w = `${Math.round((hp / p.maxHpOf(id)) * 100)}%`; if (w !== r.w) { r.w = w; r.bar.style.width = w; } r.e.classList.toggle('ko', p.ko.has(id)); }
     const c = p.swapCd > 0 ? `${(1 - p.swapCd / C.swap.cooldown) * 100}%` : '100%'; if (c !== this.last) { this.last = c; this.cd.style.width = c; this.cd.classList.toggle('ready', p.swapCd <= 0); }

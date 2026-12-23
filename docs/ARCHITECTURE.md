@@ -33,7 +33,7 @@ teclas, mando, táctil ─► core/input ─► InputFrame ─► sim/Game.step(
 
 El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), unidas borde con borde. Cada una vive en su archivo de `data/` (`world.ts` para Brisaclara, `valley.ts` para el Valle, `glade.ts` para el Claro, `bog.ts` para el Pantano) y `buildWorld()` las junta. `level.region(x, z)` dice en cuál estás. En cada una, el terreno es una función de altura, y encima van edificios, árboles, objetos, vecinos y enemigos. La física y el dibujo leen esos mismos datos. **+z es el este y +x el norte.**
 
-- **Regiones** (`RegionView` en `render/open-world.ts`): la tuya se dibuja al cargar. Las demás se preparan a trozos durante la partida (unos 4 ms por cuadro, más si te acercas) y de golpe si viajas a ellas. Las que quedan lejos se ocultan.
+- **Regiones** (`RegionView` en `render/open-world.ts`): la tuya se dibuja al cargar. Las demás se preparan a trozos durante la partida: unos 900 trozos de 1 a 2 ms, y `budget()` reparte los que tocan por cuadro según lo que falte y lo deprisa que vengas y de golpe si viajas a ellas. Las que quedan lejos se ocultan.
 - **Suelo** (`render/ground.ts`): 64 sectores por región con tres niveles de detalle y el color pintado una vez en una textura. La hierba la coloca el sombreador alrededor del jugador.
 - **Árboles** (`render/trees.ts`): las copas son cartas que miran a la cámara. De lejos se usan menos y más grandes. Lo que tapa al personaje se vuelve de trama.
 - **Ambiente** (`render/open-world.ts`): luz, niebla y cielo se mezclan según la zona. El Claro usa tres (`glade`, `dim` junto a un farol sin luz y `cocoon`); su suma es el uniforme `night` del cielo (luna, estrellas y aurora) y del agua. El Pantano usa cuatro (`bog`, `mire`, `camp` y `heart`), que suman el uniforme `cover` del cielo encapotado y encienden la lluvia (`Rain` en `render/paint-view.ts`: una malla que sigue a la cámara).
@@ -62,6 +62,10 @@ El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio
 - `Enemy.freeze` mete a cualquier enemigo en un cubo sólido que se puede pisar. A los de élite solo los frena.
 - `sim/choir.ts`: las ranas (`croaker`) cantan, escuchan y repiten. Las toca un golpe, un proyectil, una onda o un salto encima.
 - **Rendijas** (`crack`): puerta que solo cruza quien tiene `kit.soft`. Cada puerta que sella un tesoro va en `GATES` (`sim/props.ts`) y su tesoro, en `SEALED` (`data/story.ts`): de ahí saca la brújula lo que falta.
+
+## Modos de arranque
+
+`core/mode.ts` decide si la página arranca en la historia, el campo de pruebas, el editor o la prueba de un bioma (`data/trials.ts`). El modo se recuerda en la pestaña y se recarga, en vez de cambiar la dirección: así funciona también dentro de otra página. Al añadir un bioma, añade su prueba a `TRIALS`; `tests/pantano.test.ts` comprueba que empieza en suelo firme y con su misión a la vista.
 
 ## Enfoque y cámara
 

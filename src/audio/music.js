@@ -625,7 +625,7 @@ const spot = {
   shipBell: () => { playNote('bell', 69, { dur: 1.6, vel: 0.07, bus: 'amb' }); playNote('bell', 69, { t: audioTime() + 0.5, dur: 1.6, vel: 0.06, bus: 'amb' }); },
   rattle: () => { for (let i = 0; i < 7; i++) burst({ dur: 0.02, freq: 4200, type: 'bandpass', q: 3, vol: 0.035, at: i * 0.045, bus: 'amb' }); },
 };
-// bed: [frecuencia, Q, volumen] del fondo · spots: [sonido, pausa mín., pausa máx.]
+// bed: [frecuencia, Q, volumen] del fondo · rain: [frecuencia, volumen] de la lluvia, si llueve · spots: [sonido, pausa mín., pausa máx.]
 const AMBIENCES = {
   town: { bed: [600, 0.5, 0.012], spots: [['bird', 2, 6]] },
   forest: { bed: [2400, 0.6, 0.016], spots: [['bird', 1.5, 5], ['cricket', 3, 8]] },
@@ -633,6 +633,9 @@ const AMBIENCES = {
   thorn: { bed: [700, 0.7, 0.02], spots: [['cricket', 2, 6], ['crow', 6, 14], ['chime', 5, 11]] },
   roses: { bed: [2400, 0.6, 0.012], spots: [['chime', 2, 5], ['cricket', 4, 9]] },
   swamp: { bed: [300, 0.7, 0.03], spots: [['frog', 1.5, 5], ['bubble', 1, 4], ['cricket', 3, 7]] },
+  // Pantano: lluvia sobre hojas y agua; a cubierto se oye lejos y gotea.
+  bog: { bed: [420, 0.5, 0.05], rain: [4200, 0.075], spots: [['frog', 1.5, 5], ['bubble', 1.5, 5], ['drip', 1, 3]] },
+  bogIn: { bed: [340, 0.6, 0.06], rain: [1100, 0.02], spots: [['drip', 0.6, 2], ['drip', 1.4, 4], ['bubble', 2, 6]] },
   dwarf: { bed: [120, 0.8, 0.07], spots: [['anvil', 2, 6], ['crackle', 0.6, 2]] },
   volcano: { bed: [90, 0.9, 0.11], spots: [['lava', 0.8, 3], ['crackle', 1, 3]] },
   valley: { bed: [450, 1.2, 0.03], spots: [['crow', 5, 12], ['howlWind', 6, 12]] },
@@ -667,6 +670,7 @@ function updateAmbience() {
       g.gain.setValueAtTime(0, now);
       g.gain.linearRampToValueAtTime(a.bed[2], now + 1.2);
       src.connect(f).connect(g).connect(getBus('amb'));
+      if (a.rain) { const h = ctx.createBiquadFilter(), v = ctx.createGain(); h.type = 'bandpass'; h.frequency.value = a.rain[0]; h.Q.value = 0.3; v.gain.value = a.rain[1] / a.bed[2]; src.connect(h).connect(v).connect(g); }
       src.start();
       ambBed = { src, g };
       ambNext = a.spots.map(([, lo, hi]) => performance.now() + (lo + Math.random() * (hi - lo)) * 1000);

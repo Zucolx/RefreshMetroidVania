@@ -1,9 +1,11 @@
 import { controls } from './core/controls.ts';
+import { goMode, readMode } from './core/mode.ts';
 import { emptyFrame, Input } from './core/input.ts';
 import { lerp, type V3 } from './core/math.ts';
 import { clearProgress, loadExtras, loadProgress, loadSettings, saveProgress } from './core/save.ts';
 import { buildWorld } from './data/world.ts';
 import { applyExtras } from './data/extras.ts';
+import { trialOf, trialProgress } from './data/trials.ts';
 import { newProgress } from './sim/progress.ts';
 import { CONFIG as C } from './data/config.ts';
 import { INTRO } from './data/story.ts';
@@ -19,6 +21,7 @@ import { muffleMusic, playMusic, setAmbience } from './audio/music.js';
 // @ts-ignore
 import { pitchOf, playMotif, Speech } from './audio/voices.js';
 import { OpenWorld } from './render/open-world.ts';
+import { BP } from './data/bog.ts';
 import { VP } from './data/valley.ts';
 import { PLACES } from './data/world.ts';
 import { AMULET_IDS, CHAR_IDS, CHARS } from './data/characters.ts';
@@ -29,17 +32,17 @@ async function boot(): Promise<void> {
   loadSettings();
   await initPhysics();
   const canvas = document.getElementById('game') as HTMLCanvasElement;
-  const q = new URLSearchParams(location.search), campo = q.has('campo'), probar = q.has('probar');
+  const q = readMode(), campo = q.has('campo'), probar = q.has('probar'), trial = trialOf(q.get('bioma'));
   if (q.has('editor')) { const { Editor } = await import('./editor/editor.ts'); new Editor(canvas); document.getElementById('carga')?.remove(); return; }
-  const progress = campo ? null : loadProgress() ?? newProgress();
+  const progress = campo ? null : trial ? loadProgress(trial.id) ?? trialProgress(trial) : loadProgress() ?? newProgress();
   // Prueba desde el editor: equipo completo y sin tocar la partida guardada.
   if (probar && progress) for (const f of ['intro', 'friends', 'friends2', 'equipo', 'amulet_viento', 'gate:valle', 'alq_une', 'rosa_une', 'gate:claro', 'gate:pantano', 'brujula']) progress.flags[f] = true;
-  const game = new Game(progress ? { level: applyExtras(buildWorld(), loadExtras()), seed: Date.now() % 1e6, progress } : { seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input);
+  const game = new Game(progress ? { level: applyExtras(buildWorld(), loadExtras()), seed: Date.now() % 1e6, progress } : { seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input, trial);
   input.attach(canvas); applyVolume(); platform.setupNative();
 
   const S = game.story, home = S ? 'mapa' as const : 'tecnicas' as const;
-  if (S) { (view.world as OpenWorld).lit = (id) => S.has('farol:' + id); if (!probar) S.onSave = saveProgress; ui.story!.map = (id) => { const m = (view.world as OpenWorld).finish(id).ground.map.image; return { data: m.data as unknown as Uint8Array, size: m.width }; }; }
-  ui.onNew = () => { if (S) S.onSave = () => {}; clearProgress(); sessionStorage.setItem('reimage3d.empezar', '1'); location.reload(); };
+  if (S) { (view.world as OpenWorld).lit = (id) => S.has('farol:' + id); if (!probar) S.onSave = (p) => saveProgress(p, trial?.id); ui.story!.map = (id) => { const m = (view.world as OpenWorld).finish(id).ground.map.image; return { data: m.data as unknown as Uint8Array, size: m.width }; }; }
+  ui.onNew = () => { if (S) S.onSave = () => {}; clearProgress(trial?.id); sessionStorage.setItem('reimage3d.empezar', '1'); location.reload(); };
   ui.onStart = () => { game.player.endSprint(); ui.resetZone(); if (S) { S.save(); S.begin(); } else playMusic('lab'); };
   ui.onTitle = () => { playMusic('title'); };
   const travel = (x: number, z: number, y?: number) => { const p = game.player; p.pos = { x, y: y ?? game.level.height(x, z) + 0.05, z }; p.vel = { x: 0, y: 0, z: 0 }; p.kit.cancel(game); p.kit.stopRide(); p.refreshAir(); game.setLock(null); game.snapCamera = true; ui.resetZone(); };
@@ -52,8 +55,9 @@ async function boot(): Promise<void> {
   let speech: { update(n: number): void } | null = null, said = '';
   const sound = () => {
     if (!S || ui.screen === 'title') return; const p = game.player.pos;
-const marsh = p.z > 576, glade = p.z > 192 && !marsh, valley = p.x > 192, crypt = valley && p.y < 7 && Math.hypot(p.x - VP.crypt[0], p.z - VP.crypt[1]) < 20, near = Math.hypot(p.x - VP.castle[0], p.z - VP.castle[1]) < 70;
-    playMusic(S.intro ? 'intro' : game.arenas.active ? 'boss' : game.player.resting ? 'rest' : marsh ? 'swamp' : glade ? 'fairy' : valley ? (near || crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : 'forest'); setAmbience(marsh ? 'swamp' : glade ? 'fairy' : valley ? (crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
+    const marsh = p.z > 576, glade = p.z > 192 && !marsh, valley = p.x > 192, crypt = valley && p.y < 7 && Math.hypot(p.x - VP.crypt[0], p.z - VP.crypt[1]) < 20, near = Math.hypot(p.x - VP.castle[0], p.z - VP.castle[1]) < 70;
+    playMusic(S.intro ? 'intro' : game.arenas.active ? 'boss' : game.player.resting ? 'rest' : marsh ? 'swamp' : glade ? 'fairy' : valley ? (near || crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : 'forest'); const roof = marsh && (Math.hypot(p.x - BP.caves[0], p.z - BP.caves[1]) < 13 || p.y < 13 && Math.hypot(p.x - BP.mangrove[0], p.z - BP.mangrove[1]) < 11);
+    setAmbience(marsh ? (roof ? 'bogIn' : 'bog') : glade ? 'fairy' : valley ? (crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
     const g = game.level.paint(p.x, p.z), over = p.y - game.level.height(p.x, p.z) > 0.4; setGround(over ? 'wood' : g.path > 0.5 || g.stone > 0.5 ? 'stone' : 'grass');
     const d = S.dialog, it = S.intro, key = d ? d.who + d.text : it ? 'intro' + it.i : ''; if (key !== said) { said = key; speech = d ? new Speech(d.voice, d.text, d.voice === 'villager' ? pitchOf(d.who) : 0) : it ? new Speech('narrator', INTRO[it.i][0]) : null; }
     speech?.update(d ? d.shown : it ? it.t * 42 : 0);
@@ -70,6 +74,8 @@ const marsh = p.z > 576, glade = p.z > 192 && !marsh, valley = p.x > 192, crypt 
     for (const [m, p] of real) m.pos = p;
   };
 
+  // Prueba de un bioma: hasta que te sientas en una mesa, se empieza en su entrada.
+  if (trial && !progress!.last) { travel(trial.at[0], trial.at[1]); game.player.yaw = trial.at[2]; }
   if (campo) { game.player.team = CHAR_IDS.slice(0, 3); game.player.amulets = new Set(AMULET_IDS); }
   // Asienta al personaje antes de la portada.
   for (let i = 0; i < 40; i++) game.step(STEP, emptyFrame(), 0);
@@ -78,7 +84,7 @@ const marsh = p.z > 576, glade = p.z > 192 && !marsh, valley = p.x > 192, crypt 
   if (sessionStorage.getItem('reimage3d.empezar')) { sessionStorage.removeItem('reimage3d.empezar'); ui.play(); }
   if (probar) {
     const p = JSON.parse(sessionStorage.getItem('reimage3d.probar') ?? 'null'); if (p && [p.x, p.y, p.z].every(Number.isFinite)) travel(p.x, p.z, p.y); ui.play();
-    const b = document.createElement('button'); b.className = 'btn pri volver'; b.textContent = 'Volver al editor'; b.onclick = () => { location.search = '?editor'; }; document.getElementById('ui')!.append(b);
+    const b = document.createElement('button'); b.className = 'btn pri volver'; b.textContent = 'Volver al editor'; b.onclick = () => goMode('editor'); document.getElementById('ui')!.append(b);
   }
   if (!q.has('rapido')) await view.warm(game);
   let flick = 0, flickT = 0, lostAt = -1e4;

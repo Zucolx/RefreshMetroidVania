@@ -1,0 +1,18 @@
+// «Probar un bioma»: partidas de prueba que empiezan donde empieza cada bioma,
+// con lo anterior hecho. Se guardan aparte y nunca tocan la partida normal.
+import { newProgress, type Progress } from '../sim/progress.ts';
+
+export interface Trial { id: string; name: string; text: string; /** x, z y rumbo. */ at: [number, number, number]; flags: string[]; team: string[] }
+
+const BOSQUE = ['intro', 'friends', 'friends2', 'sala', 'amulet_agua', 'brujula', 'equipo', 'q_molino', 'amulet_viento', 'gate:cantera', 'arena:forja', 'amulet_fuego', 'gate:nido', 'arena:nido', 'amulet_tierra', 'gate:hondo1', 'gate:hondo2', 'fase3', 'q_alquimista', 'ing_seta', 'ing_flor', 'ing_baya', 'alch_done'];
+const VALLE = ['gate:valle', 'alq_une', 'gate:cripta'], CLARO = ['gate:claro', 'q_luz', 'farol:lago', 'farol:setario', 'farol:luna', 'arena:crisalida', 'claro_luz'];
+const ROSA = ['gate:pantano', 'juncia', 'q_rosa', 'pieza:orilla', 'pieza:troncos', 'pieza:islote', 'pieza:coro', 'pieza:cuevas', 'pieza:olla', 'rosa_viva', 'rosa_une'], TEAM = ['espadachin', 'maga', 'artificiero'];
+
+export const TRIALS: Trial[] = [
+  { id: 'pantano', name: 'Pantano', text: 'desde el puente hundido', at: [-44, 551, 0], flags: [...BOSQUE, ...VALLE, ...CLARO], team: TEAM },
+  { id: 'rosa', name: 'Pantano con la Slime Rosa', text: 'ya unida al equipo', at: [-30, 650, 0.4], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA], team: ['rosa', 'maga', 'artificiero'] },
+  { id: 'claro', name: 'Claro de las hadas', text: 'desde el velo de luz', at: [-20, 162, 0], flags: [...BOSQUE, ...VALLE], team: TEAM },
+  { id: 'valle', name: 'Valle del castillo', text: 'desde la aldea, junto a la Guardia', at: [29, -107, 2.1], flags: BOSQUE, team: TEAM },
+];
+export const trialOf = (id: string | null): Trial | null => TRIALS.find((t) => t.id === id) ?? null;
+export function trialProgress(t: Trial): Progress { const p = newProgress(); for (const f of t.flags) p.flags[f] = true; p.team = [...t.team]; p.who = t.team[0]; p.coins = 150; p.potions = 3; p.shards = 2; return p; }

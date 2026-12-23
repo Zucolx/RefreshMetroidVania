@@ -8,6 +8,7 @@ import { GP } from '../src/data/glade.ts';
 import type { CharId } from '../src/data/characters.ts';
 import { CONFIG as C, DEFAULTS } from '../src/data/config.ts';
 import { SEALED } from '../src/data/story.ts';
+import { TRIALS, trialProgress } from '../src/data/trials.ts';
 import { buildWorld } from '../src/data/world.ts';
 import { Game, STEP } from '../src/sim/game.ts';
 import { newRide } from '../src/sim/kits/ride.ts';
@@ -123,4 +124,12 @@ test('Monturas: la ayuda bordea el agua honda en vez de meterse en ella', () => 
     } return n;
   });
   assert.ok(sunk[0] >= 8, `sin ayuda se hunde ${sunk[0]} veces`); assert.ok(sunk[1] <= sunk[0] / 2, `con ayuda, ${sunk[1]} de ${sunk[0]}`);
+});
+
+test('Probar un bioma: cada prueba empieza en suelo firme, con el equipo hecho y su misión a la vista', () => {
+  const first: Record<string, string> = { pantano: 'puente', rosa: 'taller', claro: 'claro', valle: 'valle' };
+  for (const t of TRIALS) {
+    const d = trialProgress(t); assert.deepEqual(readProgress(JSON.stringify(d)), d, `${t.id}: se guarda y se lee igual`); const w = new Trip(d); for (const c of t.team) assert.ok(w.s.roster.includes(c as CharId), `${t.id}: ${c}`); assert.equal(w.p.who, t.team[0]);
+    w.put({ x: t.at[0], y: level.height(t.at[0], t.at[1]), z: t.at[1] }); w.run(1); assert.ok(w.p.onGround && Math.hypot(w.p.pos.x - t.at[0], w.p.pos.z - t.at[1]) < 0.6, `${t.id}: de pie en su sitio`); assert.equal(w.s.tracked()?.id, first[t.id], `${t.id}: misión ${w.s.tracked()?.id}`);
+  }
 });

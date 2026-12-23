@@ -37,7 +37,7 @@ export class Input {
   locked = false;
   /** El navegador soltó el ratón sin que lo pidiéramos (Esc, cambio de ventana). */
   onLost = (): void => {};
-  private surface: HTMLElement | null = null; private wantLock = false; private lockErrors = 0; private lockWorks = false;
+  private surface: HTMLElement | null = null; private wantLock = false; private lockErrors = 0; private lockWorks = false; private leaving = false;
   private keys = new Set<string>();
   private touch: Partial<Record<Action, boolean>> = {};
   private pad: Partial<Record<Action, boolean>> = {};
@@ -51,7 +51,9 @@ export class Input {
     addEventListener('keyup', (e) => this.onKey(e, false));
     addEventListener('blur', () => this.clear());
     this.surface = surface;
-    const button = (e: MouseEvent, on: boolean) => { const k = 'Mouse' + e.button; if (on) { this.keys.add(k); this.device = 'keyboard'; } else this.keys.delete(k); this.recompute(); };
+    // Tras un toque, el navegador finge además un ratón: no cuenta como teclado.
+    let touched = -1e4; addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touched = performance.now(); }, true);
+    const button = (e: MouseEvent, on: boolean) => { const k = 'Mouse' + e.button; if (on) { this.keys.add(k); this.device = performance.now() - touched < 900 ? 'touch' : 'keyboard'; } else this.keys.delete(k); this.recompute(); };
     let drag = false;
     surface.addEventListener('mousedown', (e) => {
       if (this.capture) { this.captureMouse(e); return; }
@@ -69,12 +71,20 @@ export class Input {
     // Asignar un botón del ratón: el izquierdo solo vale sobre la propia casilla.
     addEventListener('mousedown', (e) => { if (this.capture && e.target !== surface) this.captureMouse(e); }, true);
     document.addEventListener('pointerlockchange', () => {
-      const on = document.pointerLockElement === surface, lost = this.locked && !on; this.locked = on;
+      const on = document.pointerLockElement === surface, lost = this.locked && !on && !this.leaving; this.locked = on; if (!on) this.leaving = false;
       if (on) { this.lockWorks = true; this.lockErrors = 0; } if (lost && this.wantLock) this.onLost();
     });
     document.addEventListener('pointerlockerror', () => { this.lockErrors++; });
     surface.addEventListener('wheel', (e) => { this.zoom += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Dedos fuera de los botones: uno gira la cámara y dos la acercan o la alejan.
+    const fingers = new Map<number, { x: number; y: number }>(); let gap = 0; const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' || e.target !== surface && !(e.target as HTMLElement | null)?.classList?.contains('touch') || fingers.size > 1) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) gap = apart(); });
+    addEventListener('pointermove', (e) => {
+      const f = fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; this.device = 'touch';
+      if (fingers.size === 1) { this.look.x += dx * 0.0065; this.look.y += dy * 0.0048; } else { const d = apart(); if (Math.abs(d - gap) > 34) { this.zoom += d > gap ? -1 : 1; gap = d; } }
+    });
+    for (const k of ['pointerup', 'pointercancel'] as const) addEventListener(k, (e) => { fingers.delete(e.pointerId); });
   }
 
   private captureMouse(e: MouseEvent): void {
@@ -91,7 +101,7 @@ export class Input {
   /** Pide o suelta el ratón según lo que haya en pantalla. */
   grab(on: boolean): void {
     if (on === this.wantLock) return; this.wantLock = on;
-    if (on && this.canLock) this.requestLock(); else if (!on && this.locked) document.exitPointerLock();
+    if (on && this.canLock) this.requestLock(); else if (!on && this.locked) { this.leaving = true; document.exitPointerLock(); }
   }
 
   private onKey(e: KeyboardEvent, isDown: boolean): void {

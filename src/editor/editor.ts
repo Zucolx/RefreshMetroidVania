@@ -1,6 +1,7 @@
 // Editor del mundo: coloca piezas sobre Brisaclara y las guarda en el equipo.
 import * as THREE from 'three';
 import { clamp, type V3 } from '../core/math.ts';
+import { goMode } from '../core/mode.ts';
 import { loadExtras, loadSettings, saveExtras } from '../core/save.ts';
 import { cleanText, keepIn, LIMIT, PIECES, pieceOf, readExtras, type Extra } from '../data/extras.ts';
 import { buildWorld } from '../data/world.ts';
@@ -51,8 +52,8 @@ export class Editor {
   private say(t: string): void { this.note.textContent = t; this.note.classList.add('on'); this.noteT = 3; }
 
   // --- Salir, probar, compartir ---
-  private leave(q: string): void { saveExtras(this.list); sessionStorage.setItem('reimage3d.probar', JSON.stringify({ x: this.focus.x, y: this.floor(this.focus.x, this.focus.z, this.focus.y + 3) + 0.1, z: this.focus.z, yaw: this.yaw, dist: this.dist })); location.search = q; }
-  probar(): void { this.leave('?probar'); }
+  private leave(q: string): void { saveExtras(this.list); sessionStorage.setItem('reimage3d.probar', JSON.stringify({ x: this.focus.x, y: this.floor(this.focus.x, this.focus.z, this.focus.y + 3) + 0.1, z: this.focus.z, yaw: this.yaw, dist: this.dist })); goMode(q); }
+  probar(): void { this.leave('probar'); }
   private box(title: string, text: string, value: string, ok: string, on: (v: string) => string | null, extra?: [string, () => void]): void {
     this.dialog?.remove(); const m = (this.dialog = el('div', 'modal', '', document.getElementById('ui')!)), w = el('div', 'ask', `<h2>${title}</h2><p>${text}</p>`, m), a = el('textarea', '', '', w), err = el('p', 'err', '', w), s = el('div', 'seg', '', w); a.value = value; a.setAttribute('aria-label', title);
     const close = () => { m.remove(); this.dialog = null; }; button(ok, 'btn pri', () => { const e = on(a.value); if (e) err.textContent = e; else close(); }, s); if (extra) button(extra[0], 'btn', extra[1], s); button('Cerrar', 'btn', close, s); a.focus(); if (value) a.select(); m.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); };

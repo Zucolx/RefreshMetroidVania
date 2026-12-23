@@ -42,6 +42,8 @@ const MOODS: Record<MoodId, Mood> = {
 };
 
 /** Lo que se dibuja de una región. Se construye por partes, en segundo plano. */
+/** Trozos en que se parte, más o menos, la preparación de una región. */
+const CHUNKS = 960;
 class RegionView {
   readonly group = new THREE.Group(); readonly region: Region; ready = false;
   readonly ground: Ground; trees: Trees | null = null; readonly buildings = new Buildings(); readonly decor = new Decor(); water: THREE.ShaderMaterial | null = null; tables: ReturnType<typeof buildTables> | null = null;
@@ -56,7 +58,10 @@ class RegionView {
     for (const o of [this.ground.group, this.trees.group, this.decor.group, w.group]) { o.updateMatrixWorld(true); o.matrixWorldAutoUpdate = false; } this.quality(this.q);
   }
   /** Trabaja `ms` milisegundos (o hasta acabar). Devuelve true si ya está completa. */
-  step(ms: number): boolean { const t = performance.now(); while (!this.ready) { this.work.next(); if (performance.now() - t > ms) break; } return this.ready; }
+  step(ms: number): boolean { const t = performance.now(); let k = t; while (!this.ready) { this.work.next(); this.done++; k = performance.now(); if (k - t > ms) break; } this.spent += k - t; return this.ready; }
+  private done = 0; private spent = 0;
+  /** Milisegundos por cuadro para llegar a tiempo si faltan `time` segundos: poco si sobra, más si vienes deprisa. */
+  budget(time: number, dt: number): number { const left = Math.max(60, CHUNKS - this.done) * (this.done ? this.spent / this.done : 1.4); return clamp(left / Math.max(1, time / Math.max(dt, 0.008)), 2.5, 16); }
   quality(q: string): void { this.q = q; this.ground.quality(q); this.decor.quality(q); this.trees?.quality(q); }
   /** Distancia del punto al cuadrado de la región (0 si está dentro). */
   far(p: { x: number; z: number }): number { return Math.max(0, Math.abs(p.x - this.region.cx) - 192, Math.abs(p.z - this.region.cz) - 192); }
@@ -82,12 +87,12 @@ export class OpenWorld implements WorldLike {
   }
   /** Termina ahora una región (al cargar, al viajar o al abrir su mapa). */
   finish(id: string): RegionView { const r = this.regions.find((q) => q.region.id === id)!; if (!r.ready) { r.step(Infinity); this.scene.add(r.group); } return r; }
-  private seen = { x: 1e9, z: 0 };
+  private seen = { x: 1e9, z: 0 }; private pace = 0;
   /** Avanza las regiones pendientes, primero la más cercana, sin pasarse del tiempo (de golpe si se acaba de viajar junto a una). */
-  private prepare(p: { x: number; z: number }): void {
-    const jump = Math.hypot(p.x - this.seen.x, p.z - this.seen.z) > 20; this.seen = { x: p.x, z: p.z };
+  private prepare(p: { x: number; z: number }, dt: number): void {
+    const went = Math.hypot(p.x - this.seen.x, p.z - this.seen.z), jump = went > 20; this.seen = { x: p.x, z: p.z }; if (!jump) this.pace += (went / Math.max(dt, 0.004) - this.pace) * 0.05;
     const todo = this.regions.filter((r) => !r.ready && r.far(p) < 150); if (!todo.length) return; todo.sort((a, b) => a.far(p) - b.far(p)); const r = todo[0], d = r.far(p);
-    if (r.step(d === 0 || (jump && d < 90) ? Infinity : d < 60 ? 14 : 4)) { this.scene.add(r.group); }
+    if (r.step(d === 0 || (jump && d < 90) ? Infinity : r.budget(Math.max(0, d - 12) / Math.max(7, this.pace), dt))) { this.scene.add(r.group); }
   }
   /** Polen de día, luciérnagas en lo hondo: puntos que envuelven a la cámara. */
   private makeMotes(): THREE.Points {
@@ -109,7 +114,7 @@ export class OpenWorld implements WorldLike {
     return { heart, camp, mire, bog: Math.max(0, marsh - heart - camp - mire), cocoon, dim, glade: Math.max(0, claro - cocoon - dim), hall, high, forest: Math.max(0, forest), town: Math.max(0, home - hall - high - forest), crypt, gorge, castle, dusk: Math.max(0, valley - crypt - gorge - castle) };
   }
   update(t: number, focus: THREE.Vector3, cam: THREE.Vector3, dir?: THREE.Vector3): void {
-    const dt = clamp(t - this.last, 0, 0.1); this.last = t; const p = focus, to = this.weigh(p); this.prepare(p);
+    const dt = clamp(t - this.last, 0, 0.1); this.last = t; const p = focus, to = this.weigh(p); this.prepare(p, dt);
     const jump = this.sky.mesh.position.distanceTo(cam) > 12, mix = (f: (m: Mood) => string, out: THREE.Color) => { out.setRGB(0, 0, 0); for (const k of IDS) if (this.w[k] > 0.001) { A.set(f(MOODS[k])); out.r += A.r * this.w[k]; out.g += A.g * this.w[k]; out.b += A.b * this.w[k]; } }, num = (f: (m: Mood) => number) => IDS.reduce((a, k) => a + f(MOODS[k]) * this.w[k], 0);
     for (const k of IDS) this.w[k] = jump ? to[k] : damp(this.w[k], to[k], 1.4, dt);
     mix((m) => m.fog, this.fog.color); this.fog.near = num((m) => m.near); this.fog.far = num((m) => m.far); mix((m) => m.hemi, this.hemi.color); mix((m) => m.under, this.hemi.groundColor); this.hemi.intensity = num((m) => m.amb); mix((m) => m.sun, this.sun.color); this.sun.intensity = num((m) => m.power);

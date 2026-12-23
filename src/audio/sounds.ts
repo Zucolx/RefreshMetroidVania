@@ -1,7 +1,7 @@
 // Traduce los sucesos de la partida a sonidos, con volumen según la distancia.
 import type { GameEvent } from '../sim/events.ts';
 // @ts-ignore — módulos JS copiados de RE·IMAGE.
-import { playNote, sfx } from './audio.js';
+import { burst, playNote, sfx } from './audio.js';
 // @ts-ignore
 import { stinger } from './music.js';
 
@@ -13,6 +13,8 @@ type Sfx = Record<string, (...a: unknown[]) => void>;
 const S = sfx as Sfx;
 /** Notas seguidas, una detrás de otra. */
 const arp = (inst: string, notes: number[], gap: number, dur: number, vel: number) => notes.forEach((n, i) => setTimeout(() => playNote(inst, n, { dur, vel: vel * (1 - i * 0.08), bus: 'sfx' }), i * gap * 1000));
+/** Soplo de aire: planear, corrientes y soltar el gancho. */
+const air = (dur: number, vol: number) => burst({ dur, freq: 700, type: 'bandpass', q: 0.9, vol, sweep: 2.2, attack: dur * 0.3 });
 const MAP: Partial<Record<GameEvent['type'], string | ((e: GameEvent) => void)>> = {
   recovered: (e) => { if (e.kind !== 'hada') S.recovered(); },
   jump: (e) => { if (e.kind !== 'enemy') S.jump(); }, doubleJump: 'doubleJump', highJump: 'highJump', land: (e) => { S.land(e.a ?? 0.4); }, dash: 'dash', sprint: 'sprint', step: (e) => { if (e.kind === 'baya') S.pop(); else S.step(ground); },
@@ -22,12 +24,12 @@ const MAP: Partial<Record<GameEvent['type'], string | ((e: GameEvent) => void)>>
   bolt: 'magic', boltCharged: 'magicCharged', magicShield: 'shield', explosion: 'explosion', reflect: 'parry', noMana: 'noMana', shockwave: 'shockwave',
   hurt: 'hurt', hazard: 'hazard', ko: 'ko', respawn: 'respawn', potion: 'pickup', rest: 'save', meditate: 'meditate', denied: 'denied',
   coin: (e) => { S.coin((e.a ?? 1) >= 5); }, pickup: (e) => { if (e.kind === 'amulet') { S.amulet(); stinger('amulet'); } else if (e.kind === 'ingredient') S.questItem(); else S.pickup(); }, chest: (e) => { if (e.kind === 'open') { S.treasure(); S.creak(); } else S.gate(); },
-  crystal: () => { S.magicCharged(); S.recovered(); }, bell: (e) => { playNote('bell', [69, 73, 76][(e.a ?? 0) % 3], { dur: 1.8, vel: 0.7, bus: 'sfx' }); }, bounce: () => { S.squish(); S.doubleJump(); }, wind: 'swish', wisp: () => { playNote('glass', 84 + Math.floor(Math.random() * 3) * 4, { dur: 0.8, vel: 0.3, bus: 'sfx' }); },
-  skin: (e) => { if (e.kind === 'piedra') S.anchor(); else if (e.kind === 'etereo') S.meditate(); else S.pop(); }, charm: 'questItem', puddle: 'steam', relic: () => { S.amulet(); stinger('amulet'); }, toll: (e) => { playNote('bell', [57, 57, 57][(e.a ?? 0) % 3], { dur: 4, vel: 0.95, bus: 'sfx' }); playNote('bell', 45, { dur: 5, vel: 0.7, bus: 'sfx' }); },
+  crystal: () => { S.magicCharged(); S.recovered(); }, bell: (e) => { playNote('bell', [69, 73, 76][(e.a ?? 0) % 3], { dur: 1.8, vel: 0.7, bus: 'sfx' }); }, bounce: () => { S.squish(); S.doubleJump(); }, wind: () => air(0.7, 0.3), wisp: () => { playNote('glass', 84 + Math.floor(Math.random() * 3) * 4, { dur: 0.8, vel: 0.3, bus: 'sfx' }); },
+  skin: (e) => { if (e.kind === 'piedra') S.anchor(); else if (e.kind === 'etereo') S.meditate(); else S.pop(); }, charm: 'questItem', puddle: 'steam', relic: () => { S.amulet(); stinger('amulet'); }, toll: (e) => { playNote('bell', [57, 57, 57][(e.a ?? 0) % 3], { dur: 4, vel: 0.62, bus: 'sfx' }); playNote('bell', 45, { dur: 5, vel: 0.44, bus: 'sfx' }); },
   seed: (e) => { arp('glass', e.kind === 'come' ? [88, 91] : [76, 83, 88], 0.07, 0.9, 0.34); }, lantern: (e) => { S.magicCharged(); S.recovered(); if (e.kind === 'fuente') stinger('amulet'); else arp('bell', [64, 71, 76, 80], 0.09, 2.4, 0.5); }, racer: (e) => { arp('celesta', e.kind === 'pillada' ? [79, 84, 88, 91] : [91, 86], 0.06, 0.6, 0.4); },
-  paint: (e) => { if (e.kind === 'mezcla') playNote('xylo', [79, 83, 86][e.a ?? 0], { dur: 0.4, vel: 0.4, bus: 'sfx' }); else if (e.kind === 'onda') { S.whoosh(); S.squish(); } else if (e.kind === 'azul') { S.magicCharged(); S.clink(); } else if (e.kind === 'deshielo') S.crunch(); else { S.squish(); S.explosion(); } }, croak: (e) => { playNote('xylo', [67, 71, 74, 79][e.a ?? 0], { dur: 0.7, vel: 0.62, bus: 'sfx' }); playNote('clav', [43, 47, 50, 55][e.a ?? 0], { dur: 0.35, vel: 0.4, bus: 'sfx' }); },
+  paint: (e) => { if (e.kind === 'mezcla') playNote('xylo', [79, 83, 86][e.a ?? 0], { dur: 0.4, vel: 0.4, bus: 'sfx' }); else if (e.kind === 'onda') { S.whoosh(); S.squish(); } else if (e.kind === 'azul') { S.magicCharged(); S.clink(); } else if (e.kind === 'deshielo') S.crunch(); else { S.squish(); S.explosion(); } }, croak: (e) => { playNote('xylo', [67, 71, 74, 79][e.a ?? 0], { dur: 0.7, vel: 0.42, bus: 'sfx' }); playNote('clav', [43, 47, 50, 55][e.a ?? 0], { dur: 0.35, vel: 0.26, bus: 'sfx' }); },
   hover: () => { S.meditate(); S.whoosh(); }, surf: () => { S.steam(); S.whoosh(); }, sight: 'tick', hurl: 'whoosh', slam: () => { S.thud(); S.anchor(); }, compass: (e) => { playNote('celesta', 79 + Math.round((e.a ?? 0) * 3) * 2, { dur: 0.5, vel: 0.16 + (e.a ?? 0) * 0.2, bus: 'sfx' }); },
-  swap: 'swap', entry: 'whoosh', quake: () => { S.shockwave(); S.thud(); }, spark: () => S.magic(), burst: () => { S.magicCharged(); }, gust: (e) => { S.whoosh(); if ((e.r ?? 0) > 3) S.jump(); }, glide: 'swish', fairies: 'questItem', whip: () => { S.slash(); S.clack(); }, bomb: 'tick', blast: 'explosion', hook: 'thwip', latch: 'clack', release: 'swish', rocket: () => { S.explosion(); S.whoosh(); }, fire: 'flame', burn: () => { S.flame(); S.steam(); }, break: () => { S.crunch(); S.explosion(); }, morph: 'squish', arena: (e) => { if (e.kind === 'abre') stinger('victory'); else { S.gate(); S.bossRoar(); } }, wave: 'zap', star: () => { S.upgrade('forge'); },
+  swap: 'swap', entry: 'whoosh', quake: () => { S.shockwave(); S.thud(); }, spark: () => S.magic(), burst: () => { S.magicCharged(); }, gust: (e) => { S.whoosh(); if ((e.r ?? 0) > 3) S.jump(); }, glide: () => air(0.55, 0.26), fairies: 'questItem', whip: () => { S.slash(); S.clack(); }, bomb: 'tick', blast: 'explosion', hook: 'thwip', latch: 'clack', release: () => air(0.22, 0.24), rocket: () => { S.explosion(); S.whoosh(); }, fire: 'flame', burn: () => { S.flame(); S.steam(); }, break: () => { S.crunch(); S.explosion(); }, morph: 'squish', arena: (e) => { if (e.kind === 'abre') stinger('victory'); else { S.gate(); S.bossRoar(); } }, wave: 'zap', star: () => { S.upgrade('forge'); },
   web: 'web', pop: (e) => { if (e.kind === 'slime' || e.kind === 'rosa') S.squish(); else S.pop(); }, reveal: () => { S.crunch(); S.creak(); }, splash: 'splash', next: 'dialogNext', door: (e) => { if (e.kind === 'raices') { S.gate(); S.creak(); } else S.door(); }, buy: () => { S.coin(true); S.pickup(); }, sonic: 'whisper', toast: 'toast', quest: (e) => { if (e.kind === 'done') stinger('victory'); else S.questItem(); }, omen: () => { stinger('omen'); S.bossRoar(); },
   howl: 'howl', bite: 'web', shoot: 'zap', aim: 'tick', stun: 'pop', lock: 'uiSelect', unlock: 'uiBack', recenter: 'swish',
 };

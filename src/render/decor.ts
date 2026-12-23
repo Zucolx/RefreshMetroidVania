@@ -53,7 +53,7 @@ export class Decor {
     const S = 56, by = new Map<string, THREE.Matrix4[]>(), put = (k: Kind, x: number, z: number, s: number, seed: number) => { const key = `${k}|${Math.floor(x / S)}|${Math.floor(z / S)}`; (by.get(key) ?? by.set(key, []).get(key)!).push(new THREE.Matrix4().compose(new THREE.Vector3(x, k === 'pad' ? R.water(x, z) + 0.02 : l.height(x, z) - 0.04, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), seed * 6.28), new THREE.Vector3(s, s, s))); };
     const all = [...l.props.filter((p) => p.kind !== 'wisp'), ...l.tables, ...l.npcs, ...l.spawns], step = 3.1, H = l.size / 2;
     const home = R.id === 'brisaclara', near = (b: { x: number; z: number }) => Math.abs(b.x - R.cx) < H && Math.abs(b.z - R.cz) < H, spots = all.filter(near), houses = l.buildings.filter((b) => near(b) && b.type in SPACE), arenas = l.arenas.filter(near);
-    for (let i = 0; i < l.size / step; i++) { if (i % 6 === 5) yield; for (let j = 0; j < l.size / step; j++) {
+    for (let i = 0; i < l.size / step; i++) { if (i % 2) yield; for (let j = 0; j < l.size / step; j++) {
       const x = R.cx - H + (i + hash(i, j + 3)) * step, z = R.cz - H + (j + hash(i + 7, j)) * step, r = hash(i + 91, j + 13), a = hash(i + 5, j + 55); if (Math.max(Math.abs(x - R.cx), Math.abs(z - R.cz)) > (home ? 178 : 184)) continue;
       const h = R.height(x, z), sl = Math.hypot(R.height(x + 1, z) - R.height(x - 1, z), R.height(x, z + 1) - R.height(x, z - 1)) / 2; if (sl > 0.7 || h < R.water(x, z) + 0.25 && (R.id !== 'pantano' || h < R.water(x, z) - 1.2)) continue;
       if (spots.some((s) => Math.abs(s.x - x) < 1.7 && Math.abs(s.z - z) < 1.7) || houses.some((b) => Math.hypot(b.x - x, b.z - z) < SPACE[b.type]!)) continue;

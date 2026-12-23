@@ -162,8 +162,8 @@ export class Buildings {
     // Lo de fuera de la aldea va por sectores, para no dibujar lo que no se ve.
     // Por sectores: lo que queda fuera de la imagen o más allá de la niebla no se dibuja.
     const cell = (m: Map<string, StaticKit>, x: number, z: number) => { const k = `${Math.floor(x / 40)},${Math.floor(z / 40)}`; return m.get(k) ?? m.set(k, new StaticKit()).get(k)!; }, wildAt = (x: number, z: number) => cell(wilds, x, z);
-    let n = 0; for (const b of l.buildings) {
-      if (++n % 4 === 0) yield;
+    for (const b of l.buildings) {
+      yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
       if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
