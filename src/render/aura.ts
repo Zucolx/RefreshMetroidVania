@@ -11,7 +11,7 @@ function material(w: number, soft: boolean): THREE.MeshBasicMaterial {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT, uW, uP; varying vec3 aN, aV; varying float aY;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n float od = clamp(length((modelViewMatrix * vec4(position, 1.0)).xyz) / 8.0, 0.3, 3.4); aY = position.y;
         transformed += normalize(normal) * (uW * od * (0.35 + 0.65 * uP) * ${soft ? '(1.0 + 0.32 * sin(position.y * 11.0 - uT * 7.0 + position.x * 9.0))' : '1.0'});`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\n aV = -mvPosition.xyz; vec3 an = normalize(normal);\n #ifdef USE_SKINNING\n an = (mat3(skinMatrix) * an);\n #endif\n aN = normalMatrix * an;');
+      .replace('#include <project_vertex>', '#include <project_vertex>\n aV = -mvPosition.xyz; vec3 an = normalize(normal);\n #ifdef USE_SKINNING\n an = (mat3(skinMatrix) * an);\n #endif\n aN = normalMatrix * an;\n // Detrás del cuerpo entero: solo asoma la silueta, no invade otras piezas.\n vec4 back = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.95, 0.0)); gl_Position.z = back.z / back.w * gl_Position.w;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT, uP; uniform vec3 uC; varying vec3 aN, aV; varying float aY;')
       .replace('#include <opaque_fragment>', soft ? 'float fz = abs(dot(normalize(aN), normalize(aV))); outgoingLight = mix(uC, vec3(1.0), 0.12 + 0.1 * sin(aY * 8.0 - uT * 6.0)); diffuseColor.a = smoothstep(0.02, 0.62, fz) * (0.62 + 0.14 * sin(uT * 5.0)) * uP;\n#include <opaque_fragment>'
         : 'outgoingLight = mix(uC, vec3(1.0), 0.55); diffuseColor.a = 0.95 * uP;\n#include <opaque_fragment>');
