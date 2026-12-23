@@ -8,7 +8,7 @@ import { toon, withOutline } from './toon.ts';
 export type Mood = 'normal' | 'pain' | 'calm' | 'fierce';
 /** Rasgos de cada cual. 1 es la medida normal. */
 export interface Face {
-  jaw?: number; chin?: number; long?: number; cheek?: number; nose?: number; noseW?: number; lips?: number;
+  jaw?: number; chin?: number; long?: number; ear?: number; nose?: number; noseW?: number; lips?: number;
   eye?: { w?: number; h?: number; tilt?: number; gap?: number };
   brow?: { thick?: number; tilt?: number; arch?: number; color?: string };
   mouth?: { w?: number; curve?: number; smirk?: number };
@@ -27,23 +27,19 @@ const curve = (keys: XY[]) => (y: number): number => {
 
 /** Relieve de una cabeza: medias anchuras, frente y nuca por altura, y los detalles de la cara. */
 function sculpt(f: Face) {
-  const j = f.jaw ?? 1, chin = f.chin ?? 1, ch = f.cheek ?? 1, N = f.nose ?? 1, nw = f.noseW ?? 1, lips = f.lips ?? 0.5, eg = 0.0465 * (f.eye?.gap ?? 1);
-  const W = curve([[0.137, 0], [0.13, 0.04], [0.105, 0.083], [0.065, 0.111], [0.03, 0.118], [0, 0.1165], [-0.03, 0.112 * (0.5 + 0.5 * j)], [-0.06, 0.1 * j], [-0.088, 0.085 * j], [-0.112, 0.063 * j], [-0.13, 0.04 * j], [-0.143, 0.016 * j], [-0.147, 0]]);
-  const F = curve([[0.137, 0], [0.13, 0.042], [0.105, 0.083], [0.065, 0.107], [0.03, 0.115], [0, 0.1125], [-0.03, 0.112], [-0.06, 0.111], [-0.088, 0.108], [-0.112, 0.103], [-0.13, 0.095], [-0.143, 0.074], [-0.147, 0.05]]);
-  const K = curve([[0.137, 0], [0.13, -0.05], [0.105, -0.097], [0.065, -0.126], [0.03, -0.133], [0, -0.13], [-0.03, -0.117], [-0.06, -0.094], [-0.088, -0.06], [-0.112, -0.022], [-0.13, 0.012], [-0.143, 0.04], [-0.147, 0.05]]);
-  // Frente plana arriba, óvalo en los pómulos y cuña en la mandíbula.
-  const E = curve([[0.137, 2], [0.06, 2.25], [0, 2.35], [-0.04, 2.2], [-0.08, 1.95], [-0.12, 1.8], [-0.147, 1.8]]);
-  /** Lo que sobresale o se hunde en (x, y) de la cara. */
+  const j = f.jaw ?? 1, chin = f.chin ?? 1, N = f.nose ?? 1, nw = f.noseW ?? 1, lips = f.lips ?? 0.3, eg = 0.049 * (f.eye?.gap ?? 1), J = (k: number) => 1 + (j - 1) * k;
+  // Óvalo ancho: la mandíbula sigue llena a la altura de la boca y acaba en un mentón romo.
+  const W = curve([[0.137, 0], [0.13, 0.042], [0.105, 0.086], [0.065, 0.111], [0.03, 0.1165], [0, 0.117], [-0.03, 0.1155], [-0.055, 0.109 * J(0.6)], [-0.078, 0.0985 * J(1)], [-0.1, 0.0835 * J(1)], [-0.118, 0.0655 * J(1)], [-0.131, 0.0455 * J(0.9)], [-0.139, 0.026 * J(0.8)], [-0.143, 0]]);
+  const F = curve([[0.137, 0], [0.13, 0.044], [0.105, 0.085], [0.065, 0.107], [0.03, 0.1135], [0, 0.113], [-0.03, 0.1135], [-0.055, 0.113], [-0.078, 0.1115], [-0.1, 0.1095], [-0.118, 0.1065], [-0.131, 0.099], [-0.139, 0.082], [-0.143, 0.05]]);
+  const K = curve([[0.137, 0], [0.13, -0.05], [0.105, -0.097], [0.065, -0.126], [0.03, -0.133], [0, -0.13], [-0.03, -0.119], [-0.055, -0.1], [-0.078, -0.072], [-0.1, -0.038], [-0.118, -0.004], [-0.131, 0.022], [-0.139, 0.038], [-0.143, 0.05]]);
+  const E = curve([[0.137, 2], [0.06, 2.2], [0, 2.35], [-0.05, 2.35], [-0.09, 2.3], [-0.143, 2.1]]);
+  /** Lo que sobresale o se hunde en (x, y): lo justo para que se lea a la distancia de juego. */
   const relief = (x: number, y: number): number => {
     const a = Math.abs(x); let z = 0;
-    z -= 0.0125 * G(a, y, eg, -0.001, 0.03, 0.0165); z -= 0.005 * G(a, y, 0.02, 0.006, 0.01, 0.013);            // cuencas y lagrimal
-    z += 0.0062 * G(a, y, eg - 0.004, 0.0275, 0.032, 0.0085); z += 0.003 * G(x, y, 0, 0.03, 0.02, 0.011);          // arco de las cejas
-    // Nariz: puente recto que gana altura hasta una punta afilada
-    const t = THREE.MathUtils.clamp((0.022 - y) / (0.022 + 0.0425), 0, 1), under = y < -0.0425 ? THREE.MathUtils.smoothstep(y, -0.0545, -0.0425) : 1, top = THREE.MathUtils.smoothstep(y, 0.036, 0.012); if (y > -0.0545 && y < 0.036) z += N * (0.0065 + 0.0275 * t ** 1.3) * under * top * Math.exp(-((a / ((0.0068 + 0.0058 * t) * nw)) ** 2.4));
-    z += 0.0058 * N * G(a, y, 0.0115 * nw, -0.0455, 0.0058 * nw, 0.0065);                                               // aletas
-    z += 0.0058 * ch * G(a, y, 0.077, -0.026, 0.024, 0.0165); z -= 0.0058 * ch * G(a, y, 0.066, -0.064, 0.021, 0.02);   // pómulo y hueco
-    z -= 0.0022 * G(x, y, 0, -0.064, 0.0055, 0.006); z += (0.0026 + 0.003 * lips) * G(x, y, 0, -0.0745, 0.02, 0.0048); z -= 0.0035 * G(x, y, 0, -0.0805, 0.024, 0.0024); z += (0.0034 + 0.0034 * lips) * G(x, y, 0, -0.0865, 0.0165, 0.0055); z -= 0.0042 * G(x, y, 0, -0.0985, 0.022, 0.0055);
-    z += 0.0085 * chin * G(x, y, 0, -0.121, 0.02 * j, 0.012); z += 0.003 * G(a, y, 0.062 * j, -0.098, 0.018, 0.013);    // mentón y ángulo de la mandíbula
+    z -= 0.0075 * G(a, y, eg, -0.006, 0.033, 0.023); z += 0.0035 * G(a, y, eg - 0.004, 0.03, 0.036, 0.011);          // cuencas y cejas
+    // Nariz: una cuña sencilla y pequeña
+    const t = THREE.MathUtils.clamp((0.012 - y) / 0.057, 0, 1), under = y < -0.045 ? THREE.MathUtils.smoothstep(y, -0.056, -0.045) : 1, top = 1 - THREE.MathUtils.smoothstep(y, 0, 0.022); if (y > -0.056 && y < 0.022) z += N * (0.004 + 0.0205 * t ** 1.25) * under * top * Math.exp(-((a / ((0.0065 + 0.0062 * t) * nw)) ** 2.2));
+    z += 0.0028 * (0.6 + lips) * G(x, y, 0, -0.0745, 0.02, 0.005) + 0.0034 * (0.6 + lips) * G(x, y, 0, -0.088, 0.017, 0.006); z += 0.004 * chin * G(x, y, 0, -0.121, 0.026 * j, 0.013);      // labios y mentón
     return z;
   };
   /** Profundidad de la cara en (x, y). */
@@ -57,22 +53,22 @@ const paint = (g: THREE.BufferGeometry, c: string): THREE.BufferGeometry => { co
 
 /** Superficie de la cabeza, más densa por delante. */
 function skull(f: Face, col: Colors, S: ReturnType<typeof sculpt>, lite: boolean): THREE.BufferGeometry {
-  const ys: number[] = [], [A, M, Z] = lite ? [7, 26, 6] : [9, 42, 9]; for (let i = 0; i < A; i++) ys.push(0.137 - 0.092 * (i / A) ** 1.5); for (let i = 0; i < M; i++) ys.push(0.045 - 0.15 * (i / M)); for (let i = 0; i <= Z; i++) ys.push(-0.105 - 0.042 * (1 - (1 - i / Z) ** 1.6));
-  const cols = lite ? 48 : 76, pos: number[] = [], c: number[] = [], idx: number[] = [], skin = new THREE.Color(col.skin), warm = new THREE.Color(tint(col.skin, '#d8583c', 0.42)), lip = new THREE.Color(tint(col.skin, '#b03a3a', 0.3 + 0.32 * (f.lips ?? 0.5))), dark = new THREE.Color(tint(col.skin, '#7a3a2a', 0.5)), beard = new THREE.Color(tint(col.skin, col.hair, 0.42)), Q = new THREE.Color();
+  const ys: number[] = [], [A, M, Z] = lite ? [7, 26, 6] : [9, 42, 9]; for (let i = 0; i < A; i++) ys.push(0.137 - 0.092 * (i / A) ** 1.5); for (let i = 0; i < M; i++) ys.push(0.045 - 0.15 * (i / M)); for (let i = 0; i <= Z; i++) ys.push(-0.105 - 0.038 * (1 - (1 - i / Z) ** 1.7));
+  const cols = lite ? 48 : 76, pos: number[] = [], c: number[] = [], idx: number[] = [], skin = new THREE.Color(col.skin), warm = new THREE.Color(tint(col.skin, '#d8583c', 0.42)), lip = new THREE.Color(tint(col.skin, '#b03a3a', 0.3 + 0.32 * (f.lips ?? 0.5))), beard = new THREE.Color(tint(col.skin, col.hair, 0.42)), Q = new THREE.Color();
   const has = (m: string) => f.marks?.includes(m as never);
   for (const y of ys) for (let i = 0; i <= cols; i++) {
     const q = (i / cols) * 2 - 1, a = Math.PI * (0.4 * q + 0.6 * q ** 3), s = Math.sin(a), k = Math.cos(a), n = k > 0 ? S.E(y) : 2.1, x = S.W(y) * Math.sign(s) * Math.abs(s) ** (2 / n), front = THREE.MathUtils.smoothstep(k, 0.05, 0.4);
     pos.push(x, y, k > 0 ? S.F(y) * k ** (2 / n) + S.relief(x, y) * front : S.K(y) * Math.abs(k) ** (2 / n)); const e = Math.abs(x);
-    // Color de la piel: labios, calor en nariz y mejillas y sombra en las cuencas
-    Q.copy(skin).lerp(dark, 0.34 * front * G(e, y, S.eg, 0.0125, 0.026, 0.008) + 0.2 * front * G(e, y, 0.017, 0.004, 0.008, 0.012)); Q.lerp(warm, front * (0.16 * G(e, y, 0.07, -0.034, 0.024, 0.015) * (has('colorete') ? 2.6 : 1) + 0.24 * G(x, y, 0, -0.043, 0.011, 0.008)));
-    Q.lerp(dark, 0.5 * front * G(e, y, 0.0085, -0.0515, 0.004, 0.0026)); Q.lerp(lip, front * Math.min(1, (0.55 + 0.45 * (f.lips ?? 0.5)) * (G(x, y, 0, -0.0755, 0.021, 0.0042) + G(x, y, 0, -0.0865, 0.0175, 0.0052))));
+    // Piel lisa: solo un poco de calor en nariz y mejillas, y los labios
+    Q.copy(skin).lerp(warm, front * ((has('colorete') ? 0.42 : 0.12) * G(e, y, 0.072, -0.042, 0.024, 0.017) + 0.2 * G(x, y, 0, -0.046, 0.011, 0.008)));
+    Q.lerp(lip, front * Math.min(1, 1.5 * (f.lips ?? 0.3)) * Math.min(1, G(x, y, 0, -0.076, 0.019, 0.0042) + G(x, y, 0, -0.087, 0.0165, 0.0052)));
     if (has('barba')) Q.lerp(beard, front * 0.62 * Math.min(1, THREE.MathUtils.smoothstep(-y, 0.075, 0.1) * (1 - 0.8 * G(x, y, 0, -0.085, 0.022, 0.01)) + 0.8 * G(e, y, 0.012, -0.064, 0.02, 0.005) + THREE.MathUtils.smoothstep(e, 0.06, 0.08) * THREE.MathUtils.smoothstep(-y, 0.03, 0.06)));
     c.push(Q.r, Q.g, Q.b);
   }
   const R = cols + 1; for (let r = 0; r < ys.length - 1; r++) for (let i = 0; i < cols; i++) { const a = r * R + i, b = a + R; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(idx); g.computeVertexNormals();
-  // Sombra de volumen: planos de la nariz, las cuencas y la mandíbula, con corte nítido
-  { const N = g.getAttribute('normal'), P = g.getAttribute('position'), K = g.getAttribute('color'), sh = new THREE.Color(tint(col.skin, '#c8604a', 0.3)), li = new THREE.Color(tint(col.skin, '#fff6e4', 0.4)); for (let i = 0; i < N.count; i++) { if (P.getZ(i) < 0.02) continue; const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), v = nx * 0.34 + ny * 0.42 + nz * 0.84, y = P.getY(i), x = P.getX(i), low = THREE.MathUtils.smoothstep(y, -0.15, -0.115), t = THREE.MathUtils.clamp((0.02 - y) / 0.0625, 0, 1), nose = y < 0.02 && y > -0.047 && x < -0.0012 ? 1 - THREE.MathUtils.smoothstep(-x, (0.0062 + 0.0088 * t) * (f.noseW ?? 1), (0.0084 + 0.0112 * t) * (f.noseW ?? 1)) : 0, base = 0.85 * G(x, y, -0.002, -0.0555, 0.0125 * (f.noseW ?? 1), 0.0042), plane = (1 - THREE.MathUtils.smoothstep(v, 0.36, 0.5)) * (x > 0.02 && y > -0.1 ? 0.35 : 1), dark = Math.max(Math.abs(x) < 0.024 && y < 0.02 && y > -0.05 ? 0 : plane, nose * (0.45 + 0.55 * t), base), hiL = THREE.MathUtils.smoothstep(v, 0.93, 0.985) * G(Math.abs(x), y, 0, -0.012, 0.016, 0.04); Q.setRGB(K.getX(i), K.getY(i), K.getZ(i)).lerp(sh, dark * (0.62 + 0.3 * low)).lerp(li, hiL * 0.8); K.setXYZ(i, Q.r, Q.g, Q.b); } }
+  // Un solo plano de sombra, suave: el lado y la base de la nariz
+  { const P = g.getAttribute('position'), K = g.getAttribute('color'), sh = new THREE.Color(tint(col.skin, '#c0604a', 0.34)), nw = f.noseW ?? 1; for (let i = 0; i < P.count; i++) { if (P.getZ(i) < 0.05) continue; const x = P.getX(i), y = P.getY(i), t = THREE.MathUtils.clamp((0.004 - y) / 0.05, 0, 1), side = y < 0.004 && y > -0.05 && x < -0.001 ? (1 - THREE.MathUtils.smoothstep(-x, (0.005 + 0.007 * t) * nw, (0.0075 + 0.009 * t) * nw)) * t : 0, base = 0.8 * G(x, y, -0.001, -0.0565, 0.012 * nw, 0.0036); Q.setRGB(K.getX(i), K.getY(i), K.getZ(i)).lerp(sh, Math.max(side * 0.7, base)); K.setXYZ(i, Q.r, Q.g, Q.b); } }
   // La costura queda en la nuca: se igualan sus normales.
   const nr = g.getAttribute('normal'); for (let r = 0; r < ys.length; r++) { const a = r * R, b = a + cols, x = 0, y = nr.getY(a) + nr.getY(b), z = nr.getZ(a) + nr.getZ(b), l = Math.hypot(x, y, z) || 1; for (const i of [a, b]) nr.setXYZ(i, x, y / l, z / l); }
   return g.toNonIndexed();
@@ -110,9 +106,9 @@ export const SKIN = (s: THREE.WebGLProgramParametersWithUniforms): void => {
 export function buildHead(col: Colors, f: Face = {}, scale = 1, lite = false): HeadModel {
   const S = sculpt(f), group = new THREE.Group(), body = toon({ vertexColors: true, rim: 0.22, patch: SKIN, key: 'piel' }), hairM = toon({ vertexColors: true, rim: 0.2 }), lit = new THREE.MeshBasicMaterial({ vertexColors: true });
   group.scale.set(scale, scale * (f.long ?? 1), scale);
-  const e = f.eye ?? {}, ew = 0.0262 * (e.w ?? 1), eh = 0.0136 * (e.h ?? 1), tilt = e.tilt ?? 0.17, lash = '#1a1526', parts: THREE.BufferGeometry[] = [skull(f, col, S, lite)];
-  // Orejas: pabellón, borde y hueco
-  for (const s of [1, -1]) { const at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => paint(g.rotateZ(-s * 0.2).rotateY(s * 0.5).translate(s * (S.W(0) + x), y, z), col.skin); parts.push(at(new THREE.SphereGeometry(1, 14, 10).scale(0.0075, 0.031, 0.02), 0.004, -0.006, -0.012), at(new THREE.TorusGeometry(0.02, 0.0042, 6, 18, 4.6).rotateZ(0.6).rotateY(Math.PI / 2).scale(1, 1.42, 1), 0.0085, -0.004, -0.012), paint(new THREE.SphereGeometry(1, 10, 8).scale(0.004, 0.016, 0.0095).rotateY(s * 0.5).translate(s * (S.W(0) + 0.0092), -0.004, -0.009), tint(col.skin, '#8a3a2a', 0.4))); }
+  const e = f.eye ?? {}, ew = 0.0285 * (e.w ?? 1), eh = 0.0205 * (e.h ?? 1), tilt = e.tilt ?? 0.12, lash = '#1a1526', parts: THREE.BufferGeometry[] = [skull(f, col, S, lite)];
+  // Orejas: hoja con hueco, algo apuntada
+  for (const s of [1, -1]) { const put = (g: THREE.BufferGeometry, c: string, o: number) => paint(g.rotateZ(-s * 0.34).rotateY(s * 0.62).translate(s * (S.W(-0.01) + 0.004 + o), -0.012, -0.014), c), leaf = (k: number, d: number) => { const g = new THREE.SphereGeometry(1, 16, 12), P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setXYZ(i, P.getX(i) * d, (y > 0 ? y * 1.35 : y) * 0.032 * k * (f.ear ?? 1), P.getZ(i) * 0.02 * k * (y > 0 ? 1 - 0.45 * y : 1)); } return g; }; parts.push(put(leaf(1, 0.008), col.skin, 0), put(leaf(0.62, 0.005), tint(col.skin, '#b04a34', 0.34), 0.0052)); }
   const marks = f.marks ?? [], on = (x: number, y: number) => S.depth(x, y);
   if (marks.includes('pecas')) for (const [x, y] of [[0.03, -0.028], [0.041, -0.034], [0.053, -0.027], [0.036, -0.041], [0.049, -0.043], [0.062, -0.036], [0.008, -0.022]] as XY[]) for (const s of [1, -1]) parts.push(patch(line(7, (t) => [s * x + Math.sin(t * 5.4) * 0.0016, y + Math.cos(t * 5.4) * 0.0016]), on, 0.0005, tint(col.skin, '#9a4a2a', 0.5)));
   if (marks.includes('cicatriz')) parts.push(stroke(line(9, (t) => [-0.036 - t * 0.026, -0.022 - t * 0.034 + Math.sin(t * 6) * 0.0008]), (t) => 0.0034 * Math.sin(Math.PI * (0.08 + t * 0.84)), on, 0.0002, 0.0008, tint(col.skin, '#c8604a', 0.55)));
@@ -124,25 +120,24 @@ export function buildHead(col: Colors, f: Face = {}, scale = 1, lite = false): H
   const hi = (x: number) => { const t = THREE.MathUtils.clamp((x + ew) / (2 * ew), 0, 1); return eh * (Math.sin(Math.PI * t ** 0.8) ** 0.8) * (1.08 - 0.1 * t); }, lo = (x: number) => { const t = THREE.MathUtils.clamp((x + ew) / (2 * ew), 0, 1); return -eh * 0.66 * Math.sin(Math.PI * t ** 1.25) ** 0.95; };
   for (const s of [1, -1]) {
     // Coordenadas del ojo: x hacia fuera, y hacia arriba, giradas para afilar la mirada.
-    const cx = S.eg, cy = -0.001, ct = Math.cos(tilt), st = Math.sin(tilt), out = (x: number, y: number): XY => [s * (cx + x * ct - y * st), cy + x * st + y * ct], ball = (x: number, y: number) => S.depth(s * cx, cy) + 0.0052 - 26 * 0.12 * ((Math.abs(x) - cx) ** 2 * 1.6 + (y - cy) ** 2), g = new THREE.Group();
+    const cx = S.eg, cy = -0.008, ct = Math.cos(tilt), st = Math.sin(tilt), out = (x: number, y: number): XY => [s * (cx + x * ct - y * st), cy + x * st + y * ct], ball = (x: number, y: number) => S.depth(s * cx, cy) + 0.0052 - 26 * 0.12 * ((Math.abs(x) - cx) ** 2 * 1.6 + (y - cy) ** 2), g = new THREE.Group();
     const almond = [...line(15, (t) => { const x = -ew + 2 * ew * t; return out(x, hi(x)); }), ...line(13, (t) => { const x = ew - 2 * ew * t; return out(x, lo(x)); }).slice(1, -1)], inside = (q: XY[], m = 0.0004): XY[] => q.map(([x, y]) => out(x, Math.min(hi(x) - m, Math.max(lo(x) + m, y)))), oval = (x: number, y: number, a: number, b: number, n = 22): XY[] => line(n + 1, (t) => [x + Math.cos(t * 6.2832) * a, y + Math.sin(t * 6.2832) * b] as XY).slice(0, -1);
-    const ix = -0.0012, iy = 0.0006, ir = 0.0112 * (0.5 + 0.5 * (e.w ?? 1)), iv = Math.max(0.0126, eh * 1.06), A: THREE.BufferGeometry[] = [patch(almond, ball, 0, '#f6f3ee')];
-    A.push(patch(inside(oval(ix, iy, ir, iv)), ball, 0.0005, tint(col.eyes, '#10122a', 0.72)), patch(inside(oval(ix, iy - 0.0008, ir * 0.84, iv * 0.86)), ball, 0.0009, col.eyes), patch(inside(oval(ix, iy - iv * 0.42, ir * 0.62, iv * 0.36)), ball, 0.0013, tint(col.eyes, '#ffffff', 0.45)), patch(inside(oval(ix, iy + 0.0006, ir * 0.42, iv * 0.46)), ball, 0.0017, '#0d0e20'));
-    // Sombra del párpado sobre el globo y brillo
-    A.push(patch([...line(13, (t) => { const x = -ew * 0.97 + 1.94 * ew * t; return out(x, hi(x)); }), ...line(13, (t) => { const x = ew * 0.97 - 1.94 * ew * t; return out(x, Math.max(lo(x), hi(x) - eh * 0.34)); })], ball, 0.0021, tint('#5a5270', col.eyes, 0.2)));
-    A.push(patch(inside(oval(ix - s * 0.0042, iy + iv * 0.34, 0.0034, 0.0042, 12), 0.0012), ball, 0.0027, '#ffffff'), patch(inside(oval(ix + s * 0.0038, iy - iv * 0.44, 0.0016, 0.002, 10), 0.0012), ball, 0.0027, '#ffffff')); const m = new THREE.Mesh(mergeGeometries(A), lit); g.add(m);
+    // Iris grande que llena el ojo: borde oscuro, color, pupila y un brillo
+    const ix = -0.002, iy = 0.0005, ir = 0.0158 * (0.45 + 0.55 * (e.w ?? 1)), iv = Math.max(0.0165, eh * 0.98), A: THREE.BufferGeometry[] = [patch(almond, ball, 0, '#fbf9f4')];
+    A.push(patch(inside(oval(ix, iy, ir, iv)), ball, 0.0006, tint(col.eyes, '#14142c', 0.66)), patch(inside(oval(ix, iy - 0.0012, ir * 0.83, iv * 0.84)), ball, 0.0011, col.eyes), patch(inside(oval(ix, iy - iv * 0.4, ir * 0.6, iv * 0.38)), ball, 0.0015, tint(col.eyes, '#ffffff', 0.36)), patch(inside(oval(ix, iy + 0.0008, ir * 0.43, iv * 0.47)), ball, 0.0019, '#10101f'));
+    A.push(patch(inside(oval(ix - s * 0.0056, iy + iv * 0.4, 0.0046, 0.0055, 14), 0.0016), ball, 0.0027, '#ffffff')); const m = new THREE.Mesh(mergeGeometries(A), lit); g.add(m);
     const lx = s * cx, lz = 0; g.position.set(lx, cy, lz); m.position.set(-lx, -cy, 0); group.add(g); eyes.push(g);
     // Párpado de arriba: borde grueso y oscuro que acaba en punta, y pliegue de piel
-    const up = line(17, (t) => { const x = -ew * 1.04 + 2.2 * ew * t; return out(x, x > ew ? hi(ew) + (x - ew) * 0.42 : hi(x) + 0.0006); }), fold = line(13, (t) => { const x = -ew * 0.8 + 1.85 * ew * t; return out(x, Math.max(0.35 * eh, hi(Math.min(x, ew * 0.9))) + 0.0052); }), low = line(9, (t) => { const x = -ew * 0.1 + 1.08 * ew * t; return out(x, lo(x) - 0.0005); });
-    const L: THREE.BufferGeometry[] = [stroke(up, (t) => 0.0016 + 0.0056 * Math.sin(Math.PI * Math.min(1, t * 0.72 + 0.16)) * (t > 0.86 ? (1 - t) / 0.14 : 1), ball, 0.0024, 0.0022, lash), stroke(fold, (t) => 0.0017 * Math.sin(Math.PI * (0.06 + t * 0.88)), on, 0.0004, 0.0008, tint(col.skin, '#6a2f26', 0.62))]; if (col.lashes) for (const [t, q] of [[0.72, 0.0068], [0.86, 0.0088]]) { const a = up[Math.round(t * 16)]; L.push(stroke(line(5, (k) => [a[0] + s * q * k, a[1] + q * 0.62 * k + 0.0012 * k * k]), (k) => 0.0026 * (1 - k * 0.9), ball, 0.0028, 0.001, lash)); }
+    const up = line(17, (t) => { const x = -ew * 1.04 + 2.2 * ew * t; return out(x, x > ew ? hi(ew) + (x - ew) * 0.42 : hi(x) + 0.0006); }), low = line(9, (t) => { const x = -ew * 0.1 + 1.08 * ew * t; return out(x, lo(x) - 0.0005); });
+    const L: THREE.BufferGeometry[] = [stroke(up, (t) => 0.002 + 0.0062 * Math.sin(Math.PI * Math.min(1, t * 0.7 + 0.18)) * (t > 0.86 ? (1 - t) / 0.14 : 1), ball, 0.0026, 0.0024, lash)]; if (col.lashes) for (const [t, q] of [[0.72, 0.0068], [0.86, 0.0088]]) { const a = up[Math.round(t * 16)]; L.push(stroke(line(5, (k) => [a[0] + s * q * k, a[1] + q * 0.62 * k + 0.0012 * k * k]), (k) => 0.0026 * (1 - k * 0.9), ball, 0.0028, 0.001, lash)); }
     const lid = new THREE.Mesh(mergeGeometries(L), hairM); group.add(lid); lids.push(lid); const lw = new THREE.Mesh(stroke(low, (t) => 0.0016 * Math.sin(Math.PI * (0.08 + t * 0.84)), ball, 0.0014, 0.0008, tint(col.skin, '#3a1f26', 0.75)), hairM); group.add(lw);
     // Ceja: cuña con volumen, gruesa junto a la nariz y afilada fuera
-    const b = f.brow ?? {}, bt = b.tilt ?? 0.2, bg = new THREE.Group(), by = 0.0275, bx = S.eg - 0.004, bw = 0.0315, br = new THREE.Mesh(stroke(line(13, (t) => { const x = -bw + 2 * bw * t, y = x * bt + (b.arch ?? 0.0045) * Math.sin(Math.PI * Math.min(1, t * 1.12)) - Math.max(0, t - 0.72) * 0.016; return [s * (bx + x), by + y]; }), (t) => 0.0088 * (b.thick ?? 1) * Math.min(1, 0.5 + t * 3) * (1 - 0.86 * t ** 1.8), on, 0.0014, 0.0034, b.color ?? tint(col.hair, '#0e0a14', 0.25)), hairM);
+    const b = f.brow ?? {}, bt = b.tilt ?? 0.2, bg = new THREE.Group(), by = 0.0265, bx = S.eg - 0.002, bw = 0.0325, br = new THREE.Mesh(stroke(line(13, (t) => { const x = -bw + 2 * bw * t, y = x * bt + (b.arch ?? 0.0045) * Math.sin(Math.PI * Math.min(1, t * 1.12)) - Math.max(0, t - 0.72) * 0.016; return [s * (bx + x), by + y]; }), (t) => 0.0105 * (b.thick ?? 1) * Math.min(1, 0.5 + t * 3) * (1 - 0.86 * t ** 1.8), on, 0.0014, 0.0034, b.color ?? tint(col.hair, '#0e0a14', 0.25)), hairM);
     bg.position.set(s * bx, by, 0); br.position.set(-s * bx, -by, 0); bg.add(br); group.add(bg); brows.push(bg);
   }
 
   // --- Boca: una comisura para cada ánimo ---
-  const mo = f.mouth ?? {}, mw = 0.0185 * (mo.w ?? 1), my = -0.0805, cv = mo.curve ?? 0.0016, sm = mo.smirk ?? 0, ink = tint(col.skin, '#4a1218', 0.82);
+  const mo = f.mouth ?? {}, mw = 0.0195 * (mo.w ?? 1), my = -0.0815, cv = mo.curve ?? 0.0016, sm = mo.smirk ?? 0, ink = tint(col.skin, '#4a1218', 0.82);
   const lipsLine = (c: number, k: number, w: number) => stroke(line(15, (t) => { const u = t * 2 - 1; return [u * w, my + c * (u * u - 0.35) * 1.4 + k * u * 0.0022]; }), (t) => 0.0034 * Math.sin(Math.PI * (0.09 + t * 0.82)), on, 0.0004, 0.0009, ink), mouths: Partial<Record<Mood, THREE.Mesh>> = {};
   const add = (m: Mood, g: THREE.BufferGeometry[]) => { const o = new THREE.Mesh(mergeGeometries(g), lit); o.visible = false; group.add(o); mouths[m] = o; }; add('normal', [lipsLine(cv, sm, mw)]); add('calm', [lipsLine(0.0034, 0, mw * 0.95)]); add('fierce', [lipsLine(-0.0022, sm, mw * 0.95)]);
   const gape: XY[] = line(19, (t) => { const a = t * 6.2832; return [Math.cos(a) * mw * 0.92, my - 0.003 + Math.sin(a) * (Math.sin(a) > 0 ? 0.0052 : 0.0098) + 0.0016 * Math.cos(2 * a)] as XY; }).slice(0, -1); add('pain', [patch(gape, on, 0.0014, '#4a1420'), patch(gape.map(([x, y]) => [x * 0.84, Math.max(y, my - 0.0012)] as XY), on, 0.002, '#fbf6ee'), patch(gape.map(([x, y]) => [x * 0.6, Math.min(y + 0.001, my - 0.0072)] as XY), on, 0.002, '#c8505a')]);
@@ -150,6 +145,6 @@ export function buildHead(col: Colors, f: Face = {}, scale = 1, lite = false): H
   let shut = 0, mood: Mood = 'normal';
   // Cejas (giro, altura) y apertura del ojo de cada ánimo.
   const M: Record<Mood, [number, number, number]> = { normal: [0, 0, 1], fierce: [0.2, -0.0046, 0.8], pain: [-0.3, 0.0005, 0.36], calm: [-0.1, 0.0015, 0.07] };
-  const pose = () => { const [turn, dy, op] = M[mood], open = Math.max(0.05, op * (1 - shut)); eyes.forEach((g) => { g.scale.y = open; g.position.y = -0.001 - (1 - open) * eh * 0.28; }); lids.forEach((l) => { l.position.y = -(1 - open) * eh * 1.12; }); brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * -turn; b.position.y = 0.0275 + dy - shut * 0.0012; }); for (const k of Object.keys(mouths) as Mood[]) mouths[k]!.visible = k === mood; };
+  const pose = () => { const [turn, dy, op] = M[mood], open = Math.max(0.05, op * (1 - shut)); eyes.forEach((g) => { g.scale.y = open; g.position.y = -0.008 - (1 - open) * eh * 0.28; }); lids.forEach((l) => { l.position.y = -(1 - open) * eh * 1.12; }); brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * -turn; b.position.y = 0.0265 + dy - shut * 0.0012; }); for (const k of Object.keys(mouths) as Mood[]) mouths[k]!.visible = k === mood; };
   pose(); return { group, materials: [body], blink(v) { if (v !== shut) { shut = v; pose(); } }, expression(m) { if (m !== mood) { mood = m; pose(); } } };
 }

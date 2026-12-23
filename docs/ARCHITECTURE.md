@@ -91,7 +91,7 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 
 ## Esqueleto y animación
 
-La cabeza (`render/head.ts`) se esculpe por código: anchura, frente y nuca por altura, más el relieve de cuencas, nariz, pómulos y labios. Ojos, párpados, cejas y boca son piezas con volumen; no hay texturas. Los rasgos de cada cual están en `face`, en `data/looks.ts`, y hay cuatro expresiones: `normal`, `fierce`, `pain` y `calm`.
+La cabeza (`render/head.ts`) se esculpe por código: anchura, frente y nuca por altura, más un relieve mínimo de cuencas, nariz, labios y mentón. La piel es lisa a propósito: los detalles pintados ensucian la cara a la distancia de juego. Ojos, párpados, cejas y boca son piezas con volumen; no hay texturas. Los rasgos de cada cual están en `face`, en `data/looks.ts`, y hay cuatro expresiones: `normal`, `fierce`, `pain` y `calm`.
 
 `render/skeleton.ts` define un esqueleto humanoide de 35 huesos: 21 del cuerpo y 14 de capa y bufanda. Las familias (media, alta, robusta, menuda) cambian proporciones, no huesos, y todos comparten animaciones. El Espadachín usa la media y el tirador la menuda.
 

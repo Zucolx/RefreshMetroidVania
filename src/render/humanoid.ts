@@ -19,7 +19,7 @@ export interface Look {
 export interface HumanoidModel { group: THREE.Group; tilt: THREE.Group; rig: Rig; look: Look; materials: THREE.MeshToonMaterial[]; blink(v: number): void; expression(e: Mood): void }
 
 const mix = (a: number, b: number, t: number): Weight => [[a, 1 - t], [b, t]];
-const HEAD_C = 0.118;
+const HEAD_C = 0.134;
 
 export function buildHumanoid(look: Look, lite = false): HumanoidModel {
   const f = look.family, rig = buildRig(f), r = rig.rest, g = f.girth, m = rig.m;
@@ -98,12 +98,12 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
     b.add(new THREE.SphereGeometry(0.147, 22, 16), look.hair, H, { at: [0, hc + 0.012, -0.01], scale: [k, k * 1.02, k], deform: (v) => { if (v.z > 0.0 && v.y < 0.055) { v.z *= 0.35; v.x *= 0.94; } if (v.y < -0.05) { v.x *= 0.86; } } });
     const at = (a: number, y: number, rad: number): [number, number, number] => [Math.sin(a) * rad * k, hc + y, Math.cos(a) * rad * k - 0.006];
     // Flequillo: mechones finos que nacen en la coronilla y despejan los ojos
-    for (const [a, y0, end, sway, w, c] of [[-1.12, 0.1, -0.075, -0.012, 0.022, 0], [-0.86, 0.118, -0.02, -0.03, 0.025, 0], [-0.58, 0.13, 0.028, -0.034, 0.024, 1], [-0.3, 0.136, 0.034, -0.026, 0.024, 0], [-0.06, 0.138, 0.024, -0.016, 0.022, 1], [0.14, 0.138, 0.04, 0.024, 0.024, 0], [0.4, 0.134, 0.03, 0.036, 0.026, 1], [0.7, 0.124, 0.012, 0.034, 0.026, 0], [0.98, 0.11, -0.045, 0.02, 0.025, 0], [1.2, 0.095, -0.09, 0.008, 0.022, 0]] as const) {
+    for (const [a, y0, end, sway, w, c] of [[-1.16, 0.1, -0.03, -0.004, 0.02, 0], [-0.86, 0.118, 0.012, -0.03, 0.025, 0], [-0.58, 0.13, 0.028, -0.034, 0.024, 1], [-0.3, 0.136, 0.034, -0.026, 0.024, 0], [-0.06, 0.138, 0.024, -0.016, 0.022, 1], [0.14, 0.138, 0.04, 0.024, 0.024, 0], [0.4, 0.134, 0.03, 0.036, 0.026, 1], [0.7, 0.124, 0.012, 0.034, 0.026, 0], [0.95, 0.11, 0.004, 0.028, 0.025, 0], [1.18, 0.095, -0.04, 0.004, 0.02, 0]] as const) {
       if (look.hat?.kind === 'guard' && Math.abs(a) < 0.9) continue;
       const tip = at(a, 0, 0.142); b.strand(at(a * 0.62, y0, 0.05), at(a * 0.95, 0.09 + (y0 - 0.1) * 0.6, 0.158), [tip[0] + sway * k, hc + end * k, tip[2] * (end < -0.03 ? 0.97 : 1.02)], [0.02, w, 0.0012], c ? look.hairLight : look.hair, H, { flat: 0.42, seg: 7, steps: 9 });
     }
     // Patillas
-    for (const s of [1, -1]) b.strand(at(s * 1.45, 0.06, 0.135), at(s * 1.42, -0.02, 0.158), at(s * 1.34, -0.1, 0.13), [0.022, 0.022, 0.0015], look.hair, H, { flat: 0.55 });
+    for (const s of [1, -1]) b.strand(at(s * 1.45, 0.06, 0.135), at(s * 1.42, -0.02, 0.158), at(s * 1.42, -0.062, 0.131), [0.02, 0.018, 0.0015], look.hair, H, { flat: 0.55 });
     if (look.hairStyle === 'spiky' || look.hairStyle === 'messy') for (const [a, y, up, out, th] of [
       [2.1, 0.02, -0.05, 0.25, 0.045], [2.6, 0.0, -0.075, 0.27, 0.05], [3.14, -0.01, -0.09, 0.27, 0.05], [3.7, 0.0, -0.075, 0.27, 0.05], [4.2, 0.02, -0.05, 0.25, 0.045],
       [2.2, 0.08, 0.05, 0.265, 0.045], [2.8, 0.08, 0.055, 0.29, 0.05], [3.5, 0.08, 0.055, 0.29, 0.05], [4.1, 0.08, 0.05, 0.265, 0.045],
@@ -138,7 +138,7 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
     b.strand([0, hc + 0.18, 0.08], [0, hc + 0.3, -0.04], [0, hc + 0.12, -0.25], [0.02, 0.05, 0.01], look.hat.band, H, { flat: 0.5, steps: 8 });
   }
   if (look.goggles) { b.tube([{ y: hc + 0.122, rx: 0.138, rz: 0.142, z: -0.004, w: H }, { y: hc + 0.098, rx: 0.151, rz: 0.156, z: -0.004, w: H }], '#3a2a24', { capTop: false, capBottom: false, seg: 18 }); for (const s of [1, -1]) b.add(new THREE.CylinderGeometry(0.036, 0.041, 0.034, 18), look.goggles, H, { at: [s * 0.047, hc + 0.12, 0.137], rot: [Math.PI / 2 - 0.55, 0, 0] }).add(new THREE.CylinderGeometry(0.027, 0.027, 0.038, 16), '#9fe8ff', H, { at: [s * 0.047, hc + 0.122, 0.139], rot: [Math.PI / 2 - 0.55, 0, 0] }); }
-  if (look.beard) { b.add(new THREE.SphereGeometry(0.1, 14, 10), look.beard, H, { at: [0, hc - 0.128, 0.056], scale: [0.94, 0.72, 0.78] }); for (const x of [-0.05, 0, 0.05]) b.strand([x, hc - 0.12, 0.1], [x * 1.1, hc - 0.2, 0.125], [x * 0.6, hc - 0.27, 0.1], [0.04, 0.036, 0.004], look.beard, H, { flat: 0.6 }); for (const s of [1, -1]) b.strand([0, hc - 0.058, 0.137], [s * 0.045, hc - 0.06, 0.14], [s * 0.082, hc - 0.09, 0.11], [0.013, 0.016, 0.002], look.beard, H); }
+  if (look.beard) { b.add(new THREE.SphereGeometry(0.1, 14, 10), look.beard, H, { at: [0, hc - 0.118, 0.052], scale: [0.98, 0.6, 0.9] }); for (const x of [-0.05, 0, 0.05]) b.strand([x, hc - 0.12, 0.1], [x * 1.1, hc - 0.2, 0.125], [x * 0.6, hc - 0.27, 0.1], [0.04, 0.036, 0.004], look.beard, H, { flat: 0.6 }); for (const s of [1, -1]) b.strand([0, hc - 0.058, 0.137], [s * 0.045, hc - 0.06, 0.14], [s * 0.082, hc - 0.09, 0.11], [0.013, 0.016, 0.002], look.beard, H); }
   if (look.apron) { b.tube([{ y: sY - 0.06, rx: 0.1, rz: 0.012, z: 0.112, w: [[B.chest, 1]] }, { y: hipY + 0.15, rx: 0.11, rz: 0.012, z: 0.105, w: mix(B.chest, B.spine, 0.7) }, { y: hipY + 0.05, rx: 0.13, rz: 0.014, z: 0.112, w: mix(B.spine, B.hips, 0.7) }, { y: hipY - 0.14, rx: 0.15, rz: 0.016, z: 0.158, w: [[B.hips, 0.6], [B.thighL, 0.2], [B.thighR, 0.2]] }, { y: hipY - 0.34, rx: 0.155, rz: 0.014, z: 0.17, w: [[B.hips, 0.4], [B.thighL, 0.3], [B.thighR, 0.3]] }], look.apron, { seg: 12 }); }
   if (look.vest) for (const s of [1, -1]) b.tube([{ x: s * 0.085 * g, y: sY + 0.02, rx: 0.05 * g, rz: 0.095, w: chestSide(0.4) }, { x: s * 0.095 * g, y: sY - 0.1, rx: 0.068 * g, rz: 0.12, w: chestSide(0.25) }, { x: s * 0.078 * g, y: hipY + 0.11, rx: 0.055 * g, rz: 0.1, w: mix(B.spine, B.hips, 0.2) }], look.vest, { capTop: false, capBottom: false, seg: 12 });
   if (look.strap) for (let i = 0; i < 9; i++) { const t = i / 8, x = 0.12 - t * 0.22, y = sY + 0.03 - t * 0.36; b.add(new THREE.BoxGeometry(0.05, 0.055, 0.014), look.strap, [[t < 0.6 ? B.chest : B.spine, 1]], { at: [x * g, y, 0.096 + Math.sin(t * 3.1) * 0.026], rot: [0, 0, 0.55] }); if (i % 2 && i < 8) b.add(new THREE.CylinderGeometry(0.013, 0.015, 0.05, 7), ['#7aff8a', '#ff8ad0', '#7ad8ff', '#ffd76a'][i >> 1], [[t < 0.6 ? B.chest : B.spine, 1]], { at: [x * g, y + 0.005, 0.114 + Math.sin(t * 3.1) * 0.026] }); }
