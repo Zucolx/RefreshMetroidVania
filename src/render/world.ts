@@ -9,7 +9,7 @@ import { toon, withOutline } from './toon.ts';
 /** Lo que la vista necesita de un escenario, sea el gris o el mundo abierto. */
 export interface WorldLike { sun: THREE.DirectionalLight; update(t: number, focus: THREE.Vector3, cam: THREE.Vector3, dir?: THREE.Vector3): void; quality?(q: string): void; /** Lo que se dibuja aparte antes del cuadro. */ before?(r: THREE.WebGLRenderer, q: string, force?: boolean): void; /** Color de contraste del lugar. */ accent?: THREE.Color }
 
-const COLORS: Record<Kind, string> = { stone: '#aeb2ba', dark: '#4a4b52', gold: '#c5a059', red: '#8d2c45', light: '#dfe2e8', shelf: '#c5a059', moss: '#7d9a5a', wood: '#8a6a48', bark: '#6a5240', rock: '#8a8d96', lily: '#5a9a5a' };
+const COLORS: Record<Kind, string> = { stone: '#aeb2ba', dark: '#4a4b52', gold: '#c5a059', red: '#8d2c45', light: '#dfe2e8', shelf: '#c5a059', moss: '#7d9a5a', wood: '#8a6a48', bark: '#6a5240', rock: '#8a8d96', lily: '#5a9a5a', jelly: '#8fd8ff' };
 export const FOG = '#e3e6ec';
 
 export class WorldView implements WorldLike {

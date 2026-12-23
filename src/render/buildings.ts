@@ -5,8 +5,11 @@ import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 import { hash, noise } from '../data/world.ts';
 import type { Building, Level } from '../sim/level.ts';
 import { StaticKit } from './static-kit.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bogBuilding } from './bog-buildings.ts';
+import { gelToon, wire } from './gel.ts';
 import { gladeBuilding, halos, type Lit } from './glade-buildings.ts';
+import { jellyPillar, slimeBuilding, type SlimeLive } from './slime-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { toon } from './toon.ts';
 import { foliage, leafDepth, leafMaterial, type Blob } from './trees.ts';
@@ -158,14 +161,14 @@ export class Buildings {
   /** Con nivel, se construye del todo; sin él, hay que recorrer `build` poco a poco. */
   constructor(l?: Level) { if (l) for (const _ of this.build(l)); }
   *build(l: Level): Generator<void> {
-    const lit: Lit[] = [], wglow = new Map<string, StaticKit>(), g = this.group, wilds = new Map<string, StaticKit>();
+    const lit: Lit[] = [], wglow = new Map<string, StaticKit>(), g = this.group, wilds = new Map<string, StaticKit>(), gels = new Map<string, StaticKit>(), live: SlimeLive = { wires: new Map() };
     // Lo de fuera de la aldea va por sectores, para no dibujar lo que no se ve.
     // Por sectores: lo que queda fuera de la imagen o más allá de la niebla no se dibuja.
     const cell = (m: Map<string, StaticKit>, x: number, z: number) => { const k = `${Math.floor(x / 40)},${Math.floor(z / 40)}`; return m.get(k) ?? m.set(k, new StaticKit()).get(k)!; }, wildAt = (x: number, z: number) => cell(wilds, x, z);
     for (const b of l.buildings) {
       yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
-      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
+      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;
         case 'block': { k.at(b.x, b.y, b.z, b.yaw); const w = b.w!, h = b.h!, d = b.d!, wood = b.color === 'wood'; k.box(w, h, d, wood ? '#9a6e48' : '#9a96a0', [0, h / 2, 0], undefined, { top: wood ? '#b98c5e' : '#b8b4ba' }); if (wood) for (let x = -w / 2 + 0.5; x < w / 2; x += 0.6) k.box(0.05, 0.03, d + 0.02, '#6b4a35', [x, h, 0]); else { k.box(w + 0.16, 0.18, d + 0.16, '#a9a5ae', [0, h - 0.09, 0], undefined, { top: '#c2bfc4' }); k.box(w + 0.12, 0.3, d + 0.12, '#85818c', [0, 0.05, 0]); } break; }
@@ -181,7 +184,7 @@ export class Buildings {
           const sm = new THREE.Mesh(s.build(), toon({ vertexColors: true, rim: 0.1, side: THREE.DoubleSide })); sm.castShadow = true; const h = new THREE.Group(), o = new THREE.Group(); h.position.set(b.x, b.y, b.z); h.rotation.y = b.yaw; o.position.set(0, 10.2, 2.9); o.add(sm); h.add(o); g.add(h); this.sails.push(sm); break; }
         case 'caldron': k.at(b.x, b.y, b.z, b.yaw); G.at(b.x, b.y, b.z, b.yaw); k.ball(0.72, '#3a3a46', [0, 0.85, 0], [1, 0.85, 1], 16); k.cyl(0.62, 0.62, 0.12, '#4d4d5a', [0, 1.35, 0], undefined, 16); G.cyl(0.54, 0.54, 0.04, '#8dffa0', [0, 1.4, 0], undefined, 16); for (let i = 0; i < 3; i++) { const a = i * 2.1; k.cyl(0.07, 0.07, 0.9, DARK, [Math.sin(a) * 0.6, 0.3, Math.cos(a) * 0.6], [0.3 * Math.cos(a), 0, -0.3 * Math.sin(a)], 6); k.cyl(0.09, 0.09, 1, '#7a5236', [0, 0.1, 0], [PI / 2, a, 0], 6); } G.ball(0.22, '#ffae4a', [0, 0.2, 0], [1.3, 0.8, 1.3], 8);
           k.box(2, 0.9, 0.8, '#8a6243', [1.9, 0.45, -0.6]); for (let i = 0; i < 6; i++) { const x = 1.1 + i * 0.3; G.cyl(0.07, 0.1, 0.22, ['#ff7a8a', '#7affc0', '#ffd86a', '#8ab8ff'][i % 4], [x, 1.02, -0.6 + (i % 2) * 0.24], undefined, 8); k.cyl(0.035, 0.035, 0.1, '#a77c52', [x, 1.18, -0.6 + (i % 2) * 0.24], undefined, 6); } break;
-        case 'counter': { k.at(b.x, b.y, b.z, b.yaw); k.box(2.6, 1, 0.8, '#8a6243', [0, 0.5, 0]); k.box(2.9, 0.1, 1.05, '#c39a68', [0, 1.05, 0]); for (const x of [-1.25, 1.25]) k.box(0.12, 2.9, 0.12, TIMBER, [x, 1.45, -0.3]); for (let i = 0; i < 6; i++) k.box(0.5, 0.06, 1.7, i % 2 ? '#f6efe0' : WINE, [-1.25 + i * 0.5, 2.9, 0.1], [0.2, 0, 0]); for (let i = 0; i < 4; i++) { k.ball(0.13, '#e8304a', [-0.9 + i * 0.36, 1.24, 0.1], [1, 1, 1], 9); k.cyl(0.04, 0.05, 0.12, '#f4efe4', [-0.9 + i * 0.36, 1.4, 0.1], undefined, 7); } k.add(new THREE.OctahedronGeometry(0.2), '#ff7aa8', [0.95, 1.36, 0.1]);
+        case 'counter': { k.at(b.x, b.y, b.z, b.yaw); k.box(2.6, 1, 0.8, '#8a6243', [0, 0.5, 0]); k.box(2.9, 0.1, 1.05, '#c39a68', [0, 1.05, 0]); for (const x of [-1.25, 1.25]) k.box(0.12, 2.9, 0.12, TIMBER, [x, 1.45, -0.3]); for (let i = 0; i < 6; i++) k.box(0.5, 0.06, 1.7, i % 2 ? '#f6efe0' : b.color ?? WINE, [-1.25 + i * 0.5, 2.9, 0.1], [0.2, 0, 0]); for (let i = 0; i < 4; i++) { k.ball(0.13, '#e8304a', [-0.9 + i * 0.36, 1.24, 0.1], [1, 1, 1], 9); k.cyl(0.04, 0.05, 0.12, '#f4efe4', [-0.9 + i * 0.36, 1.4, 0.1], undefined, 7); } k.add(new THREE.OctahedronGeometry(0.2), '#ff7aa8', [0.95, 1.36, 0.1]);
           const t = text('TIENDA', 1.7, 0.45); const h = new THREE.Group(); h.position.set(b.x, b.y, b.z); h.rotation.y = b.yaw; t.position.set(0, 2.45, 0.62); h.add(t); g.add(h); break; }
         case 'ruins': { k.at(b.x, b.y, b.z, b.yaw); const S = '#a9aaa2'; k.cyl(6.4, 6.6, 0.5, '#8f9389', [0, -0.08, 0], undefined, 24, { top: '#a7b096' }); k.cyl(4.4, 4.4, 0.06, '#b9bcae', [0, 0.2, 0], undefined, 24); for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2, h = 3 + (i % 3) * 1.6, r = 11, x = Math.sin(a) * r, z = Math.cos(a) * r, y = l.height(b.x + x * Math.cos(b.yaw) + z * Math.sin(b.yaw), b.z - x * Math.sin(b.yaw) + z * Math.cos(b.yaw)) - b.y; k.box(1.9, 0.5, 1.9, '#8f9389', [x, y + 0.1, z], [0, a, 0]); for (let q = 0; q < h; q++) k.cyl(0.68, 0.72, 0.96, q % 2 ? S : '#989a92', [x, y + 0.8 + q, z], [0, 0, (hash(i, q) - 0.5) * 0.05], 10, { top: '#8fa878' }); if (i % 3 === 2) k.box(1.8, 0.45, 1.8, S, [x, y + h + 0.5, z], [0, a, 0], { top: '#8fa878' }); } for (let i = 0; i < 9; i++) k.box(0.7 + hash(i, 1), 0.5, 0.6, '#989a92', [Math.sin(i * 2.2) * (7.5 + (i % 3)), 0.1, Math.cos(i * 2.2) * (7.5 + (i % 3))], [hash(i, 2), i, hash(i, 3)], { top: '#8fa878' }); break; }
         case 'quarry': {
@@ -201,7 +204,7 @@ export class Buildings {
     }
     // Plataformas sueltas (repisas, copas, rocas, nenúfares y vigas)
     for (const p of l.pillars) {
-      const y = p.y + p.h / 2, k = wildAt(p.x, p.z); k.at(p.x, y, p.z, p.x);
+      const y = p.y + p.h / 2, k = wildAt(p.x, p.z); k.at(p.x, y, p.z, p.x); if (p.kind === 'jelly') { const J = cell(gels, p.x, p.z); J.at(p.x, y, p.z, p.x); jellyPillar(J, p.r, p.h, p.x); continue; }
       if (p.kind === 'shelf') { const g2 = new THREE.SphereGeometry(p.r, 18, 6, 0, PI * 2, 0, PI / 2); g2.scale(1, 0.12, 1); k.add(g2, '#d9853c', [0, -0.06 - p.r * 0.06, 0], undefined, { top: '#f0b45c' }); k.cyl(p.r * 0.985, p.r * 0.45, 0.75, '#f3e2c4', [0, -0.5, 0], undefined, 18); for (let i = 0; i < 5; i++) k.cyl(0.24 + hash(i, 3) * 0.16, 0.24, 0.03, '#fbe6bd', [Math.sin(i * 1.4) * p.r * 0.62, 0.04, Math.cos(i * 1.4) * p.r * 0.62], undefined, 8); }
       else if (p.kind === 'moss') { k.cyl(p.r, p.r * 0.82, p.h, '#6f5866', [0, -p.h / 2, 0], undefined, 18, { top: '#83ad5e' }); k.cyl(p.r * 0.97, p.r, 0.12, '#83ad5e', [0, 0, 0], undefined, 18, { top: '#93bd66' }); for (let i = 0; i < 10; i++) { const a = i * 0.63; k.cyl(0.05, 0.01, 1 + hash(i, 1) * 1.6, '#7fa86a', [Math.sin(a) * p.r * 0.95, -0.9, Math.cos(a) * p.r * 0.95], undefined, 5); k.ball(0.22, '#8fbd62', [Math.sin(a + 0.3) * p.r * 0.88, 0.02, Math.cos(a + 0.3) * p.r * 0.88], [1.4, 0.7, 1.4], 7); } }
       else if (p.kind === 'lily') { k.add(new THREE.CylinderGeometry(p.r, p.r * 0.9, 0.12, 22, 1, false, 0.3, 5.8), '#4f9a5a', [0, -0.06, 0], undefined, { top: '#7cc46a' }); k.ball(0.2, '#ffb7d0', [0.6, 0.12, 0.4], [1, 0.8, 1], 8); }
@@ -214,8 +217,11 @@ export class Buildings {
         .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 wa = abs(vWorldN); vec2 wq = wa.y > 0.7 ? vWorldP.xz : vec2(wa.x > wa.z ? vWorldP.z : vWorldP.x, vWorldP.y); float br = on(wq * vec2(5.0, 1.3)) * 0.6 + on(wq * vec2(14.0, 3.0) + 7.0) * 0.4; diffuseColor.rgb *= 0.91 + 0.18 * br;');
     } }), gm = new THREE.MeshBasicMaterial({ vertexColors: true });
     for (const [k, m] of [...[...wilds.values()].map((w) => [w, mat] as const), ...[...wglow.values()].map((w) => [w, gm] as const)]) if (!k.empty) { const o = new THREE.Mesh(k.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; g.add(o); yield; }
+    if ([...gels.values()].some((q) => !q.empty)) { const jm = gelToon(); for (const J of gels.values()) if (!J.empty) { const o = new THREE.Mesh(J.build(), jm); o.castShadow = o.receiveShadow = true; o.renderOrder = 1; g.add(o); yield; } }
+    for (const [i, q] of live.wires) { const o = new THREE.Mesh(mergeGeometries(q), wire()); this.wires[i] = o.material; g.add(o); }
     if (lit.length) g.add(halos(lit));
   }
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;
+  /** Tendidos de las bobinas: 1 mientras llevan corriente. */ readonly wires: THREE.ShaderMaterial[] = [];
   update(t: number): void { this.turn += Math.min(0.1, t - this.lastT) * 0.45 * this.wind; this.lastT = t; for (const s of this.sails) s.rotation.z = 0.4 - this.turn; this.water.forEach((w, i) => { (w.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(t * 9 + i * 2) * 0.2; }); }
 }

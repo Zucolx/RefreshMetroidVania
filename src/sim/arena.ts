@@ -22,7 +22,7 @@ export class Arena {
   private start(g: Game): void {
     const d = this.def, n = 20, w = (2 * Math.PI * d.r) / n + 0.6; this.state = 'wait'; this.t = 0; this.wave = -1;
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; this.open.push(g.physics.gate({ x: d.x + Math.sin(a) * d.r, y: d.y + 8, z: d.z + Math.cos(a) * d.r }, w, 26, 0.6, a)); } g.physics.commit();
-    g.emit('arena', { x: d.x, y: d.y, z: d.z }, { r: d.r, kind: 'cierra' }); g.emit('banner', g.player.center, { text: `${d.name}|${d.text ?? `Sobrevive a ${d.waves.length} oleadas`}` });
+    g.emit('arena', { x: d.x, y: d.y, z: d.z }, { r: d.r, kind: 'cierra' }); g.emit('banner', g.player.center, { text: `${d.name}|${d.text ?? d.boss ?? `Sobrevive a ${d.waves.length} oleadas`}` });
   }
   private next(g: Game): void {
     const d = this.def; this.wave++; this.state = 'fight'; this.t = 0;

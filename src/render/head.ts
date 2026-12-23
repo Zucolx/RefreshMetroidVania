@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { once } from './geometry.ts';
 import { toon, withOutline } from './toon.ts';
+import { windU } from './trees.ts';
 
 export type Mood = 'normal' | 'pain' | 'calm' | 'fierce';
 /** Rasgos de cada cual. 1 es la medida normal. */
@@ -99,10 +100,13 @@ export interface HeadModel { group: THREE.Group; materials: THREE.MeshToonMateri
 
 /** Las sombras de la piel tiran a cálido en vez de a gris. */
 export const SKIN = (s: THREE.WebGLProgramParametersWithUniforms): void => {
-  s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 dc = diffuseColor.rgb; float sk = smoothstep(0.02, 0.12, dc.r - dc.g) * smoothstep(0.0, 0.06, dc.g - dc.b) * smoothstep(0.3, 0.5, dc.r);
+  s.uniforms.uT = windU; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <opaque_fragment>', `{ vec3 dc = diffuseColor.rgb; float sk = smoothstep(0.02, 0.12, dc.r - dc.g) * smoothstep(0.0, 0.06, dc.g - dc.b) * smoothstep(0.3, 0.5, dc.r);
     float lum = dot(outgoingLight, vec3(0.3, 0.55, 0.15)) / (dot(dc, vec3(0.3, 0.55, 0.15)) + 0.001); outgoingLight *= mix(vec3(1.0), mix(vec3(1.98, 1.72, 1.66), vec3(1.0), smoothstep(0.35, 1.05, lum)), sk);
     // Gelatina (solo los rosas de slime): luz que atraviesa, borde claro y un brillo duro.
-    float gel = smoothstep(0.05, 0.2, dc.b - dc.g) * smoothstep(0.25, 0.5, dc.r - dc.g) * smoothstep(0.55, 0.85, dc.r); if (gel > 0.01) { vec3 vd = normalize(vViewPosition); float fz = 1.0 - max(dot(vd, normal), 0.0), sp = smoothstep(0.952, 0.968, dot(normal, normalize(vd + vec3(0.35, 0.95, 0.35)))); outgoingLight = mix(outgoingLight, outgoingLight * 0.92 + dc * 0.26 + vec3(1.0, 0.74, 0.88) * pow(fz, 2.4) * 0.6 + vec3(1.0, 0.95, 0.98) * sp * 0.8, gel); } }
+    float gel = smoothstep(0.05, 0.2, dc.b - dc.g) * smoothstep(0.25, 0.5, dc.r - dc.g) * smoothstep(0.55, 0.85, dc.r); if (gel > 0.01) { vec3 vd = normalize(vViewPosition); float fz = 1.0 - max(dot(vd, normal), 0.0), sp = smoothstep(0.952, 0.968, dot(normal, normalize(vd + vec3(0.35, 0.95, 0.35)))); outgoingLight = mix(outgoingLight, outgoingLight * 0.92 + dc * 0.26 + vec3(1.0, 0.74, 0.88) * pow(fz, 2.4) * 0.6 + vec3(1.0, 0.95, 0.98) * sp * 0.8, gel); }
+    // Metal líquido (solo el plateado del Slime Metálico): refleja un horizonte y le corren venas de corriente.
+    float me = 1.0 - smoothstep(0.06, 0.15, distance(dc, vec3(0.456, 0.527, 0.644))); if (me > 0.01) { vec3 vd = normalize(vViewPosition), rf = reflect(-vd, normal); float ry = rf.y + 0.05 * sin(rf.x * 7.0 + uT * 1.6), li = 0.68 + 0.4 * smoothstep(0.35, 1.05, lum); vec3 mc = mix(vec3(0.25, 0.30, 0.42), vec3(0.47, 0.54, 0.68), smoothstep(-0.75, -0.12, ry)); mc = mix(mc, vec3(0.33, 0.38, 0.52), smoothstep(-0.1, 0.02, ry) * smoothstep(0.24, 0.12, ry)); mc = mix(mc, vec3(0.74, 0.81, 0.94), smoothstep(0.16, 0.26, ry)); mc = mix(mc, vec3(1.0), smoothstep(0.72, 0.80, ry)); mc += vec3(0.30, 0.36, 0.5) * pow(1.0 - max(dot(vd, normal), 0.0), 3.0);
+      vec3 q = vWorldP * 9.0; float ve = abs(sin(q.x * 1.3 + sin(q.y * 2.1 + uT * 0.9) * 1.6 + q.z * 1.1)), on = smoothstep(0.45, 0.9, sin(uT * 5.0 + floor(q.y * 0.7) * 2.3) * 0.5 + 0.5); mc = mix(mc, vec3(1.0, 0.80, 0.08), smoothstep(0.07, 0.02, ve) * on * 0.85); outgoingLight = mix(outgoingLight, mc * li * 1.05, me); } }
     #include <opaque_fragment>`);
 };
 

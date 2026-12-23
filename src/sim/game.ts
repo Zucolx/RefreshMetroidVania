@@ -17,6 +17,7 @@ import { Props } from './props.ts';
 import { Seeds } from './seeds.ts';
 import { Choir } from './choir.ts';
 import type { Floe, PaintWave } from './paint.ts';
+import type { Orb } from './tesla.ts';
 import { Story } from './story.ts';
 
 export const STEP = 1 / 60;
@@ -25,7 +26,7 @@ const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding']), ATTACKING 
 
 /** Estado completo de la partida. No sabe nada de pantalla, sonido ni teclas. */
 /** Animales y gente con cuerpo propio. A los slimes no: «quizá no tenemos nada que poseer». Al Claro la mirada no llega. */
-const POSSESSABLE = new Set<Spawn['type']>(['wolf', 'patroller', 'shooter', 'orc', 'goblin', 'spider', 'bug']);
+const POSSESSABLE = new Set<Spawn['type']>(['wolf', 'patroller', 'shooter', 'orc', 'goblin', 'sparkgob', 'spider', 'bug']);
 export class Game {
   physics = new Physics();
   level: Level;
@@ -38,7 +39,7 @@ export class Game {
   events: GameEvent[] = [];
   props: Props; arenas: Arenas; seeds: Seeds; choir: Choir;
   /** Ondas de pintura en marcha y placas de hielo sobre el agua. */
-  paints: PaintWave[] = []; floes: Floe[] = [];
+  paints: PaintWave[] = []; floes: Floe[] = []; /** Esferas Tesla. */ orbs: Orb[] = [];
   /** Solo en el mundo abierto; el campo de pruebas no tiene historia. */
   story: Story | null = null;
   /** Enemigo fijado. */
@@ -106,6 +107,7 @@ export class Game {
     this.projectiles = this.projectiles.filter((p) => !p.dead);
     for (const z of this.zones) z.update(dt, this); if (this.zones.some((z) => z.dead)) this.zones = this.zones.filter((z) => !z.dead);
     for (const w of this.paints) w.update(dt, this); if (this.paints.some((w) => w.dead)) this.paints = this.paints.filter((w) => !w.dead); for (const f of this.floes) f.update(dt); if (this.floes.some((f) => f.dead)) this.floes = this.floes.filter((f) => !f.dead);
+    for (const o of this.orbs) o.update(dt, this); if (this.orbs.some((o) => o.dead)) this.orbs = this.orbs.filter((o) => !o.dead);
     this.separate();
     for (const e of this.enemies) if (e.dead) this.bury(e);
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
@@ -120,7 +122,7 @@ export class Game {
     this.physics.remove(e.capsule);
     // La rana en la que se ha convertido ocupa su lugar.
     if (this.enemies.some((o) => !o.dead && o.type === 'frog' && o.spawn === e.spawn)) return;
-    this.kills++; if (e.spawn.arena) { if (this.story && !e.lost) this.props.drop(this, e.center, e.spawn.elite ? C.drops.weaver[0] : 2); return; }
+    this.kills++; if (e.spawn.arena) { if (this.story && !e.lost) this.props.drop(this, e.center, e.type === 'mecha' ? C.drops.mecha[0] : e.spawn.elite ? C.drops.weaver[0] : 2); return; }
     const camp = e.spawn.camp;
     if (!e.spawn.summoned && !camp) this.respawns.push({ spawn: e.spawn, t: 0 });
     if (!this.story) { if (camp) this.respawns.push({ spawn: e.spawn, t: 0 }); return; }

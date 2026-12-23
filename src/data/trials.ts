@@ -6,9 +6,11 @@ export interface Trial { id: string; name: string; text: string; /** x, z y rumb
 
 const BOSQUE = ['intro', 'friends', 'friends2', 'sala', 'amulet_agua', 'brujula', 'equipo', 'q_molino', 'amulet_viento', 'gate:cantera', 'arena:forja', 'amulet_fuego', 'gate:nido', 'arena:nido', 'amulet_tierra', 'gate:hondo1', 'gate:hondo2', 'fase3', 'q_alquimista', 'ing_seta', 'ing_flor', 'ing_baya', 'alch_done'];
 const VALLE = ['gate:valle', 'alq_une', 'gate:cripta'], CLARO = ['gate:claro', 'q_luz', 'farol:lago', 'farol:setario', 'farol:luna', 'arena:crisalida', 'claro_luz'];
-const ROSA = ['gate:pantano', 'juncia', 'q_rosa', 'pieza:orilla', 'pieza:troncos', 'pieza:islote', 'pieza:coro', 'pieza:cuevas', 'pieza:olla', 'rosa_viva', 'rosa_une'], TEAM = ['espadachin', 'maga', 'artificiero'];
+const ROSA = ['gate:pantano', 'juncia', 'q_rosa', 'pieza:orilla', 'pieza:troncos', 'pieza:islote', 'pieza:coro', 'pieza:cuevas', 'pieza:olla', 'rosa_viva', 'rosa_une'], PORTON = ['coro:pantano', 'arena:olla', 'metal_habla', 'pantano_fin'], METAL = ['gate:taller-puerta', 'guardiana', 'bobina:farallon', 'bobina:isla', 'bobina:trituradora', 'arena:trituradora', 'gate:taller', 'mecha_visto', 'arena:mecha', 'metal_libre', 'metal_une', 'q_vuelta'], TEAM = ['espadachin', 'maga', 'artificiero'];
 
 export const TRIALS: Trial[] = [
+  { id: 'slimes', name: 'Asentamiento slime', text: 'desde el portón del taller', at: [30, 938, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON], team: ['rosa', 'espadachin', 'maga'] },
+  { id: 'metal', name: 'Asentamiento con el Slime Metálico', text: 'ya unido al equipo', at: [-14, 1072, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL], team: ['metal', 'rosa', 'espadachin'] },
   { id: 'pantano', name: 'Pantano', text: 'desde el puente hundido', at: [-44, 551, 0], flags: [...BOSQUE, ...VALLE, ...CLARO], team: TEAM },
   { id: 'rosa', name: 'Pantano con la Slime Rosa', text: 'ya unida al equipo', at: [-30, 650, 0.4], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA], team: ['rosa', 'maga', 'artificiero'] },
   { id: 'claro', name: 'Claro de las hadas', text: 'desde el velo de luz', at: [-20, 162, 0], flags: [...BOSQUE, ...VALLE], team: TEAM },

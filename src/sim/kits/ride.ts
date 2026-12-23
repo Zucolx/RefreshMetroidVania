@@ -5,8 +5,8 @@ import { clamp, turnTo, wrap, yawOf, type V3 } from '../../core/math.ts';
 import type { Game } from '../game.ts';
 import type { KitInput } from './kit.ts';
 
-export interface Ride { yaw: number; release: number; t: number }
-export const newRide = (yaw: number): Ride => ({ yaw, release: 0, t: 0 });
+export interface Ride { yaw: number; release: number; t: number; /** Impulso de la gelatina amarilla: entra deprisa y se va despacio. */ boost: number }
+export const newRide = (yaw: number): Ride => ({ yaw, release: 0, t: 0, boost: 0 });
 /** Se suelta la dirección un instante: la montura se acaba. */
 export const RELEASE = 0.18;
 
@@ -34,7 +34,7 @@ export function dodge(r: Ride, g: Game, at: V3, speed: number, dt: number, float
 }
 /** Dirección, esquiva y velocidad de cualquier montura. */
 export function steer(r: Ride, g: Game, p: { pos: V3; vel: V3; yaw: number; faceYaw: number | null }, inp: KitInput, speed: number, turn: number, dt: number, float = false): void {
-  r.t += dt; let want = 0;
+  r.t += dt; let want = 0; const fast = p.pos.y - g.level.height(p.pos.x, p.pos.z) < 1.5 ? g.level.slick(p.pos.x, p.pos.z) : 0; r.boost += (fast - r.boost) * Math.min(1, dt * (fast > r.boost ? 6 : 0.9)); speed *= 1 + C.slick.ride * r.boost; if (r.boost > 0.5) g.story?.tip('amarilla');
   if (inp.moving) { r.release = 0; const y = yawOf(inp.move.x, inp.move.z); want = Math.abs(wrap(y - r.yaw)); r.yaw = turnTo(r.yaw, y, turn * dt); } else r.release += dt;
   // Quien gira a fondo manda: la ayuda solo acompaña al ir recto.
   if (want < 0.5) dodge(r, g, p.pos, speed, dt, float);

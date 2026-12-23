@@ -55,6 +55,11 @@ export const LOOKS = {
     family: { ...FAMILIES.media, height: 0.92, shoulder: 0.15, girth: 0.94 }, skin: '#ff9ecb', hair: '#7a4a2a', hairLight: '#a06a40', eyes: '#c0307a', lashes: true,
     torso: '#f6f3f8', trim: '#f6f3f8', belt: '#3f6fb0', pants: '#3f6fb0', boots: '#ff8ac0', cuff: '#ff9ecb', glove: '#ff9ecb', hairStyle: 'long', overalls: true,
   },
+  metal: {
+    face: { jaw: 1, chin: 0.7, long: 0.97, nose: 0.5, noseW: 0.9, ear: 0.4, lips: 0.12, eye: { tilt: 0.08, h: 1.08, w: 1.08 }, brow: { thick: 0.95, tilt: 0.08, arch: 0.006, color: '#1c1c24' }, mouth: { w: 1, curve: 0.0026 }, marks: ['colorete'] },
+    family: { ...FAMILIES.media, height: 0.98, shoulder: 0.166 }, skin: '#b4c0d2', hair: '#1c1c24', hairLight: '#3a3a4a', eyes: '#caa41a',
+    torso: '#ffd23a', trim: '#ffd23a', belt: '#3f6fb0', pants: '#3f6fb0', boots: '#b4c0d2', cuff: '#b4c0d2', glove: '#b4c0d2', hairStyle: 'messy', tee: true, vest: '#2c3a66',
+  },
   juncia: {
     face: { jaw: 0.98, chin: 1, nose: 1.25, noseW: 1.15, eye: { tilt: -0.02, h: 0.7 }, brow: { thick: 0.95, tilt: 0.06, arch: 0.004, color: '#c8c8c0' }, mouth: { curve: 0.0002, smirk: 0.8 }, lips: 0.15, marks: ['arrugas', 'pecas'] },
     family: { ...FAMILIES.media, height: 0.9, girth: 1.1 }, skin: '#c89a72', hair: '#c8c8c0', hairLight: '#e8e8e0', eyes: '#4a8a7a', old: true,

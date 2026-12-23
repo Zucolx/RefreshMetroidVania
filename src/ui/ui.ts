@@ -10,6 +10,7 @@ import { TRIALS, type Trial } from '../data/trials.ts';
 import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import type { Enemy } from '../sim/enemies/enemy.ts';
+import { Mecha } from '../sim/enemies/scrap.ts';
 import type { GameView } from '../render/view.ts';
 import { ui as snd } from '../audio/sounds.ts';
 import { button, el } from './dom.ts';
@@ -22,7 +23,7 @@ import { applyVolume } from '../audio/audio.js';
 import { platform } from '../core/platform.js';
 
 export type Screen = 'title' | 'play' | 'menu';
-type Tab = 'mapa' | 'misiones' | 'amuletos' | 'equipo' | 'yunque' | 'fuente' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
+type Tab = 'mapa' | 'misiones' | 'amuletos' | 'equipo' | 'yunque' | 'fuente' | 'matraz' | 'tienda' | 'tecnicas' | 'viajar' | 'controles' | 'opciones';
 const EYE = '<svg viewBox="0 0 32 32" fill="none" stroke="#c5a059" stroke-width="2.4"><path d="M2 16C8 7 24 7 30 16 24 25 8 25 2 16Z"/><circle cx="16" cy="16" r="5" fill="#c5a059"/></svg>';
 
 export class UI {
@@ -34,6 +35,7 @@ export class UI {
   private root = document.getElementById('ui')!;
   private hud: HTMLElement; private hp: HTMLElement[]; private hpText: HTMLElement; private mp: HTMLElement; private mpBar: HTMLElement; private pots: HTMLElement;
   private keys: HTMLElement; private zone: HTMLElement; private tip: HTMLElement; private toastEl: HTMLElement; private fps: HTMLElement; private dbg: HTMLElement; private vig: HTMLElement; private fade: HTMLElement; private info: HTMLElement;
+  private boss: HTMLElement; private bossW = ''; private shout: HTMLElement; private lap: HTMLElement;
   private floats: HTMLElement; private nums: { e: HTMLElement; x: number; y: number; z: number; t: number; dx: number }[] = []; private bars = new Map<Enemy, { e: HTMLElement; i: HTMLElement }>();
   private title: HTMLElement; private modal: HTMLElement; private section!: HTMLElement; private tabs = new Map<Tab, HTMLElement>(); private tab: Tab = 'tecnicas';
   private panel: HTMLElement; private touch: HTMLElement;
@@ -44,7 +46,7 @@ export class UI {
   constructor(g: Game, input: Input, trial: Trial | null = null) {
     this.g = g; this.input = input;
     const r = this.root;
-    this.floats = el('div', 'floats', '', r); this.vig = el('div', 'vig', '', r);
+    this.floats = el('div', 'floats', '', r); this.boss = el('div', 'boss hide', '<h4>Mecha Goblin</h4><div class="vida"><i></i><i></i></div><p></p>', r); this.shout = el('div', 'shout hide', '', r); this.lap = el('div', 'lap hide', '<b></b><span></span>', r); this.vig = el('div', 'vig', '', r);
     this.hud = el('div', 'hud', `<div class="face">${EYE}</div><div class="bar hp"><i class="lag"></i><i class="v"></i><b></b></div><div class="bar mp"><i class="v"></i></div><div class="pots"></div>`, r);
     this.hp = [...this.hud.querySelectorAll<HTMLElement>('.hp i')]; this.hpText = this.hud.querySelector('.hp b')!; this.mpBar = this.hud.querySelector('.mp')!; this.mp = this.hud.querySelector('.mp i')!; this.pots = this.hud.querySelector('.pots')!;
     this.party = new PartyUI(r, this.hud.querySelector('.face')!, g);
@@ -120,7 +122,7 @@ export class UI {
     if (t === 'amuletos') this.party.amulets(s, again);
     if (t === 'equipo') this.party.roster(s, again);
     if (t === 'yunque') this.party.anvil(s, again);
-    if (t === 'fuente') this.party.anvil(s, again, 'Fuente de luz', ['maga', 'alquimista']);
+    if (t === 'fuente') this.party.anvil(s, again, 'Fuente de luz', ['maga', 'alquimista']); if (t === 'matraz') { el('p', '', 'Nuestra ciencia es exacta: con unas monedas de plata, vuestra masa golpeará con más densidad.', s); this.party.anvil(s, again, 'Laboratorio gelatinoso', ['rosa', 'metal']); }
     if (t === 'viajar') {
       el('h3', '', 'Viajar a una zona', s); const p = el('div', 'places', '', s), go = (n: string, x: number, z: number, y?: number) => button(n, 'btn', () => { this.returnTo = 'play'; this.onTravel(x, z, y); this.play(); }, p);
       const at: Record<string, [number, number, number?]> = { 'Campamento': [0, -56], 'Arena central': [0, -13], 'Circuito de saltos': [-31, -38], 'Pradera de los lobos': [33, 2], 'Meseta de los tiradores': [4, 21], 'Casa en ruinas': [34, -32], 'Foso de lava': [-24, 22] };
@@ -246,10 +248,15 @@ export class UI {
     this.nums = this.nums.filter((n) => { n.t += dt; const q = v.project(n.x, n.y + n.t * 1.1, n.z), a = n.t / 0.85; if (a >= 1) { n.e.remove(); return false; } const k = n.t < 0.1 ? 0.6 + n.t * 7 : 1.3 - Math.min(0.3, (n.t - 0.1) * 2); n.e.style.transform = q ? `translate(${q.x + n.dx * Math.min(1, n.t * 4)}px, ${q.y}px) translate(-50%, -50%) scale(${k.toFixed(2)})` : 'translate(-999px,0)'; n.e.style.opacity = String(a > 0.65 ? (1 - a) / 0.35 : 1); return true; });
     for (const [e, b] of this.bars) if (e.dead || !g.enemies.includes(e) || (e.showHp <= 0 && g.lock !== e)) { b.e.remove(); this.bars.delete(e); }
     for (const e of g.enemies) {
-      if (e.showHp <= 0 && g.lock !== e) continue;
+      if (e.showHp <= 0 && g.lock !== e || e instanceof Mecha) continue;
       let b = this.bars.get(e); if (!b) { const d = el('div', 'ehp', '<i></i>', this.floats); this.bars.set(e, (b = { e: d, i: d.firstChild as HTMLElement })); }
       const q = v.project(e.pos.x, e.pos.y + e.height * e.scale + 0.45, e.pos.z); b.e.classList.toggle('lock', g.lock === e); b.i.style.width = `${Math.max(0, e.hp / e.maxHp) * 100}%`; b.e.style.transform = q ? `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)` : 'translate(-999px,0)';
     }
+    // Jefe: barra ancha con lo que lleva puesto, y lo que grita por encima de la cabina
+    const boss = g.story?.busy || p.dead ? undefined : g.enemies.find((e): e is Mecha => e instanceof Mecha && !e.dead && e.state !== 'ending'), note = boss?.note, loud = g.enemies.find((e): e is Mecha => e instanceof Mecha && !!e.speech); this.boss.classList.toggle('hide', !boss); if (boss) { this.zone.classList.remove('on'); const bar = this.boss.children[1] as HTMLElement, tx = this.boss.children[2] as HTMLElement, w = `${(boss.hp / boss.maxHp * 100).toFixed(1)}%`; if (this.bossW !== w) { this.bossW = w; for (const i of Array.from(bar.children)) (i as HTMLElement).style.width = w; } bar.classList.toggle('furia', boss.rage); const m = note?.text ?? (boss.rage ? 'Furioso: dos defensas a la vez' : 'Os está estudiando'); if (tx.textContent !== m) { tx.textContent = m; tx.style.color = note?.color ?? '#cfd8ff'; } }
+    const say = loud?.speech?.text ?? ''; if (say !== this.shout.textContent) this.shout.textContent = say; this.shout.classList.toggle('hide', !say); if (loud && say) { const q = v.project(loud.pos.x, loud.pos.y + 6.2, loud.pos.z); this.shout.style.transform = q ? `translate(${Math.min(innerWidth - 150, Math.max(150, q.x))}px, ${Math.max(innerWidth > 900 ? 196 : 150, q.y)}px) translate(-50%, -100%)` : 'translate(-999px,0)'; }
+    // Vuelta al circuito en marcha
+    const lap = g.props.lap; this.lap.classList.toggle('hide', !lap || !!g.story?.busy); if (lap) { const T = `${lap.left.toFixed(1).replace('.', ',')} s`, N = `${lap.i} de ${lap.n} aros`; const a = this.lap.children[0], c = this.lap.children[1]; if (a.textContent !== T) a.textContent = T; if (c.textContent !== N) c.textContent = N; this.lap.classList.toggle('poco', lap.left < 6); }
     // Avisos en el borde: alguien fuera de la imagen está a punto de golpearte.
     let n = 0; if (!g.story?.busy && !p.dead) for (const e of g.threats) {
       if (n >= 4 || e.dead || !g.isAttacking(e)) continue; const c = e.center, q = v.project(c.x, c.y, c.z); if (q && q.x > 30 && q.x < innerWidth - 30 && q.y > 20 && q.y < innerHeight - 20) continue;

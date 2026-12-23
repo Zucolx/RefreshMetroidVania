@@ -18,6 +18,11 @@ export const TEXTS = {
   nest: 'Una telaraña gruesa como un puño tapa la cueva. La espada se queda pegada. Haría falta fuego.',
   cracked: 'El suelo está agrietado y suena a hueco. Haría falta caer sobre él con mucha más fuerza.',
   scoreBog: ['Tango de la rana viuda', 'Cuatro voces y mucho barro. Al dorso, con letra de goblin: «Ezto zuena mejor zi la olla hierve». Debajo, alguien ha corregido las faltas en rosa.'],
+  scoreSlimes: ['Vals para un matraz solo', 'Hay que tocarlo despacio: el cristal contesta. Al dorso, con letra redonda y rosa: «Él dice que no sabe bailar. Es mentira. Cuenta los pasos en voz alta».'],
+  volt: 'Una puerta de chapa goblin sin tirador ni cerradura. Al lado sobresalen dos bornes pelados. Con corriente de sobra, quizá alguien pudiera convencerla.',
+  arc: 'Tres arcos de electricidad cierran el taller. Los cables salen por encima del muro, cada uno hacia un lado del valle. Sin bobinas, no hay valla.',
+  coil: 'Una bobina goblin. Mientras chisporrotea, tocarla quema. Pero cada pocos segundos se queda callada, como si cogiera aire.',
+  mecha: 'La máquina está apagada. En el frasco de la espalda solo queda una mancha plateada y un olor a tormenta.',
   bridge: 'El puente se ha hundido entero en el barro. Al otro lado asoma una argolla de hierro. Habría que engancharla desde aquí y tirar muy fuerte.',
   crack: 'Una rendija en la piedra, del ancho de una mano. Sale aire fresco. Por aquí solo pasaría alguien sin huesos.',
   pond: 'El agua no refleja las raíces: refleja un claro con flores que ya no está. Juncia dice que este estanque recuerda la forma de las cosas.',
@@ -79,6 +84,22 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
     [(h) => h('q_luz'), ['Yo cuido las flores de luna. No dan mucha luz, pero nunca se han apagado. Una semilla cansada se repone a su lado en un suspiro.', 'Y si os persiguen, no os paréis a pelear con la semilla encima. Cada golpe se la va gastando.']],
     [() => true, ['Ah. Sois de verdad. Lila dijo que había gente grande en la senda, pero Lila también dice que las piedras la miran.', 'La puerta de la posada lleva a todas las mesas en las que os hayáis sentado. A nosotras nos viene enorme.']],
   ],
+  profesor: [
+    [(h) => h('metal_une'), ['Hipótesis: un golpe es masa por velocidad. Corolario: más densidad, más dolor. El matraz se encarga del resto.', 'Una artista y un científico. Dicen que juntos son imparables. Yo añadiría: y desordenadísimos.']],
+    [() => true, ['La Slime Rosa y el Slime Metálico son muy queridos aquí. Él me corregía los apuntes; ella, los dibujos de los apuntes.', 'Desde que faltan, la pizarra está perfecta. Es horrible.']],
+  ],
+  membrillo: [
+    [(h) => h('paginas_fin'), ['He leído las cuatro páginas. «Lo que no tiene forma propia no puede ser deformado».', 'Llevo diez años buscando qué nos falta para que el Ojo nos posea. Y resulta que no nos falta: es que nos sobra.']],
+    [() => true, ['Estudio por qué los monstruos del Ojo no nos afectan como a los demás. Aún no tengo respuesta. Quizá no tenemos nada que poseer.', 'O quizá sí, y es tan blando que se le escurre. Me gusta más esa, pero no es muy científica.']],
+  ],
+};
+
+/** Lo que cuentan las páginas del libro bebido. */
+export const PAGES_TEXT: Record<string, string> = {
+  matraz: '«…y cuando el Ojo se abrió por primera vez, los que tenían nombre lo olvidaron, y los que tenían forma la perdieron…»',
+  libro: '«…pero hubo quien no tenía ni lo uno ni lo otro, y a ese la mirada le pasó por encima como el agua por el agua…»',
+  repisa: '«…lo que no tiene forma propia no puede ser deformado. Lo que puede volver a juntarse no está roto…»',
+  cuarzo: '«…nueve huecos tiene el arco. No dicen a quién esperan. Dicen cuántos hacen falta para no tener miedo…»',
 };
 
 /** Tesoros tras una puerta de habilidad: [puerta, pista de la brújula]. */
@@ -86,10 +107,12 @@ export const SEALED: Record<string, [string, string]> = {
   forja: ['cantera', 'Tras el derrumbe de la cantera'], nido: ['nido', 'Tras la telaraña gruesa'], hondo1: ['hondo1', 'Bajo un suelo agrietado'], hondo2: ['hondo2', 'Bajo un suelo agrietado'], hondo: ['hondo2', 'Bajo un suelo agrietado'],
   'vault-bodega': ['bodega', 'Tras una reja oxidada'], 'vault-celda': ['celda', 'Tras una reja oxidada'], cripta: ['cripta', 'Tras un velo de ánimas'], valle: ['cripta', 'Tras un velo de ánimas'], sima: ['sima', 'Bajo un suelo agrietado'],
   'vault-cienaga': ['cienaga', 'Tras una reja oxidada'], 'vault-hondon': ['hondon', 'Tras un velo de ánimas'], 'vault-desague': ['desague', 'Por una rendija estrecha'], 'vault-raicilla': ['raicilla', 'Por una rendija estrecha'], 'vault-madriguera': ['madriguera', 'Por una rendija estrecha'], 'vault-grieta': ['grieta', 'Por una rendija estrecha'],
+  taller: ['taller', 'Tras la valla de rayos del taller'],
+  'vault-sumidero': ['sumidero', 'Por una rendija estrecha'], 'vault-alambique': ['alambique', 'Tras una reja oxidada'], 'vault-condensador': ['condensador', 'Tras una puerta galvánica'], 'vault-acumulador': ['acumulador', 'Tras una puerta galvánica'], 'vault-molino': ['molino', 'Tras una puerta galvánica'], 'vault-relojero': ['relojero', 'Tras una puerta galvánica'], 'vault-rocio': ['rocio', 'Tras una puerta galvánica'], 'vault-turbina': ['turbina', 'Tras una puerta galvánica'],
   poza: ['poza', 'Bajo un suelo agrietado'], 'vault-jardin': ['jardin', 'Tras un velo de ánimas'], 'vault-capullo': ['capullo', 'Tras una reja oxidada'],
 };
 /** Tesoros que se ganan hablando: se suman al recuento. */
-export const GIFTS = { heart: 1, gem: 1 };
+export const GIFTS = { heart: 1, gem: 2 };
 export const TIPS: Record<string, string> = {
   poseido: 'Un ojo en rombo sobre la cabeza: el Ojo lo mira a él y él te mira a ti. Los poseídos aguantan más y lanzan esquirlas, pero sueltan el doble de monedas.',
   brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
@@ -104,6 +127,19 @@ export const TIPS: Record<string, string> = {
   coro: 'Escucha a las ranas y repite la melodía tocándolas en el mismo orden: con un golpe, un proyectil o saltando encima.',
   rosa: 'Slime Rosa: {attack} da brochazos que salpican. Mantén {special} y suelta en el color que quieras: rojo explota, verde envenena y azul hiela. Sobre el agua, el azul deja placas que se pisan.',
   rendija: 'La Slime Rosa cabe por las rendijas estrechas. Hay una en casi todas las tierras que ya conoces.',
+  metal: 'Slime Metálico: {attack} estira el brazo hasta muy lejos, luego martillo y cuchillas. Mantén {attack} y suelta: esfera Tesla. {special} es un impulso que atraviesa; si cruza su propia esfera, los rayos salen de él.',
+  pared: 'El Slime Metálico se pega a las paredes: empuja hacia ella y pulsa {jump} para impulsarte. De pared en pared se sube a cualquier sitio.',
+  volt: 'El Slime Metálico lleva corriente: las puertas galvánicas se abren en cuanto se acerca. Hay una en cada tierra que ya conoces.',
+  pintura: 'La pintura de la Slime Rosa conduce: a un enemigo manchado, la electricidad del Slime Metálico le duele la mitad más.',
+  amarilla: 'La gelatina amarilla acelera. Montado, se corre casi la mitad más, y el impulso dura un poco al salir de ella.',
+  flan: 'Los flanes rebotan en toda su superficie. Los más oscuros lanzan más alto.',
+  burbuja: 'Métete en una burbuja y te subirá. {jump} te suelta con un salto entero; arriba del todo, revienta y te impulsa.',
+  bobina: 'Mientras la bobina chisporrotea, tocarla quema. Espera a que se calle y golpea: con cuatro golpes cae.',
+  chatarrin: 'El Chatarrín marca en el suelo dónde va a caer. Si lo esquivas, se queda panza arriba y recibe casi el doble. Un golpe justo antes de que aterrice también lo tumba.',
+  chispero: 'La mochila del goblin chispero estalla un segundo después de vencerlo. Aléjate… o mándalo de un golpe contra los demás.',
+  mecha: 'El Mecha Goblin se protege de lo que más usas. Cambia de compañero y de ataque: su barra dice qué lleva puesto.',
+  reinicio: 'Se está reiniciando: la cabina se abre y todo le hace el doble de daño. ¡Ahora!',
+  circuito: 'Pasa por todos los aros antes de que se acabe el tiempo y vuelve al primero. A pie no llegas: mantén {dash} para ir montado.',
   lodo: 'Con el amuleto de lodo, el barro no te frena y tu dash deja charcos venenosos. Comparte pétalo con el de viento.',
   polilla: 'Las polillas se encogen y brillan antes de lanzarse: un tajo en ese momento las detiene.',
   semilla: 'La semilla de luz se va apagando. Pasa junto a las flores de luna para alimentarla y evita los golpes hasta llegar a su farol.',

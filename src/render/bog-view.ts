@@ -17,14 +17,16 @@ const W: Weight = [[0, 1]];
 const ball = (r: number, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b);
 
 export class GoblinView extends EnemyView {
-  private m: HumanoidModel; private pose: Pose = { ...REST }; private total = 0.4; private was = '';
-  constructor(e: Enemy) {
+  protected m: HumanoidModel; private pose: Pose = { ...REST }; private total = 0.4; private was = '';
+  /** Gesto propio de un goblin especial: devuelve la velocidad de la postura, o null. */
+  protected gesture(_set: (o: Partial<Pose>) => void, _u: number): number | null { return null; }
+  constructor(e: Enemy, unarmed = false) {
     super(e); const L = LOOKS.goblin; this.m = buildHumanoid(L, true); this.m.group.scale.setScalar(L.family.height); this.body.add(this.m.group); this.mats.push(...this.m.materials); const B = this.m.rig.bones, n = e.id % 3;
     // Orejas de murciélago, narizota, colmillo suelto y casco de cazuela según a quién le toque
     const b = new MeshBuilder(); for (const s of [1, -1]) { b.strand([s * 0.13, 0.13, -0.01], [s * 0.3, 0.2, -0.03], [s * 0.47, 0.29, -0.11], [0.07, 0.066, 0.004], L.skin, W, { flat: 0.4, seg: 8, steps: 8 }); b.strand([s * 0.16, 0.135, 0.012], [s * 0.29, 0.195, 0], [s * 0.4, 0.255, -0.06], [0.035, 0.036, 0.003], '#d88a6a', W, { flat: 0.3, seg: 6, steps: 6 }); } b.strand([0, 0.13, 0.14], [0, 0.1, 0.25], [0, 0.055, 0.25], [0.034, 0.042, 0.02], L.skin, W, { seg: 8, steps: 6 }); b.strand([0.04, 0.035, 0.135], [0.046, 0.06, 0.15], [0.042, 0.1, 0.15], [0.014, 0.012, 0.002], '#f4ecd0', W, { seg: 5, steps: 3 });
     if (n === 0) b.add(ball(0.175, 18, 10), '#6a6e78', W, { at: [0, 0.2, -0.01], scale: [1, 0.7, 1], deform: (v) => { if (v.y < 0) v.y = 0; } }).add(new THREE.TorusGeometry(0.175, 0.016, 6, 20), '#8a8e98', W, { at: [0, 0.2, -0.01], rot: [Math.PI / 2, 0, 0] }).strand([0.17, 0.2, 0], [0.28, 0.22, 0], [0.36, 0.2, 0], [0.016, 0.016, 0.02], '#6a6e78', W, { seg: 5, steps: 3 }); else if (n === 1) for (let i = 0; i < 5; i++) b.strand([0, 0.26, -0.02 - i * 0.02], [0, 0.4 - i * 0.02, -0.06 - i * 0.03], [0.02, 0.44 - i * 0.05, -0.14 - i * 0.04], [0.03, 0.028, 0.003], '#c23a4a', W, { flat: 0.4, seg: 6, steps: 5 });
     const h = withOutline(new THREE.Mesh(b.build(), toon({ vertexColors: true })), 0.5); h.castShadow = true; B.head.add(h);
-    const k = new StaticKit(); k.cyl(0.024, 0.03, 0.5, '#6a4c33', [0, 0.1, 0], undefined, 7); k.add(new THREE.CylinderGeometry(0.095, 0.055, 0.42, 9), '#8a6243', [0, 0.52, 0], [0, 0, 0.03]); for (let i = 0; i < 6; i++) { const a = i * 2.4; k.add(new THREE.ConeGeometry(0.022, 0.09, 5), '#d8d0bc', [Math.sin(a) * 0.09, 0.42 + i * 0.05, Math.cos(a) * 0.09], [Math.cos(a) * 1.4, 0, -Math.sin(a) * 1.4]); } const c = withOutline(new THREE.Mesh(k.build(), toon({ vertexColors: true, rim: 0.5 })), 0.6), q = new THREE.Group(); c.castShadow = true; q.add(c); q.rotation.x = Math.PI / 2; q.position.set(0, -0.07, 0.02); B.handR.add(q);
+    if (unarmed) return; const k = new StaticKit(); k.cyl(0.024, 0.03, 0.5, '#6a4c33', [0, 0.1, 0], undefined, 7); k.add(new THREE.CylinderGeometry(0.095, 0.055, 0.42, 9), '#8a6243', [0, 0.52, 0], [0, 0, 0.03]); for (let i = 0; i < 6; i++) { const a = i * 2.4; k.add(new THREE.ConeGeometry(0.022, 0.09, 5), '#d8d0bc', [Math.sin(a) * 0.09, 0.42 + i * 0.05, Math.cos(a) * 0.09], [Math.cos(a) * 1.4, 0, -Math.sin(a) * 1.4]); } const c = withOutline(new THREE.Mesh(k.build(), toon({ vertexColors: true, rim: 0.5 })), 0.6), q = new THREE.Group(); c.castShadow = true; q.add(c); q.rotation.x = Math.PI / 2; q.position.set(0, -0.07, 0.02); B.handR.add(q);
   }
   animate(dt: number): void {
     const e = this.e, T: Pose = { ...REST }, set = (o: Partial<Pose>) => Object.assign(T, o), sin = Math.sin(e.yaw), cos = Math.cos(e.yaw), vx = e.vel.x * cos - e.vel.z * sin, vz = e.vel.x * sin + e.vel.z * cos; let rate = 16; if (e.state !== this.was) { this.was = e.state; this.total = Math.max(0.05, e.timer); } const u = clamp(1 - e.timer / this.total, 0, 1), up = e.state !== 'idle' && e.state !== 'return';
@@ -34,7 +36,7 @@ export class GoblinView extends EnemyView {
     if (e.state === 'windup') { const s = Math.sin(this.t * 55) * 0.012; set({ hYaw: -0.45, sYaw: -0.5, nYaw: 0.8, sPitch: -0.14, Rx: -0.12 + s, Ry: 0.44, Rz: -0.24, Re: 0.6, bx: -0.2, by: 0.5, bz: -0.9, Lx: 0.14, Ly: 0.02, Lz: 0.34, lz: 0.24, rz: -0.22, hy: -0.14 }); rate = 18; }
     if (e.state === 'axe') { const q = easeOut(clamp(u * 1.6, 0, 1)); set({ hYaw: lerp(-0.4, 0.4, q), sYaw: lerp(-0.5, 0.6, q), nYaw: lerp(0.6, -0.5, q), sPitch: lerp(0, 0.6, q), Rx: lerp(-0.15, 0.2, q), Ry: lerp(0.44, -0.24, q), Rz: lerp(0, 0.44, q), Re: 0.3, bx: lerp(0, 0.4, q), by: lerp(0.8, -0.7, q), bz: lerp(-0.3, 0.8, q), Lx: 0.24, Ly: -0.2, Lz: -0.24, lz: 0.3, rz: -0.28, hy: -0.2 }); rate = 48; }
     if (e.state === 'recover') set({ sPitch: 0.5, hy: -0.18, Rx: -0.1, Ry: -0.34, Rz: 0.24, by: -0.8, bz: 0.5 }); if (e.stun > 0) set({ sPitch: 0.45, nPitch: 0.35, nRoll: Math.sin(this.t * 9) * 0.2, Ly: -0.4, Ry: -0.4, hy: -0.18, by: -0.8, bz: 0.4 });
-    const f = 1 - Math.exp(-rate * dt); for (const k of KEYS) this.pose[k] += (T[k] - this.pose[k]) * f; applyPose(this.m.rig, this.pose);
+    const own = this.gesture(set, u); if (own !== null) rate = own; const f = 1 - Math.exp(-rate * dt); for (const k of KEYS) this.pose[k] += (T[k] - this.pose[k]) * f; applyPose(this.m.rig, this.pose);
   }
 }
 

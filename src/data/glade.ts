@@ -107,7 +107,7 @@ export function gladeRegion(o: Parts, home: { terrain(x: number, z: number): num
   // --- Jardín de cristal: tres campanas de vidrio y una caseta con velo ---
   for (const [x, z, s] of [[-126, 484, 1.5], [-101, 487, 1.15], [-128, 466, 1.2], [-104, 460, 0.9], [-117, 494, 1.05]] as const) { build('crystals', x, z, x, { s }); post(x, height(x, z), z, 1.5 * s, 3.4 * s, false); }
   for (const [i, a, h] of [[0, 0.6, 2.2], [1, 2.7, 3.6], [2, 4.9, 4.8]] as const) props.push({ kind: 'bell', id: 'vidrio' + i, group: 'vidrio', x: GX + Math.sin(a) * 9, y: 6 + h, z: GZ + Math.cos(a) * 9 }); chest('vidrio', GX, GZ, 1.2, { gives: 'heart', lock: 'bell:vidrio' });
-  vault('jardin', -142, 494, 1.9, 'veil', { gives: 'mana', coins: 50 }); vault('raicilla', 146, 470, -2.2, 'crack', { gives: 'heart', coins: 40 });
+  vault('jardin', -142, 494, 1.9, 'veil', { gives: 'mana', coins: 50 }); vault('raicilla', 146, 470, -2.2, 'crack', { gives: 'heart', coins: 40 }); vault('rocio', -148, 300, 1.2, 'volt', { gives: 'mana', coins: 40 });
 
   // --- Poza de la luna, bosquecillo de seda, pradera ---
   props.push({ kind: 'slab', id: 'poza', x: PX, y: 9.08, z: PZ, r: 7.6, h: 1 }); bounce('poza', PX + 3.4, PZ - 2.6, 42); chest('poza', PX - 3, PZ + 1.5, 1.2, { gives: 'heart', coins: 60 }); prop('gem', 'poza', PX + 0.5, PZ + 3); for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.2; post(PX + Math.sin(a) * 11.5, 8.4, PZ + Math.cos(a) * 11.5, 0.6, 2.4 + (i % 3) * 1.2); } build('moonstones', PX, PZ);

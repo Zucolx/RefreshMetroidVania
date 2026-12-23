@@ -1,13 +1,14 @@
 // Personajes jugables y amuletos: datos comunes a simulación, interfaz y sonido.
 import { CONFIG as C } from './config.ts';
 
-export type CharId = 'espadachin' | 'maga' | 'artificiero' | 'alquimista' | 'rosa';
+export type CharId = 'espadachin' | 'maga' | 'artificiero' | 'alquimista' | 'rosa' | 'metal';
 export const CHARS: Record<CharId, { name: string; color: string; voice: string; hp(): number; regen: number; ranged: boolean; special: string }> = {
   espadachin: { name: 'Espadachín', color: '#c23a4a', voice: 'swordsman', hp: () => C.player.maxHp, regen: 1, ranged: false, special: 'Escudo' },
   maga: { name: 'Maga', color: '#8a5cf0', voice: 'mage', hp: () => 85, regen: 1.3, ranged: true, special: 'Hadas' },
   artificiero: { name: 'Artificiero', color: '#e8822e', voice: 'artificer', hp: () => 110, regen: 1, ranged: false, special: 'Gancho' },
   alquimista: { name: 'Alquimista', color: '#3f9a5e', voice: 'alchemist', hp: () => 90, regen: 1, ranged: true, special: 'Piel' },
   rosa: { name: 'Slime Rosa', color: '#f27ab0', voice: 'pinkslime', hp: () => 95, regen: 1, ranged: false, special: 'Pintura' },
+  metal: { name: 'Slime Metálico', color: '#8fa0ba', voice: 'metalslime', hp: () => 105, regen: 1, ranged: false, special: 'Impulso' },
 };
 export const CHAR_IDS = Object.keys(CHARS) as CharId[];
 

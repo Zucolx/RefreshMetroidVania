@@ -26,7 +26,8 @@ const pathDist = distTo(ROADS), walkDist = distTo(WALKS);
 export const MUD: [number, number, number][] = [[-70, 690, 11], [-94, 734, 10], [44, 660, 9], [98, 716, 9], [132, 752, 11], [66, 822, 12], [-44, 836, 12], [-112, 848, 10], [6, 866, 11], [70, 900, 10], [-20, 912, 9], [140, 866, 12], [-128, 660, 9], [20, 616, 8]];
 export const mudAt = (x: number, z: number): number => { let m = 0; for (const [a, b, r] of MUD) { const d = Math.hypot(x - a, z - b); if (d < r) m = Math.max(m, smooth(clamp((r - d) / 2.4, 0, 1))); } return m; };
 
-function own(x: number, z: number): number {
+/** Terreno propio del Pantano; el Asentamiento lo usa para coincidir en el borde. */
+export function bogTerrain(x: number, z: number): number {
   let h = 6.5 + (fbm(x / 44 + 31, z / 44 + 17) - 0.5) * 8 + (noise(x / 8, z / 8) - 0.5) * 0.6; h = Math.max(h, 4.15 + noise(x / 11 + 5, z / 11) * 0.3);
   h = lerp(h, 6, smooth(clamp(1.35 - pathDist(x, z) / 12, 0, 1)) * 0.94);
   const e = Math.max(Math.abs(x), Math.abs(z - CZ)) + (noise(x / 18, z / 18) - 0.5) * 12, pass = Math.max(z < 634 ? clamp((13 - Math.abs(x - EX)) / 7, 0, 1) : 0, z > 912 ? clamp((13 - Math.abs(x - WX)) / 7, 0, 1) : 0);
@@ -34,7 +35,7 @@ function own(x: number, z: number): number {
   // Lago del mangle, con su isla, un islote y las orillas de las pasarelas
   h = lerp(h, 2.2, disc(x, z, TX, TZ, 47, 13)); h = lerp(h, 6, disc(x, z, TX, TZ, 25, 8)); h = lerp(h, 6, disc(x, z, IX, IZ, 7, 5));
   for (const w of WALKS) for (const p of [w[0], w[w.length - 1]]) h = lerp(h, 6, disc(x, z, p[0], p[1], 4, 7) * (h < 6 ? 1 : 0.8));
-  h = lerp(h, 6, disc(x, z, PX, PZ, 15, 9)); h = lerp(h, 6.6, disc(x, z, LX, LZ, 13, 9)); h = lerp(h, 6, disc(x, z, VX, VZ, 14, 9)); h = lerp(h, 6.4, disc(x, z, GX, GZ, 21, 10)); h = lerp(h, 7, disc(x, z, AX, AZ, 10, 9)); h = lerp(h, 6, disc(x, z, OX, OZ, 19, 9)); h = lerp(h, 6.2, disc(x, z, MX, MZ, 21, 9));
+  h = lerp(h, 6, disc(x, z, PX, PZ, 15, 9)); h = lerp(h, 6.6, disc(x, z, LX, LZ, 13, 9)); h = lerp(h, 6, disc(x, z, VX, VZ, 14, 9)); h = lerp(h, 6.4, disc(x, z, GX, GZ, 21, 10)); h = lerp(h, 7, disc(x, z, AX, AZ, 10, 9)); h = lerp(h, 6, disc(x, z, OX, OZ, 19, 9)); h = lerp(h, 6.2, disc(x, z, MX, MZ, 21, 9)); h = lerp(h, 6, disc(x, z, WX, 950, 9, 9));
   // Charca del coro: agua que no cubre, con un estrado en medio
   h = lerp(h, 4.3, disc(x, z, CX, CZ2, 12, 5)); h = lerp(h, 5.5, disc(x, z, CX, CZ2, 3.4, 1.4));
   // Barrizales: hundidos un poco, sin llegar al agua
@@ -61,7 +62,7 @@ export const LOGS: [number, number, number, number, number, number, number][] = 
 export function bogRegion(o: Parts): Region {
   // En el borde manda el terreno del Claro: las dos mallas coinciden.
   const edge = (z: number) => smooth(clamp((z - (CZ - HALF)) / 22, 0, 1));
-  const { node, height } = bakeHeights(0, CZ, (x, z) => { const w = edge(z); return w < 1 ? lerp(gladeTerrain(x, z), own(x, z), w) : own(x, z); });
+  const { node, height } = bakeHeights(0, CZ, (x, z) => { const w = edge(z); return w < 1 ? lerp(gladeTerrain(x, z), bogTerrain(x, z), w) : bogTerrain(x, z); });
   const paint = (x: number, z: number): Paint => {
     const n = noise(x / 5, z / 5), path = smooth(clamp((2.6 + (n - 0.5) * 1.8 - pathDist(x, z)) / 1.1, 0, 1)), mud = mudAt(x, z), stone = disc(x, z, OX, OZ, 14.5 + n, 1.6);
     const bare = Math.max(disc(x, z, GX, GZ, 13, 7) * 0.8, disc(x, z, AX, AZ, 7, 4) * 0.7, disc(x, z, MX, MZ, 16, 3), disc(x, z, VX, VZ, 9, 6) * 0.7, disc(x, z, TX, TZ, 13, 5) * 0.75, disc(x, z, TX, TZ, 4.3, 0.5), mud), wet = smooth(clamp((noise(x / 19 + 12, z / 19 + 4) - 0.45) * 4, 0, 1));
@@ -107,7 +108,7 @@ export function bogRegion(o: Parts): Region {
   ] }); prop('piece', 'olla', OX, OZ, { needs: 'arena:olla' }); chest('olla', OX - 9, OZ + 9, 2.4, { gives: 'heart', coins: 60, lock: 'arena:olla' });
 
   // --- Lo demás ---
-  prop('piece', 'orilla', -20, 624); chest('orilla', -66, 640, 1.4, { coins: 45 }); chest('raices', 146, 706, -1.6, { gives: 'heart' }); chest('barro', -18, 832, -2.6, { coins: 55, lock: 'camp:p1' }); prop('gem', 'lodazal', 142, 868); vault('cienaga', -150, 760, 1.4, 'rust', { gives: 'mana', coins: 40 }); vault('hondon', 128, 906, -2.5, 'veil', { coins: 90 });
+  prop('piece', 'orilla', -20, 624); chest('orilla', -66, 640, 1.4, { coins: 45 }); chest('raices', 146, 706, -1.6, { gives: 'heart' }); chest('barro', -18, 832, -2.6, { coins: 55, lock: 'camp:p1' }); prop('gem', 'lodazal', 142, 868); vault('cienaga', -150, 760, 1.4, 'rust', { gives: 'mana', coins: 40 }); vault('hondon', 128, 906, -2.5, 'veil', { coins: 90 }); vault('turbina', -128, 900, 1.1, 'volt', { gives: 'heart', coins: 40 });
   { const path = ([[-58, 720], [-70, 742], [-82, 764], [-70, 782], [-52, 812]] as P2[]).map(([x, z]) => ({ x, y: Math.max(height(x, z), BOG) + 1.3, z })); props.push({ kind: 'wisp', id: 'w5', ...path[0], path }); chest('fuegofatuo', -50, 815, 2.8, { gives: 'heart', lock: 'wisp:w5' }); }
   bounce('troncos', 78, 642, 30); props.push({ kind: 'mana', id: 'junco', x: -148, y: height(-148, 880), z: 880 });
   for (const [x, z, s] of [[-14, 600, 1.1], [62, 676, 1.2], [-92, 716, 1], [150, 740, 1.2], [-20, 890, 1.1]] as const) { build('roots', x, z, x, { s }); }
@@ -118,7 +119,7 @@ export function bogRegion(o: Parts): Region {
   table('Embarcadero de Juncia', PX + 7, PZ + 6, 0.4); table('Orilla del pantano', -36, 612, 2); table('Troncos de la ciénaga', LX - 14, LZ - 6, 1.2); table('Las Fumarolas', VX + 13, VZ - 5, 0.4); table('Charca del coro', -106, 783, 1); table('Linde del campamento', 120, 748, 2.2); table('Cuevas de barro', -80, 858, 1.8); table('Portón del taller', 24, 912, 2.4);
 
   // --- Portón del taller: cerrado, y alguien cuenta chistes detrás ---
-  const gate = build('workgate', WX, WZ, Math.PI); wall(gate, 0, -2, -1.5, 26, 18, 2.5); prop('inspect', 'taller', WX, WZ - 4, { text: TEXTS.passages.work, name: TEXTS.passageNames.work, r: 5 });
+  const gate = build('workgate', WX, WZ, Math.PI); for (const s of [-1, 1]) wall(gate, s * 9.4, -2, -1.5, 8.4, 18, 2.5); wall(gate, 0, 11, -1.5, 12, 5, 2.5); props.push({ kind: 'workdoor', id: 'taller-puerta', x: WX, y: gate.y, z: WZ + 1.4, yaw: Math.PI, r: 5.3, h: 11 }); prop('inspect', 'taller', WX, WZ - 4, { text: TEXTS.passages.work, name: TEXTS.passageNames.work, r: 5 });
 
   // --- Criaturas ---
   foe('goblin', 54, 640, { camp: 'p0' }); foe('goblin', 60, 648, { camp: 'p0' }); chest('emboscada', 66, 650, -2, { coins: 40, lock: 'camp:p0' });

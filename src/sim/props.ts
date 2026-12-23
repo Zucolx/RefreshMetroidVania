@@ -1,6 +1,7 @@
 // Objetos del mundo: cofres, cristales, campanas, setas saltarinas, corrientes
 // de aire, hadas guía y monedas. Todo con estado propio y sin render.
 import { CONFIG as C } from '../data/config.ts';
+import { LAP } from '../data/slimes.ts';
 import { clamp, dist2, dist3, wrap, yawOf, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { PropDef } from './level.ts';
@@ -37,10 +38,18 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc']);
+/** Lo que solo abre la historia. */
+const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc']);
+/** ¿Chisporrotea ahora la bobina? Mientras lo hace, tocarla quema. */
+export const coilLive = (o: Prop): boolean => !o.on && o.t % C.coil.cycle < C.coil.live;
+/** Altura de cada burbuja de una columna, sobre su base. */
+export function bubblesOf(d: PropDef, t: number): number[] { const H = d.h!, n = Math.max(1, Math.round(H / C.bubble.gap)); return Array.from({ length: n }, (_, i) => (t * C.bubble.speed + (i * H) / n) % H); }
 export class Props {
   list: Prop[];
   coins: Coin[] = [];
+  /** Vuelta al circuito en marcha: segundos que quedan y aros pasados. */
+  lap: { left: number; i: number; n: number } | null = null;
   constructor(defs: PropDef[]) { this.list = defs.map((d) => new Prop(d)); }
   of(kind: PropDef['kind']): Prop[] { return this.list.filter((p) => p.def.kind === kind); }
   get(kind: PropDef['kind'], id: string): Prop | undefined { return this.list.find((p) => p.def.kind === kind && p.def.id === id); }
@@ -59,7 +68,7 @@ export class Props {
   /** Una explosión alcanza lo que puede romper; con lo demás, avisa. */
   blast(g: Game, at: V3, r: number, source: string): void {
     for (const p of this.list) {
-      const k = p.def.kind; if (p.on || !GATES.has(k) || k === 'portcullis' || k === 'mist' || k === 'mudbridge') continue;
+      const k = p.def.kind; if (k === 'coil' && !p.on && dist2(p.pos, at) < r + 1.4 && Math.abs(at.y - p.pos.y - 1.6) < r + 1.6) { this.coil(p, g, false); continue; } if (p.on || !GATES.has(k) || STORY.has(k)) continue;
       const near = dist2(p.pos, at) < r + p.def.r! * (k === 'slab' ? 0.9 : 0.75) && Math.abs(at.y - p.pos.y) < r + (p.def.h ?? 1); if (!near) continue;
       if ((k === 'rubble' && source === 'bomba') || (k === 'web' && source === 'fuego') || (k === 'slab' && source === 'tierra') || (k === 'rust' && source === 'acido')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : k === 'rust' ? 'puddle' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
       else p.since = 0;
@@ -81,13 +90,13 @@ export class Props {
     for (const c of this.coins) c.update(dt, g);
     if (this.coins.some((c) => c.dead)) this.coins = this.coins.filter((c) => !c.dead);
     for (const o of this.list) {
-      const d = o.def; o.t += dt; o.since += dt; if (d.kind === 'racer' && this.racer(o, dt, g)) continue;
+      const d = o.def; o.t += dt; o.since += dt; if (d.kind === 'racer' && this.racer(o, dt, g)) continue; if (d.kind === 'hoops') { this.hoops(o, dt, g); continue; }
       if (Math.abs(o.pos.x - p.pos.x) > 40 || Math.abs(o.pos.z - p.pos.z) > 40) continue;
       if (d.kind === 'bounce') {
         const y = p.pos.y - o.pos.y;
-        if (!p.dead && p.vel.y <= 0.01 && dist2(o.pos, p.pos) < 1.35 && y > 0.45 && y < 1.35) {
+        if (!p.dead && p.vel.y <= 0.01 && dist2(o.pos, p.pos) < (d.r ?? 1.05) + 0.3 && y > 0.45 && y < 1.35) {
           p.vel.y = d.v!; p.onGround = false; p.jumping = false; p.dashT = 0; p.refreshAir(); if (p.kit.hook) p.kit.stopRide();
-          o.since = 0; g.emit('bounce', o.pos); g.story?.tip('seta');
+          o.since = 0; g.emit('bounce', o.pos, { kind: d.color ? 'flan' : undefined, color: d.color }); g.story?.tip(d.color ? 'flan' : 'seta');
         }
       } else if (d.kind === 'wind') {
         o.set(!d.needs || !!g.story?.has(d.needs));
@@ -96,6 +105,10 @@ export class Props {
           p.vel.y = Math.min(15, p.vel.y + (C.physics.gravity + 55) * dt); p.onGround = false; p.jumping = false; p.refreshAir();
           if (Math.floor(o.t * 2) !== Math.floor((o.t - dt) * 2)) g.emit('wind', p.pos);
         }
+      } else if (d.kind === 'bubble') this.bubble(o, dt, g);
+      else if (d.kind === 'volt') {
+        // Dos bornes pelados: basta con que alguien con corriente se arrime.
+        if (!o.on && p.kit.live && dist2(o.pos, p.pos) < d.r! + 1.3 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('zap', { ...o.pos, y: o.pos.y + 1.3 }, { to: p.center }); g.emit('spark', { ...o.pos, y: o.pos.y + 1.4 }, { a: 2 }); g.story?.gateOpened(o); }
       } else if (d.kind === 'croaker') {
         // Caer sobre una rana también cuenta: canta y te devuelve al aire.
         const y = p.pos.y - o.pos.y; if (!p.dead && p.vel.y <= 0.01 && dist2(o.pos, p.pos) < 1.15 && y > 0.5 && y < 1.5 && !p.kit.riding) { p.vel.y = 19; p.onGround = false; p.jumping = false; p.dashT = 0; p.refreshAir(); g.choir.touch(o, g); }
@@ -123,6 +136,30 @@ export class Props {
     const v = o.left > 1 ? 27 : (d < 5 ? 17.5 : d < 11 ? 15 : d < 20 ? 11 : 6) * (tired ? 0.62 : 1), to = next(o.back), l = dist3(to, o.pos) || 1, k = Math.min(1, v * dt / l);
     o.pos = { x: o.pos.x + (to.x - o.pos.x) * k, y: o.pos.y + (to.y - o.pos.y) * k, z: o.pos.z + (to.z - o.pos.z) * k }; if (k >= 1) o.leg = (o.leg + (o.back ? n - 1 : 1)) % n; return true;
   }
+  /** Te metes en la burbuja y te sube; saltar o alejarte la rompe. */
+  private bubble(o: Prop, dt: number, g: Game): void {
+    const p = g.player, d = o.def, was = bubblesOf(d, o.t - dt), now = bubblesOf(d, o.t); o.wait = Math.max(0, o.wait - dt);
+    const pop = (up: number): void => { o.back = false; o.wait = 0.55; p.vel.y = Math.max(p.vel.y, up); p.refreshAir(); g.emit('bubble', { x: o.pos.x, y: p.pos.y + 0.9, z: o.pos.z }, { kind: 'pop' }); };
+    if (o.back) {
+      const u = now[o.leg]; if (p.airJumps < C.player.maxAirJumps) { const left = p.airJumps; pop(18); p.airJumps = left; p.jumping = false; return; } if (p.dead || p.vel.y > 14 || p.dashT > 0 || p.kit.drives() || dist2(o.pos, p.pos) > 2.1 || Math.abs(o.pos.y + u - p.pos.y) > 2.5 && u >= was[o.leg]) { pop(0); return; } if (u < was[o.leg]) { pop(13); return; }
+      p.vel.y = C.bubble.speed + (o.pos.y + u + 0.15 - p.pos.y) * 7 + C.physics.gravity * dt; p.onGround = false; p.jumping = false; p.refreshAir(); const free = Math.hypot(p.move.x, p.move.z) > 0.3; p.vel.x = free ? p.move.x * 4.2 : (o.pos.x - p.pos.x) * 5; p.vel.z = free ? p.move.z * 4.2 : (o.pos.z - p.pos.z) * 5; return;
+    }
+    if (o.wait > 0 || p.dead || p.kit.riding || p.vel.y > 15) return;
+    for (const [i, u] of now.entries()) if (u < d.h! - 1.5 && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z, o.pos.y + u + 1.05 - p.center.y) < d.r! + 0.25) { o.back = true; o.leg = i; if (p.kit.hook) p.kit.stopRide(); g.emit('bubble', { x: o.pos.x, y: o.pos.y + u + 1, z: o.pos.z }, { kind: 'entra' }); g.story?.tip('burbuja'); return; }
+  }
+  /** Circuito: el primer aro pone el reloj en marcha; hay que volver a él pasando por todos. */
+  private hoops(o: Prop, dt: number, g: Game): void {
+    const p = g.player, path = o.def.path!, n = path.length, s = g.story, at = (i: number) => { const q = path[i % n]; return dist2(q, p.pos) < 4.9 && p.pos.y - q.y > -2 && p.pos.y - q.y < 7; }; if (!s || p.dead) { o.left = 0; this.lap = null; return; }
+    if (o.left <= 0) { this.lap = null; if (o.since > 1.5 && at(0) && p.kit.riding && !s.busy) { o.left = LAP.time; o.leg = 1; o.since = 0; g.emit('hoop', p.center, { kind: 'sale', text: '¡Tiempo!' }); s.tip('circuito'); } return; }
+    o.left -= dt; this.lap = { left: Math.max(0, o.left), i: o.leg - 1, n }; if (o.left <= 0) { o.since = 0; g.emit('hoop', p.center, { kind: 'falla', text: 'Fuera de tiempo' }); return; }
+    if (!at(o.leg)) return; o.since = 0; if (++o.leg > n) { const t = LAP.time - o.left; o.left = 0; this.lap = null; g.emit('hoop', p.center, { kind: 'meta' }); s.lapDone(t); } else g.emit('hoop', p.center, { kind: 'pasa', a: o.leg - 1 });
+  }
+  /** Golpe a una bobina: solo cuenta cuando está callada. */
+  private coil(o: Prop, g: Game, melee: boolean): void {
+    if (o.on || o.since < 0.12) return; const at = { ...o.pos, y: o.pos.y + 2.2 }; if (o.def.needs && !g.story?.has(o.def.needs)) { g.emit('denied', at, { text: 'Primero, los que la guardan' }); return; }
+    if (coilLive(o)) { if (melee) { g.emit('zap', at, { to: g.player.center }); g.player.hurt(C.coil.shock, o.pos, g); } g.emit('denied', at, { text: melee ? '¡Calambre!' : 'Cargada' }); g.story?.tip('bobina'); return; }
+    o.since = 0; o.leg++; g.hitstop = Math.max(g.hitstop, 0.06); g.emit('hit', at, { a: 20, color: '#ffe23a' }); if (o.leg < C.coil.hits) return; o.set(true); g.emit('blast', at, { r: 3.4, kind: 'bomba' }); g.story?.coilBroken(o);
+  }
   private wisp(o: Prop, dt: number, g: Game): void {
     const path = o.def.path!, last = path.length - 1;
     if (g.story?.has('wisp:' + o.def.id)) { o.leg = last; o.pos = { ...path[last] }; o.on = true; return; }
@@ -141,14 +178,15 @@ export class Props {
   /** Golpe de espada (sector) sobre cristales y campanas. */
   strike(g: Game, o: V3, yaw: number, range: number, half: number, y0: number, y1: number, seen: Set<Prop>): void {
     for (const p of this.list) {
-      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell' && p.def.kind !== 'croaker') || seen.has(p)) continue;
-      const d = dist2(p.pos, o); if (d > range + 0.6 || p.pos.y > y1 + 0.4 || p.pos.y + 1.4 < y0) continue;
+      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell' && p.def.kind !== 'croaker' && p.def.kind !== 'coil') || seen.has(p)) continue;
+      const d = dist2(p.pos, o); if (d > range + (p.def.r ?? 0.6) || p.pos.y > y1 + 0.4 || p.pos.y + 1.4 < y0) continue;
       if (d > 0.9 && Math.abs(wrap(yawOf(p.pos.x - o.x, p.pos.z - o.z) - yaw)) > half + 0.3) continue;
-      seen.add(p); this.hit(p, g);
+      seen.add(p); if (p.def.kind === 'coil') this.coil(p, g, true); else this.hit(p, g);
     }
   }
   /** Proyectiles y escudo. */
   touch(g: Game, at: V3, r: number): boolean {
+    for (const p of this.list) if (p.def.kind === 'coil' && !p.on && dist2(p.pos, at) < r + 1.2 && at.y > p.pos.y - 0.3 && at.y < p.pos.y + 4.2) { this.coil(p, g, false); return true; }
     for (const p of this.list) if ((p.def.kind === 'crystal' || p.def.kind === 'bell' || p.def.kind === 'croaker') && dist3({ ...p.pos, y: p.pos.y + (p.def.kind === 'bell' ? 0 : 0.8) }, at) < r + 0.85 && p.since > 0.3) { this.hit(p, g); return true; }
     return false;
   }

@@ -24,9 +24,9 @@ export class Explorer {
   run(from: Spot): this {
     const cell = (v: number) => Math.round(v / CELL), start = this.at(cell(from.x), cell(from.z)).sort((a, b) => Math.abs(a.y - from.y) - Math.abs(b.y - from.y))[0];
     const q = [start]; this.reached.add(start); const P = this.g.physics;
-    const boost = this.g.props.list.filter((p) => p.def.kind === 'bounce' || p.def.kind === 'wind').map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, up: p.def.kind === 'wind' ? p.def.h! + 4 : p.def.v! ** 2 / 124 + 4 }));
+    const boost = this.g.props.list.filter((p) => p.def.kind === 'bounce' || p.def.kind === 'wind' || p.def.kind === 'bubble').map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.def.r ?? 1, up: p.def.kind === 'wind' || p.def.kind === 'bubble' ? p.def.h! + 4 : p.def.v! ** 2 / 124 + 4 }));
     while (q.length) {
-      const s = q.pop()!, i = cell(s.x), j = cell(s.z), b = boost.find((k) => Math.hypot(k.x - s.x, k.z - s.z) < 3 && Math.abs(k.y - s.y) < 2), up = b ? b.up : UP, R = REACH;
+      const s = q.pop()!, i = cell(s.x), j = cell(s.z), b = boost.find((k) => Math.hypot(k.x - s.x, k.z - s.z) < (k.r > 1.6 && k.r < 4 ? k.r + 1.5 : 3) && Math.abs(k.y - s.y) < 2), up = b ? b.up : UP, R = REACH;
       for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) {
         if ((!di && !dj) || Math.hypot(di, dj) > R + 0.3) continue;
         for (const t of this.at(i + di, j + dj)) {

@@ -6,6 +6,7 @@ import type { Coin, Prop } from '../sim/props.ts';
 import { StaticKit } from './static-kit.ts';
 import { toon, withOutline } from './toon.ts';
 import { choirFrog, jelly } from './bog-view.ts';
+import { slimeProps } from './slime-props.ts';
 
 const PI = Math.PI, GOLD = '#c5a059';
 const solid = () => toon({ vertexColors: true, rim: 0.4 });
@@ -28,7 +29,7 @@ export function column(r: number, h: number, color: string, flow: number): THREE
  * fijas y las lleva a los resplandores más cercanos. Si el número de luces
  * cambiara, se recompilarían todos los materiales (un tirón enorme).
  */
-class Glow extends THREE.Object3D { color: THREE.Color; intensity: number; distance: number; decay: number; constructor(c: THREE.ColorRepresentation, i: number, d: number, k: number) { super(); this.color = new THREE.Color(c); this.intensity = i; this.distance = d; this.decay = k; } }
+export class Glow extends THREE.Object3D { color: THREE.Color; intensity: number; distance: number; decay: number; constructor(c: THREE.ColorRepresentation, i: number, d: number, k: number) { super(); this.color = new THREE.Color(c); this.intensity = i; this.distance = d; this.decay = k; } }
 export interface View { g: THREE.Group; update(dt: number, t: number, p: Prop, game: Game): void }
 const make: Partial<Record<Prop['def']['kind'], (p: Prop) => View>> = {
   chest(p) {
@@ -72,7 +73,12 @@ const make: Partial<Record<Prop['def']['kind'], (p: Prop) => View>> = {
     const g = new THREE.Group(), k = new StaticKit(), hang = new THREE.Group(); k.add(new THREE.LatheGeometry([[0, 0.42], [0.12, 0.41], [0.2, 0.3], [0.24, 0.05], [0.31, -0.12], [0.38, -0.2], [0.33, -0.2], [0, -0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 18), '#c99a45', [0, 0, 0], undefined, { top: '#f2d288' }); k.ball(0.09, '#7a5a2a', [0, -0.24, 0]); const m = mesh(k, solid(), true); m.position.y = -0.3; hang.position.y = 0.3; hang.add(m); const h = halo('#ffe08a', 2.2, 0); g.add(hang, h); const rope = new StaticKit(); rope.cyl(0.03, 0.03, 0.5, '#6a4a34', [0, 0.65, 0]); rope.box(0.9, 0.12, 0.12, '#6b4a35', [0, 0.92, 0]); g.add(mesh(rope));
     return { g, update(_d, t, o, game) { const s = Math.max(0, 1 - o.since / 1.6), done = game.story?.has('bell:' + o.def.group); hang.rotation.z = Math.sin(o.since * 11) * 0.7 * s + Math.sin(t * 1.3) * 0.03; h.material.opacity = done ? 0.35 : o.on ? 0.35 + 0.35 * Math.sin(t * (o.left < 4 ? 18 : 6)) ** 2 : 0; } };
   },
-  bounce() {
+  bounce(p) {
+    // Flan: cojín de gelatina grande que cede al pisarlo
+    if (p.def.color) {
+      const R = p.def.r!, g = new THREE.Group(), b = new THREE.Group(), hi = '#' + new THREE.Color(p.def.color).lerp(new THREE.Color('#ffffff'), 0.6).getHexString(), m = new THREE.Mesh(new THREE.LatheGeometry([[0, -0.5], [1.12, -0.5], [1.1, 0], [1.04, 0.4], [0.95, 0.74], [0.84, 0.9], [0.6, 0.97], [0, 0.99]].map(([x, y]) => new THREE.Vector2(x * R, y)), 40), jelly(p.def.color, hi)), k = new StaticKit(); m.castShadow = true; m.geometry.computeVertexNormals(); const n = Math.max(1, Math.round((p.def.v! - 18) / 4)); for (let i = 0; i < n; i++) k.sub(() => { for (const s of [-1, 1]) k.box(0.62, 0.05, 0.2, '#ffffff', [s * 0.21, 0, 0], [0, s * 0.7, 0], { jitter: 0 }); }, [0, 1.02, -0.4 * (n - 1) / 2 + i * 0.4]); const a = mesh(k); a.castShadow = false; b.add(m, a); g.add(b);
+      return { g, update(_d, t, o) { const u = o.since, s = u < 1.1 ? Math.exp(-u * 4) * Math.cos(u * 22) : 0; b.scale.set(1 + s * 0.12, 1 - s * 0.42 + Math.sin(t * 2.2 + o.pos.x) * 0.018, 1 + s * 0.12); a.rotation.y = t * 0.3; m.material.uniforms.t.value = t; m.material.uniforms.w.value = 0.12 + Math.abs(s) * 0.5; } };
+    }
     const g = new THREE.Group(), k = new StaticKit(), cap = new THREE.Group(); k.cyl(0.34, 0.5, 0.7, '#f3e6cc', [0, 0.35, 0], undefined, 12); const c = new THREE.SphereGeometry(1.15, 22, 9, 0, 6.3, 0, 1.6); c.scale(1, 0.42, 1); const q = new StaticKit(); q.add(c, '#e0963a', [0, 0, 0], undefined, { top: '#ffd06a', jitter: 0 }); q.cyl(1.13, 0.5, 0.16, '#f8e8c4', [0, -0.07, 0], undefined, 20); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = i ? 0.68 : 0; q.cyl(0.17, 0.17, 0.05, '#fff6de', [Math.sin(a) * r, 0.47 - r * r * 0.23, Math.cos(a) * r], [Math.cos(a) * r * 0.5, 0, -Math.sin(a) * r * 0.5], 10); } cap.add(mesh(q, solid(), true)); cap.position.y = 0.62; g.add(mesh(k), cap);
     return { g, update(_d, t, o) { const u = o.since, s = u < 0.9 ? Math.exp(-u * 5) * Math.cos(u * 26) : 0; cap.scale.set(1 + s * 0.22, 1 - s * 0.55 + Math.sin(t * 2) * 0.015, 1 + s * 0.22); } };
   },
@@ -186,10 +192,12 @@ function extraProps(): typeof make {
 }
 /** Modelo suelto de un objeto (editor). */
 export const propModel = (p: Prop): View | null => make[p.def.kind]?.(p) ?? null;
+/** Objetos del Asentamiento que se ven desde lejos. */
+const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page']);
 export class PropsView {
   private views = new Map<Prop, View>(); private coins = new Map<Coin, THREE.Mesh>(); private scene: THREE.Scene;
   private coinGeo = [0.17, 0.25].map((r) => { const k = new StaticKit(); k.cyl(r, r, 0.05, '#dfe5ee', [0, 0, 0], [PI / 2, 0, 0], 16); k.cyl(r * 0.72, r * 0.72, 0.07, '#b9c2d0', [0, 0, 0], [PI / 2, 0, 0], 14); return k.build(); }); private coinMat = toon({ vertexColors: true, rim: 1 });
-  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
+  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; Object.assign(make, slimeProps()); for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
   private lamps = [0, 1].map(() => new THREE.PointLight('#ffffff', 0, 14, 1.4)); private glows: { o: Glow; v: View }[] = [];
   private light(c: { x: number; y: number; z: number }): void {
     const near = this.glows.filter((k) => k.v.g.visible && k.o.intensity > 0.2).map((k) => ({ ...k, d: Math.hypot(k.v.g.position.x - c.x, k.v.g.position.z - c.z) })).filter((k) => k.d < 45).sort((a, b) => a.d - b.d);
@@ -197,7 +205,7 @@ export class PropsView {
   }
   update(dt: number, t: number, g: Game): void {
     const c = g.player.pos;
-    for (const [p, v] of this.views) { const d = Math.max(Math.abs(p.pos.x - c.x), Math.abs(p.pos.z - c.z)), big = p.def.kind === 'crystal' || p.def.kind === 'anchor' || p.def.kind === 'rubble' || p.def.kind === 'web' || p.def.kind === 'slab' || p.def.kind === 'portcullis' || p.def.kind === 'townbell' || p.def.kind === 'relic' || p.def.kind === 'wind' || p.def.kind === 'ingredient' || p.def.kind === 'amulet' || p.def.kind === 'seed' || p.def.kind === 'mist' || p.def.kind === 'fount' || p.def.kind === 'racer' || p.def.kind === 'mudbridge' || p.def.kind === 'piece' || p.def.kind === 'croaker' || p.def.kind === 'pond'; if (d > (p.def.kind === 'lantern' ? 260 : big ? 130 : 70)) { v.g.visible = false; continue; } v.g.visible = true; v.g.position.set(p.pos.x, p.pos.y, p.pos.z); v.update(dt, t, p, g); }
+    for (const [p, v] of this.views) { const d = Math.max(Math.abs(p.pos.x - c.x), Math.abs(p.pos.z - c.z)), big = p.def.kind === 'crystal' || p.def.kind === 'anchor' || p.def.kind === 'rubble' || p.def.kind === 'web' || p.def.kind === 'slab' || p.def.kind === 'portcullis' || p.def.kind === 'townbell' || p.def.kind === 'relic' || p.def.kind === 'wind' || p.def.kind === 'ingredient' || p.def.kind === 'amulet' || p.def.kind === 'seed' || p.def.kind === 'mist' || p.def.kind === 'fount' || p.def.kind === 'racer' || p.def.kind === 'mudbridge' || p.def.kind === 'piece' || p.def.kind === 'croaker' || p.def.kind === 'pond' || BIG.has(p.def.kind); if (d > (p.def.kind === 'lantern' ? 260 : p.def.kind === 'coil' || p.def.kind === 'hoops' || p.def.kind === 'bubble' ? 230 : big ? 130 : 70)) { v.g.visible = false; continue; } v.g.visible = true; v.g.position.set(p.pos.x, p.pos.y, p.pos.z); v.update(dt, t, p, g); }
     this.light(c);
     for (const [k, m] of this.coins) if (k.dead) { this.scene.remove(m); this.coins.delete(k); }
     for (const k of g.props.coins) { let m = this.coins.get(k); if (!m) { m = new THREE.Mesh(this.coinGeo[k.value >= 5 ? 1 : 0], this.coinMat); m.castShadow = true; this.scene.add(m); this.coins.set(k, m); } m.position.set(k.pos.x, k.pos.y, k.pos.z); m.rotation.y = k.t * 7; m.visible = k.t < 16 || Math.sin(k.t * 20) > 0; }

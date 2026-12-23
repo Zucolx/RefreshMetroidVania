@@ -5,6 +5,7 @@ import { clamp, lerp, smooth } from '../core/math.ts';
 import { noise } from '../data/terrain.ts';
 import { BOG, BP, mudAt } from '../data/bog.ts';
 import { GP, LAMPS } from '../data/glade.ts';
+import { SP, slickAt, trackAt, TRACK_W } from '../data/slimes.ts';
 import { PLACES } from '../data/world.ts';
 import type { Level, Paint, Region } from '../sim/level.ts';
 import { noiseGLSL, noiseTexture } from './noise-tex.ts';
@@ -20,6 +21,7 @@ type Shade = (x: number, z: number, p: Paint, h: number, n: number, n2: number) 
 const V = { dry: rgb('#a89a4a'), gold: rgb('#d3b65a'), shade: rgb('#7f8a4c'), dirt: rgb('#a58560'), stone: rgb('#a29a98'), wheat: rgb('#ddb04a'), gorge: rgb('#94806e'), north: rgb('#8f8a5c') };
 const B = { grass: rgb('#5d7848'), hi: rgb('#7f8c50'), wet: rgb('#3f5c42'), dirt: rgb('#8a7350'), mud: rgb('#54412e'), mudHi: rgb('#77603f'), shore: rgb('#6a5c42'), ash: rgb('#8f8a6a'), stone: rgb('#7a7058') };
 const N = { grass: rgb('#3f7f86'), grassHi: rgb('#5fa58e'), violet: rgb('#5d5a9a'), dirt: rgb('#8e84a6'), stone: rgb('#b9b4d6'), glow: rgb('#7fe8d0'), sand: rgb('#7f86b0'), warm: rgb('#e8dca0'), glass: rgb('#6f86c8') };
+const J = { grass: rgb('#86cfa0'), hi: rgb('#b9e2a4'), rose: rgb('#8fd8c0'), sky: rgb('#d3e88f'), dirt: rgb('#ecd3bd'), stone: rgb('#cfd0e6'), iron: rgb('#77737c'), junk: rgb('#a08f78'), slick: rgb('#ffd02e'), slickHi: rgb('#fff09a'), rim: rgb('#ef9f1e'), quartz: rgb('#f2cfe6') };
 /** Color del suelo de cada región. */
 const SHADES: Record<string, Shade> = {
   brisaclara: (x, z, p, _h, n, n2) => {
@@ -40,6 +42,15 @@ const SHADES: Record<string, Shade> = {
     const dv = Math.hypot(x - BP.vents[0], z - BP.vents[1]); if (dv < 18) c = mixc(c, B.ash, smooth(clamp((18 - dv) / 8, 0, 1)) * 0.75); c = mixc(c, B.dirt, p.path * 0.86); c = mixc(c, B.stone, p.stone * 0.9); const m = mudAt(x, z); if (m > 0) c = mixc(c, mixc(B.mud, B.mudHi, smooth(clamp(n * 1.8 - 0.5, 0, 1)) * 0.6), m);
     // Junto al puente aún es el Claro.
     const w = smooth(clamp((z - 578) / 36, 0, 1)); return w < 1 ? mixc(SHADES.claro(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+  },
+  // Asentamiento: verdes de menta recién llovidos, manchas de menta y lima, y el circuito con sus flechas.
+  slimes: (x, z, p, h, n, n2) => {
+    let c = mixc(mixc(J.grass, J.hi, clamp(n * 1.4 - 0.25, 0, 1)), J.rose, p.forest * 0.8); c = mixc(c, J.sky, smooth(clamp(n2 * 2.4 - 1.3, 0, 1)) * 0.6); c = mixc(c, J.dirt, p.path * 0.92);
+    const near = (q: readonly number[], r: number, w: number) => smooth(clamp((r - Math.hypot(x - q[0], z - q[1])) / w, 0, 1)); c = mixc(c, J.junk, near(SP.yard, 24, 10) * (0.4 + n * 0.5)); c = mixc(c, J.quartz, near(SP.quartz, 20, 10) * 0.7);
+    c = mixc(c, mixc(J.stone, J.iron, Math.max(near(SP.work, 34, 4), near(SP.crusher, 22, 4))), p.stone * 0.92);
+    if (slickAt(x, z) > 0) { const { d, s } = trackAt(x, z), k = slickAt(x, z), v = (((s - d * 0.9) % 9) + 9) % 9; let q = mixc(J.slick, J.slickHi, smooth(clamp(1 - Math.abs(v - 2) / 1.3, 0, 1)) * smooth(clamp((TRACK_W - 0.9 - d) / 0.8, 0, 1)) * 0.95); q = mixc(q, J.rim, smooth(clamp((d - TRACK_W + 1.5) / 0.7, 0, 1)) * 0.75); c = mixc(c, q, k); }
+    // Junto al portón aún se nota la lluvia.
+    const w = smooth(clamp((z - 964) / 34, 0, 1)); return w < 1 ? mixc(SHADES.pantano(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
   },
   // Noche del Claro: hierba azulada, manchas de musgo que brilla y charcos de luz bajo las flores de luna.
   claro: (x, z, p, h, n, n2) => {

@@ -23,8 +23,8 @@ export const PIECES: Piece[] = [
 export const pieceOf = (k: string) => PIECES.find((p) => p.k === k);
 export const LIMIT = 400;
 /** Hasta dónde llega el continente (con un margen). */
-export const BOUNDS = { x0: -185, x1: 569, z0: -185, z1: 953 };
-const LANDS = [[-185, 569, -185, 185], [-185, 185, -185, 953]];
+export const BOUNDS = { x0: -185, x1: 569, z0: -185, z1: 1337 };
+const LANDS = [[-185, 569, -185, 185], [-185, 185, -185, 1337]];
 /** Lleva un punto dentro del continente. */
 export const keepIn = (x: number, z: number, m = 0) => LANDS.map(([a, b, c, d]) => ({ x: clamp(x, a + m, b - m), z: clamp(z, c + m, d - m) })).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0];
 const R = (v: number) => Math.round(v * 100) / 100;

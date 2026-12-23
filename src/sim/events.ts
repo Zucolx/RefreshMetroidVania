@@ -11,7 +11,8 @@ export type EventType =
   | 'swap' | 'entry' | 'relay' | 'spark' | 'burst' | 'gust' | 'glide' | 'fairies' | 'whip' | 'bomb' | 'blast' | 'hook' | 'latch' | 'release' | 'rocket' | 'fire' | 'burn' | 'break' | 'quake' | 'morph' | 'arena' | 'wave' | 'star'
   | 'hover' | 'surf' | 'sight' | 'hurl' | 'slam' | 'compass'
   | 'paint' | 'croak'
+  | 'zap' | 'hoop' | 'bubble'
   | 'seed' | 'lantern' | 'racer'
   | 'skin' | 'charm' | 'puddle' | 'relic' | 'toll'
   | 'toast' | 'banner' | 'tip' | 'quest' | 'omen';
-export interface GameEvent { type: EventType; x: number; y: number; z: number; a?: number; r?: number; text?: string; color?: string; kind?: string }
+export interface GameEvent { type: EventType; x: number; y: number; z: number; a?: number; r?: number; text?: string; color?: string; kind?: string; /** Otro extremo (rayos). */ to?: { x: number; y: number; z: number } }

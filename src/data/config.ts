@@ -89,6 +89,14 @@ export const CONFIG = {
     blueRadius: 2.6, freeze: 5, eliteSlow: 3, shatter: 1.35, floe: 1.75, floeGap: 2.5, floeTime: 9,
     blobEvery: 0.1, blobRadius: 0.9, blobTime: 3, blobDps: 8, crashRadius: 3.8, crashDamage: 18,
   },
+  /** Slime Metálico: metal líquido y electricidad (cifras de RE·IMAGE en metros). */
+  metal: {
+    jab: 11, smash: 14, spin: 18, up: 12, jabTime: 0.28, smashTime: 0.34, spinTime: 0.42, comboWindow: 0.4, jabRange: 4.6, smashRange: 3.4, spinRange: 3.2,
+    chargeDelay: 0.3, chargeTime: 0.6, orbSpeed: 6.2, orbTime: 4, orbCooldown: 6, orbRadius: 7.2, orbTargets: 3, orbEvery: 0.35, orbDamage: 8, orbBossMult: 0.6, absorbBonus: 1, coilStun: 0.25, coilStunTime: 0.9, paintBonus: 1.5,
+    ballSpeed: 36, ballDamage: 16, ballBounce: 23, groundBounce: 17, shockRadius: 2.6, shockDamage: 8,
+    wallSlide: 2.8, wallJump: 14, wallUp: 20.5, zipSpeed: 46, zipTime: 0.19, zipDamage: 12, zipCooldown: 0.7, paralyzeChance: 0.15, paralyzeTime: 1.5,
+    surfSpeed: 23.5, surfTurn: 2.7, surfDamage: 10, entryDamage: 16, entryRadius: 4.4,
+  },
   hazards: { spike: 15, lava: 25, water: 0 },
   /** `auto`: el enfoque elige solo al enemigo que importa y la cámara lo encuadra. */
   lock: { range: 24, loseRange: 34, tapTime: 0.22, auto: true, autoRange: 17, keep: 0.65, linger: 1.6,
@@ -117,12 +125,21 @@ export const CONFIG = {
   /** Poseídos por la mirada del Ojo: cuántos hay según las salas vencidas, y en qué se notan. */
   possessed: { perArena: 0.06, max: 0.3, hpMult: 1.6, shardEvery: 3.4, shardRange: 13, shardSpeed: 9.5, shardDamage: 9, coins: 2 },
   bug: { hp: 24, range: 14, dive: 20, windup: 0.42, damage: 6, suck: 3, latch: 2.6, rest: 0.8, cooldown: 2.6 },
+  // Asentamiento slime
+  scrapbot: { hp: 46, range: 15, leash: 34, speed: 6.4, damage: 11, radius: 1.7, mark: 0.5, rest: 1.1, cooldown: 1.7, openMult: 1.8 },
+  scrapBoss: { hp: 700, scale: 2.1, damage: 18, radius: 4, rest: 1.5, nova: 9, novaDamage: 9 },
+  sparkgob: { hp: 44, range: 17, leash: 36, speed: 6.8, keep: 9, damage: 9, aim: 0.55, cooldown: 2, ballSpeed: 15, fuse: 1, blast: 2.7, blastDamage: 14, blastFoes: 26 },
+  /** Mecha Goblin: cifras de RE·IMAGE en metros, con más vida porque aquí peleáis tres. */
+  mecha: { hp: 1500, speed: 3.9, huntSpeed: 7.4, contactDamage: 12, pounceDamage: 18, pounceRadius: 5, sweepDamage: 16, sweepRange: 6.2, netSpeed: 16, missileDamage: 10, overloadDamage: 10, scanEvery: 7, adaptTime: 9, adaptTimeRage: 7, rebootTime: 3.2, rebootRage: 2.4, rebootMult: 2, antiMagic: 0.15, armor: 0.3, electricMult: 0.6, shockDamage: 10 },
+  coil: { hits: 4, cycle: 4.4, live: 2.4, shock: 9 },
+  bubble: { speed: 4.6, gap: 7.5 },
+  slick: { run: 0.5, ride: 0.42 },
   // Claro de las hadas
   moth: { hp: 30, range: 13, lightRange: 24, dive: 19, damage: 9, windup: 0.5, cooldown: 2.4, rest: 0.8 },
   moonMoth: { hp: 640, scale: 2.5, range: 60, lightRange: 60, dive: 23, damage: 16, gustDamage: 12, windup: 0.6, cooldown: 1.6, rest: 2.6 },
   fencer: { hp: 420, speed: 7.5, reach: 2.9, damage: 9, lungeDamage: 15, block: 0.5 },
   weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
-  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14] } as Record<string, [number, number]>,
+  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -188,6 +205,9 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   { group: 'Alquimista', items: [
     ['alchemist.damage', 'Frasco: daño', 1, 40, 1], ['alchemist.castTime', 'Frasco: ritmo (s)', 0.1, 0.8, 0.02], ['alchemist.puddleDps', 'Ácido: daño por segundo', 0, 40, 1], ['alchemist.skinTime', 'Transmutación (s)', 1, 15, 0.5], ['alchemist.boost', 'Frasco inestable: impulso', 10, 45, 1],
   ] },
+  { group: 'Slime Metálico', items: [
+    ['metal.jab', 'Puñetazo: daño', 1, 40, 1], ['metal.jabRange', 'Puñetazo: alcance', 2, 8, 0.2], ['metal.zipSpeed', 'Impulso: velocidad', 15, 90, 1], ['metal.zipCooldown', 'Impulso: recarga (s)', 0, 4, 0.05], ['metal.orbDamage', 'Esfera Tesla: daño por rayo', 1, 40, 1], ['metal.orbCooldown', 'Esfera Tesla: recarga (s)', 0, 20, 0.5], ['metal.surfSpeed', 'Surf: velocidad', 10, 45, 1],
+  ] },
   { group: 'Equipo y amuletos', items: [['swap.cooldown', 'Espera del relevo (s)', 0, 10, 0.5], ['amulets.glideFall', 'Planeo: caída (m/s)', 1, 10, 0.2]] },
   { group: 'Cámara', items: [
     ['camera.distance', 'Distancia', 3, 14, 0.2], ['camera.height', 'Altura', 0.5, 3, 0.05], ['camera.pitch', 'Inclinación', -0.1, 0.9, 0.02],
@@ -200,7 +220,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
     ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
-    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
+    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['mecha.hp', 'Mecha Goblin: vida', 200, 4000, 50], ['scrapBoss.hp', 'Chatarrón: vida', 100, 2000, 20], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
     ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];

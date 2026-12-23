@@ -36,7 +36,7 @@ class Trip {
   prop(kind: string, id: string) { return this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)!; }
   walk(to: readonly (readonly number[])[], max = 60) { let t = 0; for (const [x, z] of to) while (Math.hypot(x - this.p.pos.x, z - this.p.pos.z) > 1.5 && t < max) { this.cam = yawOf(x - this.p.pos.x, z - this.p.pos.z); this.inp.stick = { x: 0, y: 1 }; this.run(STEP); t += STEP; } this.inp.stick = { x: 0, y: 0 }; return t < max; }
 }
-const IN = (o: { z: number }) => o.z > 576;
+const IN = (o: { z: number }) => o.z > 576 && o.z < 960;
 
 test('Pantano: encaja con el Claro y no hay costura', () => {
   const a = level.regions.find((r) => r.id === 'claro')!, b = level.regions.find((r) => r.id === 'pantano')!; let worst = 0; for (let i = 0; i <= level.cells; i++) worst = Math.max(worst, Math.abs(a.node(i, level.cells) - b.node(i, 0))); assert.ok(worst < 1e-3, `salto de ${worst}`); assert.ok(level.inside(-44, 590) && level.inside(0, 940) && !level.inside(300, 768));
@@ -47,7 +47,7 @@ test('Pantano: el puente está hundido hasta que el Artificiero lo saca, y se cr
 test('Pantano: se recorren andando todos los caminos y pasarelas', () => {
   const w = new Trip(); for (const r of [...ROADS, ...WALKS, [[-4, 714], [-3, 735], [6, 737]], [[32, 754], [31, 737], [22, 737]]]) for (const q of [r, [...r].reverse()]) { w.put({ x: q[0][0], y: Math.max(DECK, level.height(q[0][0], q[0][1])), z: q[0][1] }); assert.ok(w.walk(q.slice(1), 60), `camino ${q[0]} → ${q[q.length - 1]}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
 });
-const GATED = Object.keys(SEALED).filter((k) => /cienaga|hondon|desague/.test(k)).concat(['cienaga', 'hondon', 'desague']);
+const GATED = Object.keys(SEALED).filter((k) => /cienaga|hondon|desague|turbina/.test(k)).concat(['cienaga', 'hondon', 'desague', 'turbina']);
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !['anchor', 'wisp', 'racer', 'wind'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 test('Pantano: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
   const w = new Trip(), ex = new Explorer(w.g).run({ x: -44, y: 6, z: 600 }), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
@@ -127,7 +127,7 @@ test('Monturas: la ayuda bordea el agua honda en vez de meterse en ella', () => 
 });
 
 test('Probar un bioma: cada prueba empieza en suelo firme, con el equipo hecho y su misión a la vista', () => {
-  const first: Record<string, string> = { pantano: 'puente', rosa: 'taller', claro: 'claro', valle: 'valle' };
+  const first: Record<string, string> = { pantano: 'puente', rosa: 'taller', claro: 'claro', valle: 'valle', slimes: 'porton', metal: 'vuelta' };
   for (const t of TRIALS) {
     const d = trialProgress(t); assert.deepEqual(readProgress(JSON.stringify(d)), d, `${t.id}: se guarda y se lee igual`); const w = new Trip(d); for (const c of t.team) assert.ok(w.s.roster.includes(c as CharId), `${t.id}: ${c}`); assert.equal(w.p.who, t.team[0]);
     w.put({ x: t.at[0], y: level.height(t.at[0], t.at[1]), z: t.at[1] }); w.run(1); assert.ok(w.p.onGround && Math.hypot(w.p.pos.x - t.at[0], w.p.pos.z - t.at[1]) < 0.6, `${t.id}: de pie en su sitio`); assert.equal(w.s.tracked()?.id, first[t.id], `${t.id}: misión ${w.s.tracked()?.id}`);

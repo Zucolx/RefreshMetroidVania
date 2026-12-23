@@ -22,11 +22,14 @@ import { Aura } from './aura.ts';
 import { CompassView } from './compass-view.ts';
 import { PropsView } from './props-view.ts';
 import { detail } from './detail.ts';
+import { gelSamples } from './gel.ts';
+import { MechaView } from './scrap-view.ts';
+import { spark } from './slime-props.ts';
 import { PaintView } from './paint-view.ts';
 import { foliage, leafDepth, leafMaterial } from './trees.ts';
 import { FOG, WorldView, type WorldLike } from './world.ts';
 
-const SHAKE: Partial<Record<GameEvent['type'], number>> = { blast: 0.14, quake: 0.2, break: 0.24, rocket: 0.12, arena: 0.16, crystal: 0.12, bounce: 0.05, parry: 0.1, hurt: 0.16, crash: 0.24, explosion: 0.24, shockwave: 0.22, hazard: 0.14, charged: 0.07, kill: 0.06 };
+const SHAKE: Partial<Record<GameEvent['type'], number>> = { blast: 0.14, quake: 0.2, break: 0.24, rocket: 0.12, arena: 0.16, crystal: 0.12, bounce: 0.05, slam: 0.07, parry: 0.1, hurt: 0.16, crash: 0.24, explosion: 0.24, shockwave: 0.22, hazard: 0.14, charged: 0.07, kill: 0.06 };
 
 export class GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -61,8 +64,8 @@ export class GameView {
     this.renderer.setClearColor(FOG);
     this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level, g.player.pos) : new WorldView(this.scene, g.level);
     this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene); this.paint = new PaintView(this.scene);
-    this.fx = new Effects(this.scene);
-    this.reticle = this.makeReticle(); this.scene.add(this.reticle);
+    this.fx = new Effects(this.scene, this.player.bolts);
+    spark.bolts = this.player.bolts; MechaView.spark = (a, b) => this.player.bolts.add(a, b, { life: 0.12, w: 0.05 }); MechaView.puff = (x, y, z) => this.fx.puff(x, y, z); this.reticle = this.makeReticle(); this.scene.add(this.reticle);
     this.snap(g);
   }
 
@@ -182,7 +185,7 @@ export class GameView {
     const n = s.partner; if (!n || !s.dialog) return n && this.wasCine ? { pos: this.cam.pos, look: this.cam.look, cut: false } : null;
     // Plano y contraplano suaves: de tres cuartos, con los dos en cuadro.
     if (!this.wasCine) this.side = Math.sin(this.cam.yaw - Math.atan2(n.x - p.pos.x, n.z - p.pos.z)) > 0 ? -1 : 1;
-    const a = Math.atan2(n.x - p.pos.x, n.z - p.pos.z), hero = s.dialog.npc === 'heroe', who = hero ? null : g.level.npcs.find((k) => k.id === s.dialog!.npc) ?? n, f = who ?? { ...p.pos }, o = who ? p.pos : n, look = { x: f.x * 0.72 + o.x * 0.28, y: f.y + 1.18, z: f.z * 0.72 + o.z * 0.28 };
+    const a = Math.atan2(n.x - p.pos.x, n.z - p.pos.z), hero = s.dialog.npc === 'heroe', who = hero ? null : g.level.npcs.find((k) => k.id === s.dialog!.npc) ?? n, f = who ?? { ...p.pos }, o = who ? p.pos : n, look = { x: f.x * 0.72 + o.x * 0.28, y: f.y + (n.look.startsWith('gel:') ? (who ? 0.5 : 0.95) : 1.18), z: f.z * 0.72 + o.z * 0.28 };
     return this.clear(g, look, (who ? a + Math.PI : a) + this.side * 0.62, 2.9, 0.28, !this.wasCine);
   }
   private clear(g: Game, look: V3, yaw: number, d: number, up: number, cut: boolean): { pos: V3; look: V3; cut: boolean } {
@@ -197,7 +200,7 @@ export class GameView {
    */
   async warm(g: Game): Promise<void> {
     this.applyQuality(); const extra = new THREE.Group(), p = g.player.pos, models = STOCK.map(([k]) => [k, this.spare(g, k)] as const);
-    for (const [, v] of models) extra.add(v.group); extra.add(this.fx.samples(), this.paint.samples(), halos([{ x: 0, y: 1, z: 0, r: 1, c: '#ffffff' }]));
+    for (const [, v] of models) extra.add(v.group); extra.add(this.fx.samples(), this.paint.samples(), gelSamples(), halos([{ x: 0, y: 1, z: 0, r: 1, c: '#ffffff' }]));
     // La sombra de una copa suelta (los árboles gigantes) usa su propio sombreador.
     { const m = new THREE.Mesh(foliage([{ x: 0, y: 1, z: 0, r: 1 }], 3, 1, '#ffffff', '#ffffff'), leafMaterial()); m.customDepthMaterial = leafDepth(); m.castShadow = true; extra.add(m); } for (const [, v] of models.slice(0, 3)) this.aura.warm(v.group); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
     const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
@@ -250,5 +253,5 @@ export class GameView {
   }
 }
 /** Modelos listos de cada tipo ('*': versión enorme). */
-const STOCK: [string, number][] = [['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1], ['moth', 3], ['moth*', 1], ['fencer*', 1], ['goblin', 4], ['greenSlime', 4], ['greenSlime*', 1], ['bug', 3]];
+const STOCK: [string, number][] = [['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1], ['moth', 3], ['moth*', 1], ['fencer*', 1], ['goblin', 4], ['greenSlime', 4], ['greenSlime*', 1], ['bug', 3], ['scrapbot', 3], ['scrapbot*', 1], ['sparkgob', 2], ['mecha*', 1]];
 const P = new THREE.Vector3(), ACCENT = new THREE.Color('#ff2f78');

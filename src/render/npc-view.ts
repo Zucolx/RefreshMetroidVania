@@ -10,6 +10,7 @@ import { applyPose, KEYS, REST, type Pose } from './pose.ts';
 import { detail } from './detail.ts';
 import { halo } from './props-view.ts';
 import { elfEars, rapier } from './glade-view.ts';
+import { GelView } from './slime-props.ts';
 import { Chain } from './springs.ts';
 import { StaticKit } from './static-kit.ts';
 import { toon, withOutline } from './toon.ts';
@@ -26,6 +27,7 @@ const IDLE: Record<string, Partial<Pose>> = {
   elvira: { Lx: -0.1, Ly: -0.1, Lz: 0.2, Le: 0.8, Rx: 0.1, Ry: -0.12, Rz: 0.2, Re: 0.8, sPitch: 0.06, nPitch: 0.08, hy: -0.02, bx: 0, by: 1, bz: 0 },
   juncia: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.06, Ry: -0.12, Rz: 0.19, Re: 0.8, sPitch: 0.09, nPitch: -0.04, hy: -0.03, bx: 0, by: 1, bz: 0.05 },
   rosa: { Lx: 0.04, Ly: -0.14, Lz: 0.17, Rx: -0.04, Ry: -0.14, Rz: 0.17, Le: 0.8, Re: 0.8, nPitch: 0.08, sPitch: 0.05 },
+  metal: { sPitch: 0.03, nPitch: 0.02, Lx: 0.07, Ly: -0.2, Lz: 0.25, Le: 0.8, Rx: -0.07, Ry: -0.2, Rz: 0.25, Re: 0.8 },
   reina: { Lx: -0.06, Ly: -0.3, Lz: 0.16, Rx: 0.06, Ry: -0.3, Rz: 0.17, Le: 0.9, Re: 0.9, nPitch: 0.06, ly: -0.05, ry: -0.08, lp: 1, rp: 1.1 },
   lila: { Lx: 0.04, Ly: -0.1, Lz: 0.17, Rx: -0.04, Ry: -0.12, Rz: 0.17, Le: 0.9, Re: 0.9, sPitch: 0.1, nPitch: -0.1, ry: 0.1, rz: -0.2, lp: 1, rp: 1.2 },
   menta: { Lx: 0.15, Ly: -0.42, Lz: 0.02, Rx: -0.02, Ry: -0.2, Rz: 0.2, Re: 0.8, lp: 1, rp: 1, ry: 0.05, rz: -0.12 },
@@ -76,9 +78,9 @@ class NpcView {
   }
 }
 export class NpcsView {
-  private list: NpcView[];
-  constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => new NpcView(d)); for (const n of this.list) scene.add(n.m.group); }
-  private frame = 0; private owed = new Map<NpcView, number>();
+  private list: (NpcView | GelView)[];
+  constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => (d.look.startsWith('gel:') ? new GelView(d) : new NpcView(d))); for (const n of this.list) scene.add(n.m.group); }
+  private frame = 0; private owed = new Map<NpcView | GelView, number>();
   update(dt: number, g: Game, sight?: (p: { x: number; y: number; z: number }, r: number, d: number) => boolean): void { this.frame++; for (const [i, n] of this.list.entries()) { const here = !g.story || g.story.present(n.d), d = here ? Math.hypot(n.d.x - g.player.pos.x, n.d.z - g.player.pos.z) : 999; const see = d < 60 && (!sight || sight(n.m.group.position, 2, d)); n.m.group.visible = see; if (!see) continue; detail(n.m.group, d);
     const every = d > 40 ? 4 : d > 22 ? 2 : 1, o = (this.owed.get(n) ?? 0) + dt; if ((this.frame + i) % every) { this.owed.set(n, o); continue; } this.owed.set(n, 0); n.update(o, g); } }
 }

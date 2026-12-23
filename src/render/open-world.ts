@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, damp, smooth } from '../core/math.ts';
 import { BP } from '../data/bog.ts';
 import { GP, LANTERNS } from '../data/glade.ts';
+import { COILS, SP } from '../data/slimes.ts';
 import { VP } from '../data/valley.ts';
 import { PLACES } from '../data/world.ts';
 import type { Level, Region } from '../sim/level.ts';
@@ -19,8 +20,8 @@ import { Trees, windU } from './trees.ts';
 import type { WorldLike } from './world.ts';
 
 interface Mood { fog: string; near: number; far: number; hemi: string; under: string; amb: number; sun: string; power: number; top: string; low: string; /** Color que resalta aquí a un enemigo apuntado. */ aura: string }
-type MoodId = 'town' | 'forest' | 'hall' | 'high' | 'dusk' | 'gorge' | 'crypt' | 'castle' | 'glade' | 'dim' | 'cocoon' | 'bog' | 'mire' | 'camp' | 'heart';
-const IDS: MoodId[] = ['town', 'forest', 'hall', 'high', 'dusk', 'gorge', 'crypt', 'castle', 'glade', 'dim', 'cocoon', 'bog', 'mire', 'camp', 'heart'];
+type MoodId = 'town' | 'forest' | 'hall' | 'high' | 'dusk' | 'gorge' | 'crypt' | 'castle' | 'glade' | 'dim' | 'cocoon' | 'bog' | 'mire' | 'camp' | 'heart' | 'jelly' | 'shop';
+const IDS: MoodId[] = ['town', 'forest', 'hall', 'high', 'dusk', 'gorge', 'crypt', 'castle', 'glade', 'dim', 'cocoon', 'bog', 'mire', 'camp', 'heart', 'jelly', 'shop'];
 const MOODS: Record<MoodId, Mood> = {
   town: { fog: '#cfe5ef', near: 70, far: 430, hemi: '#e6f1ff', under: '#d3c39c', amb: 1.4, sun: '#fff0cf', power: 2.45, top: '#4a90d8', low: '#d3e9f3', aura: '#ff2f6e' },
   forest: { fog: '#a5d3cc', near: 26, far: 260, hemi: '#cdeee6', under: '#6c9c74', amb: 1.35, sun: '#fff0c6', power: 2.35, top: '#4694c6', low: '#c2e6dd', aura: '#ff2f78' },
@@ -39,6 +40,9 @@ const MOODS: Record<MoodId, Mood> = {
   mire: { fog: '#77866a', near: 8, far: 115, hemi: '#c0d0a4', under: '#5a6444', amb: 1.45, sun: '#dfe8b8', power: 0.95, top: '#5f7468', low: '#8f9d7c', aura: '#ff4fb0' },
   camp: { fog: '#b09a78', near: 16, far: 190, hemi: '#e8d8b4', under: '#7a6444', amb: 1.45, sun: '#ffdca0', power: 1.4, top: '#7c8478', low: '#c4ae88', aura: '#2ff0ff' },
   heart: { fog: '#5f8a80', near: 10, far: 120, hemi: '#b8ecdc', under: '#5a6a58', amb: 1.6, sun: '#d8fff0', power: 1.05, top: '#4f7a74', low: '#7fae9c', aura: '#ff4fb0' },
+  // Asentamiento slime: mañana de pasteles recién llovida, y la penumbra caliente del taller
+  jelly: { fog: '#d8e6f4', near: 60, far: 420, hemi: '#f2ecff', under: '#c4d4bc', amb: 1.35, sun: '#fff2d8', power: 2.4, top: '#6aa8ea', low: '#ffe2ee', aura: '#ff2f5e' },
+  shop: { fog: '#8a7484', near: 26, far: 210, hemi: '#d8c0cc', under: '#6a5a5c', amb: 1.25, sun: '#ffc890', power: 1.85, top: '#4a4a80', low: '#d8a08a', aura: '#2ff0ff' },
   high: { fog: '#c6e4ea', near: 60, far: 420, hemi: '#e2f3ff', under: '#8fae7a', amb: 1.15, sun: '#fff0cc', power: 2.45, top: '#4590d4', low: '#d3ebf0', aura: '#ff2f6e' },
 };
 
@@ -85,6 +89,8 @@ export class OpenWorld implements WorldLike {
   /** Presagio: aparece entera y os mira unos segundos. Donde la ciega la luz de las hadas, no. */
   omen(): void { if (this.sky.mat.uniforms.night.value < 0.4) this.omenT = OMEN; }
   before(r: THREE.WebGLRenderer, q: string, force = false): void { if (this.faced || force) this.cal.draw(r, this.last, q === 'baja' ? 512 : this.reveal > 0.03 ? 1024 : 512, this.reveal > 0.03 ? 0 : 0.08); }
+  /** ¿Está rota ya esta bobina del Asentamiento? */
+  broken: (id: string) => boolean = () => false;
   readonly accent = new THREE.Color('#ff2f78');
   readonly shadowSpan = 64;
   set windy(v: number) { for (const r of this.regions) r.buildings.wind += (v - r.buildings.wind) * 0.01; }
@@ -115,18 +121,18 @@ export class OpenWorld implements WorldLike {
 
   /** Cuánto pesa cada ambiente en un punto. */
   private weigh(p: THREE.Vector3): Record<MoodId, number> {
-    const k = (v: number) => smooth(clamp(v, 0, 1)), dh = Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]), valley = k((p.x - 176) / 40), marsh = k((p.z - 566) / 46), claro = k((p.z - 178) / 44) * (1 - valley) * (1 - marsh), home = 1 - valley - claro - marsh * (1 - valley);
+    const k = (v: number) => smooth(clamp(v, 0, 1)), dh = Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]), valley = k((p.x - 176) / 40), slime = k((p.z - 952) / 36), shop = slime * k((33 - Math.hypot(p.x - SP.work[0], p.z - SP.work[1])) / 9), marsh = k((p.z - 566) / 46) * (1 - slime), claro = k((p.z - 178) / 44) * (1 - valley) * (1 - marsh - slime), home = 1 - valley - claro - (marsh + slime) * (1 - valley);
     const hall = k((29 - dh) / 7) * k((3 - p.y) / 7) * home, high = k((p.y - 18) / 10) * (p.z > 0 ? 1 : 0) * home * (1 - hall), forest = k((p.z + 14) / 34) * (home - hall - high);
     const [cx, cz] = VP.crypt, [dx, dz] = VP.castle, crypt = valley * k((15 - Math.max(Math.abs(p.x - cx), Math.abs(p.z - cz) * 1.3)) / 3) * k((7 - p.y) / 2.5), gorge = (valley - crypt) * k((3 - p.y) / 6) * k((20 - Math.abs(p.x - 422)) / 5), castle = (valley - crypt - gorge) * k((95 - Math.hypot(p.x - dx, p.z - dz)) / 45);
     let dim = 0; if (claro > 0) for (const [id, L] of Object.entries(LANTERNS)) if (!this.lit(id)) dim = Math.max(dim, k((L.r - Math.hypot(p.x - L.at[0], p.z - L.at[1])) / 20)); const cocoon = claro * k((24 - Math.hypot(p.x - GP.moth[0], p.z - GP.moth[1])) / 6); dim *= claro - cocoon;
     const D = (q: readonly number[], r: number, w: number) => k((r - Math.hypot(p.x - q[0], p.z - q[1])) / w), heart = marsh * D(BP.mangrove, 15, 5) * k((17 - p.y) / 4), camp = (marsh - heart) * Math.max(D(BP.camp, 34, 16), D(BP.pot, 28, 12)) * k((22 - p.y) / 6), mire = (marsh - heart - camp) * Math.max(D(BP.caves, 22, 6), D(BP.choir, 24, 12) * 0.6, D(BP.vents, 24, 12) * 0.5) * k((20 - p.y) / 6);
-    return { heart, camp, mire, bog: Math.max(0, marsh - heart - camp - mire), cocoon, dim, glade: Math.max(0, claro - cocoon - dim), hall, high, forest: Math.max(0, forest), town: Math.max(0, home - hall - high - forest), crypt, gorge, castle, dusk: Math.max(0, valley - crypt - gorge - castle) };
+    return { shop, jelly: slime - shop, heart, camp, mire, bog: Math.max(0, marsh - heart - camp - mire), cocoon, dim, glade: Math.max(0, claro - cocoon - dim), hall, high, forest: Math.max(0, forest), town: Math.max(0, home - hall - high - forest), crypt, gorge, castle, dusk: Math.max(0, valley - crypt - gorge - castle) };
   }
   /** Coloca a la Calamidad en el cielo y tiñe el mundo cuando se muestra. */
   private angel(t: number, dt: number, cam: THREE.Vector3, dir: THREE.Vector3 | undefined, night: number, u: Record<string, THREE.IUniform>): void {
     const S = this.stage, m = this.cal.mien; this.omenT = Math.max(0, this.omenT - dt); const o = this.omenT, k = smooth(clamp(Math.min(o / 1.8, (OMEN - o) / 1.4), 0, 1)) * (1 - night);
     if (S) { this.reveal = S.reveal * (1 - night); this.doom = S.doom * (1 - night); } else { this.reveal = k * 0.96; this.doom = k * 0.8; }
-    u.reveal.value = this.reveal; u.doom.value = this.doom; u.veil.value = (0.2 + 0.2 * this.gaze) * (1 - this.w.crypt); u.size.value = S?.size ?? 0.092 + 0.026 * this.gaze + 0.012 * k;
+    u.reveal.value = this.reveal; u.doom.value = this.doom; u.veil.value = (0.2 + 0.2 * this.gaze) * (1 - this.w.crypt) * (1 - (this.w.jelly + this.w.shop) * 0.55); u.size.value = S?.size ?? 0.092 + 0.026 * this.gaze + 0.012 * k;
     // Nunca parpadea: solo se abre. Sus ojos van y vienen hasta que os encuentra.
     m.open = S?.open ?? 1 + 0.16 * k; m.dilate = 0.55 * k * (0.8 + 0.2 * Math.sin(t * 5)); m.look.x = damp(m.look.x, S?.look ? S.look[0] : k > 0.1 ? 0 : Math.sin(t * 0.21) * 0.6, 3, dt); m.look.y = damp(m.look.y, S?.look ? S.look[1] : k > 0.1 ? -0.7 : -0.25 + Math.sin(t * 0.13) * 0.35, 3, dt);
     const e = u.eye.value as THREE.Vector3; this.faced = (!dir || dir.dot(e) > 0.35) && (u.veil.value * (1 - night) * (1 - (u.cover.value as number) * 0.95) + this.reveal > 0.012);
@@ -138,10 +144,10 @@ export class OpenWorld implements WorldLike {
     for (const k of IDS) this.w[k] = jump ? to[k] : damp(this.w[k], to[k], 1.4, dt);
     mix((m) => m.fog, this.fog.color); this.fog.near = num((m) => m.near); this.fog.far = num((m) => m.far); mix((m) => m.hemi, this.hemi.color); mix((m) => m.under, this.hemi.groundColor); this.hemi.intensity = num((m) => m.amb); mix((m) => m.sun, this.sun.color); this.sun.intensity = num((m) => m.power);
     { let b: MoodId = 'town'; for (const k of IDS) if (this.w[k] > this.w[b]) b = k; this.accent.set(MOODS[b].aura); }
-    const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; const night = this.w.glade + this.w.dim + this.w.cocoon; u.night.value = night; u.dawn.value = damp(u.dawn.value, 1 - this.w.dim * 0.75 - this.w.cocoon * 0.5, 1, dt); const wet = this.w.bog + this.w.mire + this.w.camp; u.cover.value = wet + this.w.heart; this.rain.update(t, cam, (this.w.bog + this.w.camp * 0.8 + this.w.mire * 0.7) * (cam.y < 13 && Math.hypot(cam.x - BP.mangrove[0], cam.z - BP.mangrove[1]) < 11 || Math.hypot(cam.x - BP.caves[0], cam.z - BP.caves[1]) < 13 ? 0.08 : 1)); this.angel(t, dt, cam, dir, night, u); this.sky.mesh.position.copy(cam);
+    const u = this.sky.mat.uniforms; mix((m) => m.top, u.top.value); mix((m) => m.low, u.low.value); u.t.value = t; const night = this.w.glade + this.w.dim + this.w.cocoon; u.night.value = night; u.dawn.value = damp(u.dawn.value, 1 - this.w.dim * 0.75 - this.w.cocoon * 0.5, 1, dt); const wet = this.w.bog + this.w.mire + this.w.camp; u.cover.value = wet + this.w.heart; u.bow.value = this.w.jelly + this.w.shop * 0.45 + this.w.bog * clamp((p.z - 925) / 60, 0, 1) * 0.5; this.rain.update(t, cam, (this.w.bog + this.w.camp * 0.8 + this.w.mire * 0.7) * (cam.y < 13 && Math.hypot(cam.x - BP.mangrove[0], cam.z - BP.mangrove[1]) < 11 || Math.hypot(cam.x - BP.caves[0], cam.z - BP.caves[1]) < 13 ? 0.08 : 1)); this.angel(t, dt, cam, dir, night, u); this.sky.mesh.position.copy(cam);
     heroU.value.set(p.x, p.y + 0.95, p.z); windU.value = t; const reach = this.fog.far + 30;
-    for (const r of this.regions) { if (!r.ready) continue; r.group.visible = r.far(cam) < reach; if (!r.group.visible) continue; r.ground.update(t, cam, p, dir); r.trees!.update(t, cam, this.fog.far, dir); r.decor.update(t, cam); r.buildings.update(t); r.tables!.update(t, cam); r.water!.uniforms.t.value = t; r.water!.uniforms.glow.value = this.w.hall * 0.45; r.water!.uniforms.night.value = r.region.id === 'claro' ? 1 : night * 0.5; }
-    const mu = (this.motes.material as THREE.ShaderMaterial).uniforms; mu.t.value = t; mu.c.value.copy(cam); mu.s.value = this.w.hall * 1.5 + this.w.forest * 1.15 + this.w.town * 0.6 + this.w.high * 0.7 + (this.w.dusk + this.w.castle) * 0.8 + this.w.crypt * 1.3 + this.w.glade * 1.7 + this.w.dim * 0.8 + this.w.cocoon * 1.4 + this.w.heart * 1.5 + this.w.mire * 1.1; mu.a.value = 0.35 + this.w.glade * 0.6 + this.w.cocoon * 0.4 + this.w.forest * 0.3 + this.w.hall * 0.65; mu.k.value.set('#fff3c0').lerp(A.set('#8ffff0'), this.w.hall).lerp(A.set('#ffcf8a'), this.w.dusk).lerp(A.set('#9fd0ff'), this.w.crypt).lerp(A.set('#ffe9a0'), this.w.glade * 0.8).lerp(A.set('#ff9ae8'), this.w.cocoon).lerp(A.set('#c8ff9a'), this.w.mire + this.w.bog).lerp(A.set('#ffb0dc'), this.w.heart);
+    for (const r of this.regions) { if (!r.ready) continue; r.group.visible = r.far(cam) < reach; if (!r.group.visible) continue; r.ground.update(t, cam, p, dir); r.trees!.update(t, cam, this.fog.far, dir); r.decor.update(t, cam); r.buildings.update(t); if (r.buildings.wires.length) Object.keys(COILS).forEach((id, i) => { const w = r.buildings.wires[i]; if (w) w.uniforms.on.value = this.broken(id) ? 0 : 1; }); r.tables!.update(t, cam); r.water!.uniforms.t.value = t; r.water!.uniforms.glow.value = this.w.hall * 0.45; r.water!.uniforms.night.value = r.region.id === 'claro' ? 1 : night * 0.5; }
+    const mu = (this.motes.material as THREE.ShaderMaterial).uniforms; mu.t.value = t; mu.c.value.copy(cam); mu.s.value = this.w.hall * 1.5 + this.w.forest * 1.15 + this.w.town * 0.6 + this.w.high * 0.7 + (this.w.dusk + this.w.castle) * 0.8 + this.w.crypt * 1.3 + this.w.glade * 1.7 + this.w.dim * 0.8 + this.w.cocoon * 1.4 + this.w.heart * 1.5 + this.w.mire * 1.1 + this.w.jelly * 1.6 + this.w.shop * 1.1; mu.a.value = 0.35 + this.w.glade * 0.6 + this.w.cocoon * 0.4 + this.w.forest * 0.3 + this.w.hall * 0.65; mu.k.value.set('#fff3c0').lerp(A.set('#8ffff0'), this.w.hall).lerp(A.set('#ffcf8a'), this.w.dusk).lerp(A.set('#9fd0ff'), this.w.crypt).lerp(A.set('#ffe9a0'), this.w.glade * 0.8).lerp(A.set('#ff9ae8'), this.w.cocoon).lerp(A.set('#c8ff9a'), this.w.mire + this.w.bog).lerp(A.set('#ffb0dc'), this.w.heart).lerp(A.set('#d8f4ff'), this.w.jelly).lerp(A.set('#ffb45a'), this.w.shop);
     // La sombra sigue al jugador a saltos de texel, para que no tiemble.
     const s = this.shadowSpan / this.sun.shadow.mapSize.x * 4, q = (v: number) => Math.round(v / s) * s; this.sun.target.position.set(q(p.x), q(p.y), q(p.z)); this.sun.position.set(q(p.x) + 38, q(p.y) + 74, q(p.z) - 46);
   }

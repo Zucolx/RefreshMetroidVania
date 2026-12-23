@@ -11,6 +11,7 @@ import { Alchemist } from './kits/alchemist.ts';
 import { Artificer } from './kits/artificer.ts';
 import type { Kit, KitInput } from './kits/kit.ts';
 import { Mage } from './kits/mage.ts';
+import { Metal } from './kits/metal.ts';
 import { Painter } from './kits/painter.ts';
 import { Swordsman } from './kits/swordsman.ts';
 import type { Bug } from './enemies/bog.ts';
@@ -25,7 +26,7 @@ export class Player extends Actor {
   // --- Equipo ---
   who: CharId = 'espadachin';
   team: CharId[] = ['espadachin'];
-  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this) };
+  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this) };
   /** Mosquito agarrado a la espalda. */
   leech: Bug | null = null; private mudAt = 0;
   kit: Kit = this.kits.espadachin;
@@ -359,7 +360,7 @@ export class Player extends Actor {
   /** Barro y agua por las rodillas: frenan a quien va a pie. */
   private footing(g: Game): number {
     if (!this.onGround || this.pos.y - g.level.height(this.pos.x, this.pos.z) > 0.3) return 1; const lodo = this.amulets.has('lodo'), m = lodo ? 0 : g.level.mud(this.pos.x, this.pos.z), w = g.level.water(this.pos.x, this.pos.z) - this.pos.y;
-    if (m > 0.5) g.story?.tip('barro'); return (1 - 0.5 * m) * (w > 0.3 && !lodo ? 0.82 : 1);
+    if (m > 0.5) g.story?.tip('barro'); return (1 - 0.5 * m) * (w > 0.3 && !lodo ? 0.82 : 1) * (1 + C.slick.run * g.level.slick(this.pos.x, this.pos.z));
   }
   /** Vida que se va sin golpe ni retroceso. */
   sip(v: number, g: Game): void { if (!this.dead && this.shieldT <= 0) this.damage(v, g); }

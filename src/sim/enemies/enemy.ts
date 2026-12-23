@@ -38,7 +38,7 @@ export class Enemy extends Actor {
   /** Desaparece sin dejar monedas (arañitas que se cansan). */
   lost = false;
   /** Frenado por vapores o ácido, y encantado: pelea de tu lado. */
-  slowT = 0; charmT = 0; private charmCd = 0;
+  slowT = 0; charmT = 0; /** Manchado de pintura: conduce mejor la electricidad. */ paintT = 0; private charmCd = 0;
   /** Congelado en un cubo de hielo que se puede pisar. */
   iceT = 0; private block: (() => void) | null = null;
   /** Lo que era antes de ser rana. */
@@ -72,7 +72,7 @@ export class Enemy extends Actor {
     if (this.slowT > 0) { this.slowT -= dt; dt *= 0.55; }
     this.t += dt;
     this.flash = Math.max(0, this.flash - dt); this.showHp = Math.max(0, this.showHp - dt);
-    this.stunCd = Math.max(0, this.stunCd - dt); this.parryT = Math.max(0, this.parryT - dt);
+    this.stunCd = Math.max(0, this.stunCd - dt); this.paintT = Math.max(0, this.paintT - dt); this.parryT = Math.max(0, this.parryT - dt);
     if (this.iceT > 0) { this.iced(dt, g); return; }
     if (this.stun > 0 || C.enemies.frozen) {
       this.stun = Math.max(0, this.stun - dt);
@@ -131,6 +131,7 @@ export class Enemy extends Actor {
   takeDamage(dmg: number, dir: Dir, knock: number, g: Game, o: DamageOpts): void {
     if (this.dead) return;
     if (o.source !== 'seed' && o.source !== 'flung') dmg = Math.round(dmg * g.player.power * (this.iceT > 0 ? C.painter.shatter : 1));
+    if (o.source === 'brocha' || o.source === 'paint' || o.source === 'pintura') this.paintT = 6;
     this.hp -= dmg;
     this.flash = 0.12; this.showHp = 4;
     // Los golpes empujan un poco, pero no interrumpen (como en RE·IMAGE).
