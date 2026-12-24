@@ -58,7 +58,7 @@ export function placer(height: (x: number, z: number) => number, o: Parts) {
     npc: (id: string, name: string, look: string, x: number, z: number, yaw: number, voice = 'villager') => o.npcs.push({ id, name, look, x, y: height(x, z), z, yaw, voice }),
     foe: (type: Spawn['type'], x: number, z: number, q: Partial<Spawn> = {}) => o.spawns.push({ type, x, z, ...q }),
     /** Caseta de piedra con un tesoro y una puerta de habilidad. */
-    vault: (id: string, x: number, z: number, yaw: number, gate: 'rust' | 'veil' | 'crack' | 'volt', inside: Partial<PropDef>) => {
+    vault: (id: string, x: number, z: number, yaw: number, gate: 'rust' | 'veil' | 'crack' | 'volt' | 'thornlock', inside: Partial<PropDef>) => {
       const b = build('vault', x, z, yaw), D = 2.5; wall(b, 0, -1, -D, 5.6, 4.6, 0.6); for (const s of [-1, 1]) { wall(b, s * D, -1, 0, 0.6, 4.6, 5); wall(b, s * 1.9, -1, D, 1.8, 4.6, 0.6); } wall(b, 0, 2.6, D, 2.2, 1, 0.6); wall(b, 0, 3.6, 0, 6.2, 0.5, 6.2);
       const p = local(b, 0, 0, D), c = local(b, 0, 0, -0.9); o.props.push({ kind: gate, id, ...p, yaw, r: 1, h: 2.6 }); o.props.push({ kind: 'chest', id: 'vault-' + id, x: c.x, y: height(c.x, c.z) + 0.02, z: c.z, yaw, ...inside }); post(c.x, height(c.x, c.z), c.z, 0.55, 0.8);
     },

@@ -13,7 +13,7 @@ export class Explorer {
   constructor(g: Game) { this.g = g; for (const p of g.props.list) p.t = 0; }
   private at(i: number, j: number): Spot[] {
     const k = i + ',' + j; let l = this.layers.get(k); if (l) return l;
-    l = []; const x = i * CELL, z = j * CELL; let y = 60;
+    l = []; const x = i * CELL, z = j * CELL; let y = 95;
     if (this.g.level.inside(x, z)) for (let n = 0; n < 8; n++) {
       const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break;
       // Suelo pisable, con sitio para estar de pie y sin peligro.

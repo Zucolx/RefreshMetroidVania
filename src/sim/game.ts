@@ -112,7 +112,7 @@ export class Game {
     for (const e of this.enemies) if (e.dead) this.bury(e);
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
     for (const r of this.respawns) r.t += dt;
-    const back = this.respawns.filter((r) => r.t > C.enemies.respawnDelay * (this.story ? 4 : 1) && dist2(r.spawn, this.player.pos) > (this.story ? 45 : 16));
+    const back = this.respawns.filter((r) => r.spawn.fuse ? r.t > C.bramble.regrow && dist2(r.spawn, this.player.pos) > 2.6 : r.t > C.enemies.respawnDelay * (this.story ? 4 : 1) && dist2(r.spawn, this.player.pos) > (this.story ? 45 : 16));
     if (back.length) { this.respawns = this.respawns.filter((r) => !back.includes(r)); for (const r of back) if (!(r.spawn.unless && this.story?.has(r.spawn.unless))) this.wild(r.spawn); }
     this.updateLock(); this.updateFocus(dt);
   }
@@ -122,7 +122,7 @@ export class Game {
     this.physics.remove(e.capsule);
     // La rana en la que se ha convertido ocupa su lugar.
     if (this.enemies.some((o) => !o.dead && o.type === 'frog' && o.spawn === e.spawn)) return;
-    this.kills++; if (e.spawn.arena) { if (this.story && !e.lost) this.props.drop(this, e.center, e.type === 'mecha' ? C.drops.mecha[0] : e.spawn.elite ? C.drops.weaver[0] : 2); return; }
+    this.kills++; if (e.spawn.arena) { if (this.story && !e.lost) this.props.drop(this, e.center, e.boss ? C.drops[e.type][0] : e.spawn.elite ? C.drops.weaver[0] : 2); return; }
     const camp = e.spawn.camp;
     if (!e.spawn.summoned && !camp) this.respawns.push({ spawn: e.spawn, t: 0 });
     if (!this.story) { if (camp) this.respawns.push({ spawn: e.spawn, t: 0 }); return; }
@@ -174,7 +174,8 @@ export class Game {
       const dx = e.pos.x - o.x, dz = e.pos.z - o.z, d = Math.hypot(dx, dz);
       if (d - e.radius > range) return false;
       if (d > e.radius + 0.5 && Math.abs(wrap(yawOf(dx, dz) - yaw)) > half + Math.asin(Math.min(1, e.radius / d))) return false;
-      return this.physics.sees(o, e.center);
+      // Lo que es sólido (una zarza) se taparía a sí mismo: basta con ver su cara de delante.
+      const c = e.center, k = e.solid ? Math.max(0, 1 - e.radius * 1.15 / Math.max(d, 0.01)) : 1; return k < 0.05 || this.physics.sees(o, { x: o.x + (c.x - o.x) * k, y: o.y + (c.y - o.y) * k, z: o.z + (c.z - o.z) * k });
     });
   }
   /** Enemigo más a mano delante del jugador (ayuda de puntería). */

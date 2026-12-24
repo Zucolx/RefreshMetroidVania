@@ -44,7 +44,7 @@ test('Asentamiento: encaja con el Pantano y no hay costura', () => {
 test('Asentamiento: se recorren andando todos los caminos y el circuito', () => {
   const w = new Trip(progress(OPEN, 'gate:taller')); for (const r of [[[32, 930], ...ROADS[0]], ...ROADS.slice(1), [...TRACK, TRACK[0]]] as number[][][]) for (const q of [r, [...r].reverse()]) { w.put({ x: q[0][0], y: level.height(q[0][0], q[0][1]), z: q[0][1] }); assert.ok(w.walk(q.slice(1), 70), `camino ${q[0]} → ${q[q.length - 1]}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
 });
-const GATED = Object.keys(SEALED).filter((k) => /sumidero|alambique|condensador|acumulador/.test(k)).concat(['sumidero', 'alambique', 'condensador', 'acumulador']), INSIDE = ['taller', 'metal'];
+const GATED = Object.keys(SEALED).filter((k) => /sumidero|alambique|condensador|acumulador|alfiler/.test(k)).concat(['sumidero', 'alambique', 'condensador', 'acumulador', 'alfiler']), INSIDE = ['taller', 'metal'];
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !['anchor', 'wisp', 'racer', 'wind', 'hoops', 'hopper'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 test('Asentamiento: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
   const w = new Trip(), ex = new Explorer(w.g).run({ x: 30, y: 6.4, z: 976 }), seen = spots(), bad: string[] = []; assert.ok(seen.length > 50, String(seen.length));

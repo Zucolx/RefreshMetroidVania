@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { StaticKit } from './static-kit.ts';
 import { halo } from './props-view.ts';
+import { besom } from './thorn-buildings.ts';
 import { toon, withOutline } from './toon.ts';
 
 export interface RideModel { g: THREE.Group; update(t: number, speed: number): void }
@@ -18,6 +19,11 @@ export function buildRocket(): RideModel {
 export function buildGale(): RideModel {
   const g = new THREE.Group(), rings = [[0.62, '#c9a8ff'], [0.42, '#8fe8ff'], [0.24, '#ffffff']].map(([r, c], i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r as number, 0.018, 5, 40, 5), new THREE.MeshBasicMaterial({ color: c as string, transparent: true, opacity: 0.85, depthWrite: false })); m.rotation.x = Math.PI / 2; m.position.y = -0.12 - i * 0.17; g.add(m); return m; }), star = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.012, 3, 3), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.8, depthWrite: false })), h = halo('#b89aff', 2.2, 0.5); star.rotation.x = Math.PI / 2; star.position.y = -0.1; h.position.y = -0.3; g.add(star, h);
   return { g, update(t) { rings.forEach((r, i) => { r.rotation.z = t * (5 + i * 3) * (i % 2 ? -1 : 1); r.scale.setScalar(1 + Math.sin(t * 5 + i * 2) * 0.07); }); star.rotation.z = -t * 2.4; } };
+}
+/** La escoba que dejó la bruja, con el lazo rojo del Esgrimista ondeando. */
+export function buildBroom(): RideModel {
+  const g = new THREE.Group(), m = toon({ vertexColors: true, rim: 0.6 }), B = besom(m), k = new StaticKit(); for (const s of [-1, 1]) k.add(new THREE.TorusGeometry(0.11, 0.028, 5, 14).scale(1, 0.7, 0.6), '#c8304a', [s * 0.11, 0.1, -0.98], [0, 0, s * 0.5]); k.box(0.07, 0.012, 0.6, '#c8304a', [0.05, 0.1, -1.3], [0.12, 0.1, 0]); k.box(0.07, 0.012, 0.5, '#e8506a', [-0.06, 0.09, -1.25], [0.2, -0.16, 0]);
+  const bow = new THREE.Mesh(k.build(), toon({ vertexColors: true })); bow.castShadow = true; g.add(B.pole, B.straw, bow); return { g, update(t, v) { B.straw.rotation.y = Math.sin(t * 11) * 0.05; bow.rotation.x = Math.sin(t * 13) * 0.03 * Math.min(1, v / 12); g.position.y += Math.sin(t * 2.6) * 0.03; } };
 }
 /** Cresta de poción sobre la que se desliza. */
 export function buildWave(metal = false): RideModel {

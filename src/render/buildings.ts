@@ -10,6 +10,7 @@ import { bogBuilding } from './bog-buildings.ts';
 import { gelToon, wire } from './gel.ts';
 import { gladeBuilding, halos, type Lit } from './glade-buildings.ts';
 import { jellyPillar, slimeBuilding, type SlimeLive } from './slime-buildings.ts';
+import { bushes, thornBuilding, type Bush } from './thorn-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { toon } from './toon.ts';
 import { foliage, leafDepth, leafMaterial, type Blob } from './trees.ts';
@@ -161,14 +162,14 @@ export class Buildings {
   /** Con nivel, se construye del todo; sin él, hay que recorrer `build` poco a poco. */
   constructor(l?: Level) { if (l) for (const _ of this.build(l)); }
   *build(l: Level): Generator<void> {
-    const lit: Lit[] = [], wglow = new Map<string, StaticKit>(), g = this.group, wilds = new Map<string, StaticKit>(), gels = new Map<string, StaticKit>(), live: SlimeLive = { wires: new Map() };
+    const lit: Lit[] = [], wglow = new Map<string, StaticKit>(), g = this.group, wilds = new Map<string, StaticKit>(), gels = new Map<string, StaticKit>(), live: SlimeLive = { wires: new Map() }, leafy: Bush[] = [];
     // Lo de fuera de la aldea va por sectores, para no dibujar lo que no se ve.
     // Por sectores: lo que queda fuera de la imagen o más allá de la niebla no se dibuja.
     const cell = (m: Map<string, StaticKit>, x: number, z: number) => { const k = `${Math.floor(x / 40)},${Math.floor(z / 40)}`; return m.get(k) ?? m.set(k, new StaticKit()).get(k)!; }, wildAt = (x: number, z: number) => cell(wilds, x, z);
     for (const b of l.buildings) {
       yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
-      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
+      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live) || thornBuilding(k, G, b, l, lit, leafy)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;
         case 'block': { k.at(b.x, b.y, b.z, b.yaw); const w = b.w!, h = b.h!, d = b.d!, wood = b.color === 'wood'; k.box(w, h, d, wood ? '#9a6e48' : '#9a96a0', [0, h / 2, 0], undefined, { top: wood ? '#b98c5e' : '#b8b4ba' }); if (wood) for (let x = -w / 2 + 0.5; x < w / 2; x += 0.6) k.box(0.05, 0.03, d + 0.02, '#6b4a35', [x, h, 0]); else { k.box(w + 0.16, 0.18, d + 0.16, '#a9a5ae', [0, h - 0.09, 0], undefined, { top: '#c2bfc4' }); k.box(w + 0.12, 0.3, d + 0.12, '#85818c', [0, 0.05, 0]); } break; }
@@ -219,6 +220,7 @@ export class Buildings {
     for (const [k, m] of [...[...wilds.values()].map((w) => [w, mat] as const), ...[...wglow.values()].map((w) => [w, gm] as const)]) if (!k.empty) { const o = new THREE.Mesh(k.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; g.add(o); yield; }
     if ([...gels.values()].some((q) => !q.empty)) { const jm = gelToon(); for (const J of gels.values()) if (!J.empty) { const o = new THREE.Mesh(J.build(), jm); o.castShadow = o.receiveShadow = true; o.renderOrder = 1; g.add(o); yield; } }
     for (const [i, q] of live.wires) { const o = new THREE.Mesh(mergeGeometries(q), wire()); this.wires[i] = o.material; g.add(o); }
+    if (leafy.length) { g.add(bushes(leafy)); yield; }
     if (lit.length) g.add(halos(lit));
   }
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;

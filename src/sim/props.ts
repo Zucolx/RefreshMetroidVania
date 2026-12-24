@@ -38,9 +38,9 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor']);
 /** Lo que solo abre la historia. */
-const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc']);
+const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor']);
 /** ¿Chisporrotea ahora la bobina? Mientras lo hace, tocarla quema. */
 export const coilLive = (o: Prop): boolean => !o.on && o.t % C.coil.cycle < C.coil.live;
 /** Altura de cada burbuja de una columna, sobre su base. */
@@ -70,7 +70,7 @@ export class Props {
     for (const p of this.list) {
       const k = p.def.kind; if (k === 'coil' && !p.on && dist2(p.pos, at) < r + 1.4 && Math.abs(at.y - p.pos.y - 1.6) < r + 1.6) { this.coil(p, g, false); continue; } if (p.on || !GATES.has(k) || STORY.has(k)) continue;
       const near = dist2(p.pos, at) < r + p.def.r! * (k === 'slab' ? 0.9 : 0.75) && Math.abs(at.y - p.pos.y) < r + (p.def.h ?? 1); if (!near) continue;
-      if ((k === 'rubble' && source === 'bomba') || (k === 'web' && source === 'fuego') || (k === 'slab' && source === 'tierra') || (k === 'rust' && source === 'acido')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : k === 'rust' ? 'puddle' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
+      if ((k === 'rubble' && source === 'bomba') || (k === 'web' && (source === 'fuego' || source === 'brasa')) || (k === 'slab' && source === 'tierra') || (k === 'rust' && source === 'acido')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : k === 'rust' ? 'puddle' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
       else p.since = 0;
     }
   }
@@ -109,6 +109,10 @@ export class Props {
       else if (d.kind === 'volt') {
         // Dos bornes pelados: basta con que alguien con corriente se arrime.
         if (!o.on && p.kit.live && dist2(o.pos, p.pos) < d.r! + 1.3 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('zap', { ...o.pos, y: o.pos.y + 1.3 }, { to: p.center }); g.emit('spark', { ...o.pos, y: o.pos.y + 1.4 }, { a: 2 }); g.story?.gateOpened(o); }
+      } else if (d.kind === 'thornlock') {
+        // Un ojo de cerradura entre espinas: solo cede a una punta fina que llegue con fuerza.
+        if (!o.on && p.kit.piercing && dist2(o.pos, p.pos) < d.r! + 1.9 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('phantom', { ...o.pos, y: o.pos.y + 1.3 }, { r: 1.6 }); g.emit('spikes', o.pos, { r: 1.2, kind: 'seca' }); g.story?.gateOpened(o); }
+      } else if (d.kind === 'ember') { if (o.on && o.since > C.ember.rest) o.set(false);
       } else if (d.kind === 'croaker') {
         // Caer sobre una rana también cuenta: canta y te devuelve al aire.
         const y = p.pos.y - o.pos.y; if (!p.dead && p.vel.y <= 0.01 && dist2(o.pos, p.pos) < 1.15 && y > 0.5 && y < 1.5 && !p.kit.riding) { p.vel.y = 19; p.onGround = false; p.jumping = false; p.dashT = 0; p.refreshAir(); g.choir.touch(o, g); }
@@ -178,7 +182,7 @@ export class Props {
   /** Golpe de espada (sector) sobre cristales y campanas. */
   strike(g: Game, o: V3, yaw: number, range: number, half: number, y0: number, y1: number, seen: Set<Prop>): void {
     for (const p of this.list) {
-      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell' && p.def.kind !== 'croaker' && p.def.kind !== 'coil') || seen.has(p)) continue;
+      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell' && p.def.kind !== 'croaker' && p.def.kind !== 'coil' && p.def.kind !== 'ember') || seen.has(p)) continue;
       const d = dist2(p.pos, o); if (d > range + (p.def.r ?? 0.6) || p.pos.y > y1 + 0.4 || p.pos.y + 1.4 < y0) continue;
       if (d > 0.9 && Math.abs(wrap(yawOf(p.pos.x - o.x, p.pos.z - o.z) - yaw)) > half + 0.3) continue;
       seen.add(p); if (p.def.kind === 'coil') this.coil(p, g, true); else this.hit(p, g);
@@ -187,10 +191,13 @@ export class Props {
   /** Proyectiles y escudo. */
   touch(g: Game, at: V3, r: number): boolean {
     for (const p of this.list) if (p.def.kind === 'coil' && !p.on && dist2(p.pos, at) < r + 1.2 && at.y > p.pos.y - 0.3 && at.y < p.pos.y + 4.2) { this.coil(p, g, false); return true; }
-    for (const p of this.list) if ((p.def.kind === 'crystal' || p.def.kind === 'bell' || p.def.kind === 'croaker') && dist3({ ...p.pos, y: p.pos.y + (p.def.kind === 'bell' ? 0 : 0.8) }, at) < r + 0.85 && p.since > 0.3) { this.hit(p, g); return true; }
+    for (const p of this.list) if ((p.def.kind === 'crystal' || p.def.kind === 'bell' || p.def.kind === 'croaker' || p.def.kind === 'ember' && !p.on) && dist3({ ...p.pos, y: p.pos.y + (p.def.kind === 'bell' ? 0 : 0.8) }, at) < r + 0.85 && p.since > 0.3) { this.hit(p, g); return true; }
     return false;
   }
+  /** El fuego llega aquí: si toca un corazón de zarza sin nadie que lo guarde, arde. */
+  scorch(g: Game, at: V3, r: number): void { for (const p of this.list) if (p.def.kind === 'root' && !p.on && dist2(p.pos, at) < r + 0.6 && Math.abs(p.pos.y - at.y) < 4) { if (p.def.needs && !g.story?.has(p.def.needs)) { g.emit('denied', { ...p.pos, y: p.pos.y + 2 }, { text: 'Primero, los que lo guardan' }); continue; } p.set(true); g.emit('blast', { ...p.pos, y: p.pos.y + 1.4 }, { r: 4, kind: 'fuego' }); g.story?.rootBurnt(p); } }
   private hit(p: Prop, g: Game): void {
+    if (p.def.kind === 'ember') { if (p.on) return; const E = C.ember, at = { ...p.pos, y: p.pos.y + 0.9 }; p.set(true); g.blast(at, { r: E.radius, damage: E.damage, knock: 9, source: 'brasa' }); this.scorch(g, p.pos, E.radius); g.story?.tip('brasa'); return; }
     if (p.def.kind === 'croaker') { g.choir.touch(p, g); return; }
     if (p.def.kind === 'crystal') { if (!p.on) g.story?.wake(p); else p.since = Math.min(p.since, 0); return; }
     const key = 'bell:' + p.def.group; p.since = 0; g.emit('bell', p.pos, { a: this.of('bell').indexOf(p) });

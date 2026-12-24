@@ -34,11 +34,11 @@ class Trip {
   /** Coge la semilla y la deja junto a su farol. */
   light(id: string) { const s = this.prop('seed', id), l = this.prop('lantern', id); this.put(s.pos); assert.equal(this.g.seeds.carry, s, 'coge la semilla ' + id); this.put(l.pos, 1.6); this.run(0.2); assert.ok(l.on, 'arde ' + id); }
 }
-const IN = (o: V3) => o.z > 192 && o.z < 576;
+const IN = (o: V3) => o.x < 192 && o.z > 192 && o.z < 576;
 
 test('Claro: la costura con el bosque no se nota y el mapa tiene forma de L', () => {
   const a = level.regions.find((r) => r.id === 'brisaclara')!, b = level.regions.find((r) => r.id === 'claro')!; for (let i = 0; i <= level.cells; i++) assert.ok(Math.abs(a.node(i, level.cells) - b.node(i, 0)) < 1e-4);
-  assert.ok(level.inside(0, 300) && level.inside(-20, 560)); assert.ok(!level.inside(300, 300) && !level.inside(0, 1360)); const k = keepIn(400, 400); assert.ok(level.inside(k.x, k.z), 'el editor no deja piezas fuera de la L');
+  assert.ok(level.inside(0, 300) && level.inside(-20, 560)); assert.ok(!level.inside(300, 640) && !level.inside(0, 1360)); const k = keepIn(400, 700); assert.ok(level.inside(k.x, k.z), 'el editor no deja piezas fuera de la L');
 });
 test('Claro: el velo cierra la senda hasta que Lila lo aparta, y luego se cruza andando', () => {
   const w = new Trip(progress()); w.put({ x: -20, y: 9, z: 164 }); assert.ok(!w.walk([[-20, 190]], 5), 'cerrado'); const m = w.prop('mist', 'claro'); assert.ok(!m.on); w.put(m.pos, 0, -2.5).tap('item', 0.2).finish(); assert.ok(m.on && w.s.has('gate:claro')); assert.ok(w.saved!.flags['gate:claro']);
@@ -48,7 +48,7 @@ test('Claro: se recorren andando todos los caminos', () => {
   const w = new Trip(); for (const r of ROADS) { w.put({ x: r[0][0], y: level.height(r[0][0], r[0][1]), z: r[0][1] }); assert.ok(w.walk(r.slice(1), 60), `camino ${r[0]} → ${r[r.length - 1]}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
 });
 /** Lo que pide una habilidad en el Claro, y lo que solo sale tras la sala. */
-const GATED = Object.keys(SEALED).filter((k) => ['poza', 'vault-jardin', 'vault-capullo', 'vault-raicilla', 'vault-rocio'].includes(k)).concat(['jardin', 'capullo', 'raicilla', 'rocio']);
+const GATED = Object.keys(SEALED).filter((k) => ['poza', 'vault-jardin', 'vault-capullo', 'vault-raicilla', 'vault-rocio', 'vault-aguja'].includes(k)).concat(['jardin', 'capullo', 'raicilla', 'rocio', 'aguja']);
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && p.kind !== 'anchor' && p.kind !== 'racer' && p.kind !== 'wisp').map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 test('Claro: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
   const w = new Trip(), ex = new Explorer(w.g).run({ x: 0, y: 8, z: -150 }), seen = spots(); assert.ok(seen.length > 45, String(seen.length)); const bad: string[] = [];

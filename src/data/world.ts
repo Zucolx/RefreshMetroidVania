@@ -7,6 +7,7 @@ import { BOGLAND, bogRegion } from './bog.ts';
 import { SLIMELAND, slimeRegion } from './slimes.ts';
 import { GLADE, gladeRegion } from './glade.ts';
 import { VALLEY, valleyRegion } from './valley.ts';
+import { THORNLAND, thornRegion } from './thorn.ts';
 export { hash, noise } from './terrain.ts';
 import { TEXTS } from './story.ts';
 
@@ -205,7 +206,7 @@ function homeRegion(o: Parts): Region {
   prop('magicDoor', 'puerta', 19.6, -129.2, { yaw: -Math.PI / 2 }); prop('shop', 'tienda', counter.x - 1.3, counter.z - 0.3, { name: 'Tienda', r: 2.4 });
 
   // Bodega sellada con una reja oxidada (la abre el ácido del Alquimista)
-  vault('bodega', 58, -90, 2.4, 'rust', { gives: 'mana', coins: 40 }); vault('madriguera', -94, -144, 1.36, 'crack', { gives: 'mana', coins: 30 }); vault('molino', -84, -120, 1.5, 'volt', { gives: 'heart', coins: 30 });
+  vault('estoque', 134, -16, -1.9, 'thornlock', { gives: 'heart', coins: 40 }); vault('bodega', 58, -90, 2.4, 'rust', { gives: 'mana', coins: 40 }); vault('madriguera', -94, -144, 1.36, 'crack', { gives: 'mana', coins: 30 }); vault('molino', -84, -120, 1.5, 'volt', { gives: 'heart', coins: 30 });
 
   // --- Vecinos ---
   npc('nela', 'Abuela Nela', 'nela', 8, -152, -2.2); npc('panadero', 'Panadero', 'panadero', -16.2, -119.2, 1.45); npc('guardia', 'Guardia', 'guardia', 34, -109.5, -2); npc('lenadora', 'Leñadora', 'lenadora', 4.5, -90, -2.6);
@@ -247,7 +248,7 @@ function homeRegion(o: Parts): Region {
 
 /** Todo el exterior: las regiones comparten borde, sin cortes ni cargas. */
 export function buildWorld(): Level {
-  const o = emptyParts(), home = homeRegion(o), regions = [home, valleyRegion(o, { terrain, paint, height: home.height }), gladeRegion(o, { terrain, paint }), bogRegion(o), slimeRegion(o)];
+  const o = emptyParts(), home = homeRegion(o), valle = valleyRegion(o, { terrain, paint, height: home.height }), claro = gladeRegion(o, { terrain, paint }), regions = [home, valle, claro, bogRegion(o), slimeRegion(o), thornRegion(o, claro, valle)];
   const G = 9, grid: (Region | undefined)[] = new Array(G * G); for (const r of regions) grid[(Math.round(r.cx / SIZE) + 4) * G + Math.round(r.cz / SIZE) + 4] = r;
   /** Región de un punto; fuera del continente, la más cercana. */
   const at = (x: number, z: number): Region => {
@@ -259,11 +260,11 @@ export function buildWorld(): Level {
     height: (x, z) => at(x, z).height(x, z), node: home.node, paint: (x, z) => at(x, z).paint(x, z), water: (x, z) => at(x, z).water(x, z), mud: (x, z) => at(x, z).mud?.(x, z) ?? 0, slick: (x, z) => at(x, z).slick?.(x, z) ?? 0,
     inside: (x, z) => { if (!grid[(clamp(Math.round(x / SIZE), -4, 4) + 4) * G + clamp(Math.round(z / SIZE), -4, 4) + 4]) return false; const r = at(x, z), L = 186, dx = x - r.cx, dz = z - r.cz, open = (i: number, j: number) => !!grid[(Math.round(r.cx / SIZE) + i + 4) * G + Math.round(r.cz / SIZE) + j + 4]; return !(dx > L && !open(1, 0) || dx < -L && !open(-1, 0) || dz > L && !open(0, 1) || dz < -L && !open(0, -1)); },
     hazards: [
-      { kind: 'water', x: 0, z: -31, w: SIZE, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall }, ...VALLEY.water, ...GLADE.water, ...BOGLAND.water, ...SLIMELAND.water,
+      { kind: 'water', x: 0, z: -31, w: SIZE, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall }, ...VALLEY.water, ...GLADE.water, ...BOGLAND.water, ...SLIMELAND.water, ...THORNLAND.water,
     ],
     zones: [
       { name: 'Cantera', x: QX, z: QZ, r: 24 }, { name: 'Peñón del Viento', x: VX, z: VZ, r: 14 }, { name: 'Nido de la Tejedora', x: NX, z: NZ, r: 22 }, { name: 'Torre del río', x: PLACES.tower[0], z: PLACES.tower[1], r: 10 },
-      ...VALLEY.zones, ...GLADE.zones, ...BOGLAND.zones, ...SLIMELAND.zones,
+      ...VALLEY.zones, ...GLADE.zones, ...BOGLAND.zones, ...SLIMELAND.zones, ...THORNLAND.zones,
       { name: 'Copas del bosque', x: TX, z: TZ, r: 40, y: 26 }, { name: 'Gran Árbol', x: TX, z: TZ, r: 22 }, { name: 'Gran sala', x: HX, z: HZ, r: 27, below: 3 }, { name: 'Mirador del arco', x: 62, z: -122, r: 16 }, { name: 'Molino de la brisa', x: -46, z: -138, r: 15 },
       { name: 'Aldea de Brisaclara', x: 0, z: -124, r: 48 }, { name: 'Montículo', x: MX, z: MZ, r: 26 }, { name: 'Claro del tronco caído', x: LX, z: LZ, r: 27 }, { name: 'Laguna callada', x: WX, z: WZ, r: 27 }, { name: 'Ruinas de las campanas', x: RX, z: RZ, r: 18 },
       { name: 'Pilar de las setas', x: PLACES.pillar[0], z: PLACES.pillar[1], r: 18 }, { name: 'Senda del velo', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },

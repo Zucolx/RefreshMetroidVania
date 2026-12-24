@@ -3,7 +3,7 @@ import { clamp, dist3, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { Enemy } from './enemies/enemy.ts';
 
-export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire' | 'flask' | 'rock' | 'paint' | 'bucket' | 'missile';
+export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire' | 'flask' | 'rock' | 'paint' | 'bucket' | 'missile' | 'seed' | 'brew';
 export interface Blast { r: number; damage: number; knock: number; source: string; /** Impulso si estalla junto a sus pies. */ boost?: number }
 export interface ProjectileOptions {
   kind: ProjectileKind; owner: 'player' | 'enemy'; pos: V3; vel: V3; radius: number; damage: number; range: number;
@@ -11,6 +11,7 @@ export interface ProjectileOptions {
   /** Busca al enemigo más cercano a esta distancia, pasados `wait` segundos. */ seek?: number; wait?: number; to?: V3 | null;
   fuse?: number; /** Persigue al jugador a esta velocidad, pasados `wait` segundos. */ chase?: number; blast?: Blast; tint?: number; mana?: number; morph?: number;
   /** Frascos: charco que dejan y si encantan al alcanzado. */ acid?: { r: number; time: number; dps: number }; charm?: boolean;
+  /** Qué pasa donde cae (semillas y pociones de la bruja). */ land?: (g: Game, at: V3) => void;
 }
 
 /** Proyectil esférico. `owner` decide a quién daña; reflejarlo lo cambia. */
@@ -72,13 +73,13 @@ export class Projectile {
       }
     } else if (!g.player.dead && this.kind !== 'egg' && g.player.touchesSphere(this.pos, this.radius)) {
       const p = g.player;
-      if (p.shieldT > 0) { this.reflect(g); return; }
+      if (p.shieldT > 0) { if (p.amulets.has('espinas')) p.bristle(g, this.source ?? undefined); if (o.land) this.end(g, true); else this.reflect(g); return; }
       if (this.kind === 'web') {
         if (p.dashT > 0 || p.kit.invulnerable() || C.debug.godMode) return;
         if (!p.kit.blocks(this.pos)) { p.webT = C.spider.webTime; p.endSprint(); g.emit('web', p.center, { text: '¡Enredado!' }); g.story?.tip('arana'); } else p.kit.onBlock(g, this.pos);
         this.dead = true; return;
       }
-      const res = p.hurt(this.damage, this.pos, g, { projectile: true });
+      const res = p.hurt(this.damage, this.pos, g, { projectile: true, shooter: this.source ?? undefined });
       if (res === 'ignored') return;
       if (res === 'blocked' && this.kind === 'berry') { this.reflect(g); return; }
       this.end(g, true);
@@ -88,6 +89,7 @@ export class Projectile {
   private end(g: Game, burst: boolean): void {
     if (this.dead) return;
     this.dead = true;
+    if (this.o.land && this.owner === 'enemy') { this.o.land(g, { ...this.pos }); return; }
     if (this.o.blast && this.owner === 'player') { g.blast(this.pos, this.o.blast, this.o.tint); if (this.o.acid) g.spill(this.pos, this.o.acid); if (this.o.charm) g.charm(this.pos, this.o.blast.r); return; }
     if (this.kind === 'egg') { if (burst) g.hatch(this.pos); return; }
     g.emit(this.kind === 'berry' || this.kind === 'rock' || this.kind === 'missile' ? 'pop' : 'fizzle', this.pos, { kind: this.kind, r: 1.4, color: this.kind === 'butterfly' || this.kind === 'spark' ? '#d8b8ff' : undefined });

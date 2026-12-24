@@ -76,6 +76,37 @@ export const LOOKS = {
     family: { ...FAMILIES.alta, girth: 0.92, shoulder: 0.165 }, skin: '#f0caa8', hair: '#2c2448', hairLight: '#463a6c', eyes: '#3a9ad0',
     torso: '#f2f0ee', trim: '#c5a059', belt: '#c8304a', pants: '#2f2a44', boots: '#241c34', cuff: '#c8304a', glove: '#f2f0ee', hairStyle: 'tail', scarf: '#c8304a',
   },
+  // --- Bosque espinoso y Pueblo de las Rosas (colores de RE·IMAGE) ---
+  bruja: {
+    face: { jaw: 0.96, chin: 2.3, long: 1.06, nose: 2.1, noseW: 1.05, ear: 1.3, lips: 0.12, eye: { tilt: 0.26, h: 0.78, w: 1.1 }, brow: { thick: 1.1, tilt: 0.36, arch: 0.006, color: '#6a5a80' }, mouth: { w: 1.35, curve: 0.0036 }, marks: ['arrugas'] },
+    family: { ...FAMILIES.alta, girth: 0.8, shoulder: 0.15 }, skin: '#a8c8a0', hair: '#9a8ab0', hairLight: '#c0b2d4', eyes: '#ffe14a', old: true,
+    torso: '#4a2862', trim: '#8a4aa0', belt: '#c8305a', pants: '#24122e', boots: '#24122e', cuff: '#5a2a6a', glove: '#a8c8a0', hairStyle: 'long', robe: 0.8, cape: '#24122e', capeIn: '#5a1030', hat: { kind: 'witch', color: '#2a1a3a', band: '#3f7a4a' },
+  },
+  palido: {
+    face: { jaw: 1.04, chin: 0, long: 0.9, nose: 0.5, noseW: 1.3, ear: 0.2, eye: { tilt: 0.02, h: 1.1, w: 1.16 }, brow: { thick: 0.6, tilt: -0.1, arch: 0.006, color: '#8a9a7c' }, mouth: { w: 1.1, curve: -0.002 }, lips: 0.05 },
+    family: { ...FAMILIES.menuda, height: 0.72, girth: 0.92, head: 1.3, shoulder: 0.142 }, skin: '#bccdaa', hair: '#9aa88a', hairLight: '#b4c0a4', eyes: '#1a2a3a',
+    torso: '#5a6a4e', trim: '#8a9a74', belt: '#3a3226', pants: '#4a4638', boots: '#a8ba96', cuff: '#bccdaa', glove: '#bccdaa', hairStyle: 'short', bald: true, cape: '#4a5a44', capeIn: '#36442f',
+  },
+  zarzamora: {
+    face: { jaw: 0.92, chin: 0.4, nose: 0.9, noseW: 0.9, ear: 1.9, lips: 0.35, eye: { tilt: 0.02, h: 0.8 }, brow: { thick: 0.6, tilt: -0.04, arch: 0.007, color: '#b8b8c8' }, mouth: { curve: 0.0026 }, marks: ['arrugas', 'colorete'] },
+    family: { ...FAMILIES.media, height: 0.93, girth: 0.92 }, skin: '#f0d0b4', hair: '#e8e8f0', hairLight: '#ffffff', eyes: '#6a4a9a', old: true, lashes: true,
+    torso: '#4a7a5a', trim: '#ff9ab8', belt: '#8f1638', pants: '#3a5a48', boots: '#4a3a30', cuff: '#4a7a5a', glove: '#f0d0b4', hairStyle: 'bun', robe: 0.9, scarf: '#d8305a', apron: '#f8eef0',
+  },
+  espina: {
+    face: { jaw: 0.9, chin: 0.9, nose: 0.85, noseW: 0.8, ear: 1.9, lips: 0.6, eye: { tilt: 0.2, h: 0.94, w: 1.04 }, brow: { thick: 0.75, tilt: 0.18, arch: 0.006 }, mouth: { w: 0.95, curve: 0.001, smirk: 0.6 }, marks: ['pecas'] },
+    family: { ...FAMILIES.alta, girth: 0.86, shoulder: 0.155 }, skin: '#ecc4a0', hair: '#3a2a4a', hairLight: '#5e4676', eyes: '#d8405a', lashes: true,
+    torso: '#c8305a', trim: '#f4e6d0', belt: '#4a2a3a', pants: '#3a2a3c', boots: '#2f2230', cuff: '#8f1638', glove: '#5a4430', hairStyle: 'tail', vest: '#6a2a3a',
+  },
+  jardinero: {
+    face: { jaw: 1.02, chin: 0.8, nose: 1.1, noseW: 1.25, ear: 1.7, eye: { tilt: 0.02, h: 0.92 }, brow: { thick: 1, tilt: 0, arch: 0.006 }, mouth: { w: 1.1, curve: 0.0026 }, lips: 0.12, marks: ['colorete'] },
+    family: { ...FAMILIES.media, girth: 1.1 }, skin: '#e8bf98', hair: '#7a5a2a', hairLight: '#a07c40', eyes: '#4a9a5a',
+    torso: '#5a8a4a', trim: '#e8d8b0', belt: '#6a4a2a', pants: '#6a5038', boots: '#4a3526', cuff: '#5a8a4a', glove: '#c8a070', hairStyle: 'messy', apron: '#b8895a', hat: { kind: 'baker', color: '#d8bc7a', band: '#c8a860' },
+  },
+  cardo: {
+    face: { jaw: 0.97, chin: 0.2, long: 0.92, nose: 0.6, noseW: 0.9, ear: 1.8, lips: 0.2, eye: { tilt: 0.04, h: 1.18, w: 1.12 }, brow: { thick: 0.75, tilt: -0.04, arch: 0.009 }, mouth: { w: 0.9, curve: 0.003 }, marks: ['colorete'] },
+    family: { ...FAMILIES.menuda, height: 0.68, girth: 0.92, head: 1.18 }, skin: '#f4d0b0', hair: '#2c2448', hairLight: '#463a6c', eyes: '#3a9ad0',
+    torso: '#7ad8ff', trim: '#f4f1ea', belt: '#c8304a', pants: '#4a4468', boots: '#3a2f4a', cuff: '#7ad8ff', glove: '#f4d0b0', hairStyle: 'messy',
+  },
   reina: {
     face: { jaw: 0.86, chin: 0.6, nose: 0.75, noseW: 0.8, ear: 1.8, lips: 0.6, eye: { tilt: 0.1, h: 1.02, w: 1.06 }, brow: { thick: 0.55, tilt: 0.04, arch: 0.008, color: '#d8c890' }, mouth: { w: 0.85, curve: 0.0018 }, marks: ['colorete'] },
     family: { ...FAMILIES.alta, height: 0.92, girth: 0.8, shoulder: 0.142 }, skin: '#fdeee0', hair: '#fdfaf0', hairLight: '#ffffff', eyes: '#c8982a', lashes: true,

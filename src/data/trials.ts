@@ -2,13 +2,17 @@
 // con lo anterior hecho. Se guardan aparte y nunca tocan la partida normal.
 import { newProgress, type Progress } from '../sim/progress.ts';
 
-export interface Trial { id: string; name: string; text: string; /** x, z y rumbo. */ at: [number, number, number]; flags: string[]; team: string[] }
+export interface Trial { id: string; name: string; text: string; /** x, z y rumbo. */ at: [number, number, number]; flags: string[]; team: string[]; /** Misión que se sigue al empezar. */ track?: string }
 
 const BOSQUE = ['intro', 'friends', 'friends2', 'sala', 'amulet_agua', 'brujula', 'equipo', 'q_molino', 'amulet_viento', 'gate:cantera', 'arena:forja', 'amulet_fuego', 'gate:nido', 'arena:nido', 'amulet_tierra', 'gate:hondo1', 'gate:hondo2', 'fase3', 'q_alquimista', 'ing_seta', 'ing_flor', 'ing_baya', 'alch_done'];
 const VALLE = ['gate:valle', 'alq_une', 'gate:cripta'], CLARO = ['gate:claro', 'q_luz', 'farol:lago', 'farol:setario', 'farol:luna', 'arena:crisalida', 'claro_luz'];
 const ROSA = ['gate:pantano', 'juncia', 'q_rosa', 'pieza:orilla', 'pieza:troncos', 'pieza:islote', 'pieza:coro', 'pieza:cuevas', 'pieza:olla', 'rosa_viva', 'rosa_une'], PORTON = ['coro:pantano', 'arena:olla', 'metal_habla', 'pantano_fin'], METAL = ['gate:taller-puerta', 'guardiana', 'bobina:farallon', 'bobina:isla', 'bobina:trituradora', 'arena:trituradora', 'gate:taller', 'mecha_visto', 'arena:mecha', 'metal_libre', 'metal_une', 'q_vuelta'], TEAM = ['espadachin', 'maga', 'artificiero'];
 
+const SENDERO = ['q_duelo', 'duelo_si', 'arena:duelo', 'gate:bosque', 'claro_fin'], BRUJA = ['linde', 'arena:zarzas', 'raiz:linde', 'raiz:rosaleda', 'raiz:zarzal', 'gate:cima', 'cima_habla', 'bruja_vista', 'arena:bruja', 'gate:rosas', 'esgrimista_une'];
+
 export const TRIALS: Trial[] = [
+  { id: 'espinoso', name: 'Bosque espinoso', text: 'desde el sendero de las zarzas', at: [170, 404, 1.57], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO], team: ['espadachin', 'maga', 'metal'], track: 'raices' },
+  { id: 'esgrimista', name: 'Bosque con el Esgrimista', text: 'ya unido al equipo', at: [430, 458, 0.3], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA], team: ['esgrimista', 'maga', 'espadachin'], track: 'rosas' },
   { id: 'slimes', name: 'Asentamiento slime', text: 'desde el portón del taller', at: [30, 938, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON], team: ['rosa', 'espadachin', 'maga'] },
   { id: 'metal', name: 'Asentamiento con el Slime Metálico', text: 'ya unido al equipo', at: [-14, 1072, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL], team: ['metal', 'rosa', 'espadachin'] },
   { id: 'pantano', name: 'Pantano', text: 'desde el puente hundido', at: [-44, 551, 0], flags: [...BOSQUE, ...VALLE, ...CLARO], team: TEAM },
@@ -17,4 +21,4 @@ export const TRIALS: Trial[] = [
   { id: 'valle', name: 'Valle del castillo', text: 'desde la aldea, junto a la Guardia', at: [29, -107, 2.1], flags: BOSQUE, team: TEAM },
 ];
 export const trialOf = (id: string | null): Trial | null => TRIALS.find((t) => t.id === id) ?? null;
-export function trialProgress(t: Trial): Progress { const p = newProgress(); for (const f of t.flags) p.flags[f] = true; p.team = [...t.team]; p.who = t.team[0]; p.coins = 150; p.potions = 3; p.shards = 2; return p; }
+export function trialProgress(t: Trial): Progress { const p = newProgress(); for (const f of t.flags) p.flags[f] = true; p.team = [...t.team]; p.who = t.team[0]; p.coins = 150; p.potions = 3; p.shards = 2; if (t.track) p.track = t.track; return p; }

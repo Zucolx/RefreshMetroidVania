@@ -8,7 +8,7 @@ import type { Prop } from '../props.ts';
 import type { Ride } from './ride.ts';
 
 export interface KitInput { f: InputFrame; move: { x: number; z: number }; moving: boolean; locked: boolean }
-export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud' | 'brush1' | 'brush2' | 'brush3' | 'brushUp' | 'brushDown' | 'bucket' | 'jab' | 'smash' | 'blades' | 'spike' | 'orb';
+export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud' | 'brush1' | 'brush2' | 'brush3' | 'brushUp' | 'brushDown' | 'bucket' | 'jab' | 'smash' | 'blades' | 'spike' | 'orb' | 'cut' | 'back' | 'poke' | 'thrust' | 'riposte' | 'rise' | 'plunge';
 export interface Attack { type: AttackType; t: number; dur: number; hit: Set<Enemy>; parried: Set<Enemy>; props: Set<Prop>; done: boolean }
 export interface ThrownShield { pos: V3; dir: V3; seg: number; bounces: number; t: number; back: boolean; target: Enemy | null; hit: Set<Enemy>; last: Enemy | null }
 /** Gancho del Artificiero. `pos` es la punta. */
@@ -70,7 +70,9 @@ export class Kit {
   takenMult(): number { return 1; }
   dmgMult(): number { return 1; }
   blocks(_from: V3): boolean { return false; }
-  onBlock(_g: Game, _from: V3): void {}
+  /** Embiste con la punta: abre las cerraduras de espino. */
+  get piercing(): boolean { return false; }
+  onBlock(_g: Game, _from: V3, _who?: Enemy): void {}
   superDash(_g: Game, _yaw: number): boolean { return false; }
   busy(): boolean { return !!this.atk || this.charging; }
 

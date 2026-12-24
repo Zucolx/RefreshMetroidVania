@@ -6,8 +6,10 @@ import type { InputFrame } from '../core/input.ts';
 import { dist2, dist3, yawOf, type V3 } from '../core/math.ts';
 import { WALKS } from '../data/bog.ts';
 import { COILS, LAP, PAGES } from '../data/slimes.ts';
+import { MEMORIES, ROOTS } from '../data/thorn.ts';
+import { FencerAlly, type Witch } from './enemies/thorn.ts';
 import { LANTERNS, RACES } from '../data/glade.ts';
-import { EYE, CRYSTALS, INGREDIENTS, INTRO, PAGES_TEXT, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
+import { EYE, CRYSTALS, INGREDIENTS, INTRO, MEMORY_TEXT, PAGES_TEXT, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
 import type { Game } from './game.ts';
 import type { ArenaDef, NpcDef, Table } from './level.ts';
 import { AMULET_IDS, AMULETS, type AmuletId, type CharId } from '../data/characters.ts';
@@ -33,7 +35,7 @@ export class Story {
   /** Vecino con el que se habla (la cámara lo encuadra). */
   partner: NpcDef | null = null;
   /** Ventana que la partida pide abrir. */
-  request: 'shop' | 'map' | 'anvil' | 'fount' | 'flask' | 'team' | null = null;
+  request: 'shop' | 'map' | 'anvil' | 'fount' | 'flask' | 'temper' | 'team' | null = null;
   onSave = (_p: Progress): void => {};
   private g: Game;
   private scene: Scene | null = null; private step: Step | null = null;
@@ -49,6 +51,7 @@ export class Story {
     for (const p of g.props.of('ingredient')) p.on = this.has('ing_' + p.def.id);
     for (const p of g.props.of('amulet')) p.on = this.has('amulet_' + p.def.id); for (const p of g.props.of('relic')) p.on = this.has(p.def.id);
     for (const p of g.props.of('piece')) p.on = this.has('pieza:' + p.def.id); for (const p of g.props.of('pond')) p.on = this.has('rosa_une'); for (const p of g.props.of('coil')) p.on = this.has('bobina:' + p.def.id); for (const p of g.props.of('page')) p.on = this.has('pagina:' + p.def.id); for (const p of g.props.of('mecha')) p.on = this.has('arena:mecha');
+    for (const p of g.props.of('root')) p.on = this.has('raiz:' + p.def.id); for (const p of g.props.of('memory')) p.on = this.has('recuerdo:' + p.def.id); for (const p of g.props.of('tomb')) p.on = this.has('lino_fin'); for (const p of g.props.of('hat')) p.on = this.has('arena:bruja');
     for (const k of ['seed', 'lantern'] as const) for (const p of g.props.of(k)) p.on = this.has('farol:' + p.def.id);
     for (const q of this.quests()) if (!q.done) this.known.add(q.id);
     const last = g.level.tables.find((t) => t.name === data.last);
@@ -63,7 +66,7 @@ export class Story {
   save(): void { this.data.potions = this.g.player.potions; this.data.who = this.g.player.who; this.data.team = [...this.g.player.team]; this.onSave(this.data); }
   apply(): void { const p = this.g.player; p.bonusHp = bonusHp(this.data); p.maxHp = p.maxHpOf(p.who); p.maxMana = maxMana(this.data); p.stars = { ...this.data.stars }; p.amulets = new Set(AMULET_IDS.filter((a) => this.has('amulet_' + a) && !this.data.off.includes(a))); p.hp = Math.min(p.hp, p.maxHp); }
   /** Todos los que se han unido (en el equipo caben tres). */
-  get roster(): CharId[] { return this.has('equipo') ? ['espadachin', 'maga', 'artificiero', ...(this.has('alq_une') ? ['alquimista' as const] : []), ...(this.has('rosa_une') ? ['rosa' as const] : []), ...(this.has('metal_une') ? ['metal' as const] : [])] : ['espadachin']; }
+  get roster(): CharId[] { return this.has('equipo') ? ['espadachin', 'maga', 'artificiero', ...(this.has('alq_une') ? ['alquimista' as const] : []), ...(this.has('rosa_une') ? ['rosa' as const] : []), ...(this.has('metal_une') ? ['metal' as const] : []), ...(this.has('esgrimista_une') ? ['esgrimista' as const] : [])] : ['espadachin']; }
   /** El equipo se cambia sentado a una mesa, o de pie junto a ella. */
   get canPick(): boolean { const p = this.g.player; return !!(p.resting || p.nearTable) && !this.g.inDanger(); }
   pickTeam(ids: CharId[]): void { if (!this.canPick || ids.length !== 3 || new Set(ids).size !== 3 || ids.some((c) => !this.roster.includes(c))) return; this.g.player.setTeam(ids); this.apply(); this.g.emit('buy', this.g.player.center); this.save(); }
@@ -76,7 +79,16 @@ export class Story {
     this.data.off = [...off]; this.apply(); this.save();
   }
   /** ¿Está este vecino en su sitio? Los compañeros dejan la taberna al unirse. */
-  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'rosa' || this.has('rosa_viva') && !this.has('rosa_une')) && (n.id !== 'metal' || this.has('metal_libre') && !this.has('metal_une')) && !(n.id === 'esgrimista' && this.g.arenas.active?.def.id === 'duelo') && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
+  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'rosa' || this.has('rosa_viva') && !this.has('rosa_une')) && (n.id !== 'metal' || this.has('metal_libre') && !this.has('metal_une')) && !(n.id === 'esgrimista' && this.g.arenas.active?.def.id === 'duelo') && this.woods(n.id) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
+  /** Quién está en cada sitio del Bosque espinoso según cómo vaya la historia. */
+  private woods(id: string): boolean {
+    const h = this.has; switch (id) {
+      case 'esgrimista': return !h('gate:bosque'); case 'esgri_linde': return h('gate:bosque') && !h('gate:cima'); case 'esgri_cima': return h('gate:cima') && !h('esgrimista_une') && this.g.arenas.active?.def.id !== 'bruja';
+      case 'jardinero': return !h('gate:rosas'); case 'jardinero2': case 'cardo': return h('gate:rosas') && !this.reunion; case 'cardo_cima': case 'esgri_fin': return this.reunion; default: return true;
+    }
+  }
+  /** Los hermanos, juntos en la guarida (solo durante la escena). */ private reunion = false;
+  /** Lianas que sujetan al jugador en la escena final (0…1). */ bound = 0;
   // --- Brújula Destinofortuna ---
   /** Elige qué busca ('' la guarda). */
   setCompass(sort: string): void { if (!this.has('brujula')) return; this.data.compass = sort; if (sort) this.lastSort = sort; this.save(); }
@@ -164,6 +176,17 @@ export class Story {
         if (n >= 3) out.push({ id: 'metal', title: 'La pila que cuenta chistes', done: h('metal_une'), text: h('arena:mecha') ? 'Saca al Slime Metálico del frasco' : 'Entra en el taller y vence al Mecha Goblin', at: h('arena:mecha') ? npc('metal') : this.arenaSpot('mecha') });
         const q = this.count('pagina:'); if (h('q_paginas') || q > 0) out.push({ id: 'paginas', title: 'El libro que se bebieron', done: h('paginas_fin'), text: q >= PAGES ? 'Lleva las páginas al Profesor Gelatino' : `Páginas arrancadas: ${q}/${PAGES}. Están en sitios altos o difíciles, donde nadie las lamería`, at: q >= PAGES ? npc('profesor') : near(this.g.props.of('page').filter((p) => !p.on && (!p.def.needs || h(p.def.needs)))) ?? pr('page', 'cuarzo') });
         if (h('q_vuelta')) out.push({ id: 'vuelta', title: 'El circuito de Gelatinito', done: h('vuelta:circuito'), text: `Da una vuelta entera al circuito amarillo en menos de ${LAP.time} segundos, montado`, at: pr('hoops', 'circuito') });
+      }
+    }
+    // --- Bosque espinoso ---
+    if (h('claro_luz') || h('gate:bosque')) {
+      const pr = (kind: string, id: string) => this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)?.pos ?? null, n = this.count('raiz:'), left = this.g.props.of('root').filter((c) => !c.on);
+      out.push({ id: 'zarzas', title: 'Zarzas con oídos', done: h('gate:bosque'), text: h('arena:duelo') ? 'El Esgrimista cree saber cómo abrir el sendero de las zarzas' : h('q_duelo') ? 'El Esgrimista no abrirá el sendero con quien no ha visto pelear: bátete con él' : 'Alguien discute con las zarzas al norte del Claro', at: npc('esgrimista') });
+      if (h('gate:bosque')) {
+        out.push({ id: 'raices', title: 'Tres corazones de zarza', done: n >= 3, text: `Quema los corazones que sujetan la puerta de la cima: ${n}/3 (falta${left.length > 1 ? 'n' : ''} ${left.map((c) => ROOTS[c.def.id].name).join(', ')}). Golpea una rosa de brasa y deja que el fuego corra por las zarzas`, at: near(left.map((c) => c)) });
+        if (n >= 3) out.push({ id: 'bruja', title: 'La bruja del bosque espinoso', done: h('esgrimista_une'), text: 'Sube a la cima y entra en su guarida', at: this.arenaSpot('bruja') });
+        if (h('esgrimista_une')) out.push({ id: 'rosas', title: 'El Pueblo de las Rosas', done: h('rosas_visto'), text: 'El camino está abierto, en el Zarzal alto. Habla con la Maestra Espina', at: npc('espina') });
+        const q = this.count('recuerdo:'); if (h('q_lino') || q > 0) out.push({ id: 'lino', title: 'El jardín vacío', done: h('lino_fin'), text: q >= MEMORIES ? 'Deja los recuerdos en la lápida pequeña, junto a la casa vacía' : `Recuerdos de Lino: ${q}/${MEMORIES}. Alguien los dejó por el bosque, donde él solía jugar`, at: q >= MEMORIES ? pr('tomb', 'lino') : near(this.g.props.of('memory').filter((p) => !p.on)) });
       }
     }
     return out;
@@ -275,7 +298,7 @@ export class Story {
   /** Presagio pendiente: espera a que no haya peligro ni otra escena. */
   private due = ''; private dueT = 6;
   /** Cuánto se ha fijado en vosotros la Calamidad, de 0 a 1. */
-  get gaze(): number { return (this.has('friends2') ? 0.25 : 0) + ['fase3', 'claro_fin'].filter(this.has).length * 0.12 + ['valle_fin', 'pantano_fin', 'slimes_fin'].filter(this.has).length * 0.15; }
+  get gaze(): number { return Math.min(1, (this.has('friends2') ? 0.25 : 0) + ['fase3', 'claro_fin'].filter(this.has).length * 0.1 + ['valle_fin', 'pantano_fin', 'slimes_fin', 'espinoso_fin'].filter(this.has).length * 0.13); }
   /** Parte de las criaturas que la mirada ha alcanzado ya. */
   get dread(): number { return Math.min(C.possessed.max, this.count('arena:') * C.possessed.perArena); }
   /** La Maga y el Artificiero se unen: a partir de aquí, relevo. */
@@ -421,7 +444,8 @@ export class Story {
   }
   private *fencerScene(): Scene {
     const h = this.has;
-    if (h('arena:duelo')) { yield this.fencer('He probado con acero, con fuego y con buenos modales. Las zarzas no ceden. Alguien las sujeta desde dentro.'); yield this.fencer('Cuando se abra ese camino, quiero estar delante. Y me gustaría que vosotros estuvierais detrás.'); return; }
+    if (h('arena:duelo') && h('claro_luz')) { yield* this.openWoods(); return; }
+    if (h('arena:duelo')) { yield this.fencer('He probado con acero, con fuego y con buenos modales. Las zarzas no ceden. Alguien las sujeta desde dentro.'); yield this.fencer('Aunque anoche pasó una luciérnaga y se encogieron. Un palmo. Les molesta la luz.'); yield this.fencer('Cuando se abra ese camino, quiero estar delante. Y me gustaría que vosotros estuvierais detrás.'); return; }
     if (!h('q_duelo')) {
       yield this.fencer('Un paso más y os ensarto. …Perdonad. Llevo tres noches hablando con unas zarzas y se me ha pegado su carácter.');
       yield this.fencer('Busco a una bruja. Vive ahí detrás, en el bosque espinoso. Convirtió a mi hermano Cardo en ratón por reírse de su sombrero.');
@@ -515,6 +539,86 @@ export class Story {
   private finishBog(): void {
     if (!(this.has('rosa_une') && this.has('coro:pantano') && this.has('arena:olla') && this.has('metal_habla')) || !this.flag('pantano_fin')) return;
     this.say('banner', 'Pantano: aún llueve, pero menos|Detrás del portón, la máquina ha empezado a moverse.'); this.due = 'Las nubes se rompen justo encima. No es que haya dejado de llover: es que algo se ha asomado.'; this.save();
+  }
+  // --- Bosque espinoso ---
+  private witchy = (text: string) => this.line('Bruja', text, 'witch', null);
+  private kid = (text: string) => this.line('Cardo', text, 'villager', 'cardo_cima');
+  private *openWoods(): Scene {
+    const g = this.g, o = g.props.get('thorndoor', 'bosque')!, p = o.pos;
+    yield this.fencer('¿Habéis sido vosotros? Anoche se encendió el último farol y las zarzas se encogieron un palmo entero.'); yield this.hero('Un palmo no es un paso.'); yield this.fencer('No. Pero por un palmo cabe una hoja. Y dos hojas a la vez hacen más ruido que una.'); yield this.fencer('Vos por la izquierda. No las miréis: se crecen.');
+    this.shot = { pos: { x: p.x - 13, y: p.y + 4.6, z: p.z + 5 }, look: { x: p.x, y: p.y + 2.6, z: p.z }, cut: true }; yield this.wait(0.7); for (let i = 0; i < 5; i++) { g.emit('phantom', { x: p.x - 1.5, y: p.y + 1.4 + (i % 3) * 0.8, z: p.z - 3 + i * 1.5 }, { r: 2.2 }); g.emit('swing', p, { kind: 'ropera' }); yield this.wait(0.16); } yield this.wait(0.3);
+    g.props.open(o, g); this.flag('gate:bosque'); g.emit('spikes', p, { r: 7, kind: 'seca' }); g.emit('door', p, { kind: 'raices' }); yield this.wait(2.2); this.shot = null;
+    yield this.narr('Al otro lado no se oye ninguna risa. Solo huele a rosas, tanto que da un poco de miedo.'); yield this.fencer('Se llevó a mi hermano por ahí. Va en una jaula, colgando de una escoba. Os espero en la linde.'); this.say('banner', 'El sendero está abierto|Más allá del Claro, el Bosque espinoso'); this.checkQuests();
+  }
+  /** El campamento del Esgrimista, en la Linde. */
+  private *camp(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, 'fencer', n.id), k = this.count('raiz:');
+    if (this.flag('linde')) {
+      yield say('Su guarida está arriba del todo. La puerta es de zarza viva, y la sujetan tres corazones repartidos por el bosque.'); yield say('He cortado uno once veces. Rebrota mientras envaino.'); yield this.smith('¿Y si lo quemamos?'); yield say('Eso pensé. Las rosas rojas que humean son de brasa: un golpe y prenden lo que tengan cerca. El fuego pasa de zarza en zarza.');
+      yield say('Solo hay que conseguir que llegue hasta el corazón. Y no estar en medio. Lo digo por experiencia.'); this.tip('brasa'); return;
+    }
+    yield say(k ? `${k === 1 ? 'Ha caído uno' : 'Han caído dos'}. Lo he notado en las botas: el suelo ha dejado de tirar.` : 'El primero está en el Claro de las zarzas, aquí mismo, hacia el este. Lo guardan. Todo lo que vale la pena está guardado.'); yield say('Si un rosal respira, no es un rosal. Moveos de lado cuando lance la liana. O cortadla.');
+  }
+  private *porch(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, 'fencer', n.id); if (this.flag('cima_habla')) { yield say('Es aquí. Llevo un año ensayando qué decirle y ahora solo me sale «hola».'); yield say('Vuela alto, pero la jaula cuelga bajo. Si la golpeáis, mi hermano hará el resto. Sabe morder.'); yield say('Yo pararé lo que os tire. Todo lo que pueda.'); return; }
+    yield say('Con los tres enteros y la cabeza fría. Cuando se lance en picado, su escoba brilla un instante. Ahí.');
+  }
+  /** Un corazón de zarza menos; con el tercero se abre la puerta de la cima. */
+  rootBurnt(o: Prop): void {
+    this.flag('raiz:' + o.def.id); const n = this.count('raiz:'); for (const e of this.g.enemies) if (e.spawn.unless === 'raiz:' + o.def.id && !e.dead) { e.takeDamage(1, { x: 0, z: 0 }, 0, this.g, { source: 'brasa' }); }
+    this.g.player.mana = this.g.player.maxMana; this.say('banner', n < 3 ? `Un corazón de zarza, ceniza|${n} de 3. En la cima, algo se afloja` : 'Los tres corazones, ceniza|La puerta de la cima se deshace'); this.checkQuests(); this.save(); if (n >= 3) this.play(this.thornDoor());
+  }
+  private *thornDoor(): Scene {
+    const g = this.g, o = g.props.get('thorndoor', 'cima')!, p = o.pos; yield this.wait(1.2); this.shot = { pos: { x: p.x - 5, y: p.y + 6, z: p.z - 17 }, look: { x: p.x, y: p.y + 4, z: p.z }, cut: true }; yield this.wait(1); g.props.open(o, g); this.flag('gate:cima'); g.emit('spikes', p, { r: 5, kind: 'seca' }); g.emit('door', p, { kind: 'raices' }); yield this.wait(2.2); this.shot = null;
+    yield this.line('Una voz, arriba', 'Tres corazones. Tres. ¿Sabéis lo que tarda en crecer un corazón?', 'witch', null); this.say('banner', 'La guarida está abierta|El Esgrimista os espera en la puerta');
+  }
+  /** La bruja ha aparecido. Devuelve true si la escena se encarga de empezar la pelea. */
+  witchHere(w: Witch): boolean { if (this.scene) return false; this.play(this.witchIntro(w)); return true; }
+  private *witchIntro(w: Witch): Scene {
+    const g = this.g, p = g.player.pos, c = w.pos, first = this.flag('bruja_vista'), a = yawOf(p.x - c.x, p.z - c.z), dx = Math.sin(a), dz = Math.cos(a); w.yaw = a; for (let i = 0; i < 40; i++) w.hang(0.05);
+    this.shot = { pos: { x: c.x + dx * 6.4 + dz * 2.6, y: c.y - 0.6, z: c.z + dz * 6.4 - dx * 2.6 }, look: { x: c.x, y: c.y + 0.4, z: c.z }, cut: true }; g.emit('howl', w.center, { kind: 'bruja' }); yield this.wait(0.9);
+    if (first) {
+      yield this.witchy('Visitas en mi rosaleda. Y el elfo otra vez. ¿No te cansas de perder?'); yield this.fencer('Devolvedme a mi hermano.'); yield this.witchy('¿Este? Chilla toda la noche y se me come las cintas. Venid a quitármelo, si podéis con mis espinas.'); yield this.fencer('Yo os cubro. Vosotros, a la jaula.'); yield this.hero('Acabemos con esto.');
+    } else yield this.witchy('¿Otra vez? Acababa de barrer.');
+    this.shot = null; w.begin(g, !this.has('esgrimista_une')); this.tip('bruja');
+  }
+  /** Sin vida, pero no vencida: el final se cuenta aquí. */
+  witchDown(w: Witch): void { this.g.enemies = this.g.enemies.filter((e) => { const gone = e !== w && e !== w.cage && e.spawn.arena === w.spawn.arena; if (gone) { e.lost = true; e.thaw(); this.g.physics.remove(e.capsule); this.g.emit('fizzle', e.center, { color: '#ffb0c8' }); } return !gone; }); w.ally = null; this.g.setLock(null); if (this.g.player.dead) return; this.g.player.reviveAll(0.5); this.play(this.witchEnd(w)); }
+  private *witchEnd(w: Witch): Scene {
+    w.speech = null; w.flash = 0; w.lean = 0; if (w.cage) w.cage.shake = 0;
+    const g = this.g, p = g.player, h = w.home, F: NonNullable<Witch['finale']> = (w.finale = { ball: 0, fallen: false, burn: 0, gone: false, cage: null, open: false }), knows = this.has('lino_fin'), G = (t: number, f: (k: number) => void): Step => { let q = 0; return (dt) => { this.dialog = null; q = Math.min(1, q + dt / t); f(q); w.t += dt; w.hang(dt); return q >= 1; }; };
+    const from = { ...w.pos }, to = { x: h.x, y: h.y + 5.4, z: h.z }, a = yawOf(p.pos.x - h.x, p.pos.z - h.z), sx = Math.sin(a), sz = Math.cos(a); w.yaw = a; this.shot = { pos: { x: p.pos.x + sx * 5 + sz * 3.4, y: p.pos.y + 2.4, z: p.pos.z + sz * 5 - sx * 3.4 }, look: { x: (p.pos.x + h.x) / 2, y: h.y + 3, z: (p.pos.z + h.z) / 2 }, cut: true };
+    g.emit('howl', w.center, { kind: 'bruja' }); yield G(0.9, (k) => { const s = k * k * (3 - 2 * k); for (const q of ['x', 'y', 'z'] as const) w.pos[q] = from[q] + (to[q] - from[q]) * s; }); yield this.witchy('No… Mis rosas. Mi bosque. Si caigo yo, caeréis conmigo.');
+    g.emit('whip', p.center, { kind: 'liana' }); yield G(0.6, (k) => { this.bound = k; }); yield this.hero('¡No puedo moverme!'); yield this.witchy('¡Arded con vuestras espinas!'); this.shot = { pos: { x: h.x + sx * 9 + sz * 5, y: h.y + 3.2, z: h.z + sz * 9 - sx * 5 }, look: { x: h.x, y: h.y + 7, z: h.z }, cut: true };
+    let puff = 0; yield G(2.2, (k) => { F.ball = 0.3 + k * 2.3; if (k > puff) { puff += 0.18; g.emit('ember', { x: w.pos.x, y: w.pos.y + 3.4, z: w.pos.z }, { a: 2 }); g.emit('fire', w.center); } });
+    const f = new FencerAlly(g, { type: 'fencer', x: h.x - sz * 13, z: h.z + sx * 13, y: h.y, arena: w.spawn.arena, summoned: true, elite: true }), o = { ...f.pos }; f.witch = w; f.flying = true; f.state = 'load'; f.yaw = yawOf(h.x - o.x, h.z - o.z); g.enemies.push(f); yield this.fencer('¡Ni una chispa más!'); f.state = 'lunge'; g.emit('dash', f.center, { kind: 'enemy' });
+    yield G(0.26, (k) => { f.pos.x = o.x + (w.pos.x - o.x) * k * 0.93; f.pos.z = o.z + (w.pos.z - o.z) * k * 0.93; f.pos.y = o.y + (w.pos.y - o.y) * k; }); F.ball = 0; g.emit('phantom', w.center, { r: 3.4 }); g.emit('blast', { ...w.pos, y: w.pos.y + 3 }, { r: 5, kind: 'fuego' }); g.emit('text', w.center, { text: '¡Estocada!', color: '#7ad8ff' }); yield this.wait(0.5);
+    F.fallen = true; w.state = 'fallen'; F.cage = { x: h.x + sz * 2.6, y: h.y, z: h.z - sx * 2.6 }; f.state = 'recover'; const wy = w.pos.y, fy = f.pos.y; yield G(0.55, (k) => { w.pos.y = wy + (h.y - wy) * k * k; f.pos.y = fy + (h.y - fy) * k * k; }); g.emit('slam', w.pos, { r: 2.6, kind: 'suelo' }); f.state = 'chase'; f.flying = false; this.shot = { pos: { x: h.x + sx * 5.4 + sz * 2, y: h.y + 1.7, z: h.z + sz * 5.4 - sx * 2 }, look: { x: h.x, y: h.y + 0.9, z: h.z }, cut: true }; yield this.wait(0.8);
+    if (knows) { yield this.hero('Rosaura.'); yield this.witchy('…Hacía cuarenta años que nadie me llamaba así.'); yield this.hero('Hemos llevado el caballito a su sitio. Y la cinta, y la peonza, y la carta.'); yield this.witchy('Los dejé donde él jugaba. Para que los encontrara al volver.'); yield this.witchy('Regadlas. Por las mañanas. A él le gustaban abiertas.'); } else { yield this.witchy('No… mis… rosas…'); }
+    g.emit('burn', w.center, { r: 1.4 }); yield G(1.9, (k) => { F.burn = k; }); F.gone = true; g.emit('pop', w.center, { r: 1.6, kind: 'petalos' }); const hat = g.props.get('hat', 'bruja'); if (hat) hat.set(true); yield this.wait(0.7);
+    yield G(0.5, (k) => { this.bound = 1 - k; }); g.emit('spikes', p.pos, { r: 1.6, kind: 'seca' }); yield this.narr('Las zarzas del bosque se marchitan de golpe. Hasta el muro que cerraba el camino al Pueblo de las Rosas.'); const door = g.props.get('thorndoor', 'rosas')!; g.props.open(door, g); this.flag('gate:rosas');
+    F.open = true; const c = F.cage!; g.emit('pop', { ...c, y: c.y + 0.8 }, { r: 1.3, kind: 'petalos' }); g.emit('fairies', c); f.dead = f.lost = true; this.reunion = true; const kid = g.level.npcs.find((n) => n.id === 'cardo_cima')!; this.shot = null; this.partner = kid; yield this.wait(0.9);
+    yield this.kid('¿Hermano? Creí que se me iba a olvidar mi nombre. Llegué a contestar a «queso».'); yield this.fencer('Cardo. Estás bien. …Estás bien.'); yield this.kid('He mordido una escoba.'); yield this.fencer('Lo he visto. Ha sido una mordida excelente.'); yield this.mage('Tiene un pelo de bigote aquí.'); yield this.kid('Ese me lo quedo.');
+    yield this.fencer('Os debo la vida de mi hermano. Él sabe volver a casa, y el camino ya está abierto.'); yield this.fencer('Mi espada va con vosotros. La escoba, también: se ha quedado sin dueña y no me gusta ver nada abandonado.'); yield this.hero('Bienvenido.');
+    this.reunion = false; this.flag('esgrimista_une'); w.dead = true; if (w.cage) w.cage.dead = w.cage.lost = true; g.emit('swap', p.center, { kind: 'esgrimista' }); this.say('banner', 'El Esgrimista se une|Elige tu equipo de tres en cualquier mesa'); yield this.wait(0.8); this.tip('esgrimista'); this.finishWoods();
+  }
+  /** Un recuerdo de Lino, el hijo de la bruja. */
+  private *keepsake(o: Prop): Scene { o.set(true); this.flag('recuerdo:' + o.def.id); this.flag('q_lino'); const n = this.count('recuerdo:'); this.g.emit('pickup', { ...o.pos, y: o.pos.y + 0.8 }, { kind: 'page' }); for (const t of MEMORY_TEXT[o.def.id]) yield this.narr(t); this.say('toast', `Recuerdo ${n} de ${MEMORIES}`); }
+  private *tomb(o: Prop): Scene {
+    const n = this.count('recuerdo:'); if (this.has('lino_fin')) { yield this.narr('Los cuatro recuerdos siguen aquí, uno junto a otro. Alguien ha regado.'); return; }
+    if (n < MEMORIES) { yield this.narr('«Lino. Se fue a la guerra con ocho rosas en la mochila». No hay fecha de vuelta.'); yield this.narr('La tierra está hundida delante de la losa, como si alguien se hubiera sentado ahí muchas veces.'); if (this.flag('q_lino')) yield this.hero('Falta algo. Parece un sitio hecho para dejar cosas.'); return; }
+    const p = o.pos; this.shot = { pos: { x: p.x + 3.2, y: p.y + 2.1, z: p.z + 3.4 }, look: { x: p.x, y: p.y + 0.5, z: p.z }, cut: true }; yield this.wait(0.5); o.set(true); for (let i = 0; i < 4; i++) { this.g.emit('pop', { x: p.x - 0.7 + i * 0.45, y: p.y + 0.4, z: p.z + 0.7 }, { r: 0.4, kind: 'petalos' }); yield this.wait(0.35); }
+    yield this.narr('El caballito, la cinta, la peonza y la carta. Durante un momento, el bosque entero deja de moverse.'); yield this.narr('La bruja no siempre fue bruja. Plantó la primera rosa para un hijo que no volvió de la guerra.'); this.shot = null; if (!this.has('arena:bruja')) yield this.hero('Rosaura. Se llamaba Rosaura.');
+    this.flag('lino_fin'); this.data.taken['gem:lino'] = true; this.data.coins += 60; this.g.emit('pickup', this.g.player.center, { kind: 'gem' }); this.say('banner', 'Gema estelar|Estaba bajo la losa, envuelta en una hoja. Paga una mejora entera'); this.finishWoods();
+  }
+  private *rosebush(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has;
+    if (!h('espina')) { yield say('Una hoja élfica no se forja: se templa con savia de rosal. Y con paciencia, que es lo que menos crece por aquí.'); yield say('El Esgrimista fue mi mejor alumno. Demasiado impaciente, pero rápido como una espina al viento.'); if (h('esgrimista_une')) yield this.fencer('Estoy aquí mismo, maestra.'); yield say('Ya lo sé. Por eso lo digo.'); this.flag('espina'); } else yield say('El rosal tiene savia de sobra. Llevaba meses sin nadie a quien templar.');
+    if (this.flag('rosas_visto')) { this.checkQuests(); this.finishWoods(); } yield this.ask(n.name, '¿Templamos la ropera?', ['Mejorar', 'Ahora no'], n.voice!, n.id); if (this.choice === 0) this.request = 'temper';
+  }
+  private finishWoods(): void {
+    if (!(this.has('esgrimista_une') && this.has('rosas_visto') && this.has('lino_fin')) || !this.flag('espinoso_fin')) return;
+    this.say('banner', 'Bosque espinoso: florece|Ya sois siete. En la Rosaleda, alguien riega cada mañana.'); this.due = 'El Ojo mira hacia la cima. Por primera vez en cuarenta años, ahí arriba no hay nadie que le devuelva la mirada.'; this.save();
   }
   // --- Asentamiento slime ---
   private metal = (text: string) => this.line('Slime Metálico', text, 'metalslime', 'metal');
@@ -617,6 +721,7 @@ export class Story {
       if (id === 'viento') { yield this.narr('Abajo, el molino cruje, protesta… y empieza a girar.'); yield this.mage('Lo noto en la ropa. Con esto, hasta vosotros aprenderéis a caer con elegancia.'); }
       if (id === 'fuego') { yield this.smith('Calentito. Por fin alguien del equipo que me entiende.'); yield this.hero('Hay telarañas en el bosque que no se cortan. Quizá ardan.'); }
       if (id === 'tierra') { yield this.hero('Pesa. Como si el suelo tirase de mí.'); yield this.mage('El Alquimista habló de huecos bajo el bosque. Si caes con esa fuerza encima, puede que el suelo no aguante.'); }
+      if (id === 'espinas') { yield this.hero('Pincha.'); yield this.mage('Ponte el escudo y deja que piquen ellos. Es un amuleto muy educado: solo contesta.'); }
       if (id === 'lodo') { yield this.smith('Pringa.'); yield this.mage('Es exactamente lo que hace. Pringar. Pero con intención.'); }
       this.tip(id); return;
     }
@@ -631,7 +736,7 @@ export class Story {
   private talk(n: NpcDef): void {
     const p = this.g.player; this.partner = n; p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); p.faceYaw = null;
     const friend = n.id === 'maga' || n.id === 'artificiero';
-    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'reina' ? this.reina() : n.id === 'juncia' ? this.ferry() : n.id === 'lila' ? this.lilaScene() : n.id === 'esgrimista' ? this.fencerScene() : n.id === 'guardiana' ? this.keeper(n) : n.id === 'profesor' ? this.professor(n) : n.id === 'sabia' ? this.dean(n) : n.id === 'gelatinito' ? this.racerKid(n) : n.id === 'metal' ? this.rescue() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
+    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'reina' ? this.reina() : n.id === 'juncia' ? this.ferry() : n.id === 'lila' ? this.lilaScene() : n.id === 'esgrimista' ? this.fencerScene() : n.id === 'esgri_linde' ? this.camp(n) : n.id === 'esgri_cima' ? this.porch(n) : n.id === 'espina' ? this.rosebush(n) : n.id === 'guardiana' ? this.keeper(n) : n.id === 'profesor' ? this.professor(n) : n.id === 'sabia' ? this.dean(n) : n.id === 'gelatinito' ? this.racerKid(n) : n.id === 'metal' ? this.rescue() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
   }
   private updateNear(): void {
     const g = this.g, p = g.player; this.near = null;
@@ -642,7 +747,7 @@ export class Story {
     for (const o of g.props.list) {
       const d = o.def;
       if (d.kind === 'chest' && !o.on) offer(o.pos, 2.1, { label: 'Abrir', name: 'Cofre', act: () => this.openChest(o) });
-      else if (d.kind === 'inspect' && d.id === 'taller' && this.has('gate:taller-puerta')) continue;
+      else if (d.kind === 'inspect' && (d.id === 'taller' && this.has('gate:taller-puerta') || d.id === 'paso-zarzas' && this.has('gate:bosque'))) continue;
       else if (d.kind === 'inspect') offer(o.pos, d.r ?? 2.5, { label: 'Examinar', name: d.name!, act: () => { if (d.id === 'atril') this.flag('q_coro'); this.play(d.id === 'taller' ? this.workshop() : this.inspect(d.text!)); } });
       else if (d.kind === 'magicDoor') offer(o.pos, 2.3, { label: 'Viajar', name: 'Puerta mágica', act: () => { g.emit('door', o.pos); this.request = 'map'; } });
       else if (d.kind === 'shop') offer(o.pos, d.r ?? 2.4, { label: 'Comprar', name: 'Tienda', act: () => { this.request = 'shop'; } });
@@ -661,13 +766,20 @@ export class Story {
       else if (d.kind === 'mecha' && o.on && this.has('metal_une')) offer(o.pos, 4.4, { label: 'Examinar', name: 'Mecha apagado', act: () => this.play(this.inspect(TEXTS.mecha)) });
       else if (d.kind === 'flask') offer(o.pos, d.r!, { label: 'Mejorar slimes', name: 'Matraz grande', act: () => { this.request = 'flask'; } });
       else if (d.kind === 'pond' && !o.on) offer(o.pos, 6, this.count('pieza:') >= 6 ? { label: 'Devolver los pedazos', name: 'Estanque', act: () => this.play(this.pondScene(o)) } : { label: 'Examinar', name: 'Estanque', act: () => this.play(this.inspect(TEXTS.pond)) });
+      else if (d.kind === 'thornlock' && !o.on) offer(o.pos, 2.8, { label: 'Examinar', name: 'Cerradura de espino', act: () => this.play(this.inspect(TEXTS.thornlock)) });
+      else if (d.kind === 'thorndoor' && !o.on && d.id !== 'bosque') offer(o.pos, d.r! + 1, { label: 'Examinar', name: 'Muro de zarzas', act: () => this.play(this.inspect(d.id === 'cima' ? TEXTS.thornTop : TEXTS.thornTown)) });
+      else if (d.kind === 'root' && !o.on) offer(o.pos, 3.4, { label: 'Examinar', name: 'Corazón de zarza', act: () => this.play(this.inspect(TEXTS.root)) });
+      else if (d.kind === 'ember' && !o.on) offer(o.pos, 1.9, { label: 'Examinar', name: 'Rosa de brasa', act: () => this.play(this.inspect(TEXTS.ember)) });
+      else if (d.kind === 'tomb') offer(o.pos, d.r!, this.count('recuerdo:') >= MEMORIES && !o.on ? { label: 'Dejar los recuerdos', name: d.name!, act: () => this.play(this.tomb(o)) } : { label: 'Examinar', name: d.name!, act: () => this.play(this.tomb(o)) });
+      else if (d.kind === 'temper') offer(o.pos, d.r!, { label: 'Templar armas', name: 'Rosal templador', act: () => { this.request = 'temper'; } });
+      else if (d.kind === 'hat' && o.on) offer(o.pos, d.r!, { label: 'Examinar', name: 'Un sombrero', act: () => this.play(this.inspect(this.has('lino_fin') ? TEXTS.hatKnown : TEXTS.hat)) });
       else if (d.kind === 'fount') offer(o.pos, 4.2, this.has('claro_luz') ? { label: 'Despertar su poder', name: 'Fuente de luz', act: () => { this.request = 'fount'; } } : { label: 'Examinar', name: 'Fuente de luz', act: () => this.play(this.inspect('Apenas queda un dedo de luz en el fondo. Se mueve despacio, como si también tuviera sueño.')) });
       else if (d.kind === 'anvil' && this.has('dura')) offer(o.pos, 2.4, { label: 'Mejorar armas', name: 'Yunque de Dura', act: () => { this.request = 'anvil'; } });
       else if (d.kind === 'amulet' && d.id === 'agua' && !o.on && !this.has('sala')) offer(o.pos, 3, { label: 'Examinar', name: 'Jaula de raíces', act: () => this.play(this.inspect(`Las raíces se cierran alrededor de algo que late. ${3 - this.count('crystal_') === 1 ? 'Falta una raíz de luz' : `Faltan ${3 - this.count('crystal_')} raíces de luz`} por despertar.`)) });
     }
   }
   /** El Mecha Goblin despierta en cuanto alguien pisa su taller. */
-  private wake2(): void { const p = this.g.player; if (this.scene || this.has('arena:mecha') || this.has('mecha_listo') || !this.has('gate:taller') || p.dead || !p.onGround) return; const a = this.g.level.arenas.find((k) => k.id === 'mecha')!; if (dist2(p.pos, a) < a.r - 3 && Math.abs(p.pos.y - a.y) < 4) this.play(this.bossScene()); }
+  private wake2(): void { const p = this.g.player; if (this.has('gate:cima') && !this.has('arena:bruja') && !this.has('bruja_lista') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'bruja')!; if (dist2(p.pos, a) > a.r + 2) this.flag('bruja_lista'); } if (this.scene || this.has('arena:mecha') || this.has('mecha_listo') || !this.has('gate:taller') || p.dead || !p.onGround) return; const a = this.g.level.arenas.find((k) => k.id === 'mecha')!; if (dist2(p.pos, a) < a.r - 3 && Math.abs(p.pos.y - a.y) < 4) this.play(this.bossScene()); }
   /** Tecla de usar. Devuelve true si aquí se ha hecho algo. */
   use(): boolean { if (!this.near || this.near.table) return false; this.near.act(); return true; }
 
@@ -691,11 +803,12 @@ export class Story {
   private pick(): void {
     const g = this.g, p = g.player; if (p.dead) return;
     for (const o of g.props.list) {
-      const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem' && k !== 'relic' && k !== 'piece' && k !== 'page')) continue;
+      const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem' && k !== 'relic' && k !== 'piece' && k !== 'page' && k !== 'memory')) continue;
       if (dist3(p.center, { ...o.pos, y: o.pos.y + 0.9 }) > (k === 'amulet' || k === 'relic' ? 1.7 : 1.35)) continue;
       if (k === 'relic') { if (this.has(o.def.needs ?? 'intro')) { this.play(o.def.id === 'pertiga' ? this.takePole(o) : this.takeBell(o)); return; } continue; }
       if (k === 'piece') { if (!o.def.needs || this.has(o.def.needs)) this.takePiece(o); continue; }
       if (k === 'page') { if (!o.def.needs || this.has(o.def.needs)) { this.play(this.takePage(o)); return; } continue; }
+      if (k === 'memory') { this.play(this.keepsake(o)); return; }
       if (k === 'gem' && o.def.needs && !this.has(o.def.needs)) continue;
       if (k === 'amulet') { if (this.has(o.def.id === 'agua' ? 'sala' : o.def.needs ?? 'intro')) { this.play(this.takeAmulet(o)); return; } continue; }
       o.set(true); g.emit('pickup', { ...o.pos, y: o.pos.y + 0.8 }, { kind: k });
@@ -706,7 +819,7 @@ export class Story {
       this.save(); if (this.scene) return;
     }
   }
-  private *readScore(id: string): Scene { const s = id === 'valle' ? TEXTS.scoreValley : id === 'claro' ? TEXTS.scoreGlade : id === 'pantano' ? TEXTS.scoreBog : id === 'slimes' ? TEXTS.scoreSlimes : TEXTS.score; yield this.narr(`Partitura: «${s[0]}».`); yield this.narr(s[1]); }
+  private *readScore(id: string): Scene { const s = id === 'valle' ? TEXTS.scoreValley : id === 'claro' ? TEXTS.scoreGlade : id === 'pantano' ? TEXTS.scoreBog : id === 'slimes' ? TEXTS.scoreSlimes : id === 'espinas' ? TEXTS.scoreThorn : TEXTS.score; yield this.narr(`Partitura: «${s[0]}».`); yield this.narr(s[1]); }
   wake(c: Prop): void {
     c.set(true); this.flag('crystal_' + c.def.id); this.g.emit('crystal', { ...c.pos, y: c.pos.y + 1 }); const n = this.count('crystal_');
     this.g.player.mana = this.g.player.maxMana;
@@ -750,12 +863,12 @@ export class Story {
     const m = C.shop[what] - this.data.coins; return m > 0 ? `Te faltan ${m} monedas` : null;
   }
   gateOpened(p: Prop): void {
-    this.flag('gate:' + p.def.id); this.say('toast', ({ rubble: 'El derrumbe salta por los aires', web: 'La telaraña arde', rust: 'El ácido se come la reja', veil: 'El velo se deshace a tu paso', crack: 'La Slime Rosa se cuela y ensancha el hueco desde dentro', volt: 'El Slime Metálico saluda a la puerta, y la puerta se abre' } as Record<string, string>)[p.def.kind] ?? 'El suelo se hunde'); this.finishValley(); this.save(); this.checkQuests();
+    this.flag('gate:' + p.def.id); this.say('toast', ({ rubble: 'El derrumbe salta por los aires', web: 'La telaraña arde', rust: 'El ácido se come la reja', veil: 'El velo se deshace a tu paso', crack: 'La Slime Rosa se cuela y ensancha el hueco desde dentro', volt: 'El Slime Metálico saluda a la puerta, y la puerta se abre', thornlock: 'La ropera entra hasta la cazoleta. Dentro, algo hace clic' } as Record<string, string>)[p.def.kind] ?? 'El suelo se hunde'); this.finishValley(); this.save(); this.checkQuests();
     if (p.def.kind === 'slab' && this.count('gate:hondo') >= 2 && this.flag('fase3')) { this.checkQuests(); this.say('banner', 'Brisaclara y su bosque, sin secretos|O casi. El Ojo sigue abierto.'); this.due = 'Algo ha crujido bajo la tierra, y algo lo ha oído desde arriba.'; this.save(); }
   }
-  arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); this.finishBog(); if (d.id === 'mecha') { this.play(this.rescue()); return; } if (d.id === 'duelo') { const p = this.g.player; p.hp = Math.max(p.hp, p.maxHp * 0.5); this.play(this.duelWon()); } }
+  arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); this.finishBog(); if (d.id === 'mecha') { this.play(this.rescue()); return; } if (d.id === 'bruja' && !this.has('esgrimista_une')) this.flag('esgrimista_une'); if (d.id === 'duelo') { const p = this.g.player; p.hp = Math.max(p.hp, p.maxHp * 0.5); this.play(this.duelWon()); } }
   /** Consejo de cada personaje la primera vez que entra. */
-  swapped(id: CharId): void { if (id !== 'espadachin') this.tip(id); if (id === 'rosa') this.tip('rendija'); if (id === 'metal') { this.tip('volt'); if (this.g.player.team.includes('rosa')) this.tip('pintura'); } }
+  swapped(id: CharId): void { if (id !== 'espadachin') this.tip(id); if (id === 'rosa') this.tip('rendija'); if (id === 'metal') { this.tip('volt'); if (this.g.player.team.includes('rosa')) this.tip('pintura'); } if (id === 'esgrimista') this.tip('espino'); }
   /** Campamento limpio: no vuelve y su cofre se abre. */
   campCleared(id: string): void { this.unlock('camp:' + id, 'Campamento despejado: el cofre se abre'); this.checkQuests(); }
 }

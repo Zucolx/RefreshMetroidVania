@@ -76,7 +76,7 @@ test('brújula: la regala Nela, señala lo más a mano y se puede elegir qué bu
 });
 test('brújula: avisa de lo que falta para cada tesoro sellado', () => {
   const w = new Run('espadachin', 'brujula'); for (const p of w.g.props.list) if (findOf(p) && (p.def.lock || SEALED[p.def.id])) assert.ok(Compass.barrier(p, w.g).length > 4, p.def.id);
-  const gates = new Set(level.props.filter((p) => ['rubble', 'web', 'slab', 'rust', 'veil', 'crack', 'volt', 'arc'].includes(p.kind)).map((p) => p.id)); for (const [id, [g]] of Object.entries(SEALED)) { assert.ok(gates.has(g), `${id}: no existe la puerta ${g}`); assert.ok(level.props.some((p) => p.id === id), id); } assert.ok(PLACES.quarry);
+  const gates = new Set(level.props.filter((p) => ['rubble', 'web', 'slab', 'rust', 'veil', 'crack', 'volt', 'arc', 'thornlock', 'thorndoor'].includes(p.kind)).map((p) => p.id)); for (const [id, [g]] of Object.entries(SEALED)) { assert.ok(gates.has(g), `${id}: no existe la puerta ${g}`); assert.ok(level.props.some((p) => p.id === id), id); } assert.ok(PLACES.quarry);
 });
 test('espacio para recorrer el mapa montado: árboles separados y caminos sin choques', () => {
   const T = level.trees.filter((t) => (Math.max(Math.abs(t.x), Math.abs(t.z)) < 148 || t.x > 200 && Math.max(Math.abs(t.x - 384), Math.abs(t.z)) < 148)); let tight = 0; for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) if (Math.hypot(T[i].x - T[j].x, T[i].z - T[j].z) < 6.5) tight++; assert.ok(tight <= 14, `${tight} parejas de árboles demasiado juntas`);

@@ -4,7 +4,7 @@ import { clamp, dist2, dist3, yawOf, type V3 } from '../../core/math.ts';
 import type { Game } from '../game.ts';
 import { hazardAt } from '../level.ts';
 import { Projectile } from '../projectile.ts';
-import { newRide, RELEASE, steer } from './ride.ts';
+import { newRide, RELEASE, skim, steer } from './ride.ts';
 import { Kit, type KitInput } from './kit.ts';
 
 export class Mage extends Kit {
@@ -90,20 +90,14 @@ export class Mage extends Kit {
   superDash(g: Game, yaw: number): boolean { this.cancel(g); this.p.endSprint(); this.hover = newRide(yaw); this.lift = 0; this.trail ??= { n: 0, spin: 0, next: 0 }; g.emit('hover', this.p.pos); return true; }
   drives(): boolean { return !!this.hover; }
   invulnerable(): boolean { return !!this.hover; }
-  /** Suelo o agua por debajo; null si no hay nada cerca o es una pared inclinada. */
-  private floor(g: Game): number | null {
-    // Mira también un poco por delante: así sube las orillas sin rozarlas.
-    const p = this.p; let best: number | null = null;
-    for (const t of [0, 0.07, 0.14]) { const x = p.pos.x + p.vel.x * t, z = p.pos.z + p.vel.z * t, h = g.physics.ground(x, p.pos.y + 0.9, z, 16), w = g.level.water(x, z), y = h ? h.y : -99, v = w > y && w < p.pos.y + 0.6 ? w : h && h.ny > 0.66 ? y : null; if (v !== null && (best === null || v > best)) best = v; } return best;
-  }
   drive(dt: number, g: Game, inp: KitInput): void {
     const R = C.ride, p = this.p, r = this.hover!; steer(r, g, p, inp, R.hoverSpeed, R.hoverTurn, dt, true); this.gustT = Math.max(0, this.gustT - dt); this.lift = Math.max(0, this.lift - dt);
-    const y = this.floor(g), up = y === null ? 99 : p.pos.y - y; p.jumping = false;
+    const y = skim(g, this.p), up = y === null ? 99 : p.pos.y - y; p.jumping = false;
     if (this.lift <= 0 && up < R.hoverHeight + 0.9) { p.refreshAir(); p.onGround = false; p.vel.y = clamp((R.hoverHeight - up) * 9, -9, 13) + C.physics.gravity * dt; }
     else p.vel.y = Math.max(p.vel.y, -R.hoverFall);
   }
   onJump(g: Game): boolean {
-    const y = this.hover ? this.floor(g) : null; if (y === null || this.p.pos.y - y > C.ride.hoverHeight + 1) return false;
+    const y = this.hover ? skim(g, this.p) : null; if (y === null || this.p.pos.y - y > C.ride.hoverHeight + 1) return false;
     this.lift = 0.3; this.p.vel.y = C.ride.hoverJump; this.p.onGround = false; g.emit('jump', this.p.pos); return true;
   }
   afterMove(g: Game): void {

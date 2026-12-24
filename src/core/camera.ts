@@ -40,13 +40,13 @@ export class FollowCamera {
   /** Cuánto pesa el encuadre de combate (0…1). */
   fight = 0; private seek = 0; private shoulder = 0; private off: V3 = { x: 0, y: 0, z: 0 };
   /** Lo que ha subido de más porque detrás no cabía (radianes). */
-  lift = 0; private blocked = false;
+  lift = 0; private blocked = false; /** Hay alguien volando por encima (0…1): entonces no se sube por la pared, se acerca. */ private high = 0;
   private shakeT = 0;
   private shakeA = 0;
   private t = 0;
 
   snap(s: CameraSubject): void {
-    this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0; this.lift = 0; this.blocked = false; this.fight = this.seek = 0; this.off = { x: 0, y: 0, z: 0 };
+    this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0; this.lift = this.high = 0; this.blocked = false; this.fight = this.seek = 0; this.off = { x: 0, y: 0, z: 0 };
     this.pivot = { x: s.pos.x, y: s.pos.y + C.camera.height, z: s.pos.z };
     this.dist = this.clip = C.camera.distance * this.zoom;
     this.place(0, () => null);
@@ -79,6 +79,8 @@ export class FollowCamera {
       ox /= w; oz /= w; const l = Math.hypot(ox, oz), m = Math.min(l * 0.32, 2.8) / (l || 1); ox *= m; oz *= m;
     }
     dist = lerp(dist, K.combatDistance * this.zoom + clamp((spread - 5) / 10, 0, 1) * K.combatSpread + clamp((s.size ?? 0) - 1, 0, 2) * 1.3, this.fight); pitch = lerp(pitch, K.combatPitch, this.fight);
+    // A quien vuela alto (la bruja, la gran polilla) se le mira desde más abajo, para que no se salga por arriba.
+    let high = 0; for (const f of s.aim ? [] : foes) { const d = Math.hypot(f.x - s.pos.x, f.z - s.pos.z), dy = f.y - py, k = d < 26 ? clamp((dy - 2) / 2, 0, 1) : 0; if (k > high) { high = k; oy = k * clamp(dy * 0.22, 0, 1.6); pitch = lerp(pitch, clamp(0.16 - (Math.atan2(dy, Math.max(d, 2)) - 0.3) * 0.35, -0.14, 0.2), k); } } this.high = damp(this.high, high, 4, dt);
     if (s.interest && this.seek > 0.01) {
       // La anilla entra por arriba: la cámara baja, mira hacia ella y se aleja un poco.
       const dx = s.interest.x - s.pos.x, dy = s.interest.y - py, dz = s.interest.z - s.pos.z, d = Math.hypot(dx, dz), el = Math.atan2(dy, Math.max(d, 2)), m = Math.min(d * 0.2, 2.6) / (d || 1); ox += dx * m; oz += dz * m; oy = clamp(dy * 0.3, -1, 3.4);
@@ -142,7 +144,7 @@ export class FollowCamera {
   /** Con una pared a la espalda no se pega al personaje: sube por ella y mira desde arriba. */
   private climb(dt: number, p: V3, cast: CastFn): void {
     const base = this.room(p, this.pitch, cast, 3), full = this.dist; this.blocked = this.shoulder < 0.3 && base < full * (this.blocked ? 0.78 : 0.6); let goal = 0;
-    if (this.blocked) { let best = base; for (const e of [0.2, 0.4, 0.6, 0.78]) { const q = this.pitch + e; if (q > 1.2) break; const v = Math.min(this.room(p, q, cast, 3), full * 0.85) - e * 1.5; if (v > best + 0.25) { best = v; goal = e; } } }
+    if (this.blocked) { let best = base; for (const e of [0.2, 0.4, 0.6, 0.78]) { const q = this.pitch + e; if (q > 1.2) break; const v = Math.min(this.room(p, q, cast, 3), full * 0.85) - e * 1.5; if (v > best + 0.25) { best = v; goal = e; } } } goal *= 1 - this.high;
     this.lift = damp(this.lift, goal, goal > this.lift ? 6 : 2.2, dt);
   }
 

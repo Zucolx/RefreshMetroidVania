@@ -10,7 +10,10 @@ import { buildHumanoid, buildShield, buildSword, type HumanoidModel, type Look }
 import { applyPose, arm, KEYS, REST, type Pose } from './pose.ts';
 import { Chain } from './springs.ts';
 import { held } from './npc-view.ts';
-import { buildGale, buildRocket, buildWave } from './rides.ts';
+import { buildBroom, buildGale, buildRocket, buildWave } from './rides.ts';
+import { elfEars, rapier } from './glade-view.ts';
+import type { Duelist } from '../sim/kits/duelist.ts';
+import { halo } from './props-view.ts';
 import { Trail } from './trail.ts';
 import { buildBrush, buildStaff, ChainView } from './weapons.ts';
 import { HUE_COLORS } from '../sim/paint.ts';
@@ -43,6 +46,10 @@ const STANCE: Partial<Pose> = { lx: 0.15, lz: 0.22, lt: 0.12, rx: -0.17, rz: -0.
 const DASH: Partial<Pose> = { hx: 0, hYaw: 0, hRoll: 0, sYaw: 0, sRoll: 0, nYaw: 0, Lx: 0.005, Ly: -0.45, Lz: -0.25, Le: 0.2, Rx: -0.005, Ry: -0.45, Rz: -0.25, Re: 0.2, bx: -0.13, by: -0.93, bz: -0.33 };
 /** Con bastón o brocha: el brazo recto junto al costado y la punta por delante, igual que al correr. */
 const DASH_POLE: Partial<Pose> = { Rx: -0.03, Ry: -0.48, Rz: -0.09, bx: 0, by: 0.62, bz: 0.78 };
+/** Con el pecho girado `turn`, llevar la mano y la punta de la ropera al frente. */
+const ahead = (turn: number, r: number, y: number, tip: number): Partial<Pose> => ({ Rx: -Math.sin(turn) * r, Ry: y, Rz: Math.cos(turn) * r, bx: -Math.sin(turn), by: tip, bz: Math.cos(turn) });
+/** Guardia de esgrima: de perfil, brazo libre atrás y punta al frente. */
+const FENCE: Partial<Pose> = { hy: -0.1, hYaw: 0.75, sYaw: 0.2, nYaw: -0.9, sPitch: 0.04, lx: 0.1, lz: -0.26, lt: 0.9, rx: -0.02, rz: 0.28, rt: -0.7, ...ahead(0.95, 0.33, -0.1, 0.2), Re: 0.5, Lx: 0.16, Ly: 0.12, Lz: -0.3, Le: 1 };
 interface Body { model: HumanoidModel; pose: Pose; chains: Chain[] }
 /** Postura de reposo de quien no lleva espada. */
 const STAND: Record<CharId, Partial<Pose>> = {
@@ -51,6 +58,8 @@ const STAND: Record<CharId, Partial<Pose>> = {
   rosa: { sPitch: 0.03, nPitch: -0.02, Lx: 0.12, Ly: -0.42, Lz: 0.06, Le: 0.6, Rx: -0.1, Ry: -0.2, Rz: 0.2, Re: 0.6, bx: 0.1, by: 1, bz: -0.25, hRoll: 0.05 },
   // Las manos enfrentadas a la altura del pecho: entre ellas salta la corriente
   metal: { sPitch: 0.03, nPitch: 0.03, Lx: 0.07, Ly: -0.2, Lz: 0.25, Le: 0.8, Rx: -0.07, Ry: -0.2, Rz: 0.25, Re: 0.8, hYaw: 0, sYaw: 0, nYaw: 0 },
+  // De perfil, la mano libre en la cadera y la punta baja
+  esgrimista: { hYaw: 0.25, sYaw: 0.1, nYaw: -0.32, sPitch: -0.02, hRoll: 0.03, Lx: 0.13, Ly: -0.36, Lz: 0.01, Le: 1, Rx: -0.16, Ry: -0.33, Rz: 0.13, Re: 0.5, bx: -0.18, by: -0.52, bz: 0.83, lx: 0.12, lz: -0.05, lt: 0.55, rx: -0.09, rz: 0.08, rt: -0.2 },
   alquimista: { hy: -0.03, sPitch: 0.12, nPitch: 0.02, nYaw: -0.06, Lx: 0.08, Ly: -0.42, Lz: 0.05, Le: 0.6, Rx: -0.05, Ry: -0.15, Rz: 0.24, Re: 0.6 },
 };
 
@@ -61,9 +70,9 @@ export class PlayerView {
   private get pose(): Pose { return this.bodies[this.who].pose; }
   private get chains(): Chain[] { return this.bodies[this.who].chains; }
   private staff = buildStaff(); private brush = buildBrush(); private flask = held('alquimista')!; private goo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 26, 18), jelly('#ff8ac0', '#ffe0f0')); private links: ChainView;
-  private sword = buildSword();
+  private sword = buildSword(); private foil = rapier(); private gleam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.028, 1.1, 8).translate(0, 0.7, 0), new THREE.MeshBasicMaterial({ color: '#9fe6ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); private point = halo('#9fe6ff', 0.8, 0);
   private shield = buildShield();
-  readonly thrown = buildShield(); private under = { rocket: buildRocket(), hover: buildGale(), surf: buildWave(), wave: buildWave(true) }; /** Rayos de todo el juego (los usa también `Effects`). */ readonly bolts = new Bolts(); private liquid: MetalView; private gooMetal = false;
+  readonly thrown = buildShield(); private under = { rocket: buildRocket(), hover: buildGale(), surf: buildWave(), wave: buildWave(true), broom: buildBroom() }; /** Rayos de todo el juego (los usa también `Effects`). */ readonly bolts = new Bolts(); private liquid: MetalView; private gooMetal = false;
   private trail: Trail;
   private t = 0;
   private lean = 0; private bank = 0; private lastYaw = 0;
@@ -82,7 +91,7 @@ export class PlayerView {
       if (look.scarf) chains.push(new Chain(rig, ['scarfL1', 'scarfL2', 'scarfL3'], so), new Chain(rig, ['scarfR1', 'scarfR2', 'scarfR3'], so));
       this.bodies[id] = { model, pose: { ...REST }, chains }; model.group.visible = false; scene.add(model.group);
     }
-    this.links = new ChainView(scene); this.links.hide(); this.bodies.maga.model.rig.bones.handR.add(this.staff.group); this.bodies.rosa.model.rig.bones.handR.add(this.brush.group); this.bodies.alquimista.model.rig.bones.handR.add(this.flask); this.goo.visible = false; scene.add(this.goo);
+    this.links = new ChainView(scene); this.links.hide(); this.bodies.maga.model.rig.bones.handR.add(this.staff.group); this.bodies.rosa.model.rig.bones.handR.add(this.brush.group); this.bodies.alquimista.model.rig.bones.handR.add(this.flask); { const E = this.bodies.esgrimista.model.rig.bones; E.handR.add(this.foil); E.head.add(elfEars(LOOKS.esgrimista.skin)); this.point.position.y = 1.25; this.foil.children[0].add(this.gleam, this.point); } this.goo.visible = false; scene.add(this.goo);
     this.model.rig.bones.handR.add(this.sword.group);
     this.shield.visible = false; this.thrown.visible = false;
     this.model.rig.root.add(this.shield);
@@ -209,6 +218,13 @@ export class PlayerView {
       if (M.wave) { const w = Math.sin(t * 7) * 0.03; set({ hy: -0.06, hYaw: -1.25, sYaw: 0.35, nYaw: 0.75, sPitch: 0.24, lx: 0.02, lz: 0.26, ly: 0.26, lt: -0.7, rx: 0.02, rz: -0.24, ry: 0.22, rt: -1.2, lp: 0, rp: 0, Lx: 0.4, Ly: 0.04 + w, Lz: 0.12, Rx: -0.4, Ry: -0.02 - w, Rz: -0.02, Le: 0.8, Re: 0.8 }); roll = this.bank * 1.6; pitch = 0; rate = 22; }
     }
     if (k.slip) { const w = Math.sin(t * 5.5); set({ hy: -0.15 + Math.abs(w) * 0.03, hYaw: w * 0.35, sYaw: -w * 0.2, nYaw: -w * 0.15, sPitch: 0.42, nPitch: -0.45, lx: 0.12, lz: w * 0.42, ly: w < 0 ? -w * 0.12 : 0, lp: w < 0 ? -w * 0.9 : 0, rx: -0.12, rz: -w * 0.42, ry: w > 0 ? w * 0.12 : 0, rp: w > 0 ? w * 0.9 : 0, Lx: 0.4, Ly: 0.02 + w * 0.08, Lz: -0.06, Le: 0.9, Rx: -0.4, Ry: 0.02 - w * 0.08, Rz: -0.1, Re: 0.9, bx: -0.6, by: 0.2, bz: -0.85 }); roll = this.bank * 1.7; pitch = 0.12; rate = 18; }
+    if (me === 'esgrimista') {
+      const D = k as Duelist, S = D.stance, still = p.onGround && sp < 0.8;
+      if (g.lock && still && !k.atk) { set(FENCE); T.hy! += Math.sin(t * 3) * 0.012; }
+      if (S !== null) { const q = S < 0 ? 1 : 0; set({ ...FENCE, hy: -0.14, ...ahead(0.95, 0.3, 0.02 + Math.sin(t * 30) * 0.004, 0), bx: q ? 0.1 : 0.05, by: 1, bz: q ? 0.05 : 0.34, Re: 0.6 }); if (!still && p.onGround && sp > 0) { stride(p.runPhase, vx / sp, vz / sp, 0.2, 0.08, 0.1, T); T.hy = -0.12; } rate = 30; }
+      if (k.charging) { const c = clamp((k.charge - 0.3) / 0.6, 0, 1), s = Math.sin(t * 46) * 0.006 * c; set({ hYaw: 0.75, sYaw: 0.2, nYaw: -0.9, sPitch: 0.1, hy: T.hy - 0.1 - c * 0.06, ...ahead(0.95, 0.12 + s, 0.05, 0.03), Re: 0.9, Lx: 0.2, Ly: 0.2, Lz: -0.26, Le: 0.9 }); if (still) set({ lx: 0.1, lz: -0.4, lt: 0.9, rx: -0.02, rz: 0.2, rt: -0.7 }); rate = 20; }
+      if (k.atk) rate = 60; if (D.thrust) { const el = Math.asin(clamp(D.thrust.dir.y, -1, 1)); pitch = 0.2 - el * 0.8; roll = 0; }
+    }
     if (me === 'artificiero' && k.charging) { set({ hYaw: -0.5, sYaw: -0.4, nYaw: 0.8, sPitch: 0.08, hy: T.hy - 0.08, Rx: -0.2, Ry: 0.16, Rz: -0.2, Re: 0.9, Lx: -0.04, Ly: -0.05, Lz: 0.42, Le: 0.5 }); if (p.onGround && sp < 0.8) set(STANCE); rate = 18; }
     if (k.hook) {
       const h = k.hook, dy = h.pos.y - p.pos.y - 1.3, dh = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), el = Math.atan2(dy, dh);
@@ -256,6 +272,10 @@ export class PlayerView {
       set({ hy: -0.16, hYaw: -1.25, sYaw: 0.35, nYaw: 0.75, sPitch: 0.24, sRoll: 0, lx: 0.02, lz: 0.26, ly: 0.13, lt: -0.7, rx: 0.02, rz: -0.24, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.38, Ly: 0.0 + w, Lz: 0.12, Rx: -0.38, Ry: -0.06 - w, Rz: -0.02, Le: 0.8, Re: 0.8, bx: -0.8, by: 0.3, bz: 0.5 }); if (k.rocket) set({ hy: -0.06, ly: 0.23, ry: 0.23, sPitch: 0.36, Ly: 0.12 + w }); if (k.surf) set({ ly: 0.26, ry: 0.22, hy: -0.04 });
       roll = this.bank * 1.6; pitch = 0; rate = 22;
     }
+    if (me === 'esgrimista' && (k as Duelist).broom) {
+      // A horcajadas en la escoba, con la ropera en ristre
+      const w = Math.sin(t * 2.6) * 0.02; set({ hy: -0.05 + w, hx: 0, hYaw: 0, hRoll: 0, sYaw: 0.15, sRoll: 0, nYaw: -0.12, sPitch: 0.42, nPitch: -0.45, lx: 0.17, ly: 0.3, lz: -0.12, lt: 0.35, lp: 0.9, rx: -0.17, ry: 0.36, rz: 0.04, rt: -0.35, rp: 0.7, Lx: 0.02, Ly: -0.3, Lz: 0.36, Le: 0.5, Rx: -0.17, Ry: -0.2, Rz: 0.32, Re: 0.6, bx: -0.12, by: 0.62, bz: 1 }); roll = this.bank * 1.8; pitch = 0.1; rate = 16;
+    }
     if (p.resting) {
       const br = Math.sin(t * 1.5) * 0.008, eat = Math.max(0, Math.sin(t * 0.9)) ** 6;
       set({ hy: -0.44 + br, hYaw: 0, sYaw: 0, nYaw: Math.sin(t * 0.4) * 0.2, sPitch: 0.12, nPitch: 0.04 + eat * 0.1, lx: 0.13, lz: 0.4, ly: 0, lt: 0.2, lp: 0, rx: -0.13, rz: 0.34, ry: 0, rt: -0.2, rp: 0, Lx: 0.02 - eat * 0.06, Ly: -0.26 + eat * 0.3, Lz: 0.34 - eat * 0.12, Le: 0.7, Rx: -0.02, Ry: -0.3, Rz: 0.3, bx: 0.4, by: -0.8, bz: -0.2 });
@@ -279,6 +299,7 @@ export class PlayerView {
       if (me === 'espadachin') { drop = 8 * k1 ** 1.4; if (k1 > 0) set({ hy: -0.16, sPitch: 0.2, lx: 0.08, lz: 0.2, ly: 0.13, lt: -0.7, rx: -0.08, rz: -0.2, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.36, Ly: 0.1, Lz: 0, Rx: -0.36, Ry: 0.1, Rz: 0 }); else set({ hy: -0.34, sPitch: 0.5, nPitch: -0.4 }); }
       else if (me === 'maga') { spin = e * 26; set({ Lx: 0.4, Ly: 0.05, Lz: 0, Rx: -0.3, Ry: 0.2, Rz: 0.05, by: 1, bx: 0, bz: 0 }); }
       else if (me === 'rosa' || me === 'metal') { drop = 7 * k1 ** 1.5; hidden = k1 > 0; gooed = k1; set({ hy: -0.3, sPitch: 0.3, Lx: 0.4, Ly: 0.2, Lz: 0, Rx: -0.4, Ry: 0.2, Rz: 0, bx: -0.8, by: 0.6, bz: 0 }); }
+      else if (me === 'esgrimista') { hidden = k1 > 0.5; set({ ...FENCE, hYaw: 0.3, sYaw: 0.1, nYaw: -0.3, Rx: -0.04, Ry: 0.02, Rz: 0.26, bx: 0, by: 1, bz: 0.05 }); }
       else { hidden = k1 > 0; set({ Rx: -0.08, Ry: 0.46, Rz: 0.05, Re: 0.3, sPitch: -0.08, nPitch: -0.2, hYaw: -0.3, lx: 0.18, rx: -0.18 }); }
       rate = 40;
     }
@@ -315,7 +336,7 @@ export class PlayerView {
     const ride = !!k.skate || drop > 0; this.shield.visible = shield || ride;
     if (ride) { this.shield.position.set(0, 0.06, 0.02); this.shield.rotation.set(-Math.PI / 2, 0, 0); this.shield.scale.setScalar(1.15); }
     // Lo que lleva bajo los pies al montar
-    for (const id of ['rocket', 'hover', 'surf', 'wave'] as const) { const u = this.under[id], on = id === 'wave' ? me === 'metal' && !!(k as Metal).wave : !!k[id]; u.g.visible = on && this.opacity > 0.4; if (!on) continue; u.g.position.set(p.pos.x, p.pos.y + (id === 'rocket' ? 0.14 : id === 'surf' || id === 'wave' ? -0.02 : 0.02), p.pos.z); u.g.rotation.set(0, p.yaw, id === 'hover' ? 0 : roll, 'YXZ'); if (id === 'rocket' && !p.onGround) u.g.rotation.x = clamp(-p.vel.y * 0.025, -0.4, 0.4); u.update(t, sp); }
+    for (const id of ['rocket', 'hover', 'surf', 'wave', 'broom'] as const) { const u = this.under[id], on = id === 'wave' ? me === 'metal' && !!(k as Metal).wave : id === 'broom' ? me === 'esgrimista' && !!(k as Duelist).broom : !!k[id]; u.g.visible = on && this.opacity > 0.4; if (!on) continue; u.g.position.set(p.pos.x, p.pos.y + (id === 'broom' ? 0.74 : id === 'rocket' ? 0.14 : id === 'surf' || id === 'wave' ? -0.02 : 0.02), p.pos.z); u.g.rotation.set(0, p.yaw, id === 'hover' ? 0 : roll, 'YXZ'); if ((id === 'rocket' || id === 'broom') && !p.onGround) u.g.rotation.x = clamp(-p.vel.y * 0.025, -0.4, 0.4); u.update(t, sp); }
     // Entrada de la Slime Rosa: cae hecha una bola
     this.goo.visible = gooed > 0; if (gooed > 0) { if (this.gooMetal !== (me === 'metal')) { this.gooMetal = me === 'metal'; const u = this.goo.material.uniforms; u.c.value.set(this.gooMetal ? '#7f8ca6' : '#ff8ac0'); u.l.value.set(this.gooMetal ? '#f2f8ff' : '#ffe0f0'); } this.goo.position.set(p.pos.x, p.pos.y + drop + 0.6, p.pos.z); this.goo.scale.set(1 - gooed * 0.12, 1 + gooed * 0.3, 1 - gooed * 0.12); const u = this.goo.material.uniforms; u.t.value = t; u.w.value = 1; }
     group.updateMatrixWorld(true); const whole = this.liquid.update(dt, g, rig, t, !p.dead && !hidden && this.opacity > 0.4); this.bolts.update(dt);
@@ -331,10 +352,11 @@ export class PlayerView {
 
     // Estela de la hoja
     const hand = rig.bones.handR; hand.updateWorldMatrix(true, true);
-    const art = me === 'rosa', paintC = art ? this.color(k as Painter, t) : '', blade = art ? this.brush.group.children[0] : this.sword.group.children[0], long = art ? this.brush.length : this.sword.length; blade.localToWorld(this.base.set(0, art ? 0.62 : 0.3, 0)); blade.localToWorld(this.tip.set(0, long, 0));
-    this.trail.update(dt, this.base, this.tip, (trail > 0 && me === 'espadachin') || (art && !!k.atk?.type.startsWith('brush') && k.atk.t / k.atk.dur < 0.75), art ? paintC : k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
+    const art = me === 'rosa', duel = me === 'esgrimista', paintC = art ? this.color(k as Painter, t) : '', blade = art ? this.brush.group.children[0] : duel ? this.foil.children[0] : this.sword.group.children[0], long = art ? this.brush.length : duel ? 1.26 : this.sword.length; blade.localToWorld(this.base.set(0, art ? 0.62 : 0.3, 0)); blade.localToWorld(this.tip.set(0, long, 0));
+    this.trail.update(dt, this.base, this.tip, (trail > 0 && me === 'espadachin') || (art && !!k.atk?.type.startsWith('brush') && k.atk.t / k.atk.dur < 0.75) || (duel && !!k.atk && k.atk.t / k.atk.dur < 0.8), art ? paintC : duel ? '#9fe6ff' : k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
     (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
 
+    if (duel) { const D = k as Duelist, a = D.stance !== null ? 0.8 : D.thrust ? 1 : k.charging ? clamp((k.charge - 0.2) / 0.6, 0, 1) * (k.charged ? 0.85 + Math.sin(t * 30) * 0.15 : 0.7) : k.atk ? 0.35 : 0; this.gleam.material.opacity = a * 0.8; this.point.material.opacity = a; this.foil.visible = !p.resting && p.swim === null; }
     this.sword.group.visible = this.staff.group.visible = this.brush.group.visible = !p.resting && p.swim === null; if (art) { this.brush.paint.material.color.set(paintC); const c = (k as Painter).mix !== null || k.charging ? 1 : 0; this.brush.glow.material.color.set(paintC); this.brush.glow.material.opacity = c * (0.6 + Math.sin(t * 12) * 0.15); this.brush.glow.scale.setScalar(1.1 + c * 0.5); this.brush.paint.scale.setScalar(1 + c * 0.35); }
     this.flask.visible = !p.resting && p.swim === null && !k.riding && !k.hook && !p.gliding && !(k.atk && k.atk.t / k.atk.dur > 0.32 && k.atk.type !== 'flask2');
     // Pieles del Alquimista
@@ -376,6 +398,11 @@ export class PlayerView {
     else if (a.type === 'smash') { const q = easeOut(clamp((u - 0.3) / 0.2, 0, 1)); set({ hYaw: 0, sYaw: 0, nYaw: 0, sPitch: lerp(-0.34, 0.6, q), nPitch: lerp(0.1, -0.4, q), hy: lerp(0.03, -0.26, q), Lx: 0.07, Rx: -0.07, Ly: lerp(0.42, -0.26, q), Ry: lerp(0.42, -0.26, q), Lz: lerp(-0.06, 0.4, q), Rz: lerp(-0.06, 0.4, q), Le: 0.3, Re: 0.3 }); }
     else if (a.type === 'blades') set({ hYaw: 0, sYaw: 0, nYaw: 0, sPitch: 0.16, hy: -0.18, lx: 0.2, rx: -0.2, lz: 0.08, rz: -0.08, Lx: 0.46, Ly: -0.08, Lz: 0.04, Rx: -0.46, Ry: -0.08, Rz: 0.04, Le: 0.2, Re: 0.2 });
     else if (a.type === 'spike') { const q = easeOut(clamp((u - 0.12) / 0.22, 0, 1)); set({ hYaw: lerp(-0.3, 0.2, q), sYaw: lerp(-0.3, 0.3, q), nYaw: 0, sPitch: lerp(0.4, -0.18, q), nPitch: lerp(-0.1, -0.5, q), hy: lerp(-0.28, 0.04, q), Rx: lerp(-0.1, 0.02, q), Ry: lerp(-0.34, 0.46, q), Rz: lerp(0.16, 0.12, q), Re: 0.2, Lx: 0.24, Ly: -0.26, Lz: -0.18 }); }
+    // Esgrima: siempre de perfil, con el brazo libre equilibrando atrás
+    else if (a.type === 'cut' || a.type === 'back') { const m = a.type === 'cut' ? 1 : -1, an = lerp(-1.35 * m, 1.1 * m, s); set({ hYaw: lerp(0.15, 0.5, s) + 0.15 * m, sYaw: lerp(-0.25 * m, 0.3 * m, s), nYaw: lerp(0, -0.55, s), sPitch: 0.1, hy: -0.12, ...reach(an, lerp(0.14 * m, -0.12 * m, s), 0.43), bx: Math.sin(an * 1.25), by: lerp(0.25 * m, -0.2 * m, s), bz: Math.cos(an * 1.25), Re: 0.5, Lx: 0.2, Ly: 0.08, Lz: -0.3, Le: 0.8 }); if (step) set({ lx: 0.1, lz: -0.3, lt: 0.8, lp: 0.4 * s, rx: -0.03, rz: lerp(0.12, 0.34, s), rt: -0.4, ry: Math.sin(s * Math.PI) * 0.04 }); return; }
+    else if (a.type === 'poke' || a.type === 'thrust' || a.type === 'riposte') { const e = a.type === 'thrust' ? 1 : easeOut(clamp(u / 0.32, 0, 1)) * (1 - 0.7 * smooth(clamp((u - 0.62) / 0.38, 0, 1))); set({ hy: -0.12 - 0.12 * e, hz: 0.08 * e, hYaw: 0.75 + 0.2 * e, sYaw: 0.2 + 0.15 * e, nYaw: -0.9 - 0.25 * e, sPitch: 0.06 + 0.12 * e, ...ahead(0.95 + 0.35 * e, lerp(0.14, 0.48, e), 0.02, 0), Re: 0.5, Lx: 0.2, Ly: lerp(0.2, -0.1, e), Lz: lerp(-0.26, -0.42, e), Le: 0.3 }); if (ground) set({ lx: 0.08, lz: lerp(-0.26, -0.5, e), lt: 0.9, lp: 0.6 * e, rx: -0.03, rz: lerp(0.2, 0.6, e), rt: -0.5 }); else set({ lx: 0.06, ly: 0.16, lz: -0.5, lp: 1.2, lt: 0.3, rx: -0.06, ry: 0.36, rz: 0.2, rp: 0.5, rt: -0.2 }); return; }
+    else if (a.type === 'rise') { const an = lerp(-0.6, 1.75, s); set({ hYaw: 0.5, sYaw: 0.15, nYaw: -0.6, bx: -0.35, by: Math.sin(an), bz: Math.cos(an), Rx: -0.14, Ry: lerp(-0.36, 0.42, s), Rz: 0.1 + Math.cos(an * 0.8) * 0.3, Re: 0.4, hy: lerp(-0.26, 0.05, s), sPitch: lerp(0.35, -0.2, s), nPitch: lerp(-0.1, -0.4, s), Lx: 0.24, Ly: -0.2, Lz: -0.24 }); }
+    else if (a.type === 'plunge') { set({ hYaw: 0.2, sYaw: 0, nYaw: -0.1, bx: 0, by: -1, bz: 0.04, Rx: -0.02, Ry: -0.24, Rz: 0.26, Re: 0.8, Lx: 0.36, Ly: 0.2, Lz: -0.1, Le: 0.6, sPitch: 0.26, nPitch: 0.35, lx: 0.1, ly: 0.5, lz: 0.02, lp: 0.7, rx: -0.1, ry: 0.34, rz: -0.16, rp: 1 }); return; }
     else if (a.type === 'orb') set({ hYaw: 0, sYaw: 0, nYaw: 0, sPitch: lerp(-0.05, 0.28, s), hy: -0.12, Lx: 0.09, Ly: lerp(-0.1, -0.02, s), Lz: lerp(0.2, 0.46, s), Le: 0.3, Rx: -0.09, Ry: lerp(-0.1, -0.02, s), Rz: lerp(0.2, 0.46, s), Re: 0.3 });
     if (step && a.type !== 'gust' && a.type !== 'lasso' && a.type !== 'blades') set({ ...STANCE, rp: 0.4 * s }); else if (step) set({ lx: 0.17, rx: -0.17, lt: 0.35, rt: -0.4 });
   }

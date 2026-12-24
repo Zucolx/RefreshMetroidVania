@@ -87,7 +87,7 @@ const MELEE = new Set(['sword', 'brocha', 'metal', 'skate', 'quake']);
  * combina dos defensas.
  */
 export class Mecha extends Enemy {
-  adapt: Habit[] = []; rage = false; speech: { text: string; t: number } | null = null;
+  readonly boss = 'Mecha Goblin'; adapt: Habit[] = []; rage = false; speech: { text: string; t: number } | null = null;
   private stats: Record<Habit, number> = { magia: 0, cerca: 0, lejos: 0 }; private adaptT = 0; private scanCd: number = C.mecha.scanEvery; private cd = 1.2; private last = ''; private from: V3 = { x: 0, y: 0, z: 0 }; private to: V3 = { x: 0, y: 0, z: 0 }; private u = 0; private fired = false; private bursts = 0; private msgT = 0; private sayT = 0; private struck = false; private touchT = 0;
   constructor(g: Game, s: Spawn) { super(g, s, 2.25, 4, C.mecha.hp); this.type = 'mecha'; this.scale = 1.25; this.knockMult = 0; this.yaw = Math.PI; this.state = 'walk'; }
   get heavy(): boolean { return true; }

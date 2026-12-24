@@ -23,6 +23,7 @@ import { pitchOf, playMotif, Speech } from './audio/voices.js';
 import { OpenWorld } from './render/open-world.ts';
 import { BP } from './data/bog.ts';
 import { VP } from './data/valley.ts';
+import { TP } from './data/thorn.ts';
 import { PLACES } from './data/world.ts';
 import { AMULET_IDS, CHAR_IDS, CHARS } from './data/characters.ts';
 // @ts-ignore
@@ -36,12 +37,12 @@ async function boot(): Promise<void> {
   if (q.has('editor')) { const { Editor } = await import('./editor/editor.ts'); new Editor(canvas); document.getElementById('carga')?.remove(); return; }
   const progress = campo ? null : trial ? loadProgress(trial.id) ?? trialProgress(trial) : loadProgress() ?? newProgress();
   // Prueba desde el editor: equipo completo y sin tocar la partida guardada.
-  if (probar && progress) for (const f of ['intro', 'friends', 'friends2', 'equipo', 'amulet_viento', 'gate:valle', 'alq_une', 'rosa_une', 'gate:claro', 'gate:pantano', 'brujula', 'metal_habla', 'gate:taller-puerta', 'metal_une']) progress.flags[f] = true;
+  if (probar && progress) for (const f of ['intro', 'friends', 'friends2', 'equipo', 'amulet_viento', 'gate:valle', 'alq_une', 'rosa_une', 'gate:claro', 'gate:pantano', 'brujula', 'metal_habla', 'gate:taller-puerta', 'metal_une', 'gate:bosque', 'esgrimista_une']) progress.flags[f] = true;
   const game = new Game(progress ? { level: applyExtras(buildWorld(), loadExtras()), seed: Date.now() % 1e6, progress } : { seed: Date.now() % 1e6 }), input = new Input(), view = new GameView(canvas, game), ui = new UI(game, input, trial);
   input.attach(canvas); applyVolume(); platform.setupNative();
 
   const S = game.story, home = S ? 'mapa' as const : 'tecnicas' as const;
-  if (S) { (view.world as OpenWorld).lit = (id) => S.has('farol:' + id); (view.world as OpenWorld).opened = () => S.has('gate:taller-puerta'); (view.world as OpenWorld).broken = (id) => S.has('bobina:' + id); if (!probar) S.onSave = (p) => saveProgress(p, trial?.id); const O = view.world as OpenWorld, art = ui.story!.art; art.ready = (id) => O.regions.find((r) => r.region.id === id)!.ready; art.source = (id) => { const m = (view.world as OpenWorld).finish(id).ground.map.image; return { data: m.data as unknown as Uint8Array, size: m.width }; }; }
+  if (S) { (view.world as OpenWorld).lit = (id) => S.has('farol:' + id); (view.world as OpenWorld).opened = () => S.has('gate:taller-puerta'); (view.world as OpenWorld).freed = () => S.has('arena:bruja'); (view.world as OpenWorld).broken = (id) => S.has('bobina:' + id); if (!probar) S.onSave = (p) => saveProgress(p, trial?.id); const O = view.world as OpenWorld, art = ui.story!.art; art.ready = (id) => O.regions.find((r) => r.region.id === id)!.ready; art.source = (id) => { const m = (view.world as OpenWorld).finish(id).ground.map.image; return { data: m.data as unknown as Uint8Array, size: m.width }; }; }
   ui.onNew = () => { if (S) S.onSave = () => {}; clearProgress(trial?.id); sessionStorage.setItem('reimage3d.empezar', '1'); location.reload(); };
   ui.onStart = () => { game.player.endSprint(); ui.resetZone(); if (S) { S.save(); S.begin(); } else playMusic('lab'); };
   ui.onTitle = () => { playMusic('title'); };
@@ -55,9 +56,9 @@ async function boot(): Promise<void> {
   let speech: { update(n: number): void } | null = null, said = '';
   const sound = () => {
     if (!S || ui.screen === 'title') return; const p = game.player.pos;
-    const jelly = p.z > 960, marsh = p.z > 576 && !jelly, glade = p.z > 192 && !marsh && !jelly, valley = p.x > 192, crypt = valley && p.y < 7 && Math.hypot(p.x - VP.crypt[0], p.z - VP.crypt[1]) < 20, near = Math.hypot(p.x - VP.castle[0], p.z - VP.castle[1]) < 70;
-    playMusic(S.intro ? 'intro' : game.arenas.active ? 'boss' : game.player.resting ? 'rest' : jelly ? 'slimes' : marsh ? 'swamp' : glade ? 'fairy' : valley ? (near || crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : 'forest'); const roof = marsh && (Math.hypot(p.x - BP.caves[0], p.z - BP.caves[1]) < 13 || p.y < 13 && Math.hypot(p.x - BP.mangrove[0], p.z - BP.mangrove[1]) < 11);
-    setAmbience(jelly ? 'slimeland' : marsh ? (roof ? 'bogIn' : 'bog') : glade ? 'fairy' : valley ? (crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
+    const east = p.x > 192, thorn = east && p.z > 192, roses = thorn && Math.hypot(p.x - TP.pueblo[0], p.z - TP.pueblo[1]) < 58, jelly = !east && p.z > 960, marsh = !east && p.z > 576 && !jelly, glade = !east && p.z > 192 && !marsh && !jelly, valley = east && !thorn, crypt = valley && p.y < 7 && Math.hypot(p.x - VP.crypt[0], p.z - VP.crypt[1]) < 20, near = Math.hypot(p.x - VP.castle[0], p.z - VP.castle[1]) < 70;
+    playMusic(S.intro ? 'intro' : game.arenas.active ? 'boss' : game.player.resting ? 'rest' : roses ? 'roses' : thorn ? 'thorn' : jelly ? 'slimes' : marsh ? 'swamp' : glade ? 'fairy' : valley ? (near || crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : 'forest'); const roof = marsh && (Math.hypot(p.x - BP.caves[0], p.z - BP.caves[1]) < 13 || p.y < 13 && Math.hypot(p.x - BP.mangrove[0], p.z - BP.mangrove[1]) < 11);
+    setAmbience(roses ? 'roses' : thorn ? 'thorn' : jelly ? 'slimeland' : marsh ? (roof ? 'bogIn' : 'bog') : glade ? 'fairy' : valley ? (crypt ? 'castle' : 'valley') : p.z < -24 ? 'town' : p.y < 0 && Math.hypot(p.x - PLACES.hall[0], p.z - PLACES.hall[1]) < 27 ? 'fairy' : 'forest');
     const g = game.level.paint(p.x, p.z), over = p.y - game.level.height(p.x, p.z) > 0.4; setGround(over ? 'wood' : g.path > 0.5 || g.stone > 0.5 ? 'stone' : 'grass');
     const d = S.dialog, it = S.intro, key = d ? d.who + d.text : it ? 'intro' + it.i : ''; if (key !== said) { said = key; speech = d ? new Speech(d.voice, d.text, d.voice === 'villager' ? pitchOf(d.who) : 0) : it ? new Speech('narrator', INTRO[it.i][0]) : null; }
     speech?.update(d ? d.shown : it ? it.t * 42 : 0);
@@ -118,7 +119,7 @@ async function boot(): Promise<void> {
     if (ui.screen === 'play') {
       if (!S?.busy) { if (input.consume('pause')) ui.openMenu('opciones'); else if (input.consume('menu')) ui.openMenu(home); else if (S && input.consume('quests')) ui.openMenu('misiones'); else if (S && input.consume('mapMode')) ui.story!.mini.toggle(); else if (input.consume('gear')) ui.openMenu(S ? 'amuletos' : 'tecnicas'); }
       if (input.consume('lab')) ui.toggleLab();
-      if (S?.request) { const r = S.request; S.request = null; ui.openMenu(r === 'shop' ? 'tienda' : r === 'anvil' ? 'yunque' : r === 'fount' ? 'fuente' : r === 'flask' ? 'matraz' : r === 'team' ? 'equipo' : 'mapa'); }
+      if (S?.request) { const r = S.request; S.request = null; ui.openMenu(r === 'shop' ? 'tienda' : r === 'anvil' ? 'yunque' : r === 'fount' ? 'fuente' : r === 'flask' ? 'matraz' : r === 'temper' ? 'rosal' : r === 'team' ? 'equipo' : 'mapa'); }
     }
     const playing = ui.screen === 'play';
     muffleMusic(ui.screen === 'menu' && !game.player.dead);

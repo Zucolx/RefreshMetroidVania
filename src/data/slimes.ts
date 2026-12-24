@@ -146,7 +146,7 @@ export function slimeRegion(o: Parts): Region {
 
   // --- Cuarzo dulce y lo demás ---
   for (const [x, z, s] of [[-6, 2, 1.5], [6, -4, 1.2], [2, 8, 1.8], [-3, -8, 1], [9, 5, 0.9]] as const) build('crystals', QX + x, QZ + z, x, { s, color: '#ffd0ec' }); prop('page', 'cuarzo', QX, QZ + 1, { needs: 'camp:s1' }); foe('scrapbot', QX - 4, QZ - 2, { camp: 's1' }); foe('scrapbot', QX + 4, QZ + 3, { camp: 's1' }); foe('sparkgob', QX + 1, QZ - 6, { camp: 's1' }); chest('cuarzo', QX + 9, QZ - 5, -1.4, { coins: 60, lock: 'camp:s1' });
-  vault('sumidero', -152, 1004, 0.9, 'crack', { gives: 'heart', coins: 40 }); vault('alambique', 152, 1262, -1.9, 'rust', { gives: 'mana', coins: 50 }); vault('condensador', 96, 1304, -2.4, 'volt', { gives: 'heart', coins: 60 }); vault('acumulador', -148, 1306, 2.2, 'volt', { gives: 'mana', coins: 60 });
+  vault('alfiler', -100, 1020, 1.1, 'thornlock', { gives: 'heart', coins: 60 }); vault('sumidero', -152, 1004, 0.9, 'crack', { gives: 'heart', coins: 40 }); vault('alambique', 152, 1262, -1.9, 'rust', { gives: 'mana', coins: 50 }); vault('condensador', 96, 1304, -2.4, 'volt', { gives: 'heart', coins: 60 }); vault('acumulador', -148, 1306, 2.2, 'volt', { gives: 'mana', coins: 60 });
   prop('gem', 'loma', 146, 1168); chest('loma', -150, 1182, 1.6, { coins: 55 }); chest('trastienda', 66, 1282, -2.6, { coins: 50, lock: 'camp:s2' }); foe('goblin', 62, 1276, { camp: 's2' }); foe('sparkgob', 70, 1274, { camp: 's2' }); foe('goblin', 74, 1284, { camp: 's2' });
   { const path = ([[-46, 1140], [-30, 1160], [-40, 1186], [-62, 1240], [-74, 1282]] as P2[]).map(([x, z]) => ({ x, y: height(x, z) + 1.3, z })); props.push({ kind: 'wisp', id: 'w6', ...path[0], path }); chest('burbuja', -78, 1285, 2, { gives: 'mana', lock: 'wisp:w6' }); }
 

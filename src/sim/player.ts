@@ -12,6 +12,7 @@ import { Artificer } from './kits/artificer.ts';
 import type { Kit, KitInput } from './kits/kit.ts';
 import { Mage } from './kits/mage.ts';
 import { Metal } from './kits/metal.ts';
+import { Duelist } from './kits/duelist.ts';
 import { Painter } from './kits/painter.ts';
 import { Swordsman } from './kits/swordsman.ts';
 import type { Bug } from './enemies/bog.ts';
@@ -26,7 +27,7 @@ export class Player extends Actor {
   // --- Equipo ---
   who: CharId = 'espadachin';
   team: CharId[] = ['espadachin'];
-  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this) };
+  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this), esgrimista: new Duelist(this) };
   /** Mosquito agarrado a la espalda. */
   leech: Bug | null = null; private mudAt = 0;
   kit: Kit = this.kits.espadachin;
@@ -437,13 +438,13 @@ export class Player extends Actor {
     this.dead = true; this.deadT = 0; g.setLock(null);
   }
 
-  hurt(dmg: number, from: V3, g: Game, o: { projectile?: boolean; attacker?: Enemy } = {}): HurtResult {
+  hurt(dmg: number, from: V3, g: Game, o: { projectile?: boolean; attacker?: Enemy; /** Quién lo ha lanzado. */ shooter?: Enemy } = {}): HurtResult {
     if (this.dead || this.dashT > 0 || this.kit.invulnerable() || o.attacker && (this.kit.ethereal || o.attacker.charmT > 0)) return 'ignored';
     dmg = Math.max(1, Math.round(dmg * this.kit.takenMult()));
     const dx = this.pos.x - from.x, dz = this.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
     const shoved = (v: number) => { if (o.attacker) { o.attacker.vel.x -= dx / d * v; o.attacker.vel.z -= dz / d * v; } };
-    if (this.shieldT > 0) { shoved(10); g.emit('block', from); return 'blocked'; }
-    if (this.kit.blocks(from)) { this.kit.onBlock(g, from); shoved(9); this.vel.x += dx / d * 3; this.vel.z += dz / d * 3; return 'blocked'; }
+    if (this.shieldT > 0) { shoved(10); g.emit('block', from); if (this.amulets.has('espinas')) this.bristle(g, o.attacker ?? o.shooter); return 'blocked'; }
+    if (this.kit.blocks(from)) { this.kit.onBlock(g, from, o.attacker ?? o.shooter); shoved(9); this.vel.x += dx / d * 3; this.vel.z += dz / d * 3; return 'blocked'; }
     if (this.invulnT > 0 || C.debug.godMode) return 'ignored';
     this.kit.cancel(g); this.highT = null; this.magicT = null; this.sprinting = false;
     this.hurtT = 0.28; this.invulnT = this.mercyT = C.player.invulnTime;
@@ -454,6 +455,12 @@ export class Player extends Actor {
     return 'hit';
   }
 
+  private thornCd = 0;
+  /** Amuleto de espinas: el escudo devuelve el golpe y brotan zarzas aliadas. */
+  bristle(g: Game, who?: Enemy): void {
+    const T = C.thorns; if (g.time < this.thornCd) return; this.thornCd = g.time + T.cooldown; const f = g.physics.ground(this.pos.x, this.pos.y + 0.6, this.pos.z, 4);
+    if (who && !who.dead) { const d = dist2(who.pos, this.pos) || 1; who.takeDamage(T.damage, { x: (who.pos.x - this.pos.x) / d, z: (who.pos.z - this.pos.z) / d }, 8, g, { source: 'espinas' }); } if (f) { g.zones.push(new Zone('espinos', { x: this.pos.x, y: f.y + 0.03, z: this.pos.z }, T.radius, T.time, T.dps)); g.emit('spikes', { x: this.pos.x, y: f.y, z: this.pos.z }, { r: T.radius, kind: 'aliadas' }); }
+  }
   private updateDead(dt: number, g: Game): void {
     this.deadT += dt;
     this.vel.x *= Math.exp(-4 * dt); this.vel.z *= Math.exp(-4 * dt);

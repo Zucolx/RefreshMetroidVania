@@ -6,7 +6,7 @@ import { LOOKS } from '../data/looks.ts';
 import type { Enemy } from '../sim/enemies/enemy.ts';
 import { EnemyView } from './enemy-base.ts';
 import { MeshBuilder, once, type Weight } from './geometry.ts';
-import { buildHumanoid, type HumanoidModel } from './humanoid.ts';
+import { type Look, buildHumanoid, type HumanoidModel } from './humanoid.ts';
 import { stride } from './player-view.ts';
 import { applyPose, KEYS, REST, type Pose } from './pose.ts';
 import { halo } from './props-view.ts';
@@ -20,8 +20,8 @@ export class GoblinView extends EnemyView {
   protected m: HumanoidModel; private pose: Pose = { ...REST }; private total = 0.4; private was = '';
   /** Gesto propio de un goblin especial: devuelve la velocidad de la postura, o null. */
   protected gesture(_set: (o: Partial<Pose>) => void, _u: number): number | null { return null; }
-  constructor(e: Enemy, unarmed = false) {
-    super(e); const L = LOOKS.goblin; this.m = buildHumanoid(L, true); this.m.group.scale.setScalar(L.family.height); this.body.add(this.m.group); this.mats.push(...this.m.materials); const B = this.m.rig.bones, n = e.id % 3;
+  constructor(e: Enemy, unarmed = false, L: Look = LOOKS.goblin) {
+    super(e); this.m = buildHumanoid(L, true); this.m.group.scale.setScalar(L.family.height); this.body.add(this.m.group); this.mats.push(...this.m.materials); const B = this.m.rig.bones, n = L === LOOKS.goblin ? e.id % 3 : 2;
     // Orejas de murciélago, narizota, colmillo suelto y casco de cazuela según a quién le toque
     const b = new MeshBuilder(); for (const s of [1, -1]) { b.strand([s * 0.13, 0.13, -0.01], [s * 0.3, 0.2, -0.03], [s * 0.47, 0.29, -0.11], [0.07, 0.066, 0.004], L.skin, W, { flat: 0.4, seg: 8, steps: 8 }); b.strand([s * 0.16, 0.135, 0.012], [s * 0.29, 0.195, 0], [s * 0.4, 0.255, -0.06], [0.035, 0.036, 0.003], '#d88a6a', W, { flat: 0.3, seg: 6, steps: 6 }); } b.strand([0, 0.13, 0.14], [0, 0.1, 0.25], [0, 0.055, 0.25], [0.034, 0.042, 0.02], L.skin, W, { seg: 8, steps: 6 }); b.strand([0.04, 0.035, 0.135], [0.046, 0.06, 0.15], [0.042, 0.1, 0.15], [0.014, 0.012, 0.002], '#f4ecd0', W, { seg: 5, steps: 3 });
     if (n === 0) b.add(ball(0.175, 18, 10), '#6a6e78', W, { at: [0, 0.2, -0.01], scale: [1, 0.7, 1], deform: (v) => { if (v.y < 0) v.y = 0; } }).add(new THREE.TorusGeometry(0.175, 0.016, 6, 20), '#8a8e98', W, { at: [0, 0.2, -0.01], rot: [Math.PI / 2, 0, 0] }).strand([0.17, 0.2, 0], [0.28, 0.22, 0], [0.36, 0.2, 0], [0.016, 0.016, 0.02], '#6a6e78', W, { seg: 5, steps: 3 }); else if (n === 1) for (let i = 0; i < 5; i++) b.strand([0, 0.26, -0.02 - i * 0.02], [0, 0.4 - i * 0.02, -0.06 - i * 0.03], [0.02, 0.44 - i * 0.05, -0.14 - i * 0.04], [0.03, 0.028, 0.003], '#c23a4a', W, { flat: 0.4, seg: 6, steps: 5 });

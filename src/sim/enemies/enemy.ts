@@ -35,6 +35,8 @@ export class Enemy extends Actor {
   get heavy(): boolean { return this.scale > 1.4; }
   /** Se mueve por su cuenta, sin gravedad ni choques. */
   flying = false;
+  /** Jefe: su nombre para la barra grande, lo que la explica, lo que grita y si está furioso. */
+  readonly boss: string = ''; speech: { text: string; t: number } | null = null; rage = false; get note(): { text: string; color: string } | null { return null; }
   /** Desaparece sin dejar monedas (arañitas que se cansan). */
   lost = false;
   /** Frenado por vapores o ácido, y encantado: pelea de tu lado. */
@@ -53,6 +55,8 @@ export class Enemy extends Actor {
   }
   /** Camuflado: ni se fija ni atrae la puntería. */
   get concealed(): boolean { return false; }
+  /** Su cuerpo corta el paso y la vista. */
+  get solid(): boolean { return false; }
   t = Math.random() * 10;
 
   constructor(g: Game, s: Spawn, radius: number, height: number, hp: number) {

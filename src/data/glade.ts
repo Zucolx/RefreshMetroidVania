@@ -107,7 +107,7 @@ export function gladeRegion(o: Parts, home: { terrain(x: number, z: number): num
   // --- Jardín de cristal: tres campanas de vidrio y una caseta con velo ---
   for (const [x, z, s] of [[-126, 484, 1.5], [-101, 487, 1.15], [-128, 466, 1.2], [-104, 460, 0.9], [-117, 494, 1.05]] as const) { build('crystals', x, z, x, { s }); post(x, height(x, z), z, 1.5 * s, 3.4 * s, false); }
   for (const [i, a, h] of [[0, 0.6, 2.2], [1, 2.7, 3.6], [2, 4.9, 4.8]] as const) props.push({ kind: 'bell', id: 'vidrio' + i, group: 'vidrio', x: GX + Math.sin(a) * 9, y: 6 + h, z: GZ + Math.cos(a) * 9 }); chest('vidrio', GX, GZ, 1.2, { gives: 'heart', lock: 'bell:vidrio' });
-  vault('jardin', -142, 494, 1.9, 'veil', { gives: 'mana', coins: 50 }); vault('raicilla', 146, 470, -2.2, 'crack', { gives: 'heart', coins: 40 }); vault('rocio', -148, 300, 1.2, 'volt', { gives: 'mana', coins: 40 });
+  vault('aguja', -136, 406, 1.7, 'thornlock', { gives: 'heart', coins: 50 }); vault('jardin', -142, 494, 1.9, 'veil', { gives: 'mana', coins: 50 }); vault('raicilla', 146, 470, -2.2, 'crack', { gives: 'heart', coins: 40 }); vault('rocio', -148, 300, 1.2, 'volt', { gives: 'mana', coins: 40 });
 
   // --- Poza de la luna, bosquecillo de seda, pradera ---
   props.push({ kind: 'slab', id: 'poza', x: PX, y: 9.08, z: PZ, r: 7.6, h: 1 }); bounce('poza', PX + 3.4, PZ - 2.6, 42); chest('poza', PX - 3, PZ + 1.5, 1.2, { gives: 'heart', coins: 60 }); prop('gem', 'poza', PX + 0.5, PZ + 3); for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.2; post(PX + Math.sin(a) * 11.5, 8.4, PZ + Math.cos(a) * 11.5, 0.6, 2.4 + (i % 3) * 1.2); } build('moonstones', PX, PZ);
@@ -120,7 +120,7 @@ export function gladeRegion(o: Parts, home: { terrain(x: number, z: number): num
   table('Posada El Rocío', 11.5, 314.5, -1.2); table('Senda del claro', -27, 238, 0.6); table('Orilla de las estrellas', -58, 344, 0.4); table('El Setario', 92, 260, 1); table('Sendero de las zarzas', 124, 388, 2.2); table('Ante la Crisálida', 92, 450, 0.7); table('Jardín de cristal', -82, 459, 1.4); table('Mirador de la luna', WX + 6, WZ - 3, 2);
 
   // --- Salidas que aún no se abren ---
-  const thorn = build('thorngate', NX, NZ, -Math.PI / 2); wall(thorn, 0, -2, -1.5, 26, 16, 2.5); prop('inspect', 'paso-zarzas', NX - 4, NZ, { text: TEXTS.passages.thorn, name: TEXTS.passageNames.thorn, r: 4.5 });
+  prop('thorndoor', 'bosque', NX, NZ, { yaw: -Math.PI / 2, r: 12, h: 12 }); prop('inspect', 'paso-zarzas', NX - 4, NZ, { text: TEXTS.passages.thorn, name: TEXTS.passageNames.thorn, r: 4.5 });
   // El puente hundido: lo saca el Artificiero con su cadena (ver story.ts)
   const mud = build('mudgate', QX, QZ, Math.PI); for (const s of [-1, 1]) wall(mud, s * 9.8, -2, -1.5, 11, 16, 2.5); props.push({ kind: 'mudbridge', id: 'pantano', x: QX, y: height(QX, QZ), z: QZ + 1.5, yaw: 0, r: 4.4, h: 9 });
   // El duelo solo empieza si lo aceptas

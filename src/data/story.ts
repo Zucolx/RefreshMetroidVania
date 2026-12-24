@@ -19,6 +19,14 @@ export const TEXTS = {
   cracked: 'El suelo está agrietado y suena a hueco. Haría falta caer sobre él con mucha más fuerza.',
   scoreBog: ['Tango de la rana viuda', 'Cuatro voces y mucho barro. Al dorso, con letra de goblin: «Ezto zuena mejor zi la olla hierve». Debajo, alguien ha corregido las faltas en rosa.'],
   scoreSlimes: ['Vals para un matraz solo', 'Hay que tocarlo despacio: el cristal contesta. Al dorso, con letra redonda y rosa: «Él dice que no sabe bailar. Es mentira. Cuenta los pasos en voz alta».'],
+  thornlock: 'Una puerta de espino trenzado. En el centro, entre las púas, hay un ojo de cerradura larguísimo y muy estrecho. No es para una llave: es para una punta fina, y con ganas.',
+  thornTop: 'La puerta está viva. Late despacio, a tres tiempos, como si tuviera tres corazones en otra parte.',
+  thornTown: 'Un muro de zarzas más alto que una casa corta el camino al Pueblo de las Rosas. Al otro lado, alguien toca la flauta muy bajito, para que no lo oigan.',
+  root: 'Un corazón de madera y espinas, del tamaño de un buey. Late. Los cortes se le cierran solos, pero la corteza está seca: ardería.',
+  ember: 'Una rosa roja que humea por los bordes. Está caliente. Un golpe y prendería todo lo que tenga cerca.',
+  hat: 'El sombrero de la bruja, con su cinta de espinas y una rosa roja. Por dentro lleva bordada una letra muy pequeña: una ele.',
+  hatKnown: 'El sombrero de Rosaura. Por dentro lleva bordada una ele. Alguien le ha cambiado la rosa por una fresca.',
+  scoreThorn: ['Nana de las zarzas', 'La bruja no siempre fue bruja. Esta nana se cantaba de día, con la ventana abierta. Al dorso, una lista: «agua, abono, cinta azul, que no se me olvide preguntar si hay carta».'],
   volt: 'Una puerta de chapa goblin sin tirador ni cerradura. Al lado sobresalen dos bornes pelados. Con corriente de sobra, quizá alguien pudiera convencerla.',
   arc: 'Tres arcos de electricidad cierran el taller. Los cables salen por encima del muro, cada uno hacia un lado del valle. Sin bobinas, no hay valla.',
   coil: 'Una bobina goblin. Mientras chisporrotea, tocarla quema. Pero cada pocos segundos se queda callada, como si cogiera aire.',
@@ -84,6 +92,22 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
     [(h) => h('q_luz'), ['Yo cuido las flores de luna. No dan mucha luz, pero nunca se han apagado. Una semilla cansada se repone a su lado en un suspiro.', 'Y si os persiguen, no os paréis a pelear con la semilla encima. Cada golpe se la va gastando.']],
     [() => true, ['Ah. Sois de verdad. Lila dijo que había gente grande en la senda, pero Lila también dice que las piedras la miran.', 'La puerta de la posada lleva a todas las mesas en las que os hayáis sentado. A nosotras nos viene enorme.']],
   ],
+  jardinero: [
+    [(h) => h('raiz:rosaleda'), ['Habéis quemado el corazón y los setos siguen verdes. Con cuidado. Se agradece el cuidado.', 'Cuando se abra el camino a casa, os enseñaré rosas que no pinchan. Son aburridas, pero hay que tenerlas.']],
+    [() => true, ['Me pilló el muro fuera del pueblo, con las tijeras en la mano. Llevo tres meses podando un laberinto que crece por la noche.', 'Las rosas blancas para la paz, las rojas para el valor y las negras… para las brujas.', 'Si ves un rosal que respira, no es un rosal. Corre. O pódalo, si te ves con ganas.']],
+  ],
+  jardinero2: [
+    [(h) => h('lino_fin'), ['He ido a la casa del jardín a regar. Había una regadera junto a la lápida. No era mía.', 'No pregunto. En este oficio se aprende a no preguntar quién riega.']],
+    [() => true, ['En casa. He besado una valla. No se lo contéis a nadie.', 'Abajo, junto a la Rosaleda, hay una casa sin nadie. Era de una mujer que sabía más de rosas que todos nosotros juntos.']],
+  ],
+  zarzamora: [
+    [(h) => h('lino_fin'), ['Rosaura. Claro que me acuerdo. Me enseñó a injertar cuando yo ya era vieja y ella todavía no.', 'Un día dejó de bajar al mercado. Y ninguno subimos a preguntar. Eso también es una espina.']],
+    [() => true, ['Los elfos cuidamos estas rosas desde antes de que el cielo tuviera ojos.', 'La bruja sembró zarzas en el camino y nos dejó aislados. Gracias por abrirlo.', 'El rosal templador de la plaza afila las hojas élficas. Pregunta a la maestra Espina.']],
+  ],
+  cardo: [
+    [(h) => h('espinoso_fin'), ['A veces todavía huelo el queso desde muy lejos. Es una habilidad. La estoy entrenando.', 'La señora de la escoba cantaba por las noches, ¿sabéis? Cuando creía que yo dormía.']],
+    [() => true, ['Ser ratón no está tan mal. Cabes en todas partes. Lo malo son las jaulas.', 'Mi hermano dice que no me vuelva a reír de ningún sombrero. Yo le he dicho que lo intentaré.', 'Si lo veis triste, decidle que muerdo mejor que él.']],
+  ],
   profesor: [
     [(h) => h('metal_une'), ['Hipótesis: un golpe es masa por velocidad. Corolario: más densidad, más dolor. El matraz se encarga del resto.', 'Una artista y un científico. Dicen que juntos son imparables. Yo añadiría: y desordenadísimos.']],
     [() => true, ['La Slime Rosa y el Slime Metálico son muy queridos aquí. Él me corregía los apuntes; ella, los dibujos de los apuntes.', 'Desde que faltan, la pizarra está perfecta. Es horrible.']],
@@ -95,6 +119,13 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
 };
 
 /** Lo que cuentan las páginas del libro bebido. */
+/** Los cuatro recuerdos de Lino. */
+export const MEMORY_TEXT: Record<string, string[]> = {
+  caballito: ['Un caballito de madera al que le falta una rueda. Debajo, tallado con un cuchillo pequeño: «LINO». La ene está al revés.'],
+  cinta: ['Una cinta azul atada al tallo de un rosal. Tiene un nudo mal hecho y otro encima, perfecto, de alguien que lo arregló después.'],
+  carta: ['Una carta sin abrir. La letra es de soldado: recta y con prisa.', 'El sobre dice «Para Rosaura, la de las rosas». El sello se rompió por el peso de tantos dedos que no se atrevieron.'],
+  peonza: ['Una peonza gastada. Si la haces girar, se inclina siempre hacia el mismo lado: hacia la casa.'],
+};
 export const PAGES_TEXT: Record<string, string> = {
   matraz: '«…y cuando el Ojo se abrió por primera vez, los que tenían nombre lo olvidaron, y los que tenían forma la perdieron…»',
   libro: '«…pero hubo quien no tenía ni lo uno ni lo otro, y a ese la mirada le pasó por encima como el agua por el agua…»',
@@ -108,11 +139,14 @@ export const SEALED: Record<string, [string, string]> = {
   'vault-bodega': ['bodega', 'Tras una reja oxidada'], 'vault-celda': ['celda', 'Tras una reja oxidada'], cripta: ['cripta', 'Tras un velo de ánimas'], valle: ['cripta', 'Tras un velo de ánimas'], sima: ['sima', 'Bajo un suelo agrietado'],
   'vault-cienaga': ['cienaga', 'Tras una reja oxidada'], 'vault-hondon': ['hondon', 'Tras un velo de ánimas'], 'vault-desague': ['desague', 'Por una rendija estrecha'], 'vault-raicilla': ['raicilla', 'Por una rendija estrecha'], 'vault-madriguera': ['madriguera', 'Por una rendija estrecha'], 'vault-grieta': ['grieta', 'Por una rendija estrecha'],
   taller: ['taller', 'Tras la valla de rayos del taller'],
+  espinas: ['zarzal', 'Bajo un suelo agrietado'], hoyo: ['zarzal', 'Bajo un suelo agrietado'], guarida: ['cima', 'En la guarida de la bruja'], pueblo: ['rosas', 'En el Pueblo de las Rosas'], corral: ['rosas', 'En el Pueblo de las Rosas'],
+  'vault-estoque': ['estoque', 'Tras una cerradura de espino'], 'vault-duelista': ['duelista', 'Tras una cerradura de espino'], 'vault-aguja': ['aguja', 'Tras una cerradura de espino'], 'vault-aguijon': ['aguijon', 'Tras una cerradura de espino'], 'vault-alfiler': ['alfiler', 'Tras una cerradura de espino'],
+  'vault-esqueje': ['esqueje', 'Tras una reja oxidada'], 'vault-trepadora': ['trepadora', 'Por una rendija estrecha'], 'vault-sepia': ['sepia', 'Tras un velo de ánimas'], 'vault-dedal': ['dedal', 'Tras una cerradura de espino'], 'vault-corchete': ['corchete', 'Tras una cerradura de espino'],
   'vault-sumidero': ['sumidero', 'Por una rendija estrecha'], 'vault-alambique': ['alambique', 'Tras una reja oxidada'], 'vault-condensador': ['condensador', 'Tras una puerta galvánica'], 'vault-acumulador': ['acumulador', 'Tras una puerta galvánica'], 'vault-molino': ['molino', 'Tras una puerta galvánica'], 'vault-relojero': ['relojero', 'Tras una puerta galvánica'], 'vault-rocio': ['rocio', 'Tras una puerta galvánica'], 'vault-turbina': ['turbina', 'Tras una puerta galvánica'],
   poza: ['poza', 'Bajo un suelo agrietado'], 'vault-jardin': ['jardin', 'Tras un velo de ánimas'], 'vault-capullo': ['capullo', 'Tras una reja oxidada'],
 };
 /** Tesoros que se ganan hablando: se suman al recuento. */
-export const GIFTS = { heart: 1, gem: 2 };
+export const GIFTS = { heart: 1, gem: 3 };
 export const TIPS: Record<string, string> = {
   poseido: 'Un ojo en rombo sobre la cabeza: el Ojo lo mira a él y él te mira a ti. Los poseídos aguantan más y lanzan esquirlas, pero sueltan el doble de monedas.',
   brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
@@ -142,6 +176,14 @@ export const TIPS: Record<string, string> = {
   reinicio: 'Se está reiniciando: la cabina se abre y todo le hace el doble de daño. ¡Ahora!',
   circuito: 'Pasa por todos los aros antes de que se acabe el tiempo y vuelve al primero. A pie no llegas: mantén {dash} para ir montado.',
   lodo: 'Con el amuleto de lodo, el barro no te frena y tu dash deja charcos venenosos. Comparte pétalo con el de viento.',
+  brasa: 'Golpea una rosa de brasa y prenderá las zarzas de alrededor. El fuego salta de una a otra: si has cortado una, espera a que rebrote.',
+  zarza: 'Las zarzas pinchan al tocarlas. Se cortan a golpes, o arden enseguida con cualquier fuego.',
+  rosal: 'Algunos rosales respiran. Cuando la liana brilla, apártate de lado o corta: un golpe a tiempo la parte en dos.',
+  palido: 'El goblin pálido huye si te acercas. Acorrálalo contra una pared, o devuélvele la piedra con el escudo mágico.',
+  bruja: 'Golpea la jaula tres veces, o alcanza a la bruja cuando brille en una pasada, y caerá al suelo. Sus bolas de fuego queman sus propias zarzas.',
+  esgrimista: 'Esgrimista: {attack} corta muy rápido. Mantén {attack} y suelta: estocada hacia donde apuntas; a veces atraviesa a todos. {special}: en guardia un instante; si te golpean entonces, devuelve el golpe.',
+  espino: 'La estocada del Esgrimista abre las cerraduras de espino. Hay una en cada tierra que ya conoces.',
+  espinas: 'Con el amuleto de espinas, el escudo mágico ({focus} + {magic}) devuelve los golpes y hace brotar zarzas a tus pies.',
   polilla: 'Las polillas se encogen y brillan antes de lanzarse: un tajo en ese momento las detiene.',
   semilla: 'La semilla de luz se va apagando. Pasa junto a las flores de luna para alimentarla y evita los golpes hasta llegar a su farol.',
   corro: 'Las hadas del corro corren más que tú. Mantén {dash} sin soltar la dirección para ir montado, y recorta por dentro de la vuelta.',

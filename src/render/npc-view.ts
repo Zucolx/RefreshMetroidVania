@@ -32,6 +32,10 @@ const IDLE: Record<string, Partial<Pose>> = {
   lila: { Lx: 0.04, Ly: -0.1, Lz: 0.17, Rx: -0.04, Ry: -0.12, Rz: 0.17, Le: 0.9, Re: 0.9, sPitch: 0.1, nPitch: -0.1, ry: 0.1, rz: -0.2, lp: 1, rp: 1.2 },
   menta: { Lx: 0.15, Ly: -0.42, Lz: 0.02, Rx: -0.02, Ry: -0.2, Rz: 0.2, Re: 0.8, lp: 1, rp: 1, ry: 0.05, rz: -0.12 },
   esgrimista: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.17, Ry: -0.26, Rz: 0.16, Re: 0.5, bx: 0.05, by: -1, bz: 0.12, sPitch: -0.03, lx: 0.12, rx: -0.1, hRoll: 0.03, hYaw: 0.15 },
+  zarzamora: { Lx: -0.1, Ly: -0.22, Lz: 0.22, Le: 0.8, Rx: 0.07, Ry: -0.2, Rz: 0.23, Re: 0.8, sPitch: 0.1, nPitch: -0.02, hy: -0.02 },
+  espina: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.13, Ry: -0.36, Rz: 0.02, Re: 1, hRoll: 0.05, sRoll: -0.04, lx: 0.14, lt: 0.35, rx: -0.12, rt: -0.3 },
+  jardinero: { Rx: -0.14, Ry: -0.16, Rz: 0.2, Re: 0.8, bx: 0.05, by: 1, bz: 0.08, Lx: 0.12, Ly: -0.4, Lz: 0.08, sPitch: 0.05 },
+  cardo: { Lx: 0.15, Ly: -0.28, Lz: 0.14, Le: 0.9, Rx: -0.12, Ry: -0.12, Rz: 0.2, Re: 0.7, bx: -0.2, by: 0.8, bz: 0.6, sPitch: -0.03, lx: 0.13, rx: -0.12 },
   lenadora: { Rx: -0.05, Ry: -0.17, Rz: 0.2, Re: 0.6, bx: -0.12, by: 0.62, bz: -0.78, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
 };
 /** Lo que llevan en la mano. */
@@ -44,6 +48,9 @@ export function held(id: string): THREE.Object3D | null {
   else if (id === 'dura') { k.cyl(0.024, 0.028, 0.8, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.36, 0.17, 0.17, '#8f98a8', [0, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [0.13, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [-0.13, 0.52, 0]); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
   else if (id === 'juncia') { k.cyl(0.02, 0.022, 0.9, '#7a5a3a', [0, 0.1, 0], undefined, 7); k.add(new THREE.CylinderGeometry(0.05, 0.035, 0.09, 8), '#5a4a3a', [0.03, 0.58, 0], [0, 0, -0.5]); }
+  // El jardinero, su rastrillo; Cardo, una espada de palo
+  else if (id === 'jardinero') { k.cyl(0.02, 0.024, 1.7, '#8a6243', [0, 0.05, 0], undefined, 8); k.box(0.42, 0.04, 0.05, '#7f8aa0', [0, 0.92, 0]); for (let i = 0; i < 6; i++) k.cyl(0.01, 0.014, 0.13, '#7f8aa0', [-0.19 + i * 0.076, 0.92, 0.07], [Math.PI / 2, 0, 0], 5); }
+  else if (id === 'cardo') { k.box(0.045, 0.62, 0.02, '#c8a070', [0, 0.38, 0]); k.box(0.2, 0.035, 0.035, '#a87a4a', [0, 0.08, 0]); k.cyl(0.016, 0.016, 0.16, '#8a5a34', [0, 0, 0], undefined, 6); }
   else if (id === 'nela') { k.cyl(0.02, 0.026, 1.0, '#7a5a3a', [0, -0.36, 0], undefined, 7); k.add(new THREE.TorusGeometry(0.06, 0.02, 6, 12, 3.3), '#7a5a3a', [0.06, 0.13, 0]); }
   else return null;
   const m = withOutline(new THREE.Mesh(k.build(), toon({ vertexColors: true, rim: 0.4 })), 0.6); m.castShadow = true; const g = new THREE.Group(), w = new THREE.Group(); g.add(m);
@@ -53,6 +60,7 @@ export function held(id: string): THREE.Object3D | null {
 }
 
 const fairyWing = (s: number) => { const p = new THREE.Shape(); p.moveTo(0, 0); p.bezierCurveTo(0.12, 0.42, 0.62, 0.62, 0.74, 0.4); p.bezierCurveTo(0.76, 0.16, 0.4, -0.02, 0, 0); return new THREE.ShapeGeometry(p, 10).scale(s, 1, 1); };
+const ELVES = new Set(['esgrimista', 'zarzamora', 'espina', 'jardinero', 'cardo']);
 class NpcView {
   readonly m: HumanoidModel; private pose: Pose = { ...REST }; private chains: Chain[] = []; private yaw: number; private t = Math.random() * 9; private blinkT = 2; private look = 0; readonly d: NpcDef; private wings: THREE.Mesh[] = [];
   constructor(d: NpcDef) {
@@ -62,7 +70,7 @@ class NpcView {
     this.m.group.position.set(d.x, d.y, d.z);
     // Alas de hada: cuatro láminas finas que casi no paran quietas
     if (L.wings) { const wm = new THREE.MeshBasicMaterial({ color: L.wings, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }); for (const s of [1, -1]) for (const [q, y, a] of [[0.95, 0.06, 0.35], [0.66, -0.06, -0.55]] as const) { const w = new THREE.Mesh(fairyWing(s), wm); w.scale.setScalar(q); w.position.set(s * 0.03, y, -0.11); w.rotation.z = s * a; this.wings.push(w); r.bones.chest.add(w); } const h = halo(L.wings, 2.6, 0.13); h.position.y = 1; this.m.group.add(h); }
-    if (L.wings || d.look === 'esgrimista') r.bones.head.add(elfEars(L.skin, d.look === 'reina' ? L.trim : undefined));
+    if (L.wings || ELVES.has(d.look)) r.bones.head.add(elfEars(L.skin, d.look === 'reina' ? L.trim : undefined));
   }
   update(dt: number, g: Game): void {
     const t = (this.t += dt), p = g.player.pos, d = Math.hypot(p.x - this.d.x, p.z - this.d.z), s = g.story, D = s?.dialog, talking = !!D && D.npc === this.d.id && D.shown < D.text.length, inTalk = s?.partner?.id === this.d.id || (!!s?.partner && (this.d.id === 'maga' || this.d.id === 'artificiero') && (s.partner.id === 'maga' || s.partner.id === 'artificiero'));

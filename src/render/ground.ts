@@ -5,6 +5,7 @@ import { clamp, lerp, smooth } from '../core/math.ts';
 import { noise } from '../data/terrain.ts';
 import { BOG, BP, mudAt } from '../data/bog.ts';
 import { GP, LAMPS } from '../data/glade.ts';
+import { TP } from '../data/thorn.ts';
 import { SP, slickAt, trackAt, TRACK_W } from '../data/slimes.ts';
 import { PLACES } from '../data/world.ts';
 import type { Level, Paint, Region } from '../sim/level.ts';
@@ -22,6 +23,7 @@ const V = { dry: rgb('#a89a4a'), gold: rgb('#d3b65a'), shade: rgb('#7f8a4c'), di
 const B = { grass: rgb('#5d7848'), hi: rgb('#7f8c50'), wet: rgb('#3f5c42'), dirt: rgb('#8a7350'), mud: rgb('#54412e'), mudHi: rgb('#77603f'), shore: rgb('#6a5c42'), ash: rgb('#8f8a6a'), stone: rgb('#7a7058') };
 const N = { grass: rgb('#3f7f86'), grassHi: rgb('#5fa58e'), violet: rgb('#5d5a9a'), dirt: rgb('#8e84a6'), stone: rgb('#b9b4d6'), glow: rgb('#7fe8d0'), sand: rgb('#7f86b0'), warm: rgb('#e8dca0'), glass: rgb('#6f86c8') };
 const J = { grass: rgb('#86cfa0'), hi: rgb('#b9e2a4'), rose: rgb('#8fd8c0'), sky: rgb('#d3e88f'), dirt: rgb('#ecd3bd'), stone: rgb('#cfd0e6'), iron: rgb('#77737c'), junk: rgb('#a08f78'), slick: rgb('#ffd02e'), slickHi: rgb('#fff09a'), rim: rgb('#ef9f1e'), quartz: rgb('#f2cfe6') };
+const T = { grass: rgb('#5c7a58'), hi: rgb('#8a9a66'), plum: rgb('#6f5a78'), dirt: rgb('#a88a88'), stone: rgb('#b4a6ae'), petal: rgb('#e08aa4'), moss: rgb('#3f6a55'), den: rgb('#6a5a58'), denHi: rgb('#8c7a70'), warm: rgb('#a8bc6a'), rose: rgb('#f0a8b8'), cream: rgb('#dcc8b4') };
 /** Color del suelo de cada región. */
 const SHADES: Record<string, Shade> = {
   brisaclara: (x, z, p, _h, n, n2) => {
@@ -51,6 +53,15 @@ const SHADES: Record<string, Shade> = {
     if (slickAt(x, z) > 0) { const { d, s } = trackAt(x, z), k = slickAt(x, z), v = (((s - d * 0.9) % 9) + 9) % 9; let q = mixc(J.slick, J.slickHi, smooth(clamp(1 - Math.abs(v - 2) / 1.3, 0, 1)) * smooth(clamp((TRACK_W - 0.9 - d) / 0.8, 0, 1)) * 0.95); q = mixc(q, J.rim, smooth(clamp((d - TRACK_W + 1.5) / 0.7, 0, 1)) * 0.75); c = mixc(c, q, k); }
     // Junto al portón aún se nota la lluvia.
     const w = smooth(clamp((z - 964) / 34, 0, 1)); return w < 1 ? mixc(SHADES.pantano(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+  },
+  // Bosque espinoso: musgo apagado, manchas ciruela y corros de pétalos caídos. En el pueblo, césped cuidado y tierra crema.
+  espinoso: (x, z, p, h, n, n2) => {
+    const near = (q: readonly number[], r: number, w: number) => smooth(clamp((r - Math.hypot(x - q[0], z - q[1])) / w, 0, 1)), f = noise(x / 3.1 + 70, z / 3.1), g = noise(x / 15 + 210, z / 15), town = near(TP.pueblo, 60, 14);
+    let c = mixc(mixc(T.grass, T.hi, clamp(n * 1.4 - 0.25, 0, 1)), T.plum, smooth(clamp(n2 * 2 - 0.85, 0, 1)) * 0.7); c = mixc(c, T.moss, p.forest * 0.55); c = mixc(c, mixc(T.warm, T.hi, n * 0.6), town * 0.85);
+    c = mixc(c, T.petal, smooth(clamp((g - 0.56) * 5, 0, 1)) * smooth(clamp(f * 2.4 - 0.9, 0, 1)) * 0.62); const den = near(TP.cima, 34, 8); c = mixc(c, mixc(T.den, T.denHi, clamp(n * 1.5 - 0.3, 0, 1)), den * 0.9);
+    c = mixc(c, mixc(T.dirt, T.cream, town), p.path * 0.88); c = mixc(c, mixc(T.stone, T.cream, town * 0.7), p.stone * 0.9 * (1 - den * 0.8)); c = mixc(c, T.rose, near([TP.rosal[0], TP.rosal[1]], 16, 9) * smooth(clamp(f * 2 - 0.5, 0, 1)) * 0.7);
+    // Al sur aún manda el Valle, y al oeste la noche del Claro.
+    const s = smooth(clamp((z - 194) / 40, 0, 1)), w = smooth(clamp((x - 194) / 40, 0, 1)); if (s < 1) c = mixc(SHADES.valle(x, z, { ...p, forest: 0 }, h, n, n2), c, s); return w < 1 ? mixc(SHADES.claro(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
   },
   // Noche del Claro: hierba azulada, manchas de musgo que brilla y charcos de luz bajo las flores de luna.
   claro: (x, z, p, h, n, n2) => {
@@ -97,7 +108,7 @@ export class Ground {
     yield;
     // Sombra suave al pie de árboles y edificios: asienta todo a lo lejos.
     const shade = (x: number, z: number, r: number, a: number, bare: number) => { const ci = (x - X0) / px, cj = (z - Z0) / px, R = Math.ceil(r / px); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = Math.hypot(i, j) * px / r; if (q >= 1) continue; const a1 = Math.floor(ci + i), b1 = Math.floor(cj + j); if (a1 < 0 || b1 < 0 || a1 >= MAP || b1 >= MAP) continue; const k = (b1 * MAP + a1) * 4, m = 1 - a * smooth(1 - q); d[k] *= m; d[k + 1] *= m; d[k + 2] *= m * 0.4 + 0.6 * Math.sqrt(m); if (q < bare) d[k + 3] = 0; } };
-    const buildings = l.buildings.filter(near); for (const b of buildings) if (b.type === 'ruinhouse') shade(b.x, b.z, 6.5, 0.32, 0.6); else if (b.type === 'belfry') shade(b.x, b.z, 6, 0.35, 0.7); else if (b.type === 'tent' || b.type === 'hay' || b.type === 'cart') shade(b.x, b.z, 2.8, 0.25, 0.6);
+    const buildings = l.buildings.filter(near); for (const b of buildings) if (b.type === 'ruinhouse') shade(b.x, b.z, 6.5, 0.32, 0.6); else if (b.type === 'belfry' || b.type === 'elfhouse') shade(b.x, b.z, 6 * (b.s ?? 1), 0.35, 0.7); else if (b.type === 'rosebush') shade(b.x, b.z, 1.9, 0.3, 0.4); else if (b.type === 'hedge') shade(b.x, b.z, 2.6, 0.3, 0.5); else if (b.type === 'stems') shade(b.x, b.z, 15, 0.4, 0.4); else if (b.type === 'tent' || b.type === 'hay' || b.type === 'cart') shade(b.x, b.z, 2.8, 0.25, 0.6);
     for (const t of l.trees) if (near(t)) shade(t.x - 0.8, t.z + 0.9, 3.3 * t.s, 0.3, 0.12);
     for (const b of buildings) if (b.type === 'cottage' || b.type === 'tavern' || b.type === 'mill') shade(b.x, b.z, b.type === 'tavern' ? 10 : b.type === 'mill' ? 5 : 6, 0.35, b.type === 'mill' ? 0.7 : 0.72);
     for (const b of buildings) if (b.type === 'tavern') for (const q of [-4.6, -1.5, 1.5, 4.6]) shade(b.x + Math.sin(b.yaw) * 7.1 + Math.cos(b.yaw) * q, b.z + Math.cos(b.yaw) * 7.1 - Math.sin(b.yaw) * q, 3.5, 0.05, 0.95);

@@ -97,6 +97,13 @@ export const CONFIG = {
     wallSlide: 2.8, wallJump: 14, wallUp: 20.5, zipSpeed: 46, zipTime: 0.19, zipDamage: 12, zipCooldown: 0.7, paralyzeChance: 0.15, paralyzeTime: 1.5,
     surfSpeed: 23.5, surfTurn: 2.7, surfDamage: 10, entryDamage: 16, entryRadius: 4.4,
   },
+  /** Esgrimista (cifras de RE·IMAGE en metros). */
+  duelist: {
+    cut: 8, poke: 12, cutTime: 0.19, pokeTime: 0.25, comboWindow: 0.4, reach: 3, pokeExtra: 0.7,
+    chargeDelay: 0.3, chargeTime: 0.6, thrustDamage: 40, thrustSpeed: 34, thrustTime: 0.21, thrustReach: 2.6, crit: 0.25, phantoms: 3, phantom: 15, phantomDelay: 0.25, phantomGap: 0.18,
+    stanceTime: 0.5, stanceCooldown: 1.2, counterCooldown: 0.35, counterInvuln: 0.45, counter: 32, counterRange: 24,
+    broomSpeed: 25, broomTurn: 2.7, joust: 16,
+  },
   hazards: { spike: 15, lava: 25, water: 0 },
   /** Nadar: `deep` es la hondura a la que se deja de hacer pie y `float`, lo que queda bajo el agua. */
   swim: { deep: 0.95, float: 1.14, speed: 5.6, fast: 8.2, accel: 26, jump: 19.5, lip: 1.5 },
@@ -133,6 +140,14 @@ export const CONFIG = {
   sparkgob: { hp: 44, range: 17, leash: 36, speed: 6.8, keep: 9, damage: 9, aim: 0.55, cooldown: 2, ballSpeed: 15, fuse: 1, blast: 2.7, blastDamage: 14, blastFoes: 26 },
   /** Mecha Goblin: cifras de RE·IMAGE en metros, con más vida porque aquí peleáis tres. */
   mecha: { hp: 2700, speed: 3.9, huntSpeed: 7.4, contactDamage: 12, pounceDamage: 22, pounceRadius: 5, sweepDamage: 20, sweepRange: 6.2, netSpeed: 16, missileDamage: 12, overloadDamage: 12, scanEvery: 7, adaptTime: 9, adaptTimeRage: 7, rebootTime: 3.2, rebootRage: 2.4, rebootMult: 2, antiMagic: 0.15, armor: 0.3, electricMult: 0.6, shockDamage: 10 },
+  // Bosque espinoso
+  bramble: { hp: 34, damage: 8, burn: 0.9, spread: 0.26, reach: 4.1, regrow: 14 },
+  vinetreant: { hp: 110, speed: 1.5, reveal: 8.5, range: 12, reach: 10.5, speedOut: 46, damage: 14, windup: 0.72, cooldown: 2.4 },
+  palegob: { hp: 40, range: 18, leash: 30, walk: 4, run: 8.4, keep: 10, flee: 6, aim: 0.42, cooldown: 1.6, damage: 9, speedOut: 18 },
+  /** La bruja: cifras de RE·IMAGE en metros, con más vida porque aquí peleáis tres. */
+  witch: { hp: 2300, height: 5.6, chain: 2.5, cageHits: 3, fallTime: 3.4, fallMult: 1.5, seedDamage: 8, maxBrambles: 5, fireSpeed: 14, fireDamage: 14, potionDamage: 16, potionRadius: 3, poisonDamage: 6, poisonRadius: 2.2, poisonTime: 5, thornDamage: 14, thornRadius: 1.8, thornWarn: 0.75, swoopSpeed: 20, swoopDamage: 16, allyThrust: 32, allyBlock: 1.4 },
+  ember: { radius: 4.2, damage: 22, rest: 7 },
+  thorns: { damage: 18, time: 3, radius: 1.9, dps: 14, cooldown: 0.6 },
   coil: { hits: 4, cycle: 4.4, live: 2.4, shock: 9 },
   bubble: { speed: 4.6, gap: 7.5 },
   slick: { run: 0.5, ride: 0.42 },
@@ -141,7 +156,7 @@ export const CONFIG = {
   moonMoth: { hp: 640, scale: 2.5, range: 60, lightRange: 60, dive: 23, damage: 16, gustDamage: 12, windup: 0.6, cooldown: 1.6, rest: 2.6 },
   fencer: { hp: 420, speed: 7.5, reach: 2.9, damage: 9, lungeDamage: 15, block: 0.5 },
   weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
-  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70] } as Record<string, [number, number]>,
+  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -224,7 +239,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
     ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
-    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['mecha.hp', 'Mecha Goblin: vida', 200, 4000, 50], ['scrapBoss.hp', 'Chatarrón: vida', 100, 2000, 20], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
+    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['mecha.hp', 'Mecha Goblin: vida', 200, 4000, 50], ['witch.hp', 'Bruja: vida', 200, 4000, 50], ['scrapBoss.hp', 'Chatarrón: vida', 100, 2000, 20], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
     ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];
