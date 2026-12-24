@@ -6,6 +6,7 @@ import { RACE } from '../data/harbor.ts';
 import { clamp, dist2, dist3, wrap, yawOf, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { PropDef } from './level.ts';
+import { surface } from './level.ts';
 
 export class Prop {
   readonly def: PropDef;
@@ -93,7 +94,9 @@ export class Props {
     for (const c of this.coins) c.update(dt, g);
     if (this.coins.some((c) => c.dead)) this.coins = this.coins.filter((c) => !c.dead);
     for (const o of this.list) {
-      const d = o.def; o.t += dt; o.since += dt; if (d.kind === 'racer' && this.racer(o, dt, g)) continue; if (d.kind === 'hoops') { this.hoops(o, dt, g); continue; }
+      const d = o.def; o.t += dt; o.since += dt;
+      // Un cofre hundido suelta burbujas de vez en cuando: así se le adivina desde arriba.
+      if (d.kind === 'chest' && !o.on && d.id.startsWith('hundido') && Math.floor(o.t / 1.3) !== Math.floor((o.t - dt) / 1.3) && dist2(o.pos, g.player.pos) < 45) for (const y of g.player.diving ? [0.8, 1.6] : [surface(g.level, o.pos.x, o.pos.z) - o.pos.y + 0.1]) g.emit('bubble', { ...o.pos, y: o.pos.y + y }, { kind: 'suelta' }); if (d.kind === 'racer' && this.racer(o, dt, g)) continue; if (d.kind === 'hoops') { this.hoops(o, dt, g); continue; }
       if (Math.abs(o.pos.x - p.pos.x) > 40 || Math.abs(o.pos.z - p.pos.z) > 40) continue;
       if (d.kind === 'bounce') {
         const y = p.pos.y - o.pos.y;

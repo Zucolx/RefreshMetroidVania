@@ -5,7 +5,7 @@ import { yawOf, type V3 } from '../src/core/math.ts';
 import type { Action } from '../src/core/controls.ts';
 import { CONFIG as C, DEFAULTS } from '../src/data/config.ts';
 import { BOTTLES, BUOYS, CLUES, COFA, DECK, HOUSES, HP, LIGHT, OLD, RACE, RIGS, ROADS, TIDE } from '../src/data/harbor.ts';
-import { SEALED, SUNKEN } from '../src/data/story.ts';
+import { DROWNED, SEALED, SUNKEN } from '../src/data/story.ts';
 import { TRIALS, trialProgress } from '../src/data/trials.ts';
 import { buildWorld } from '../src/data/world.ts';
 import { Game, STEP } from '../src/sim/game.ts';
@@ -49,6 +49,11 @@ test('Puerto: se recorren andando todos los caminos, de ida y de vuelta', () => 
 test('Puerto: a pie y a nado se llega a todo, menos a lo sellado', () => {
   const g = new Game({ level, enemies: false, progress: progress('gate:puerto') }), ex = new Explorer(g, (x) => x < -556).run({ x: -606, y: 7.2, z: -384 }), bad: string[] = [], tight = (id: string) => /^vault|^garra/.test(id);
   for (const p of level.props) { if (!IN(p) || ['mist', 'fogbank', 'hoops', 'wisp', 'anchor', 'clawwall', 'wind'].includes(p.kind)) continue; const shut = tight(p.id) || p.id === 'aduana' && p.kind === 'chest' || p.kind === 'diary', ok = ex.near(p, shut ? 1.3 : 2.4); if (ok === shut) bad.push(`${p.kind} ${p.id} ${ok ? 'debería estar sellado' : 'no se alcanza'} (${p.x.toFixed(0)}, ${p.y.toFixed(1)}, ${p.z.toFixed(0)})`); } for (const n of level.npcs) if (IN(n) && !ex.near(n)) bad.push('vecino ' + n.id); for (const t of level.tables) if (IN(t) && !ex.near(t)) bad.push('mesa ' + t.name); assert.deepEqual(bad, []);
+});
+test('cofres hundidos: hay agua de sobra encima, desde arriba no se abren y buceando sí', () => {
+  for (const d of DROWNED) { const c = level.props.find((p) => p.kind === 'chest' && p.id === d.id)!, w0 = surface(level, d.x, d.z); assert.ok(w0 - c.y > 2.4, `${d.id}: ${(w0 - c.y).toFixed(1)} m`);
+    const w = new Trip(tides(), false); w.drop(d.x, d.z, w0 + 0.4); assert.ok(w.p.tread !== null, `${d.id}: de pie sobre el agua`); assert.ok(!w.s.near || w.s.near.name !== 'Cofre', `${d.id}: desde arriba no`); assert.ok(w.p.canDive(w.g), `${d.id}: se puede bucear`);
+    w.p.submerge(w.g); w.p.pos.y = c.y + 0.4; w.run(0.15); w.tap('item', 0.2); w.run(0.5); assert.ok(w.s.data.taken['chest:' + d.id], `${d.id}: se abre buceando`); }
 });
 test('faro: la rampa se sube andando y arriba hay sitio; las vergas llevan a la cofa y el puente a la otra', () => {
   const w = new Trip(progress('gate:puerto'), false), L = LIGHT, y0 = level.height(L.x, L.z), b = level.buildings.find((q) => q.type === 'lighthouse')!, a0 = b.yaw; w.put({ x: L.x + Math.sin(a0) * L.path, y: y0, z: L.z + Math.cos(a0) * L.path }); let a = a0, t = 0; while (w.p.pos.y < y0 + L.h - 0.7 && t < 40) { a = Math.atan2(w.p.pos.x - L.x, w.p.pos.z - L.z); const n = a + 0.32; w.cam = yawOf(L.x + Math.sin(n) * L.path - w.p.pos.x, L.z + Math.cos(n) * L.path - w.p.pos.z); w.inp.stick = { x: 0, y: 1 }; w.run(STEP); t += STEP; } assert.ok(w.p.pos.y > y0 + L.h - 0.8, `se queda a ${(w.p.pos.y - y0).toFixed(1)} m`);
@@ -115,6 +120,6 @@ test('botellas: cinco recados y un corazón; regata: ocho boyas montado sobre el
   w.npc('lia2'); assert.ok(w.s.has('q_regata')); const [x0, z0] = BUOYS[0]; w.drop(x0 + 4, z0 - 22); let t = 0, i = 0; const T = [...BUOYS, BUOYS[0]]; w.inp.stick = { x: 0, y: 1 }; while (!w.s.has('regata') && t < 90) { const [x, z] = T[Math.min(i, T.length - 1)]; w.cam = yawOf(x - w.p.pos.x, z - w.p.pos.z); if (!w.p.kit.riding) w.inp.tap('dash'); w.run(STEP); t += STEP; if (Math.hypot(x - w.p.pos.x, z - w.p.pos.z) < 3.6) i = Math.min(i + 1, T.length - 1); } assert.ok(w.s.has('regata'), `en ${t.toFixed(0)} s, boya ${i}`); assert.ok(RACE.time < 60); w.inp.stick = { x: 0, y: 0 }; w.run(0.5); w.npc('lia2'); assert.ok(w.s.data.taken['gem:lia']);
 });
 test('gigante dormido del puerto: tesoros, sellos, casas y mesas cuadran', () => {
-  const t = TRIALS.find((q) => q.id === 'puerto')!; assert.equal(level.region(t.at[0], t.at[1])!.id, 'paramo'); const v = level.props.filter((p) => p.kind === 'chest' && IN(p) && p.id.startsWith('vault-')); assert.equal(v.length, 5); for (const p of v) assert.ok(p.id in SEALED, p.id); for (const id of SUNKEN) { const p = level.props.find((k) => k.id === id && k.kind === 'chest')!; assert.ok(p, id); assert.ok(p.y < TIDE + 1.6, `${id} a ${p.y.toFixed(1)}`); } assert.equal(HOUSES.length, 9); assert.equal(level.tables.filter(IN).length, 6); for (const id of Object.keys(BOTTLES)) assert.ok(level.props.some((p) => p.kind === 'bottle' && p.id === id)); for (const [x, z] of BUOYS) assert.ok(surface(level, x, z) > -90 && level.height(x, z) < -3, `boya ${x}, ${z}`);
+  const t = TRIALS.find((q) => q.id === 'puerto')!; assert.equal(level.region(t.at[0], t.at[1])!.id, 'paramo'); const v = level.props.filter((p) => p.kind === 'chest' && IN(p) && p.id.startsWith('vault-')); assert.equal(v.length, 5); for (const p of v) assert.ok(p.id in SEALED, p.id); for (const id of SUNKEN) { const p = level.props.find((k) => k.id === id && k.kind === 'chest')!; assert.ok(p, id); if (IN(p)) assert.ok(p.y < TIDE + 1.6, `${id} a ${p.y.toFixed(1)}`); } assert.equal(HOUSES.length, 9); assert.equal(level.tables.filter(IN).length, 6); for (const id of Object.keys(BOTTLES)) assert.ok(level.props.some((p) => p.kind === 'bottle' && p.id === id)); for (const [x, z] of BUOYS) assert.ok(surface(level, x, z) > -90 && level.height(x, z) < -3, `boya ${x}, ${z}`);
   const hearts = level.props.filter((p) => p.kind === 'heart' || p.gives === 'heart').length; assert.equal((hearts + 4) % 4, 0, `${hearts} corazones y 4 regalados`);
 });

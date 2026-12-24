@@ -1027,7 +1027,7 @@ export class Story {
     for (const t of g.level.tables) offer(t, 2.6, { label: 'Sentarse a descansar', name: t.name, table: t, act: () => {} });
     for (const o of g.props.list) {
       const d = o.def;
-      if (d.kind === 'chest' && !o.on) offer(o.pos, 2.1, { label: 'Abrir', name: 'Cofre', act: () => this.openChest(o) });
+      if (d.kind === 'chest' && !o.on && (p.diving || !d.id.startsWith('hundido'))) offer(o.pos, 2.1, { label: 'Abrir', name: 'Cofre', act: () => this.openChest(o) });
       else if (d.kind === 'inspect' && (d.id === 'taller' && this.has('gate:taller-puerta') || d.id === 'paso-zarzas' && this.has('gate:bosque') || d.id === 'paso-west' && this.has('gate:fragua') || d.id === 'paso-puerto' && this.has('gate:puerto'))) continue;
       else if (d.kind === 'inspect') offer(o.pos, d.r ?? 2.5, { label: 'Examinar', name: d.name!, act: () => { if (d.id === 'atril') this.flag('q_coro'); this.play(d.id === 'taller' ? this.workshop() : this.inspect(d.id === 'galeon' && this.has('banquete') ? TEXTS.galleon : d.text!)); } });
       else if (d.kind === 'magicDoor' && d.needs && !this.has(d.needs)) continue;

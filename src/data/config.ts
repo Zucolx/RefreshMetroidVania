@@ -193,7 +193,7 @@ export const CONFIG = {
   canonero: { hp: 120, range: 26, speed: 2.4, turn: 1.55, aim: 0.62, cooldown: 2.3, ballSpeed: 15, ballDamage: 17, blast: 2, backMult: 1.7 },
   pirana: { hp: 14, range: 15, leap: 8, swim: 6.4, gravity: 34, warn: 0.42, cooldown: 2, damage: 9 },
   bosun: { hp: 620, scale: 1.45 },
-  tiburon: { hp: 2600, rageMult: 1.25, swim: 15, hunt: 13, bite: 16, leap: 6.4, contact: 15, anchor: 15, rifle: 13, shot: 27, aim: 0.85, reload: 0.46, warn: 0.75, charge: 22, chargeDamage: 20, stunned: 2.7, openMult: 1.5, window: 3.8, piranhaWarn: 0.8 },
+  tiburon: { hp: 1000, rageMult: 1.25, swim: 21, hunt: 13, bite: 16, leap: 6.4, contact: 15, anchor: 15, rifle: 13, shot: 27, aim: 0.85, reload: 0.46, warn: 0.75, charge: 22, chargeDamage: 20, stunned: 3.4, openMult: 1.8, window: 3, piranhaWarn: 0.8 },
   // Amuleto de las mareas: burbujas y buceo
   tides: { bubbles: 3, bubbleDamage: 5, bubbleSpeed: 15, bubbleRange: 11, trap: 1.5, again: 14, /** Hay que tener esta agua debajo para sumergirse. */ depth: 1.9 },
   dive: { speed: 6.6, fast: 9.6, accel: 22, dash: 19, turn: 9, volley: 0.34, bubble: 12 },

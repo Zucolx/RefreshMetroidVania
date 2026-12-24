@@ -49,7 +49,7 @@ test('Claro: se recorren andando todos los caminos', () => {
 });
 /** Lo que pide una habilidad en el Claro, y lo que solo sale tras la sala. */
 const GATED = Object.keys(SEALED).filter((k) => ['poza', 'vault-jardin', 'vault-capullo', 'vault-raicilla', 'vault-rocio', 'vault-aguja'].includes(k)).concat(['jardin', 'capullo', 'raicilla', 'rocio', 'aguja']);
-const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && p.kind !== 'anchor' && p.kind !== 'racer' && p.kind !== 'wisp').map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
+const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && p.kind !== 'anchor' && p.kind !== 'racer' && p.kind !== 'wisp').map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 test('Claro: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
   const w = new Trip(), ex = new Explorer(w.g).run({ x: 0, y: 8, z: -150 }), seen = spots(); assert.ok(seen.length > 45, String(seen.length)); const bad: string[] = [];
   for (const { n, o, id } of seen) { if (n.startsWith('bell')) { if (!ex.near(o, 4, 6)) bad.push(n); continue; } const tight = id.startsWith('vault'), sealed = GATED.includes(id) || id.startsWith('garra-'); if (ex.near(o, tight ? 1.4 : 2.6, tight ? 1 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }

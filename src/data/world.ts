@@ -1,5 +1,6 @@
 // Brisaclara, la pradera y el Bosque mágico: un solo terreno sin cortes.
 // Orientación: +z es el este (hacia el bosque y el Ojo) y +x es el norte.
+import { DROWNED } from './story.ts';
 import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
 import { disc, PLAIN, type Block, type Level, type Paint, type Region, type TreeKind } from '../sim/level.ts';
 import { bakeHeights, CELLS, distTo, emptyParts, fbm, HALF, hash, noise, placer, ridge, roomy, segDist, SIZE, type P2, type Parts } from './terrain.ts';
@@ -254,6 +255,7 @@ function homeRegion(o: Parts): Region {
 export function buildWorld(): Level {
   const o = emptyParts(), home = homeRegion(o), valle = valleyRegion(o, { terrain, paint, height: home.height }), claro = gladeRegion(o, { terrain, paint }), regions = [home, valle, claro, bogRegion(o), slimeRegion(o), thornRegion(o, claro, valle), forgeRegion(o, { height: home.height })];
   regions.push(moorRegion(o, regions[regions.length - 1])); regions.push(harborRegion(o, regions[regions.length - 1]));
+  for (const d of DROWNED) { const r = regions.find((q) => Math.abs(d.x - q.cx) <= SIZE / 2 && Math.abs(d.z - q.cz) <= SIZE / 2)!; o.props.push({ kind: 'chest', id: d.id, x: d.x, y: r.height(d.x, d.z), z: d.z, yaw: d.x, gives: d.gives, coins: d.coins }); }
   const G = 9, grid: (Region | undefined)[] = new Array(G * G); for (const r of regions) grid[(Math.round(r.cx / SIZE) + 4) * G + Math.round(r.cz / SIZE) + 4] = r;
   /** Región de un punto; fuera del continente, la más cercana. */
   const at = (x: number, z: number): Region => {

@@ -169,7 +169,12 @@ export const SEALED: Record<string, [string, string]> = {
   poza: ['poza', 'Bajo un suelo agrietado'], 'vault-jardin': ['jardin', 'Tras un velo de ánimas'], 'vault-capullo': ['capullo', 'Tras una reja oxidada'],
 };
 /** Tesoros que están bajo el agua: hay que saber bucear. */
-export const SUNKEN = new Set(['pecio', 'arrecife', 'pilotes', 'cenote']);
+/** Cofres hundidos en las aguas de las primeras tierras: esperan al amuleto de las mareas. */
+export const DROWNED: { id: string; x: number; z: number; gives: 'heart' | 'mana'; coins: number }[] = [
+  { id: 'hundido-brisa', x: -97, z: 86, gives: 'heart', coins: 60 }, { id: 'hundido-valle', x: 354, z: 137, gives: 'mana', coins: 60 }, { id: 'hundido-claro', x: -121, z: 329, gives: 'heart', coins: 70 }, { id: 'hundido-pantano', x: -28, z: 755, gives: 'mana', coins: 70 },
+  { id: 'hundido-slimes', x: 107, z: 1208, gives: 'mana', coins: 70 }, { id: 'hundido-espinas', x: 242, z: 296, gives: 'heart', coins: 80 }, { id: 'hundido-paramo', x: -566, z: -440, gives: 'heart', coins: 80 },
+];
+export const SUNKEN = new Set(['pecio', 'arrecife', 'pilotes', 'cenote', ...DROWNED.map((d) => d.id)]);
 /** Páginas del diario del capitán. */
 export const DIARY = [
   '«Día 1. Hemos saqueado Puerto Salitre. Nos llevamos el arca del pueblo, llena de plata. Fiesta».',

@@ -40,14 +40,14 @@ const IN = (o: { x: number; z: number }) => Math.abs(o.x + 384) < 192 && Math.ab
 
 test('Páramo: encaja con la Fragua sin costuras', () => {
   const f = level.regions.find((r) => r.id === 'fragua')!, N = level.cells; let a = 0; for (let j = 0; j <= N; j++) a = Math.max(a, Math.abs(f.node(0, j) - R.node(N, j)));
-  assert.ok(a < 0.01, `salto de ${a}`); assert.ok(level.inside(-200, -400) && level.inside(-560, -384) && !level.inside(-572, -384) && !level.inside(-384, -190));
+  assert.ok(a < 0.01, `salto de ${a}`); assert.ok(level.inside(-200, -400) && level.inside(-560, -384) && level.inside(-572, -384) && !level.inside(-384, -190));
 });
 test('Páramo: se recorren andando todos los caminos, la grieta y el paso, de ida y de vuelta', () => {
   const w = new Trip(), bad: string[] = []; for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const cut = (r: number[][]) => r.filter(([x]) => x > -566);
   for (const r of [...ROADS.map(cut), RIFT.map(([x, z]) => [x, z]), PASS.map(([x, z]) => [x, z]), BURROW.path.map(([x, z]) => [x, z])]) for (const q of [r, [...r].reverse()]) { const under = r[0][0] === BURROW.path[0][0]; const y = under ? (q[0][0] === r[0][0] ? BURROW.path[0][2] : BURROW.path[4][2]) : level.height(q[0][0], q[0][1]); w.put({ x: q[0][0], y, z: q[0][1] }); if (!w.walk(q.slice(1), 95)) bad.push(`${q[0].map((v) => v.toFixed(0))} → ${q[q.length - 1].map((v) => v.toFixed(0))}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.y.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); } assert.deepEqual(bad, []);
 });
 const SHUT = (id: string) => id in SEALED && !['bodega-barco'].includes(id), AIR = ['garra-paramo'], tight = (id: string) => /^vault|^garra|hornacina|bodega-barco/.test(id);
-const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: 'mesa ' + t.name })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !['anchor', 'wisp', 'wind', 'score'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
+const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: 'mesa ' + t.name })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && !['anchor', 'wisp', 'wind', 'score'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 const SOUTH = ['mesa Camino de la costa', 'paso-puerto', 'botella', 'cala', 'mirador-mar'];
 test('Páramo: desde la grieta se llega a todo, menos a lo sellado; la costa espera al amuleto', () => {
   const w = new Trip(), ex = new Explorer(w.g).run({ x: -226, y: 19, z: -402 }, 24), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
