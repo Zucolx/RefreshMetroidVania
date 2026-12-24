@@ -1,6 +1,8 @@
 // Historia: escenas, diálogos, misiones, vecinos, mesas y lo que se guarda.
 // Una escena es un generador que entrega pasos; cada paso dura hasta que
 // devuelve true. Así el guion se lee de arriba abajo.
+import { belowDecks, FLOORS, fromShip, HULL, onDeck, toShip, WELLS } from '../data/galleon.ts';
+import type { SunnyBoss } from './enemies/captain.ts';
 import { CONFIG as C } from '../data/config.ts';
 import type { InputFrame } from '../core/input.ts';
 import { dist2, dist3, yawOf, type V3 } from '../core/math.ts';
@@ -11,7 +13,7 @@ import { FencerAlly, type Witch } from './enemies/thorn.ts';
 import { LANTERNS, RACES } from '../data/glade.ts';
 import { HATCH, LAMPS } from '../data/forge.ts';
 import { MP, SHELLS } from '../data/moor.ts';
-import { BOTTLES, BUOYS, CLUES, OLD, RACE } from '../data/harbor.ts';
+import { BOTTLES, BUOYS, CLUES, HP, OLD, RACE } from '../data/harbor.ts';
 import type { SharkPirate } from './enemies/pirates.ts';
 import { Cart } from './cart.ts';
 import { DIARY, EYE, CRYSTALS, INGREDIENTS, INTRO, LETTERS, MEMORY_TEXT, PAGES_TEXT, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
@@ -30,6 +32,12 @@ export interface Near { label: string; name: string; pos: V3; table?: Table; act
 /** Toma de cámara impuesta por una escena. */
 export interface Shot { pos: V3; look: V3; cut: boolean; /** Si contesta alguien del equipo, se le mira a él. */ reply?: boolean }
 const TEXT_SPEED = 42;
+const SHIP_AT = { x: HP.ship[0], z: HP.ship[1] };
+/** Adónde lleva El Corazón del Mar. */
+const SAILS = [
+  { name: 'Muelle nuevo', x: -770, z: -384, yaw: Math.PI / 2, text: 'A puerto, entonces. Cinco minutos, seis si saludamos a las gaviotas.' }, { name: 'Isla del Sol', x: HP.isle[0], z: HP.isle[1], yaw: Math.PI / 2, text: 'Buen sitio. Ahí dormía la capitana cuando no tenía barco. Dice que las palmeras roncan.' },
+  { name: 'Rompeolas', x: HP.mole[0], z: HP.mole[1], yaw: Math.PI / 2, text: 'Al rompeolas. Sin romper nada, que lo he prometido.' }, { name: 'Cala de la sal', x: MP.cove[0], z: MP.cove[1], yaw: Math.PI, text: 'Costa del Páramo. Os dejamos en la arena y nos vamos antes de que nos pidan rescatar una caravana.' },
+];
 
 /** Centro de un objeto por su id. */
 const spotOf = (g: Game, id: string): V3 => g.props.list.find((p) => p.def.id === id)!.pos;
@@ -61,7 +69,7 @@ export class Story {
     for (const p of g.props.of('ingredient')) p.on = this.has('ing_' + p.def.id);
     for (const p of g.props.of('amulet')) p.on = this.has('amulet_' + p.def.id); for (const p of g.props.of('relic')) p.on = this.has(p.def.id);
     for (const p of g.props.of('piece')) p.on = this.has('pieza:' + p.def.id); for (const p of g.props.of('pond')) p.on = this.has('rosa_une'); for (const p of g.props.of('coil')) p.on = this.has('bobina:' + p.def.id); for (const p of g.props.of('page')) p.on = this.has('pagina:' + p.def.id); for (const p of g.props.of('mecha')) p.on = this.has('arena:mecha');
-    for (const p of g.props.of('root')) p.on = this.has('raiz:' + p.def.id); for (const p of g.props.of('memory')) p.on = this.has('recuerdo:' + p.def.id); for (const p of g.props.of('tomb')) p.on = this.has('lino_fin'); for (const p of g.props.of('hat')) p.on = this.has('arena:bruja'); for (const p of g.props.of('cria')) p.on = this.has('cria:' + p.def.id); for (const p of g.props.of('shell')) p.on = this.has('caracola:' + p.def.id); for (const p of g.props.of('bottle')) p.on = this.has('botella:' + p.def.id); for (const p of g.props.of('diary')) p.on = this.has('diario'); for (const p of g.props.of('beacon')) p.on = this.has('faro'); if (this.has('arena:lagarto') && this.has('lobo_une')) this.flag('gate:brecha');
+    for (const p of g.props.of('root')) p.on = this.has('raiz:' + p.def.id); for (const p of g.props.of('fogbank')) p.on = this.has(p.def.needs!); for (const p of g.props.of('memory')) p.on = this.has('recuerdo:' + p.def.id); for (const p of g.props.of('tomb')) p.on = this.has('lino_fin'); for (const p of g.props.of('hat')) p.on = this.has('arena:bruja'); for (const p of g.props.of('cria')) p.on = this.has('cria:' + p.def.id); for (const p of g.props.of('shell')) p.on = this.has('caracola:' + p.def.id); for (const p of g.props.of('bottle')) p.on = this.has('botella:' + p.def.id); for (const p of g.props.of('diary')) p.on = this.has('diario'); for (const p of g.props.of('beacon')) p.on = this.has('faro'); if (this.has('arena:lagarto') && this.has('lobo_une')) this.flag('gate:brecha');
     for (const k of ['seed', 'lantern'] as const) for (const p of g.props.of(k)) p.on = this.has('farol:' + p.def.id);
     for (const q of this.quests()) if (!q.done) this.known.add(q.id);
     const last = g.level.tables.find((t) => t.name === data.last);
@@ -76,7 +84,7 @@ export class Story {
   save(): void { this.data.potions = this.g.player.potions; this.data.who = this.g.player.who; this.data.team = [...this.g.player.team]; this.onSave(this.data); }
   apply(): void { const p = this.g.player; p.bonusHp = bonusHp(this.data); p.maxHp = p.maxHpOf(p.who); p.maxMana = maxMana(this.data); p.stars = { ...this.data.stars }; p.amulets = new Set(AMULET_IDS.filter((a) => this.has('amulet_' + a) && !this.data.off.includes(a))); p.hp = Math.min(p.hp, p.maxHp); }
   /** Todos los que se han unido (en el equipo caben tres). */
-  get roster(): CharId[] { return this.has('equipo') ? ['espadachin', 'maga', 'artificiero', ...(this.has('alq_une') ? ['alquimista' as const] : []), ...(this.has('rosa_une') ? ['rosa' as const] : []), ...(this.has('metal_une') ? ['metal' as const] : []), ...(this.has('esgrimista_une') ? ['esgrimista' as const] : []), ...(this.has('lobo_une') ? ['lobodragon' as const] : [])] : ['espadachin']; }
+  get roster(): CharId[] { return this.has('equipo') ? ['espadachin', 'maga', 'artificiero', ...(this.has('alq_une') ? ['alquimista' as const] : []), ...(this.has('rosa_une') ? ['rosa' as const] : []), ...(this.has('metal_une') ? ['metal' as const] : []), ...(this.has('esgrimista_une') ? ['esgrimista' as const] : []), ...(this.has('lobo_une') ? ['lobodragon' as const] : []), ...(this.has('sunny_une') ? ['sunny' as const] : [])] : ['espadachin']; }
   /** El equipo se cambia sentado a una mesa, o de pie junto a ella. */
   get canPick(): boolean { const p = this.g.player; return !!(p.resting || p.nearTable) && !this.g.inDanger(); }
   pickTeam(ids: CharId[]): void { if (!this.canPick || ids.length !== 3 || new Set(ids).size !== 3 || ids.some((c) => !this.roster.includes(c))) return; this.g.player.setTeam(ids); this.apply(); this.g.emit('buy', this.g.player.center); this.save(); }
@@ -91,7 +99,7 @@ export class Story {
     if (this.data.off.includes(id)) this.wear(id); else this.data.off = [...this.data.off, id]; this.apply(); this.save();
   }
   /** ¿Está este vecino en su sitio? Los compañeros dejan la taberna al unirse. */
-  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'rosa' || this.has('rosa_viva') && !this.has('rosa_une')) && (n.id !== 'metal' || this.has('metal_libre') && !this.has('metal_une')) && !(n.id === 'esgrimista' && this.g.arenas.active?.def.id === 'duelo') && this.woods(n.id) && this.port(n.id) && (n.id !== 'lobo' || this.wolfHere) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
+  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'rosa' || this.has('rosa_viva') && !this.has('rosa_une')) && (n.id !== 'metal' || this.has('metal_libre') && !this.has('metal_une')) && !(n.id === 'esgrimista' && this.g.arenas.active?.def.id === 'duelo') && this.woods(n.id) && this.port(n.id) && (n.id !== 'lobo' || this.wolfHere) && (n.id !== 'sunny' || this.sunnyHere) && (n.id !== 'contramaestre' || this.sailed) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
   /** Quién está en cada sitio del Bosque espinoso según cómo vaya la historia. */
   private woods(id: string): boolean {
     const h = this.has; switch (id) {
@@ -229,6 +237,7 @@ export class Story {
       if (h('faro')) out.push({ id: 'tiburon', title: 'El que doma tiburones', done: free, text: 'La niebla se ha abierto. Cruza los pontones, al final del muelle nuevo, y planta cara al capitán en el viejo muelle', at: this.arenaSpot('tiburon') });
       if (free) out.push({ id: 'mareas', title: 'Algo que le pertenece al mar', done: h('amulet_mareas'), text: 'Habla con la alcaldesa Marea, en la plaza', at: npc('marea2') });
       if (h('amulet_mareas')) out.push({ id: 'arca', title: 'El arca de Puerto Salitre', done: h('banquete'), text: h('arca') ? 'Lleva el arca a la alcaldesa, en la plaza' : 'Camina por el mar hasta el galeón y bucea: el arca está en el fondo, justo debajo', at: h('arca') ? npc('marea2') : pr('relic', 'arca') });
+      if (h('banquete')) out.push({ id: 'galeon', title: 'Tres cañonazos', done: h('sunny_une'), text: h('sunny_vista') ? 'Vuelve a la cubierta del galeón: Sunny te espera, espada en mano' : h('gate:reja') ? 'Sube a la cubierta del galeón' : h('mecha') ? 'Pon la mecha al cañón que apunta a la reja, en la cubierta de cañones' : h('porta_vista') ? 'Una reja cierra la escalera de cubierta. Busca en la bodega con qué encender el cañón que la apunta' : 'Alguien ha disparado los cañones del galeón. Sube por la plancha desde la balsa de popa y entra por la porta', at: h('gate:reja') ? this.arenaSpot('sunny') : h('mecha') ? pr('shipgun', 'reja') : h('porta_vista') ? pr('relic', 'mecha') : pr('inspect', 'galeon') });
       if (h('q_botellas') || bt > 0) out.push({ id: 'botellas', title: 'Más papel que peces', done: h('botellas_fin'), text: bt >= bn ? 'Llévale las botellas a Bruno' : `Botellas con recado: ${bt}/${bn} (falta${bn - bt > 1 ? 'n' : ''} ${Object.entries(BOTTLES).filter(([i]) => !h('botella:' + i)).map(([, v]) => v.name).join(', ')})`, at: bt >= bn ? npc(free ? 'bruno2' : 'bruno') : near(this.g.props.of('bottle').filter((o) => !o.on && (o.def.id !== 'arrecife' || h('amulet_mareas')))) });
       if (h('q_regata')) out.push({ id: 'regata', title: 'La regata de Lía', done: h('regata_fin'), text: h('regata') ? 'Cuéntale a Lía que has dado la vuelta entera' : `Pasa por las ${BUOYS.length} boyas de la bahía en menos de ${RACE.time} segundos, montado sobre el mar`, at: h('regata') ? npc('lia2') : { x: BUOYS[0][0], y: 0, z: BUOYS[0][1] } });
     }
@@ -252,7 +261,7 @@ export class Story {
   }
   update(dt: number, f: InputFrame): void {
     this.data.time += dt;
-    if (this.wolfHere) this.wolfT += dt; if (this.scene) { if (this.step!(dt, f)) this.next(); this.stage.update(dt, this.g, this); return; } this.stage.update(dt, this.g, this);
+    if (this.wolfHere) this.wolfT += dt; if (this.sunnyHere) { this.sunnyT += dt; if (!this.scene && this.g.enemies.some((e) => e.type === 'sunny' && !e.dead)) this.sunnyHere = false; } if (this.scene) { if (this.step!(dt, f)) this.next(); this.stage.update(dt, this.g, this); return; } this.stage.update(dt, this.g, this);
     if (this.due && this.dueT > 0) { this.dueT -= dt; if (this.dueT <= 0 && !this.g.inDanger() && !this.g.player.dead && this.g.player.onGround) { const t = this.due; this.due = ''; this.play(this.stare(t)); return; } if (this.dueT <= 0) this.dueT = 0.5; } else this.dueT = 6;
     this.updateNear(); this.pick(); this.wake2();
     this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.5; this.reveal(this.g.player.pos, 24); }
@@ -722,6 +731,7 @@ export class Story {
     yield this.wolf('De acuerdo. El Lobo-Dragón va con vosotros… pero la próxima bestia la abato yo.'); this.wolfHere = false; this.flag('lobo_une'); g.emit('swap', p.center, { kind: 'lobodragon' }); this.say('banner', 'El Lobo-Dragón se une|Elige tu equipo de tres en cualquier mesa'); yield this.wait(0.8); this.tip('lobodragon'); this.finishForge(); yield* this.crackOpens();
   }
   /** Segundos desde que cayó del techo (para dibujar la caída). */ wolfT = 0;
+  /** Sunny, colgada de su loro (solo durante su escena), y desde cuándo. */ sunnyHere = false; sunnyT = 0; private lid: (() => void) | null = null; /** La escotilla de cubierta está cerrada: hay pelea arriba. */ get hatch(): boolean { return !!this.lid; } /** El barco ya es de Sunny. */ get sailed(): boolean { return this.has('sunny_une'); }
   private finishForge(): void {
     if (!(this.has('lobo_une') && this.has('fragua_viva') && this.has('crias_fin')) || !this.flag('fragua_fin')) return;
     this.say('banner', 'Fragua enana: encendida|Ya sois ocho. De noche, el volcán vuelve a dar luz y no miedo.'); this.due = 'Desde lo alto, el Ojo busca en el volcán algo que mirar. Solo encuentra ventanas encendidas.'; this.save();
@@ -797,6 +807,7 @@ export class Story {
   private get clues(): number { return Object.keys(CLUES).filter(this.has).length; }
   private *watchman(n: NpcDef): Scene {
     const say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has;
+    if (this.sailed && this.flag('vigia_sunny')) { yield say('¿Habéis visto las velas? Treinta años mirando ese mar, y es la primera vez que un barco me saluda.'); yield say('Bueno. Me ha saludado con un cañonazo. Pero con cariño.'); return; }
     if (this.harborNight) { yield say('Tres cañonazos, uno detrás de otro. Ese barco tendría que estar vacío.'); yield say('Y lo peor no son los cañones. Lo peor es que alguien se ha reído.'); return; }
     if (this.harborFree) { yield say('Ni rastro de la niebla. Hoy se ve el faro desde el páramo. Bienvenidos a Puerto Salitre, ahora sí.'); yield say('Por cierto: una chica pelirroja subió al galeón y se pasó una hora gritándole al timón. «¡Muévete!», le decía. El timón, ni caso.'); yield say('Dicen que ese barco solo obedece a quien lleve la insignia del capitán. A mí no me miréis: yo solo vigilo.'); return; }
     if (h('q_puerto')) { yield say(h('diario') ? 'Si volvéis a encender el faro, avisadme. No para nada: para llorar un rato antes de que lo vea nadie.' : 'Siguen bailando. Llevan un mes con la misma canción y se siguen equivocando en la misma nota.'); return; }
@@ -804,7 +815,7 @@ export class Story {
   }
   private *mayor(n: NpcDef): Scene {
     const say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has, g = this.g;
-    if (this.harborFree) { if (!h('amulet_mareas')) { yield* this.tidesScene(n); return; } if (h('arca') && !h('banquete')) { yield* this.lootScene(n); return; } if (!h('arca')) { yield say('El arca está en el fondo, justo debajo del galeón. Sobre agua honda, tomad aire y para abajo.'); yield say('Bueno, tomar aire no hace falta. Es la costumbre.'); return; } yield say(this.harborNight ? 'Por favor, tened mucho cuidado. Si veis algo raro en el barco, volved corriendo.' : 'El arca vuelve a estar en el ayuntamiento. Este invierno nadie pasará hambre en Puerto Salitre, y eso os lo debemos.'); return; }
+    if (this.harborFree) { if (!h('amulet_mareas')) { yield* this.tidesScene(n); return; } if (h('arca') && !h('banquete')) { yield* this.lootScene(n); return; } if (!h('arca')) { yield say('El arca está en el fondo, justo debajo del galeón. Sobre agua honda, tomad aire y para abajo.'); yield say('Bueno, tomar aire no hace falta. Es la costumbre.'); return; } if (this.sailed) { yield say('Un barco pirata con un corazón en la vela. Mi abuela no se lo creería. Y mi abuela se lo creía todo.'); yield say('Decidle a la capitana que tiene sitio en este muelle siempre que quiera.'); return; } yield say(this.harborNight ? 'Por favor, tened mucho cuidado. Si veis algo raro en el barco, volved corriendo.' : 'El arca vuelve a estar en el ayuntamiento. Este invierno nadie pasará hambre en Puerto Salitre, y eso os lo debemos.'); return; }
     if (h('q_puerto')) {
       if (h('faro')) { yield say('Lo he visto encenderse desde aquí. La niebla se ha abierto por el viejo muelle. Está ahí. Lo noto en las muelas.'); return; }
       if (h('diario')) { yield say('¿La llave del faro, de marcapáginas? Ese hombre fue mal pirata incluso vivo.'); yield say('Subid al cabo, al oeste. Con luz, la niebla no tendrá dónde esconder ese muelle.'); return; }
@@ -877,7 +888,51 @@ export class Story {
   }
   private finishHarbor(): void {
     if (!(this.harborFree && this.has('banquete')) || !this.flag('puerto_fin')) return;
-    this.say('banner', 'Puerto Salitre: libre|En el galeón, alguien ha encendido todas las luces. La escala sigue recogida'); this.due = 'El Ojo mira el puerto. Por primera vez en un mes, allí abajo nadie le devuelve la mirada: están bailando.'; this.save();
+    this.say('banner', 'Puerto Salitre: libre|En el galeón, alguien ha encendido todas las luces. Y ha abierto una porta'); this.due = 'El Ojo mira el puerto. Por primera vez en un mes, allí abajo nadie le devuelve la mirada: están bailando.'; this.save();
+  }
+  // --- El galeón: la noche de los cañones ---
+  private sun = (text: string) => this.line('Sunny', text, 'sunny', 'sunny');
+  /** Lo que pasa a bordo sin que nadie hable: la porta, la noche y quién espera en cubierta. */
+  private wakeShip(): void {
+    const g = this.g, p = g.player, A = g.arenas.active, on = A?.def.id === 'sunny'; if (on && !this.lid) { const [x0, x1, z0, z1] = WELLS.deck, w = fromShip(SHIP_AT, (x0 + x1) / 2, (z0 + z1) / 2); this.lid = g.physics.gate({ x: w.x, y: FLOORS.deck - 0.2, z: w.z }, x1 - x0, 0.4, z1 - z0, HULL.yaw); g.physics.commit(); } else if (!on && this.lid) { this.lid(); this.lid = null; g.physics.commit(); }
+    if (!this.has('banquete') || p.pos.x > -840) return; const open = (id: string) => { if (this.flag('gate:' + id)) { const o = g.props.get('shipdoor', id); if (o && !o.on) g.props.open(o, g); this.save(); } }; open('porta'); if (this.sailed) { open('camarote'); open('reja'); return; }
+    const near = dist2(p.pos, SHIP_AT) < 44; if (near) this.flag('noche_puerto'); if (near && belowDecks(SHIP_AT, p.pos) && this.flag('porta_vista')) { this.say('toast', 'La escalera de cubierta está cerrada con una reja'); this.checkQuests(); this.save(); }
+    if (this.scene || p.dead || !p.onGround || A || !onDeck(SHIP_AT, p.pos, 0.4) || this.has('sunny_lista')) return; if (this.has('sunny_vista')) { this.flag('sunny_lista'); return; } this.play(this.deckScene());
+  }
+  private *takeFuse(o: Prop): Scene { o.set(true); this.flag('mecha'); this.g.emit('relic', { ...o.pos, y: o.pos.y + 1 }); yield this.wait(0.9); yield this.smith('Mecha lenta. Seca. Y de la buena: esto arde hasta en sueños.'); yield this.hero('Arriba hay un cañón que mira a la reja.'); yield this.smith('Lo sé. Llevo un rato sin pensar en otra cosa.'); this.say('banner', 'Mecha de artillero|Póntela en el cañón que apunta a la reja'); }
+  private *fireShip(o: Prop): Scene {
+    const g = this.g, r = g.props.get('shipdoor', 'reja')!; if (!this.has('mecha')) { yield this.narr('Cargado, cebado y apuntando a la reja de la escalera. Solo le falta una mecha.'); yield this.smith('Un cañón cargado sin mecha. Esto sí que es una tragedia.'); return; }
+    yield this.smith('Tapaos los oídos. O no. Yo no pienso.'); const f = fromShip(SHIP_AT, -1.6, -15); this.shot = { pos: { x: f.x, y: FLOORS.guns + 2.6, z: f.z }, look: { x: r.pos.x, y: r.pos.y + 1.6, z: r.pos.z }, cut: true }; o.set(true); g.emit('fire', { ...o.pos, y: o.pos.y + 1.3 }); yield this.wait(1.1); g.emit('cannon', { ...o.pos, y: o.pos.y + 1.2 }, { to: r.pos }); yield this.wait(0.12); g.props.open(r, g); this.flag('gate:reja'); g.emit('blast', { ...r.pos, y: r.pos.y + 1.6 }, { r: 3.4, kind: 'canon' }); g.emit('break', { ...r.pos, y: r.pos.y + 1.4 }, { r: 2, kind: 'rubble' }); g.emit('quake', r.pos, { r: 5 }); yield this.wait(1.5); this.shot = null; yield this.line('Voz desde cubierta', '¡EH! ¡Que esa reja era buena!', 'sunny', null); yield this.mage('Pues ya sabe que hemos llegado.'); this.checkQuests(); this.save();
+  }
+  private *deckScene(): Scene {
+    const g = this.g, p = g.player, n = g.level.npcs.find((k) => k.id === 'sunny')!, h = this.has; this.flag('sunny_vista'); this.flag('noche_puerto'); p.halt(g); const s = fromShip(SHIP_AT, 0, -5); if (dist2(p.pos, n) < 4 || dist2(p.pos, n) > 17) { p.pos = { x: s.x, y: FLOORS.deck + 0.05, z: s.z }; } p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); yield this.wait(0.5);
+    const c = fromShip(SHIP_AT, -5.4, 4.4); this.shot = { pos: { x: c.x, y: FLOORS.deck + 1.3, z: c.z }, look: { x: n.x, y: FLOORS.deck + 7, z: n.z }, cut: true }; g.emit('parrot', { x: n.x, y: n.y + 14, z: n.z }, { kind: 'grito' }); yield this.wait(0.7); this.sunnyHere = true; this.sunnyT = 0; yield this.wait(1.7); g.emit('land', n, { a: 1 }); this.shot = null; this.partner = n;
+    yield this.sun('¡Habéis venido! Tres cañonazos. Sabía que con dos no bastaba.'); yield this.hero('¿Has sido tú? ¿Y los piratas que había en cubierta?'); yield this.sun('¿Esos? Ya descansan. Ya estaban muertos: solo les recordé que debían quedarse quietos.');
+    if (this.count('botella:') > 0) { yield this.mage('«Voy a ser capitana». Eras tú. Hemos leído tus botellas.'); yield this.sun(this.count('botella:') >= Object.keys(BOTTLES).length ? '¿TODAS? ¿La de la bota también? …Qué vergüenza. Seguid, seguid mirándome como a una pirata peligrosa.' : '¿Las habéis leído? …Eran privadas. Bueno. Eran botellas en el mar. Ya veo el fallo.'); }
+    yield this.sun('Me llamo Sunny. Toda la vida soñando con un barco de verdad, y aquí está: enorme, precioso y sin capitán. Solo tiene una pega. No se mueve.'); yield this.sun('El timón obedece a quien lleva la insignia. La del tiburón con mala cara.'); yield this.smith('Ah. Esa insignia.'); yield this.sun('¡Esa! Y me ha dicho un pajarito que la lleváis vosotros. Un pajarito de verdad. Se llama Pico.');
+    yield this.hero('El último que la llevó hundió un pueblo entero. No se la damos a nadie por las buenas.'); yield this.sun('Claro que no. Yo tampoco lo haría.'); if (h('lobo_une')) yield this.wolf('Huele a naranjas. No me gusta tener que pelear con alguien que huele a naranjas.'); yield this.sun('Entonces habrá que ganársela. ¡AL ABORDAJE!'); this.partner = null; this.flag('sunny_lista'); this.checkQuests(); this.save();
+  }
+  /** Sin fuerzas y con la espada en el suelo. */
+  sunnyYields(b: SunnyBoss): void { this.play(this.sunnyScene(b)); }
+  private *sunnyScene(b: SunnyBoss): Scene {
+    const g = this.g, p = g.player; p.halt(g); this.partner = null; g.projectiles = []; for (const z of g.zones) if (z.hostile) z.dead = true; p.hp = Math.max(p.hp, p.maxHp * 0.5); g.arenas.active?.settle(g); yield this.wait(0.6);
+    // Los dos, cruzados en mitad de la cubierta: ahí ningún palo tapa a nadie
+    { const q = toShip(SHIP_AT, b.pos), k = q.x > toShip(SHIP_AT, p.pos).x ? 1 : -1, m = fromShip(SHIP_AT, k * 1.9, 8), f = fromShip(SHIP_AT, k * -1.7, 8); b.pos = { x: m.x, y: FLOORS.deck + 0.02, z: m.z }; p.toss({ x: 0, y: 0, z: 0 }); p.pos = { x: f.x, y: FLOORS.deck + 0.05, z: f.z }; } p.yaw = yawOf(b.pos.x - p.pos.x, b.pos.z - p.pos.z); b.yaw = yawOf(p.pos.x - b.pos.x, p.pos.z - b.pos.z); g.snapCamera = true;
+    yield this.sun('Basta… Basta. Me rindo. Peleáis mejor de lo que pensaba, y yo pensaba muy bien de vosotros.'); yield this.sun('La ley del mar es clara: el más fuerte se queda el barco. Es vuestro. Con insignia, con cañones… y con goteras.'); yield this.smith('Yo me mareo en la bañera.'); yield this.hero('No somos marineros. Tenemos un Ojo que cerrar.'); yield this.mage('Y tú sabes el nombre de todas las cuerdas. Te hemos oído gritarles.');
+    yield this.hero('Toma la insignia. El barco es tuyo, capitana Sunny.'); this.flag('insignia_dada'); g.emit('relic', { x: b.pos.x, y: b.pos.y + 1.4, z: b.pos.z }); yield this.wait(1.1); yield this.sun('¿Lo decís en serio?'); yield this.wait(0.6); yield this.sun('…Gracias. No sabéis lo que significa. Bueno, igual sí: habéis leído las botellas.');
+    // Amanece, caen las calaveras y suben las velas nuevas
+    const e = fromShip(SHIP_AT, 34, 30); this.shot = { pos: { x: e.x, y: 13, z: e.z }, look: { x: SHIP_AT.x, y: 17, z: SHIP_AT.z }, cut: true }; yield this.wait(0.9); g.emit('quake', { x: SHIP_AT.x, y: FLOORS.deck, z: SHIP_AT.z }, { r: 3 }); this.flag('sunny_une'); delete this.data.flags.noche_puerto; this.wakeShip(); g.emit('toll', { x: SHIP_AT.x, y: 14, z: SHIP_AT.z }); for (let i = 0; i < 3; i++) { const w = fromShip(SHIP_AT, 9, -8 + i * 8); g.emit('blast', { x: w.x, y: 9, z: w.z }, { r: 3, kind: 'canon' }); yield this.wait(0.5); } yield this.wait(2.6); this.shot = null;
+    yield this.sun('Fuera calaveras. Velas nuevas. Y un nombre como es debido: «El Corazón del Mar».'); yield this.sun('Cuando necesitéis cruzar la bahía, mi barco os lleva. Palabra de capitana. Ay, qué bien suena eso.'); yield this.hero('¿Y tú? ¿Adónde irás primero?'); yield this.sun('Con vosotros. Os debo una, y ahí arriba hay un Ojo que me cae fatal. El barco se queda en buenas manos: Lampa lleva treinta años esperando a que alguien le pida que sea contramaestre.'); yield this.line('Pico', '¡Crrr! ¡Capitana! ¡Galleta! ¡Capitana!', 'parrot', null);
+    b.lost = true; b.dead = true; g.releaseToken(b); { const s = fromShip(SHIP_AT, 2.4, 9); p.pos = { x: s.x, y: FLOORS.deck + 0.05, z: s.z }; p.yaw = HULL.yaw; g.snapCamera = true; } this.data.coins += 60; g.emit('coin', p.center, { a: 60 }); g.emit('swap', p.center, { kind: 'sunny' }); for (const x of g.enemies) if (x.spawn.unless === 'arena:sunny' && !x.dead) x.dead = x.lost = true; for (const c of ['b1', 'b2']) this.flag('camp:' + c); this.say('banner', 'Sunny se une|Elige tu equipo de tres en cualquier mesa'); yield this.wait(0.8); this.tip('sunny'); this.due = 'El Ojo mira el mar. Donde había un barco que daba miedo, ahora hay uno con un corazón pintado. Tarda mucho en apartar la vista.'; this.checkQuests(); this.save();
+  }
+  /** Al timón: adónde os lleva. */
+  private *setSail(): Scene {
+    const g = this.g, p = g.player, to = SAILS; yield this.ask('Contramaestre Lampa', '¿Adónde ponemos la proa?', [...to.map((k) => k.name), 'Nos quedamos'], 'villager', 'contramaestre'); const d = to[this.choice]; if (!d) return; yield this.line('Contramaestre Lampa', d.text, 'villager', 'contramaestre'); this.partner = null;
+    const e = fromShip(SHIP_AT, 30, 38); this.shot = { pos: { x: e.x, y: 9, z: e.z }, look: { x: SHIP_AT.x, y: 15, z: SHIP_AT.z }, cut: true }; g.emit('toll', { x: SHIP_AT.x, y: 14, z: SHIP_AT.z }); yield this.wait(2.2); p.halt(g); const y = g.physics.ground(d.x, 40, d.z, 60)?.y ?? g.level.height(d.x, d.z); p.pos = { x: d.x, y: y + 0.05, z: d.z }; p.yaw = d.yaw; p.refreshAir(); p.setSafe(); g.snapCamera = true; g.setLock(null); this.shot = null; this.say('banner', `${d.name}|El Corazón del Mar vuelve a la bahía`); this.save();
+  }
+  private *bosun(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, n.voice, n.id); if (this.flag('lampa_visto')) { yield say('Contramaestre Lampa, a la orden. Treinta años limpiando barcos de otros, y hoy llevo este.'); yield say('La capitana me ha dejado tres instrucciones: que no se hunda, que no se aburra nadie y que haya naranjas.'); yield say('Si queréis ir a algún sitio, tocad el timón. Ahora se deja.'); return; }
+    if (this.g.player.team.includes('sunny') && this.flag('lampa_sunny')) { yield say('¡Capitana! Sin novedad. Hemos pintado encima de las calaveras. Se nota un poco: ahora las flores tienen dientes.'); yield this.sun('Me encantan. Que se queden con dientes.'); return; } yield say('Todo en orden a bordo. El loro viejo del capitán ha pedido trabajo. Le hemos dicho que ya lo llamaremos.');
   }
   private *fisher(n: NpcDef): Scene {
     const say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has, q = this.count('botella:'), k = Object.keys(BOTTLES).length;
@@ -1017,7 +1072,7 @@ export class Story {
   private talk(n: NpcDef): void {
     const p = this.g.player; this.partner = n; p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); p.faceYaw = null;
     const friend = n.id === 'maga' || n.id === 'artificiero';
-    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'reina' ? this.reina() : n.id === 'juncia' ? this.ferry() : n.id === 'lila' ? this.lilaScene() : n.id === 'esgrimista' ? this.fencerScene() : n.id === 'esgri_linde' ? this.camp(n) : n.id === 'brok' ? this.brok() : n.id === 'runa' ? this.keeperOfLizards(n) : n.id === 'picapedrero' ? this.railman(n) : n.id === 'salmuera' ? this.saltCarter(n) : n.id === 'caliza' ? this.stoneReader(n) : n.id === 'grum' ? this.skittles(n) : n.id === 'vigia' ? this.watchman(n) : n.id === 'marea' || n.id === 'marea2' ? this.mayor(n) : n.id === 'loro' ? this.parrot(n) : n.id === 'bruno' || n.id === 'bruno2' ? this.fisher(n) : n.id === 'lia' || n.id === 'lia2' ? this.cabinGirl(n) : n.id === 'ancla' ? this.grinder(n) : n.id === 'esgri_cima' ? this.porch(n) : n.id === 'espina' ? this.rosebush(n) : n.id === 'guardiana' ? this.keeper(n) : n.id === 'profesor' ? this.professor(n) : n.id === 'sabia' ? this.dean(n) : n.id === 'gelatinito' ? this.racerKid(n) : n.id === 'metal' ? this.rescue() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
+    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'reina' ? this.reina() : n.id === 'juncia' ? this.ferry() : n.id === 'lila' ? this.lilaScene() : n.id === 'esgrimista' ? this.fencerScene() : n.id === 'esgri_linde' ? this.camp(n) : n.id === 'brok' ? this.brok() : n.id === 'runa' ? this.keeperOfLizards(n) : n.id === 'picapedrero' ? this.railman(n) : n.id === 'salmuera' ? this.saltCarter(n) : n.id === 'caliza' ? this.stoneReader(n) : n.id === 'grum' ? this.skittles(n) : n.id === 'contramaestre' ? this.bosun(n) : n.id === 'vigia' ? this.watchman(n) : n.id === 'marea' || n.id === 'marea2' ? this.mayor(n) : n.id === 'loro' ? this.parrot(n) : n.id === 'bruno' || n.id === 'bruno2' ? this.fisher(n) : n.id === 'lia' || n.id === 'lia2' ? this.cabinGirl(n) : n.id === 'ancla' ? this.grinder(n) : n.id === 'esgri_cima' ? this.porch(n) : n.id === 'espina' ? this.rosebush(n) : n.id === 'guardiana' ? this.keeper(n) : n.id === 'profesor' ? this.professor(n) : n.id === 'sabia' ? this.dean(n) : n.id === 'gelatinito' ? this.racerKid(n) : n.id === 'metal' ? this.rescue() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
   }
   private updateNear(): void {
     const g = this.g, p = g.player; this.near = null;
@@ -1028,8 +1083,11 @@ export class Story {
     for (const o of g.props.list) {
       const d = o.def;
       if (d.kind === 'chest' && !o.on && (p.diving || !d.id.startsWith('hundido'))) offer(o.pos, 2.1, { label: 'Abrir', name: 'Cofre', act: () => this.openChest(o) });
-      else if (d.kind === 'inspect' && (d.id === 'taller' && this.has('gate:taller-puerta') || d.id === 'paso-zarzas' && this.has('gate:bosque') || d.id === 'paso-west' && this.has('gate:fragua') || d.id === 'paso-puerto' && this.has('gate:puerto'))) continue;
-      else if (d.kind === 'inspect') offer(o.pos, d.r ?? 2.5, { label: 'Examinar', name: d.name!, act: () => { if (d.id === 'atril') this.flag('q_coro'); this.play(d.id === 'taller' ? this.workshop() : this.inspect(d.id === 'galeon' && this.has('banquete') ? TEXTS.galleon : d.text!)); } });
+      else if (d.kind === 'inspect' && (d.id === 'taller' && this.has('gate:taller-puerta') || d.id === 'paso-zarzas' && this.has('gate:bosque') || d.id === 'paso-west' && this.has('gate:fragua') || d.id === 'paso-puerto' && this.has('gate:puerto') || d.id === 'galeon' && this.has('gate:porta'))) continue;
+      else if (d.kind === 'inspect') offer(o.pos, d.r ?? 2.5, { label: 'Examinar', name: d.name!, act: () => { if (d.id === 'atril') this.flag('q_coro'); this.play(d.id === 'taller' ? this.workshop() : this.inspect(d.text!)); } });
+      else if (d.kind === 'shipdoor' && !o.on) offer(o.pos, 2.6, { label: 'Examinar', name: d.id === 'porta' ? 'Porta de estribor' : d.id === 'reja' ? 'Reja de la escalera' : 'Camarote del capitán', act: () => this.play(this.inspect(d.id === 'reja' ? 'Barrotes gruesos, atrancados desde arriba. Entre ellos se cuelan luz de luna y un acordeón. Detrás de vosotros, un cañón apunta justo aquí. Alguien tuvo la misma idea y se quedó sin mecha.' : d.id === 'porta' ? 'Cerrada y calafateada desde dentro.' : 'Cerrado. Un cartel clavado con un cuchillo dice «OCUPADO». Debajo, más pequeño: «ensayando mi discurso de capitana».')) });
+      else if (d.kind === 'shipgun' && !o.on) offer(o.pos, d.r ?? 2.4, { label: this.has('mecha') ? 'Poner la mecha' : 'Examinar', name: 'Cañón cargado', act: () => this.play(this.fireShip(o)) });
+      else if (d.kind === 'helm') offer(o.pos, d.r ?? 2.4, { label: this.sailed ? 'Zarpar' : 'Examinar', name: 'Timón', act: () => this.play(this.sailed ? this.setSail() : this.inspect(this.has('banquete') ? 'No se mueve ni un dedo. En la madera hay marcas recientes: una patada, dos patadas y un mordisco.' : 'Un timón enorme, duro como una piedra. En el centro hay un hueco con forma de tiburón.')) });
       else if (d.kind === 'magicDoor' && d.needs && !this.has(d.needs)) continue;
       else if (d.kind === 'magicDoor') offer(o.pos, 2.3, { label: 'Viajar', name: 'Puerta mágica', act: () => { g.emit('door', o.pos); this.request = 'map'; } });
       else if (d.kind === 'shop' && d.needs && !this.has(d.needs)) continue;
@@ -1081,7 +1139,7 @@ export class Story {
     }
   }
   /** El Mecha Goblin despierta en cuanto alguien pisa su taller. */
-  private wake2(): void { const p = this.g.player; if (!this.scene && !p.dead && p.onGround && p.pos.x < -196 && p.pos.z < -194) { if (this.flag('paramo_visto')) { this.flag('gate:brecha'); this.checkQuests(); this.save(); } if (!this.has('costa_vista') && this.has('gate:costa') && Math.hypot(p.pos.x - MP.look[0], p.pos.z - MP.look[1]) < 8 && p.pos.y > 27 && !this.g.inDanger()) { this.play(this.seaScene()); return; } } if (p.pos.x < -590 && !p.dead) { if (this.flag('puerto_visto')) this.save(); if (this.has('faro') && this.has('diario') && !this.harborFree && !this.has('tiburon_listo') && this.g.arenas.active === null && Math.hypot(p.pos.x - OLD.x, p.pos.z - OLD.z) > 20) this.flag('tiburon_listo'); }
+  private wake2(): void { this.wakeShip(); if (this.scene) return; const p = this.g.player; if (!this.scene && !p.dead && p.onGround && p.pos.x < -196 && p.pos.z < -194) { if (this.flag('paramo_visto')) { this.flag('gate:brecha'); this.checkQuests(); this.save(); } if (!this.has('costa_vista') && this.has('gate:costa') && Math.hypot(p.pos.x - MP.look[0], p.pos.z - MP.look[1]) < 8 && p.pos.y > 27 && !this.g.inDanger()) { this.play(this.seaScene()); return; } } if (p.pos.x < -590 && !p.dead) { if (this.flag('puerto_visto')) this.save(); if (this.has('faro') && this.has('diario') && !this.harborFree && !this.has('tiburon_listo') && this.g.arenas.active === null && Math.hypot(p.pos.x - OLD.x, p.pos.z - OLD.z) > 20) this.flag('tiburon_listo'); }
     if (this.has('gate:lagarto') && !this.has('arena:lagarto') && !this.has('lagarto_listo') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'lagarto')!; if (dist2(p.pos, a) > a.r + 1) this.flag('lagarto_listo'); } if (this.has('gate:cima') && !this.has('arena:bruja') && !this.has('bruja_lista') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'bruja')!; if (dist2(p.pos, a) > a.r + 2) this.flag('bruja_lista'); } if (this.scene || this.has('arena:mecha') || this.has('mecha_listo') || !this.has('gate:taller') || p.dead || !p.onGround) return; const a = this.g.level.arenas.find((k) => k.id === 'mecha')!; if (dist2(p.pos, a) < a.r - 3 && Math.abs(p.pos.y - a.y) < 4) this.play(this.bossScene()); }
   /** Tecla de usar. Devuelve true si aquí se ha hecho algo. */
   use(): boolean { if (!this.near || this.near.table) return false; this.near.act(); return true; }
@@ -1108,7 +1166,7 @@ export class Story {
     for (const o of g.props.list) {
       const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem' && k !== 'relic' && k !== 'piece' && k !== 'page' && k !== 'memory')) continue;
       if (dist3(p.center, { ...o.pos, y: o.pos.y + 0.9 }) > (k === 'amulet' || k === 'relic' ? 1.7 : 1.35)) continue;
-      if (k === 'relic') { if (this.has(o.def.needs ?? 'intro')) { this.play(o.def.id in CLUES ? this.takeClue(o) : o.def.id === 'arca' ? this.takeArk(o) : o.def.id === 'pertiga' ? this.takePole(o) : o.def.id === 'rueda' ? this.takeWheel(o) : this.takeBell(o)); return; } continue; }
+      if (k === 'relic') { if (this.has(o.def.needs ?? 'intro')) { this.play(o.def.id in CLUES ? this.takeClue(o) : o.def.id === 'arca' ? this.takeArk(o) : o.def.id === 'pertiga' ? this.takePole(o) : o.def.id === 'mecha' ? this.takeFuse(o) : o.def.id === 'rueda' ? this.takeWheel(o) : this.takeBell(o)); return; } continue; }
       if (k === 'piece') { if (!o.def.needs || this.has(o.def.needs)) this.takePiece(o); continue; }
       if (k === 'page') { if (!o.def.needs || this.has(o.def.needs)) { this.play(this.takePage(o)); return; } continue; }
       if (k === 'memory') { this.play(this.keepsake(o)); return; }
@@ -1136,7 +1194,7 @@ export class Story {
     p.checkpoint = { pos: { ...at }, yaw: p.yaw, name: t.name }; p.setSafe(); this.g.snapCamera = true;
   }
   rested(t: Table): void {
-    delete this.data.flags.noche_puerto; if (!this.data.rests.includes(t.name)) { this.data.rests.push(t.name); this.reveal(t, 78); this.say('toast', `${t.name}: mapa ampliado y viaje rápido`); } else this.say('toast', `${t.name}: partida guardada`);
+    if (!this.has('banquete') || this.sailed) delete this.data.flags.noche_puerto; if (!this.data.rests.includes(t.name)) { this.data.rests.push(t.name); this.reveal(t, 78); this.say('toast', `${t.name}: mapa ampliado y viaje rápido`); } else this.say('toast', `${t.name}: partida guardada`);
     this.data.last = t.name; this.save();
   }
   travel(name: string): boolean {
@@ -1169,7 +1227,7 @@ export class Story {
     this.flag('gate:' + p.def.id); this.say('toast', ({ rubble: 'El derrumbe salta por los aires', web: 'La telaraña arde', rust: 'El ácido se come la reja', veil: 'El velo se deshace a tu paso', crack: 'La Slime Rosa se cuela y ensancha el hueco desde dentro', volt: 'El Slime Metálico saluda a la puerta, y la puerta se abre', thornlock: 'La ropera entra hasta la cazoleta. Dentro, algo hace clic', plug: 'El magma cruje, se vuelve piedra y se cae a trozos', boulder: '¡Pleno! El peñasco salta en pedazos', drift: 'La duna se levanta, da media vuelta y se va' } as Record<string, string>)[p.def.kind] ?? 'El suelo se hunde'); if (p.def.id === 'fragua') this.say('banner', 'El camino de la fragua está abierto|Al oeste, los enanos han dejado de picar'); this.finishValley(); this.save(); this.checkQuests();
     if (p.def.kind === 'slab' && this.count('gate:hondo') >= 2 && this.flag('fase3')) { this.checkQuests(); this.say('banner', 'Brisaclara y su bosque, sin secretos|O casi. El Ojo sigue abierto.'); this.due = 'Algo ha crujido bajo la tierra, y algo lo ha oído desde arriba.'; this.save(); }
   }
-  arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); this.finishBog(); if (d.id === 'tiburon') { this.freeHarbor(); return; } if (d.id === 'mecha') { this.play(this.rescue()); return; } if (d.id === 'lagarto') { this.play(this.wolfScene()); return; } if (d.id === 'bruja' && !this.has('esgrimista_une')) this.flag('esgrimista_une'); if (d.id === 'duelo') { const p = this.g.player; p.hp = Math.max(p.hp, p.maxHp * 0.5); this.play(this.duelWon()); } }
+  arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); this.finishBog(); if (d.id === 'tiburon') { this.freeHarbor(); return; } if (d.id === 'sunny') return; if (d.id === 'mecha') { this.play(this.rescue()); return; } if (d.id === 'lagarto') { this.play(this.wolfScene()); return; } if (d.id === 'bruja' && !this.has('esgrimista_une')) this.flag('esgrimista_une'); if (d.id === 'duelo') { const p = this.g.player; p.hp = Math.max(p.hp, p.maxHp * 0.5); this.play(this.duelWon()); } }
   /** Consejo de cada personaje la primera vez que entra. */
   swapped(id: CharId): void { if (id !== 'espadachin') this.tip(id); if (id === 'rosa') this.tip('rendija'); if (id === 'metal') { this.tip('volt'); if (this.g.player.team.includes('rosa')) this.tip('pintura'); } if (id === 'esgrimista') this.tip('espino'); if (id === 'lobodragon') this.tip('trepar'); }
   /** Campamento limpio: no vuelve y su cofre se abre. */

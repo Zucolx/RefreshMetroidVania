@@ -3,6 +3,7 @@
 // al oeste, la batería al este) abrazan la bahía, y en ella esperan el viejo
 // muelle y un galeón que no se mueve. Aquí +x es el norte y -x, el mar abierto.
 import { clamp, lerp, smooth } from '../core/math.ts';
+import { galleon } from './galleon.ts';
 import { disc, rect, type Building, type Hazard, type Paint, type Region, type TreeKind, type Zone } from '../sim/level.ts';
 import { bakeHeights, distTo, fbm, HALF, hash, noise, placer, roomy, segDist, SIZE, type P2, type Parts } from './terrain.ts';
 
@@ -84,8 +85,8 @@ function own(x: number, z: number): number {
 export const HARBORLAND = {
   water: [{ kind: 'water', x: CX, z: CZ, w: SIZE, d: SIZE, y: TIDE }] as Hazard[],
   zones: [
-    { name: 'Lo alto del faro', x: LX, z: LZ, r: 9, y: 36 }, { name: 'Las jarcias', x: -693, z: -298, r: 20, y: 15 }, { name: 'Bajo el galeón', x: GX, z: GZ, r: 34, below: -1.4 }, { name: 'Arrecife de los nombres', x: RX, z: RZ, r: 26, below: -1.4 }, { name: 'El pecio', x: WX, z: WZ, r: 20, below: -1.4 }, { name: 'Cenote de la sal', x: EX, z: EZ, r: 11, below: 8 }, { name: 'Fondo de la bahía', x: -820, z: CZ, r: 150, below: -1.4 },
-    { name: 'Viejo muelle', x: OX, z: OZ, r: 25 }, { name: 'Galeón sin nombre', x: GX, z: GZ, r: 30 }, { name: 'Aduana del capitán', x: AX, z: AZ, r: 11 }, { name: 'Lonja', x: MX, z: MZ, r: 13 }, { name: 'Plaza del puerto', x: PX, z: PZ, r: 16 }, { name: 'Astillero', x: YX, z: YZ, r: 20 }, { name: 'Muelle nuevo', x: -752, z: CZ, r: 28 },
+    { name: 'Lo alto del faro', x: LX, z: LZ, r: 9, y: 36 }, { name: 'Las jarcias', x: -693, z: -298, r: 20, y: 15 }, { name: 'Bajo el galeón', x: GX, z: GZ, r: 34, below: -1.4 }, { name: 'Jarcias del galeón', x: GX, z: GZ, r: 26, y: 17.6 }, { name: 'Arrecife de los nombres', x: RX, z: RZ, r: 26, below: -1.4 }, { name: 'El pecio', x: WX, z: WZ, r: 20, below: -1.4 }, { name: 'Cenote de la sal', x: EX, z: EZ, r: 11, below: 8 }, { name: 'Fondo de la bahía', x: -820, z: CZ, r: 150, below: -1.4 },
+    { name: 'Viejo muelle', x: OX, z: OZ, r: 25 }, { name: 'Bodega del galeón', x: GX, z: GZ, r: 28, below: 6.6 }, { name: 'Cubierta de cañones', x: GX, z: GZ, r: 28, below: 11.4 }, { name: 'Galeón sin nombre', x: GX, z: GZ, r: 36 }, { name: 'Aduana del capitán', x: AX, z: AZ, r: 11 }, { name: 'Lonja', x: MX, z: MZ, r: 13 }, { name: 'Plaza del puerto', x: PX, z: PZ, r: 16 }, { name: 'Astillero', x: YX, z: YZ, r: 20 }, { name: 'Muelle nuevo', x: -752, z: CZ, r: 28 },
     { name: 'Salinas', x: SX, z: SZ, r: 36 }, { name: 'Cabo del faro', x: LX, z: LZ, r: 27 }, { name: 'Rompeolas', x: -856, z: -460, r: 27 }, { name: 'Batería de las Gaviotas', x: FX, z: FZ, r: 20 }, { name: 'Playa de las Palmas', x: BX, z: BZ, r: 25 }, { name: 'Punta del contrabandista', x: TX, z: TZ, r: 20 }, { name: 'Isla del Sol', x: IX, z: IZ, r: 18 },
     { name: 'Istmo del arco', x: -604, z: CZ, r: 30 }, { name: 'Camino del faro', x: -745, z: -518, r: 48 }, { name: 'Puerto Salitre', x: -682, z: CZ, r: 78 }, { name: 'Bahía de Salitre', x: -810, z: CZ, r: 150 },
   ] as Zone[],
@@ -178,7 +179,7 @@ export function harborRegion(o: Parts, moor: { height: (x: number, z: number) =>
   { const y = DECK; props.push({ kind: 'chest', id: 'tiburon', x: OX + 6.6, y, z: OZ + 14.6, yaw: -2.6, gives: 'mana', coins: 120, lock: 'arena:tiburon' }); post(OX + 6.6, y, OZ + 14.6, 0.55, 0.8); }
 
   // --- Bajo el agua ---
-  { const b = build('galleon', GX, GZ, 0.12, { y: TIDE }); wall(b, 0, -5, 0, 10.6, 14.6, 40); wall(b, 0, 9.6, -15, 9.4, 4.4, 9); for (const z of [-14, 0, 14]) { const p = local(b, 0, 0, z); post(p.x, -4, p.z, 6.6, 56, true); } prop('inspect', 'galeon', local(b, 8.4, 0, 2).x, local(b, 8.4, 0, 2).z, { name: 'Escala recogida', r: 4.6, text: 'La escala cuelga a cuatro metros, bien enrollada. Arriba suena un acordeón, y alguien canta por encima, desafinando con mucho cariño. No parece un muerto.' }); props[props.length - 1].y = TIDE; }
+  galleon(o, height, GX, GZ);
   props.push({ kind: 'relic', id: 'arca', x: GX + 1, y: height(GX + 1, GZ + 6), z: GZ + 6, needs: 'amulet_mareas' });
   { const b = build('sunkship', WX, WZ, -0.7, { s: 1 }); wall(b, -3.2, -1, 0, 0.6, 4.6, 13); wall(b, 3.4, -1, 1.6, 0.6, 3.4, 9); wall(b, 0, -1, -6.6, 6.8, 5, 0.6); const c = local(b, -1, 0, -4.4); prop('chest', 'pecio', c.x, c.z, { yaw: b.yaw, gives: 'heart', coins: 90 }); prop('gem', 'pecio', local(b, 1.4, 0, -4).x, local(b, 1.4, 0, -4).z); }
   build('reefarch', RX - 6, RZ + 4, 0.7); { const b = o.buildings[o.buildings.length - 1]; for (const s of [-1, 1]) post(local(b, s * 4, 0, 0).x, b.y - 2, local(b, s * 4, 0, 0).z, 1.5, 6, false); wall(b, 0, 4.4, 0, 9.4, 1.6, 2.6); } prop('bottle', 'arrecife', RX + 5, RZ - 4); prop('chest', 'arrecife', RX - 6, RZ + 4.6, { yaw: 0.7, gives: 'mana', coins: 70 }); prop('chest', 'pilotes', OX + 5, OZ - 6, { yaw: 1, gives: 'mana', coins: 80 });

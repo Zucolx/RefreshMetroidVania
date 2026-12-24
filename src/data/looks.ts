@@ -158,6 +158,16 @@ export const LOOKS = {
     family: { ...FAMILIES.robusta, height: 0.96, girth: 1.18 }, skin: '#b87a56', hair: '#ececec', hairLight: '#ffffff', eyes: '#5a7a8a', old: true,
     torso: '#4a5a6a', trim: '#c5a059', belt: '#3a2a20', pants: '#3f444c', boots: '#2f2826', cuff: '#b87a56', glove: '#5a4434', hairStyle: 'long', apron: '#6a4a34', patch: '#241c1c', hat: { kind: 'panuelo', color: '#4a5a6a', band: '#c5a059' },
   },
+  lampa: {
+    face: { jaw: 1.04, chin: 0.2, long: 1, nose: 1.2, noseW: 1.35, lips: 0.3, eye: { tilt: -0.02, h: 0.82 }, brow: { thick: 1.3, tilt: -0.04, color: '#e8e4dc' }, mouth: { w: 1.15, curve: 0.003, smirk: 0.8 }, marks: ['arrugas', 'pecas'] },
+    family: { ...FAMILIES.robusta, height: 0.93, girth: 1.2 }, skin: '#8a5a3e', hair: '#e8e4dc', hairLight: '#ffffff', eyes: '#3a8a7a', old: true, lashes: true,
+    torso: '#fffaf0', trim: '#e8a83a', belt: '#d8443a', pants: '#2f4a66', boots: '#4a3428', cuff: '#fffaf0', glove: '#8a5a3e', hairStyle: 'bun', stripes: '#2a6ad0', vest: '#c8553f', hat: { kind: 'gorra', color: '#fffaf0', band: '#d8443a' },
+  },
+  sunny: {
+    face: { jaw: 0.93, chin: 0.5, long: 0.98, nose: 0.72, noseW: 0.95, lips: 0.45, eye: { tilt: 0.1, h: 1.12, w: 1.08 }, brow: { thick: 0.85, tilt: 0.06, arch: 0.007, color: '#b85a1a' }, mouth: { w: 1.15, curve: 0.0032, smirk: 1 }, marks: ['colorete', 'pecas'] },
+    family: { ...FAMILIES.media, height: 0.95, shoulder: 0.152, girth: 0.9 }, skin: '#d29a6c', hair: '#ff8a2a', hairLight: '#ffd84a', eyes: '#2a8ac0', lashes: true,
+    torso: '#ffd23a', trim: '#7a4a2a', belt: '#d8443a', pants: '#3a5ab0', boots: '#7a4a2a', cuff: '#d29a6c', glove: '#d29a6c', hairStyle: 'short', crop: '#2a6ad0', hat: { kind: 'panuelo', color: '#22b8b0', band: '#1a9a94' },
+  },
   // --- Bosque espinoso y Pueblo de las Rosas (colores de RE·IMAGE) ---
   bruja: {
     face: { jaw: 0.96, chin: 2.3, long: 1.06, nose: 2.1, noseW: 1.05, ear: 1.3, lips: 0.12, eye: { tilt: 0.26, h: 0.78, w: 1.1 }, brow: { thick: 1.1, tilt: 0.36, arch: 0.006, color: '#6a5a80' }, mouth: { w: 1.35, curve: 0.0036 }, marks: ['arrugas'] },

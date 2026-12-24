@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas la **Fragua enana** con su **Volcán**, el **Páramo rocoso** y **Puerto Salitre**, que espera tu prueba. Queda el Barco pirata.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas la **Fragua enana** con su **Volcán**, el **Páramo rocoso** y **Puerto Salitre**, que espera tu prueba. También el **Barco pirata**, con Sunny: con él terminan las tierras de la fase 4.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -262,7 +262,7 @@ Cada fase acaba en algo jugable.
 | Fragua enana y Volcán | Lobo-Dragón | Hecho; falta tu prueba |
 | Páramo rocoso | Nadie se une; amuleto de arena | Hecho y probado |
 | Puerto Salitre | Nadie se une; amuleto de las mareas | Hecho; falta tu prueba |
-| Barco pirata | Sunny | Pendiente |
+| Barco pirata | Sunny | Hecho; falta tu prueba |
 
 Decisiones tomadas en el Valle:
 
@@ -348,6 +348,20 @@ Decisiones tomadas en Puerto Salitre:
 - **El Pirata domatiburones** conserva su ciclo (salto con anclas, pirañas, fusil y embestida) y su final. Nuevo: los norayes lo aturden.
 - **Las mareas sirven en todo el mundo.** Por eso hay cofres hundidos en siete tierras anteriores.
 - **Nadie se une aquí.** Vecinos: Vigía Ancla, la alcaldesa Marea, Bruno, Lía, la Vieja Ancla y el loro.
+
+Decisiones tomadas en el Barco pirata:
+
+- **Se recorre de verdad:** cinco alturas (bodega, cubierta de cañones, cubierta y dos castillos), tres palos con vergas que se pisan y un puente de cuerda. Para eso el galeón creció de 44 a 66 m.
+- **La entrada es un puzle corto:** la porta se abre la noche de los cañones; la mecha de la bodega dispara el cañón que revienta la reja de la escalera.
+- **Sunny pelea con lo mismo que tendrá al unirse.** Se rinde, no muere. Quien cae al mar durante el duelo vuelve con el loro.
+- **El barco cambia con la historia:** de velas grises con calavera a El Corazón del Mar, con velas nuevas, flores y farolillos. El timón lleva a cuatro sitios de la costa.
+- **La noche del banquete dura hasta que Sunny se une**, aunque se descanse.
+
+Inteligencia común de los enemigos (`sim/enemies/mind.ts`):
+
+- **Todas las tierras aprietan** (`fierce`, y `homeFierce` en Brisaclara): ven más lejos, corren más, avisan un poco menos y atacan hasta tres a la vez.
+- **Deciden:** se avisan entre ellos, se reparten alrededor, esquivan parte de los golpes y disparos, castigan al que bebe una poción, se apartan si les disparan desde donde no llegan y apuntan por delante de quien corre.
+- **Con límites:** el aviso de cada golpe nunca se acelera más allá de `warn`, nadie esquiva en mitad de un ataque y no esquivan dos a la vez.
 
 ## 10. Riesgos
 

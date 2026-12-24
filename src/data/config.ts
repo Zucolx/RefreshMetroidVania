@@ -115,6 +115,15 @@ export const CONFIG = {
     runSpeed: 24, runTurn: 2.8, runDamage: 14, trailEvery: 2.3, trailRadius: 1, trailTime: 1.6, trailDps: 8,
     entryDamage: 18, entryRadius: 5,
   },
+  /** Sunny (cifras de RE·IMAGE en metros). */
+  sunny: {
+    damage1: 11, damage3: 17, duration1: 0.27, duration2: 0.27, duration3: 0.36, comboWindow: 0.4, range: 2.75,
+    chargeDelay: 0.25, chargeTime: 0.35, crossDamage: 22, crossTime: 0.4, crossRange: 3.6, crossLunge: 11,
+    shotDamage: 9, shotSpeed: 44, shotRange: 23, shotTime: 0.3, recoil: 17,
+    cannonTime: 0.95, cannonDamage: 44, cannonRadius: 3.2, cannonSpeed: 30, cannonGravity: 13, cannonRange: 24, cannonRecoil: 13,
+    swapTime: 0.26, swapCooldown: 0.4, parrotDamage: 14, parrotSpeed: 23, parrotTargets: 3, parrotRange: 20,
+    waveSpeed: 24, waveTurn: 2.7, waveDamage: 16,
+  },
   hazards: { spike: 15, lava: 25, water: 0 },
   /** Amuleto de magma: la lava se enfría bajo los pies. */
   basalt: { size: 1.7, gap: 1.5, time: 2.6 },
@@ -201,7 +210,9 @@ export const CONFIG = {
   // Amuleto de las mareas: burbujas y buceo
   tides: { bubbles: 3, bubbleDamage: 5, bubbleSpeed: 15, bubbleRange: 11, trap: 1.5, again: 14, /** Hay que tener esta agua debajo para sumergirse. */ depth: 1.9 },
   dive: { speed: 6.6, fast: 9.6, accel: 22, dash: 19, turn: 9, volley: 0.34, bubble: 12 },
-  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90], armadillo: [4, 7], troll: [10, 16], eagle: [4, 7], scorpion: [80, 95], pirata: [4, 7], canonero: [7, 11], pirana: [2, 3], tiburon: [90, 110] } as Record<string, [number, number]>,
+  /** La capitana Sunny como jefa. `roll`: probabilidad de esquivar un golpe; `openMult`: daño que recibe sin aire. */
+  sunnyBoss: { hp: 2100, speed: 8.6, slash: 14, cross: 17, crossReach: 3.2, counter: 16, warn: 0.42, thrustWarn: 0.6, thrustTime: 0.36, thrustSpeed: 27, thrust: 21, shot: 9, shotSpeed: 19, cannon: 20, cannonSpeed: 16, cannonWarn: 0.95, bird: 11, birdSpeed: 14, birdEvery: 9, roll: 0.5, rollShots: 0.4, rollEvery: 1.8, tired: 2.1, openMult: 1.7, overboard: 8 },
+  drops: { sunny: [0, 0], weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90], armadillo: [4, 7], troll: [10, 16], eagle: [4, 7], scorpion: [80, 95], pirata: [4, 7], canonero: [7, 11], pirana: [2, 3], tiburon: [90, 110] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -275,6 +286,9 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   ] },
   { group: 'Lobo-Dragón', items: [
     ['wolfdragon.claw1', 'Zarpazo: daño', 1, 40, 1], ['wolfdragon.time', 'Zarpazo: ritmo (s)', 0.12, 0.6, 0.01], ['wolfdragon.heat', 'Calor por golpe', 1, 60, 1], ['wolfdragon.furyTime', 'Furia ígnea (s)', 1, 20, 0.5], ['wolfdragon.flameDps', 'Lanzallamas: daño por segundo', 1, 100, 1], ['wolfdragon.pounceSpeed', 'Zarpada: velocidad', 8, 45, 1], ['wolfdragon.runSpeed', 'Carrera a cuatro patas', 10, 45, 1],
+  ] },
+  { group: 'Sunny', items: [
+    ['sunny.damage1', 'Espada: daño', 1, 40, 1], ['sunny.duration1', 'Espada: ritmo (s)', 0.12, 0.6, 0.01], ['sunny.shotDamage', 'Carabina: daño', 1, 40, 1], ['sunny.shotTime', 'Carabina: ritmo (s)', 0.1, 0.8, 0.02], ['sunny.cannonDamage', 'Cañón de mano: daño', 5, 120, 1], ['sunny.cannonTime', 'Cañón de mano: carga (s)', 0.2, 2, 0.05], ['sunny.parrotDamage', 'Loro: daño', 1, 40, 1], ['sunny.waveSpeed', 'Ola: velocidad', 10, 45, 1],
   ] },
   { group: 'Equipo y amuletos', items: [['swap.cooldown', 'Espera del relevo (s)', 0, 10, 0.5], ['amulets.glideFall', 'Planeo: caída (m/s)', 1, 10, 0.2]] },
   { group: 'Cámara', items: [

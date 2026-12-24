@@ -47,7 +47,6 @@ export const TEXTS = {
   boulder: 'Un peñasco redondo encajado en la entrada. Las bombas solo lo tiznan. Haría falta algo igual de duro, igual de redondo y con mucha prisa.',
   drift: 'Una duna entera, metida donde no cabe. La arena vuelve a su sitio en cuanto la apartas, como si alguien le hubiera dicho que se quedara.',
   customs: 'Una puerta con el escudo de la Aduana y, encima, una calavera pintada con prisa. No tiene cerradura: tiene un loro.',
-  galleon: 'La escala sigue recogida. Arriba hay luces, huele a pólvora y a naranjas, y una voz de chica le grita «¡MUÉVETE!» al timón. Hoy no piensa bajar nadie.',
   scoreHarbor: ['Saloma de los ahogados', 'La cantaban para izar las velas todos a la vez. Desde que se hundieron la cantan todos a destiempo, y es mucho más bonita.'],
   scoreMoor: ['Canto del páramo', 'Esta tierra fue un mar. Las rocas aún guardan sal, y los escorpiones duermen sobre los huesos de los barcos.'],
   score: ['Canción del primer brote', 'Antes de que hubiera reinos, el bosque ya guardaba el agua. Los antiguos lo llamaban «el que recuerda».'],
@@ -153,6 +152,7 @@ export const PAGES_TEXT: Record<string, string> = {
 
 /** Tesoros tras una puerta de habilidad: [puerta, pista de la brújula]. */
 export const SEALED: Record<string, [string, string]> = {
+  bodega: ['porta', 'Dentro del galeón'], canones: ['porta', 'Dentro del galeón'], camarote: ['camarote', 'En el camarote del galeón'],
   forja: ['cantera', 'Tras el derrumbe de la cantera'], nido: ['nido', 'Tras la telaraña gruesa'], hondo1: ['hondo1', 'Bajo un suelo agrietado'], hondo2: ['hondo2', 'Bajo un suelo agrietado'], hondo: ['hondo2', 'Bajo un suelo agrietado'],
   'vault-bodega': ['bodega', 'Tras una reja oxidada'], 'vault-celda': ['celda', 'Tras una reja oxidada'], cripta: ['cripta', 'Tras un velo de ánimas'], valle: ['cripta', 'Tras un velo de ánimas'], sima: ['sima', 'Bajo un suelo agrietado'],
   'vault-cienaga': ['cienaga', 'Tras una reja oxidada'], 'vault-hondon': ['hondon', 'Tras un velo de ánimas'], 'vault-desague': ['desague', 'Por una rendija estrecha'], 'vault-raicilla': ['raicilla', 'Por una rendija estrecha'], 'vault-madriguera': ['madriguera', 'Por una rendija estrecha'], 'vault-grieta': ['grieta', 'Por una rendija estrecha'],
@@ -261,6 +261,9 @@ export const TIPS: Record<string, string> = {
   desenterrar: 'Lo has sacado de la arena. La explosión ({boom}), las bombas y las ondas llegan hasta ahí abajo.',
   arena: 'Con el amuleto de arena, {boom} levanta un remolino que gira contigo, atraviesa corazas y barre las dunas que tapan un paso. Comparte pétalo con el de fuego.',
   pirata: 'Los piratas ahogados avisan antes del sablazo: páralos cuando brille el sable. Y si puedes, échalos por la borda: el mar se los queda.',
+  sunny: 'Sunny: {special} cambia entre la espada pirata y la carabina. Mantén {attack} y suelta: doble tajo en aspa, o el cañón de mano. Con {focus} al soltarlo, el cañón la lanza por los aires.',
+  carabina: 'Carabina: {attack} dispara al apuntado. {focus} + {attack} en el aire dispara hacia abajo y la levanta. Mantén {attack} para el cañón.',
+  canon: 'El retroceso del cañón empuja hacia atrás. Suéltalo con {focus} pulsado y disparará al suelo: un salto enorme.',
   borda: '¡Al agua! Los ahogados no saben nadar. Un empujón junto al borde los quita de en medio al momento.',
   esquivan: 'Los enemigos aprenden: algunos se apartan de tu primer golpe y te rodean. Amaga, corta el paso o espera a que ataquen ellos.',
   ahogados: 'Estos viven aquí abajo: saltan más lejos y ven a quien bucea. {attack} lanza burbujas; {dash} te aparta en cualquier dirección.',

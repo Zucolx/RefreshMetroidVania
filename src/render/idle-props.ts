@@ -92,6 +92,12 @@ export class IdleProps {
         I.push({ on: show(1), g: [glint], update: (c) => { const k = edge(c.q), w = this.weapon; if (!w) return; w.updateWorldMatrix(true, false); glint.position.copy(this.m.rig.root.worldToLocal(w.children[0].localToWorld(B.set(0, 0.28 + k * 0.92, 0)))); glint.material.opacity = Math.sin(k * Math.PI) * 0.95; glint.scale.setScalar(0.16 + Math.sin(k * Math.PI) * 0.26); } });
         break;
       }
+      case 'sunny': {
+        // Catalejo de latón que se despliega al llevárselo al ojo
+        const tube = new THREE.Group(), segs = ([[0.034, '#8a5a2a'], [0.028, '#c9a227'], [0.022, '#d8b84a']] as const).map(([r, c], i) => { const s = solid('catalejo ' + i, (k) => { k.cyl(r, r, 0.17, c, [0, 0, 0.085], [Math.PI / 2, 0, 0], 14); k.cyl(r + 0.004, r + 0.004, 0.018, '#6a4420', [0, 0, 0.165], [Math.PI / 2, 0, 0], 14); if (i === 2) k.cyl(0.018, 0.018, 0.004, '#bfe8ff', [0, 0, 0.176], [Math.PI / 2, 0, 0], 12); }); tube.add(s); return s; }); this.put(tube);
+        I.push({ on: (c) => show(0)(c) && c.q > 0.25 && c.q < 5.75, g: [tube], update: (c) => { const e = Math.min(1, Math.max(0, (c.q - 0.5) * 1.6)) * (1 - Math.min(1, Math.max(0, (c.q - 5.2) * 2))); D.copy(c.L).sub(c.R).normalize(); tube.position.copy(c.R).addScaledVector(D, -0.05); tube.position.y += 0.02; tube.quaternion.setFromUnitVectors(B.set(0, 0, 1), D); segs.forEach((s, i) => { s.position.z = i * 0.15 * e; }); } });
+        break;
+      }
       case 'lobodragon': {
         const needle = grip(solid('aguja', (k) => { k.cyl(0.0035, 0.001, 0.1, '#f0f2f8', [0, 0.05, 0], undefined, 5); }, 0.25)), thread = flat(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 5).translate(0, 0.5, 0), '#ffb35a'); H.handR.add(needle); this.put(thread);
         I.push({ on: (c) => show(1)(c) && c.q > 0.6 && c.q < 5, g: [needle, thread], update: (c) => { const to = B.set(0.02, c.L.y + 0.02, c.L.z - 0.05); thread.position.copy(to); D.set(c.R.x, c.R.y - 0.05, c.R.z + 0.04).sub(to); thread.scale.set(1, Math.max(0.01, D.length()), 1); thread.quaternion.setFromUnitVectors(UP, D.normalize()); } });

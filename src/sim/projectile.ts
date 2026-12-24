@@ -3,7 +3,7 @@ import { clamp, dist3, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { Enemy } from './enemies/enemy.ts';
 
-export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire' | 'flask' | 'rock' | 'paint' | 'bucket' | 'missile' | 'seed' | 'brew' | 'bala' | 'tiro' | 'ancla' | 'burbuja';
+export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire' | 'flask' | 'rock' | 'paint' | 'bucket' | 'missile' | 'seed' | 'brew' | 'bala' | 'tiro' | 'ancla' | 'burbuja' | 'plomo';
 export interface Blast { r: number; damage: number; knock: number; source: string; /** Impulso si estalla junto a sus pies. */ boost?: number }
 export interface ProjectileOptions {
   kind: ProjectileKind; owner: 'player' | 'enemy'; pos: V3; vel: V3; radius: number; damage: number; range: number;
@@ -67,7 +67,7 @@ export class Projectile {
         if (this.kind === 'berry') { e.berryBack(this, g); this.end(g, true); return; }
         if (this.kind === 'burbuja') g.trap(e);
         const l = Math.hypot(this.vel.x, this.vel.z) || 1;
-        e.takeDamage(this.damage, { x: this.vel.x / l, z: this.vel.z / l }, this.kind === 'bolt' || this.kind === 'spark' || this.kind === 'star' ? 5 : this.kind === 'paint' ? 1.5 : 12, g, { source: this.water ? 'agua' : this.kind });
+        e.takeDamage(this.damage, { x: this.vel.x / l, z: this.vel.z / l }, this.kind === 'bolt' || this.kind === 'spark' || this.kind === 'star' || this.kind === 'plomo' ? 5 : this.kind === 'paint' ? 1.5 : 12, g, { source: this.water ? 'agua' : this.kind });
         if (o.mana) g.player.gainMana(o.mana); if (o.morph && g.rng.chance(o.morph)) g.morph(e); if (o.blast) { this.end(g, true); return; }
         if (this.kind === 'crescent') g.player.gainMana(0.5);
         if (!this.pierce) { this.dead = true; return; }

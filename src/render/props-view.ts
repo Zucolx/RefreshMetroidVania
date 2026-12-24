@@ -197,7 +197,7 @@ function extraProps(): typeof make {
 /** Modelo suelto de un objeto (editor). */
 export const propModel = (p: Prop): View | null => make[p.def.kind]?.(p) ?? null;
 /** Objetos del Asentamiento que se ven desde lejos. */
-const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat', 'minedoor', 'plug', 'clawwall', 'cart', 'cartstop', 'geyser', 'breach', 'bonegate', 'boulder', 'drift', 'pins', 'ball', 'customs', 'fogbank']);
+const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat', 'minedoor', 'plug', 'clawwall', 'cart', 'cartstop', 'geyser', 'breach', 'bonegate', 'boulder', 'drift', 'pins', 'ball', 'customs', 'fogbank', 'shipdoor', 'shipgun', 'helm']);
 /** Desde qué distancia se dibuja lo que hace de referencia. */
 const FAR: Partial<Record<Prop['def']['kind'], number>> = { lantern: 260, coil: 230, hoops: 230, bubble: 230, beacon: 420, fogbank: 260 };
 export class PropsView {

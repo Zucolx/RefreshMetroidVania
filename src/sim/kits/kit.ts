@@ -8,7 +8,7 @@ import type { Prop } from '../props.ts';
 import type { Ride } from './ride.ts';
 
 export interface KitInput { f: InputFrame; move: { x: number; z: number }; moving: boolean; locked: boolean }
-export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud' | 'brush1' | 'brush2' | 'brush3' | 'brushUp' | 'brushDown' | 'bucket' | 'jab' | 'smash' | 'blades' | 'spike' | 'orb' | 'cut' | 'back' | 'poke' | 'thrust' | 'riposte' | 'rise' | 'plunge' | 'claw1' | 'claw2' | 'claw3' | 'clawUp' | 'clawDown';
+export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud' | 'brush1' | 'brush2' | 'brush3' | 'brushUp' | 'brushDown' | 'bucket' | 'jab' | 'smash' | 'blades' | 'spike' | 'orb' | 'cut' | 'back' | 'poke' | 'thrust' | 'riposte' | 'rise' | 'plunge' | 'claw1' | 'claw2' | 'claw3' | 'clawUp' | 'clawDown' | 'sab1' | 'sab2' | 'lunge' | 'cross' | 'sabUp' | 'sabDown' | 'shot' | 'shotDown' | 'cannon' | 'draw';
 export interface Attack { type: AttackType; t: number; dur: number; hit: Set<Enemy>; parried: Set<Enemy>; props: Set<Prop>; done: boolean }
 export interface ThrownShield { pos: V3; dir: V3; seg: number; bounces: number; t: number; back: boolean; target: Enemy | null; hit: Set<Enemy>; last: Enemy | null }
 /** Gancho del Artificiero. `pos` es la punta. */

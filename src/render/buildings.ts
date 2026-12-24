@@ -227,7 +227,7 @@ export class Buildings {
     for (const [i, q] of live.wires) { const o = new THREE.Mesh(mergeGeometries(q), wire()); this.wires[i] = o.material; g.add(o); }
     if (leafy.length) { g.add(bushes(leafy)); yield; }
     if (lit.length) g.add(halos(lit));
-    if (this.harbor.kits) { const H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = false; g.add(H.shut, H.free, H.night); H.kits = null; }
+    if (this.harbor.kits) { const H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm], [K.grim, H.grim, mat], [K.heart, H.heart, mat], [K.heartGlow, H.heart, gm], [K.lid, H.lid, mat]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = H.heart.visible = H.lid.visible = false; g.add(H.shut, H.free, H.night, H.grim, H.heart, H.lid); H.kits = null; }
   }
   /** Canal y horno de la Fragua enana. */ readonly forge = forgeLive(); /** Rueda de la caravana del Páramo. */ readonly moor = moorLive(); /** Tablones, banderines y farolillos del puerto. */ readonly harbor = harborLive();
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;

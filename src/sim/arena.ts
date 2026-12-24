@@ -30,6 +30,7 @@ export class Arena {
     if (d.waves.length > 1) g.emit('toast', g.player.center, { text: `Oleada ${this.wave + 1} de ${d.waves.length}` });
   }
   private unlock(g: Game): void { for (const f of this.open) f(); this.open = []; g.physics.commit(); }
+  /** Se da por vencida aunque el rival siga en pie (se ha rendido). */ settle(g: Game): void { if (this.closed) this.finish(g); }
   private finish(g: Game): void { const d = this.def; this.state = 'done'; this.unlock(g); g.emit('arena', { x: d.x, y: d.y, z: d.z }, { r: d.r, kind: 'abre' }); g.story?.arenaWon(d); }
   /** Se acaba sin vencedor: los rivales se van y hay que volver a aceptarla si pedía permiso. */
   reset(g: Game): void { if (this.def.needs && g.story) delete g.story.data.flags[this.def.needs]; for (const e of g.enemies) if (e.spawn.arena === this.def.id) { e.dead = e.lost = true; } this.foes = []; this.unlock(g); this.state = 'idle'; this.wave = -1; }

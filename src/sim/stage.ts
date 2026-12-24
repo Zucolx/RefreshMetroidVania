@@ -23,7 +23,7 @@ const HATS: Record<string, number> = { maga: 0.62, juncia: 0.55, 'gel:guardiana'
 const hat = (look: string): number => HATS[look] ?? 0.24;
 
 /** Voz de cada personaje jugable y su aspecto cuando aún es un vecino. */
-const CAST: Record<string, CharId> = { heroe: 'espadachin', maga: 'maga', artificiero: 'artificiero', alquimista: 'alquimista', rosa: 'rosa', metal: 'metal', esgrimista: 'esgrimista', lobo: 'lobodragon' };
+const CAST: Record<string, CharId> = { heroe: 'espadachin', maga: 'maga', artificiero: 'artificiero', alquimista: 'alquimista', rosa: 'rosa', metal: 'metal', esgrimista: 'esgrimista', lobo: 'lobodragon', sunny: 'sunny' };
 const EYES = 1.5, NEAR = 14, mate = (who: CharId, p: V3): Body => ({ id: who, x: p.x, y: p.y, z: p.z, h: EYES, r: 0.3, top: EYES + hat(who), party: true });
 /** Sitios junto al protagonista: hacia un lado (+: el que no ve la cámara) y hacia delante. */
 const SLOTS = [[0.95, -0.2], [1.8, 0.1], [-0.95, -0.5], [1.05, -1.15], [-1.7, -0.1], [0, -1.2], [2.6, 0.3], [-1.1, -1.4]] as const;
@@ -70,7 +70,7 @@ export class Stage {
   private neighbour(g: Game, s: Story, d: Dialog) { const c = d.npc ? CAST[d.npc] : null, p = g.player.pos; if (!d.npc) return null; return g.level.npcs.filter((n) => (n.id === d.npc || c && n.look === (c === 'espadachin' ? '' : c)) && s.present(n) && Math.hypot(n.x - p.x, n.z - p.z) < NEAR && Math.abs(n.y - p.y) < 6).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null; }
   private speaker(g: Game, s: Story, d: Dialog): Body | null {
     const n = this.neighbour(g, s, d); if (n) return this.villager(n);
-    const c = d.npc ? CAST[d.npc] : null, foe = g.enemies.find((e) => !e.dead && (e.boss && e.boss === d.who || c === 'esgrimista' && e.type === 'fencer')); if (foe) return { id: 'foe' + foe.id, x: foe.pos.x, y: foe.pos.y, z: foe.pos.z, h: foe.height * foe.scale * 0.85, r: foe.radius, top: foe.height * foe.scale, party: false };
+    const c = d.npc ? CAST[d.npc] : null, foe = g.enemies.find((e) => !e.dead && (e.boss && e.boss === d.who || c === 'esgrimista' && e.type === 'fencer' || c === 'sunny' && e.type === 'sunny')); if (foe) return { id: 'foe' + foe.id, x: foe.pos.x, y: foe.pos.y, z: foe.pos.z, h: foe.height * foe.scale * 0.85, r: foe.radius, top: foe.height * foe.scale, party: false };
     if (!c) return this.voice && d.voice !== 'narrator' ? { id: 'voz', x: this.voice.x, y: this.voice.y, z: this.voice.z, h: 1.5, r: 0, top: 0, party: false } : null;
     if (c === g.player.who) return this.leader(g); const e = this.cast.find((q) => q.who === c) ?? this.place(g, s, c, null); return e ? mate(e.who, e.pos) : this.leader(g);
   }

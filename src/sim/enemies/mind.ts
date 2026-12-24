@@ -33,7 +33,7 @@ export class Mind {
     if (this.dodge(e, g, dx / d, dz / d, d, free)) return 0;
     const own = OWN.has(e.type); if (!free) { if (WARN.has(st)) this.tilt = { x: p.vel.x * M.lead * 0.3, z: p.vel.z * M.lead * 0.3 };  return !own && WARN.has(st) ? 1 / e.fierce.warn : 1; } if (!own && !e.flying) this.pace = e.fierce.speed; const holds = g.holds(e);
     // A tiro y sin poder llegar: en vez de comérselos quieto, se aparta.
-    if (this.shy > 0 && e.onGround) { this.drift = this.safe(e, g, -dx / d * 5 - dz / d * 4 * this.side, -dz / d * 5 + dx / d * 4 * this.side); }
+    if (this.shy > 0 && e.onGround) { this.drift = this.safe(e, g, -dx / d * 5 - dz / d * 4 * this.side, -dz / d * 5 + dx / d * 4 * this.side); this.pace = this.drift ? 0 : 0.4; }
     else if (!holds && !e.flying && !e.solid && e.onGround && d < 9 && (this.think -= dt) < 0.12) { if (this.think < 0) { this.think = 0.24; } this.drift = this.fan(e, g, dx, dz, d); }
     // Beber una poción o recuperarse de un golpe delante de ellos es invitarlos.
     const open = p.potionCd > C.potion.cooldown - 0.9 && d < 9; return (own ? 1 : e.fierce.haste) * (open ? M.punish : 1);

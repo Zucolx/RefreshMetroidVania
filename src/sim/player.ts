@@ -14,6 +14,7 @@ import type { Kit, KitInput } from './kits/kit.ts';
 import { Mage } from './kits/mage.ts';
 import { Metal } from './kits/metal.ts';
 import { Duelist } from './kits/duelist.ts';
+import { Sunny } from './kits/sunny.ts';
 import { WolfDragon } from './kits/wolfdragon.ts';
 import type { Cart } from './cart.ts';
 import { Floe } from './paint.ts';
@@ -25,7 +26,7 @@ import { Zone } from './zone.ts';
 /** Las teclas 1, 2 y 3 son los puestos del equipo. */
 const DIRECT = ['char1', 'char2', 'char3'] as const;
 /** Primer golpe del combo de cada uno. */
-const OPENERS = new Set(['slash1', 'cast1', 'whip1', 'flask1', 'brush1', 'jab', 'cut', 'claw1']);
+const OPENERS = new Set(['slash1', 'cast1', 'whip1', 'flask1', 'brush1', 'jab', 'cut', 'claw1', 'sab1', 'shot']);
 export type HurtResult = 'ignored' | 'blocked' | 'hit';
 
 /** Movimiento, magia, daño y estados comunes a todos los personajes. */
@@ -33,7 +34,7 @@ export class Player extends Actor {
   // --- Equipo ---
   who: CharId = 'espadachin';
   team: CharId[] = ['espadachin'];
-  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this), esgrimista: new Duelist(this), lobodragon: new WolfDragon(this) };
+  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this), esgrimista: new Duelist(this), lobodragon: new WolfDragon(this), sunny: new Sunny(this) };
   /** Montado en la vagoneta de la mina. */ cart: Cart | null = null; private slab: V3 | null = null;
   /** Mosquito agarrado a la espalda. */
   leech: Bug | null = null; private mudAt = 0;

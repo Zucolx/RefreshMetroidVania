@@ -12,6 +12,7 @@ export interface Look {
   torso: string; trim: string; belt: string; pants: string; boots: string; cuff: string; glove: string;
   cape?: string; capeIn?: string; scarf?: string; hood?: string;
   hairStyle: 'spiky' | 'hood' | 'short' | 'long' | 'bun' | 'messy' | 'tail';
+  /** Sunny: top corto con franjas de este color, ombligo al aire, vaqueros, fajín y collar de concha. */ crop?: string;
   /** Lobo-Dragón: camiseta de pico, un brazo y una pierna de metal. */ beast?: boolean;
   /** Prendas opcionales. `robe`: túnica hasta los pies (0…1). */
   /** Rayas en la camisa. */ stripes?: string; /** Pata de palo en la pierna derecha. */ peg?: string; /** Parche en el ojo derecho. */ patch?: string; /** Chorrera de encaje. */ jabot?: string;
@@ -24,7 +25,7 @@ const mix = (a: number, b: number, t: number): Weight => [[a, 1 - t], [b, t]];
 const HEAD_C = 0.134;
 
 export function buildHumanoid(look: Look, lite = false): HumanoidModel {
-  const f = look.family, beast = !!look.beast, tee = !!look.tee || beast, soft = !!look.overalls || tee, METAL = '#8f98a8', rig = buildRig(f), r = rig.rest, g = f.girth, m = rig.m;
+  const f = look.family, beast = !!look.beast, tee = !!look.tee || beast, crop = !!look.crop, soft = !!look.overalls || tee || crop, METAL = '#8f98a8', rig = buildRig(f), r = rig.rest, g = f.girth, m = rig.m;
   const hipY = m.hipY, sY = m.shoulderY, hc = r.head.y + HEAD_C, k = f.head, key = JSON.stringify(look);
   /** El cuerpo entero, con sus pesos: se modela una vez por aspecto. */
   const sculptBody = (): THREE.BufferGeometry => { const b = new MeshBuilder();
@@ -44,21 +45,36 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
     { y: hipY + 0.12, rx: 0.115 * g, rz: 0.088, w: mix(B.spine, B.hips, 0.2) },
     { y: hipY + 0.05, rx: 0.13 * g, rz: 0.098, w: mix(B.spine, B.hips, 0.7) },
   ];
-  b.tube(torso, look.torso, { capBottom: false, seg: 20 });
+  b.tube(torso, crop ? look.skin : look.torso, { capBottom: false, seg: 20 });
+  if (crop) {
+    // Top corto con dos franjas, y su borde suelto sobre la cintura
+    const top = (y: number, rx: number, rz: number): Ring => ({ y, rx: rx * g, rz, w: y > hipY + 0.25 ? chestSide(0.4) : mix(B.chest, B.spine, 0.6) });
+    b.tube([{ y: sY + 0.034, rx: 0.13 * g, rz: 0.08, z: -0.004, w: chestSide(0.5) }, top(sY - 0.03, 0.177, 0.108), top(sY - 0.09, 0.168, 0.124), top(sY - 0.13, 0.16, 0.124), top(sY - 0.17, 0.153, 0.118), top(sY - 0.176, 0.146, 0.11)], look.torso, { capTop: false, capBottom: false, seg: 22 });
+    for (const [y, rx, rz] of [[sY - 0.07, 0.1735, 0.121], [sY - 0.128, 0.163, 0.1265]] as const) b.tube([{ ...top(y + 0.013, rx, rz) }, { ...top(y - 0.013, rx - 0.003, rz) }], look.crop!, { capTop: false, capBottom: false, seg: 22 });
+    for (const s of [1, -1]) b.strand([s * 0.075, sY + 0.05, -0.02], [s * 0.088, sY + 0.052, 0.05], [s * 0.082, sY - 0.02, 0.102], [0.02, 0.022, 0.022], look.torso, [[B.chest, 1]], { flat: 0.4, seg: 6, steps: 7 });
+    b.add(new THREE.SphereGeometry(0.006, 8, 6), '#8a5230', mix(B.spine, B.hips, 0.4), { at: [0, hipY + 0.135, 0.0885], scale: [0.7, 1.5, 0.5] });
+    // Collar de cordel con una concha
+    b.add(new THREE.TorusGeometry(0.074, 0.0038, 5, 26), '#6a4a2a', [[B.chest, 1]], { at: [0, sY + 0.035, 0.018], rot: [Math.PI / 2 - 0.62, 0, 0] }).add(new THREE.SphereGeometry(0.019, 12, 8), '#ffe8d8', [[B.chest, 1]], { at: [0, sY - 0.012, 0.088], scale: [1.1, 0.95, 0.5], rot: [-0.3, 0, 0] }); for (const q of [-0.5, 0, 0.5]) b.strand([q * 0.008, sY - 0.024, 0.096], [q * 0.016, sY - 0.012, 0.1], [q * 0.028, sY + 0.001, 0.094], [0.0022, 0.0026, 0.002], '#ff9a8a', [[B.chest, 1]], { seg: 5, steps: 4 });
+  }
   if (look.stripes) for (const [y, rx, rz] of [[sY - 0.055, 0.1705, 0.109], [sY - 0.1, 0.163, 0.1155], [hipY + 0.225, 0.139, 0.104], [hipY + 0.175, 0.1255, 0.0965]] as const) b.tube([y + 0.011, y - 0.011].map((q): Ring => ({ y: q, rx: rx * g, rz: rz + 0.004, w: y > hipY + 0.25 ? chestSide(0.4) : mix(B.chest, B.spine, 0.6) })), look.stripes, { capTop: false, capBottom: false, seg: 20 });
   if (look.jabot) for (let i = 0; i < 4; i++) b.add(new THREE.SphereGeometry(1, 12, 8), look.jabot, [[B.chest, 1]], { at: [(i % 2 ? 1 : -1) * 0.012, sY + 0.035 - i * 0.042, 0.092 + i * 0.012], scale: [0.05 - i * 0.004, 0.03, 0.03] });
   // Ribete central y cuello
-  b.tube([{ y: sY + 0.1, rx: 0.062, rz: 0.06, z: -0.004, w: [[B.neck, 1]] }, { y: sY + 0.055, rx: 0.078, rz: 0.072, z: -0.004, w: mix(B.chest, B.neck, 0.4) }], look.trim, { capTop: false, capBottom: false });
+  if (!crop) b.tube([{ y: sY + 0.1, rx: 0.062, rz: 0.06, z: -0.004, w: [[B.neck, 1]] }, { y: sY + 0.055, rx: 0.078, rz: 0.072, z: -0.004, w: mix(B.chest, B.neck, 0.4) }], look.trim, { capTop: false, capBottom: false });
   if (!soft) b.tube([sY + 0.03, sY - 0.05, sY - 0.12, hipY + 0.2, hipY + 0.12].map((y, i) => ({ y, rx: 0.022, rz: 0.012, z: [0.076, 0.1, 0.117, 0.098, 0.088][i], w: (i < 3 ? [[B.chest, 1]] : mix(B.chest, B.spine, i === 3 ? 0.6 : 1)) as Weight })), look.trim, { seg: 8 });
   // Cinturón y faldón
-  b.tube([{ y: hipY + 0.1, rx: 0.128 * g, rz: 0.1, w: mix(B.spine, B.hips, 0.4) }, { y: hipY + 0.05, rx: 0.138 * g, rz: 0.106, w: mix(B.spine, B.hips, 0.75) }], look.belt, { capTop: false, capBottom: false, seg: 20 });
+  if (crop) {
+    // Fajín anudado a la izquierda, con dos puntas que cuelgan, y la cinturilla del vaquero
+    b.tube([{ y: hipY + 0.082, rx: 0.13 * g, rz: 0.102, w: mix(B.spine, B.hips, 0.7) }, { y: hipY + 0.05, rx: 0.144 * g, rz: 0.112, w: [[B.hips, 1]] }, { y: hipY + 0.012, rx: 0.147 * g, rz: 0.114, w: [[B.hips, 1]] }], look.belt, { capTop: false, capBottom: false, seg: 20 }); for (const y of [0.066, 0.034]) b.tube([{ y: hipY + y, rx: 0.1445 * g, rz: 0.1125, w: [[B.hips, 1]] }, { y: hipY + y - 0.005, rx: 0.146 * g, rz: 0.1135, w: [[B.hips, 1]] }], '#a8302a', { capTop: false, capBottom: false, seg: 20 });
+    b.tube([{ y: hipY + 0.014, rx: 0.14 * g, rz: 0.108, w: [[B.hips, 1]] }, { y: hipY - 0.03, rx: 0.151 * g, rz: 0.116, w: [[B.hips, 0.8], [B.thighL, 0.1], [B.thighR, 0.1]] }], '#2e4a90', { capTop: false, capBottom: false, seg: 20 }); b.add(new THREE.SphereGeometry(0.027, 10, 8), look.belt, [[B.hips, 1]], { at: [0.118 * g, hipY + 0.04, 0.07], scale: [1, 1, 0.8] });
+    for (const [q, l] of [[0, 0.27], [1, 0.2]] as const) b.strand([0.118 * g, hipY + 0.035, 0.075], [0.15 * g + q * 0.02, hipY - 0.07, 0.09 - q * 0.035], [0.135 * g + q * 0.05, hipY - l, 0.085 - q * 0.05], [0.016, 0.03, 0.026], look.belt, (t) => [[B.hips, 1 - t * 0.6], [B.thighL, t * 0.6]], { flat: 0.3, seg: 7, steps: 8 });
+  } else b.tube([{ y: hipY + 0.1, rx: 0.128 * g, rz: 0.1, w: mix(B.spine, B.hips, 0.4) }, { y: hipY + 0.05, rx: 0.138 * g, rz: 0.106, w: mix(B.spine, B.hips, 0.75) }], look.belt, { capTop: false, capBottom: false, seg: 20 });
   if (!soft) b.add(new THREE.BoxGeometry(0.055, 0.05, 0.02), look.trim, [[B.hips, 1]], { at: [0, hipY + 0.075, 0.108] });
   const skirt = (y: number, rx: number, rz: number, leg: number): Ring => ({ y, rx: rx * g, rz, w: (x, z) => [[B.hips, 1 - leg], [x > 0 ? B.thighL : B.thighR, leg * (z > -0.02 ? 1 : 0.7)]] });
-  if (tee) b.tube([skirt(hipY + 0.12, 0.13, 0.104, 0), skirt(hipY + 0.03, 0.146, 0.116, 0.1), skirt(hipY - 0.03, 0.15, 0.12, 0.25)], look.torso, { capTop: false, capBottom: false, seg: 20 });
+  if (crop) { /* vaqueros a la vista */ } else if (tee) b.tube([skirt(hipY + 0.12, 0.13, 0.104, 0), skirt(hipY + 0.03, 0.146, 0.116, 0.1), skirt(hipY - 0.03, 0.15, 0.12, 0.25)], look.torso, { capTop: false, capBottom: false, seg: 20 });
   else b.tube([skirt(hipY + 0.055, 0.136, 0.106, 0), skirt(hipY - 0.03, 0.168, 0.13, 0.3), skirt(hipY - 0.13, 0.192, 0.152, 0.65)], soft ? look.pants : look.torso, { capTop: false, capBottom: false, seg: 20 });
-  if (!tee) b.tube([skirt(hipY - 0.12, 0.1905, 0.151, 0.6), skirt(hipY - 0.145, 0.197, 0.156, 0.66)], soft ? '#5a8ac8' : look.trim, { capTop: false, capBottom: false, seg: 20 });
+  if (!tee && !crop) b.tube([skirt(hipY - 0.12, 0.1905, 0.151, 0.6), skirt(hipY - 0.145, 0.197, 0.156, 0.66)], soft ? '#5a8ac8' : look.trim, { capTop: false, capBottom: false, seg: 20 });
   // Pelvis
-  b.tube([{ y: hipY + 0.06, rx: 0.115 * g, rz: 0.085, w: [[B.hips, 1]] }, { y: hipY - 0.04, rx: (tee ? 0.138 : 0.12) * g, rz: tee ? 0.11 : 0.092, w: [[B.hips, 1]] }, { y: hipY - 0.09, rx: 0.1 * g, rz: 0.08, w: [[B.hips, 1]] }], look.pants, { capTop: false });
+  b.tube([{ y: hipY + 0.06, rx: 0.115 * g, rz: 0.085, w: [[B.hips, 1]] }, { y: hipY - 0.04, rx: (tee || crop ? 0.138 : 0.12) * g, rz: tee || crop ? 0.11 : 0.092, w: [[B.hips, 1]] }, { y: hipY - 0.09, rx: 0.1 * g, rz: 0.08, w: [[B.hips, 1]] }], look.pants, { capTop: false });
 
   // --- Extremidades ---
   for (const s of [1, -1]) {
@@ -70,7 +86,7 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
       { x, y: e + 0.035, rx: 0.045 * g, rz: 0.047, w: mix(A, F, 0.2) }, { x, y: e, rx: 0.044 * g, rz: 0.045, w: mix(A, F, 0.5) },
       { x, y: e - 0.035, rx: 0.044 * g, rz: 0.044, w: mix(A, F, 0.8) }, { x, y: e - 0.09, rx: 0.045 * g, rz: 0.045, w: [[F, 1]] },
     ], beast && !L ? METAL : soft ? look.skin : look.torso, { capBottom: false });
-    if (soft) b.tube([{ x: x - s * 0.03, y: sY + 0.04, rx: 0.03 * g, rz: 0.036, w: mix(A, CL, 0.4) }, { x: x - s * 0.012, y: sY + 0.028, rx: 0.056 * g, rz: 0.06, w: mix(A, CL, 0.25) }, { x, y: sY - 0.03, rx: 0.068 * g, rz: 0.072, w: [[A, 1]] }, { x, y: sY - 0.115, rx: 0.076 * g, rz: 0.079, w: [[A, 1]] }], look.torso, { capBottom: false }); else b.tube([{ x, y: e - 0.075, rx: 0.054 * g, rz: 0.054, w: [[F, 1]] }, { x, y: e - 0.1, rx: 0.055 * g, rz: 0.055, w: [[F, 1]] }], look.trim);
+    if (crop) { b.tube([{ x, y: w + 0.075, rx: 0.045 * g, rz: 0.046, w: [[F, 1]] }, { x, y: w + 0.045, rx: 0.044 * g, rz: 0.045, w: mix(F, H, 0.1) }], look.trim); } else if (soft) b.tube([{ x: x - s * 0.03, y: sY + 0.04, rx: 0.03 * g, rz: 0.036, w: mix(A, CL, 0.4) }, { x: x - s * 0.012, y: sY + 0.028, rx: 0.056 * g, rz: 0.06, w: mix(A, CL, 0.25) }, { x, y: sY - 0.03, rx: 0.068 * g, rz: 0.072, w: [[A, 1]] }, { x, y: sY - 0.115, rx: 0.076 * g, rz: 0.079, w: [[A, 1]] }], look.torso, { capBottom: false }); else b.tube([{ x, y: e - 0.075, rx: 0.054 * g, rz: 0.054, w: [[F, 1]] }, { x, y: e - 0.1, rx: 0.055 * g, rz: 0.055, w: [[F, 1]] }], look.trim);
     b.tube([{ x, y: e - 0.095, rx: 0.05 * g, rz: 0.05, w: [[F, 1]] }, { x, y: w + 0.02, rx: 0.038 * g, rz: 0.038, w: mix(F, H, 0.2) }], beast && !L ? METAL : look.cuff); const glove = beast && !L ? '#5c6474' : look.glove;
     // Mano: palma, dedos juntos ligeramente cerrados y pulgar
     b.add(new THREE.SphereGeometry(1, 10, 8), glove, [[H, 1]], { at: [x, w - 0.035, 0.004], scale: [0.026, 0.048, 0.036] });
@@ -89,7 +105,7 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
       // Pata de palo: copa bajo la rodilla y un listón torneado hasta el suelo
       b.tube([{ x: hx, y: k - 0.07, rx: 0.062 * g, rz: 0.066, w: [[S, 1]] }, { x: hx, y: k - 0.13, rx: 0.056 * g, rz: 0.06, w: [[S, 1]] }, { x: hx, y: k - 0.17, rx: 0.03, rz: 0.03, w: [[S, 1]] }, { x: hx, y: an + 0.02, rx: 0.026, rz: 0.026, w: mix(S, Fo, 0.3) }, { x: hx, y: 0.012, rx: 0.032, rz: 0.032, w: [[Fo, 1]] }], look.peg); b.tube([{ x: hx, y: k - 0.08, rx: 0.068 * g, rz: 0.072, w: [[S, 1]] }, { x: hx, y: k - 0.1, rx: 0.068 * g, rz: 0.072, w: [[S, 1]] }], '#5a4430'); continue;
     }
-    b.tube([{ x: hx, y: k - 0.055, rx: 0.066 * g, rz: 0.068, w: [[S, 1]] }, { x: hx, y: k - 0.09, rx: 0.068 * g, rz: 0.07, w: [[S, 1]] }], beast ? boot : soft ? '#5a8ac8' : look.trim);
+    b.tube([{ x: hx, y: k - 0.055, rx: 0.066 * g, rz: 0.068, w: [[S, 1]] }, { x: hx, y: k - 0.09, rx: 0.068 * g, rz: 0.07, w: [[S, 1]] }], beast ? boot : crop ? '#5a3418' : soft ? '#5a8ac8' : look.trim);
     b.tube([
       { x: hx, y: k - 0.08, rx: 0.062 * g, rz: 0.064, w: [[S, 1]] }, { x: hx, y: k - 0.17, rx: 0.058 * g, rz: 0.062, z: -0.006, w: [[S, 1]] },
       { x: hx, y: an + 0.06, rx: 0.045 * g, rz: 0.048, w: mix(S, Fo, 0.1) }, { x: hx, y: an, rx: 0.046 * g, rz: 0.054, z: 0.004, w: mix(S, Fo, 0.6) }, { x: hx, y: 0.03, rx: 0.046 * g, rz: 0.06, z: 0, w: [[Fo, 1]] },
@@ -156,6 +172,13 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
   } else if (look.hat?.kind === 'panuelo') {
     // Pañuelo anudado en la nuca
     b.add(new THREE.SphereGeometry(0.158, 22, 14), look.hat.color, H, { at: [0, hc + 0.03, -0.01], scale: [k * 0.97, k * 0.94, k * 0.98], deform: (v) => { if (v.y < 0.02) v.y = 0.02 - (v.z < 0.02 ? -(v.y - 0.02) * 0.45 : 0); } }); b.tube([{ y: hc + 0.068, rx: 0.151, rz: 0.156, z: -0.01, w: H }, { y: hc + 0.044, rx: 0.155, rz: 0.16, z: -0.01, w: H }], look.hat.band, { capTop: false, capBottom: false, seg: 20 }); b.add(new THREE.SphereGeometry(0.026, 9, 7), look.hat.color, H, { at: [0.02, hc + 0.02, -0.17] }); for (const s of [1, -0.4]) b.strand([0.02, hc + 0.02, -0.17], [0.02 + s * 0.05, hc - 0.03, -0.21], [0.02 + s * 0.07, hc - 0.13, -0.19], [0.018, 0.03, 0.004], look.hat.color, H, { flat: 0.5, steps: 6 });
+    if (crop) {
+      // Lunares, flequillo de lado que asoma por debajo, aro de oro y la coleta con volumen
+      for (const [q, y, z] of [[-0.09, 0.115, 0.115], [-0.03, 0.15, 0.09], [0.045, 0.13, 0.115], [0.1, 0.1, 0.1], [0.12, 0.11, 0.0], [-0.125, 0.1, 0.0], [0, 0.17, 0.0], [-0.07, 0.15, -0.05], [0.07, 0.15, -0.06]]) { const l = Math.hypot(q, y - 0.03, z + 0.01) || 1, R = 0.1475 * k; b.add(new THREE.SphereGeometry(0.0125, 9, 6), '#e8fff8', H, { at: [q / l * R, hc + 0.03 + (y - 0.03) / l * R * 0.98, -0.01 + z / l * R] }); }
+      for (const [x0, x1, y1, w, c] of [[-0.02, -0.1, 0.016, 0.026, 0], [0.0, -0.062, 0.03, 0.026, 1], [0.02, 0.05, 0.036, 0.028, 0], [0.03, 0.098, 0.018, 0.027, 0], [0.015, 0.02, 0.046, 0.02, 1]] as const) b.strand([x0, hc + 0.075, 0.13], [(x0 + x1) / 2, hc + 0.078, 0.158], [x1, hc + y1, 0.138 - Math.abs(x1) * 0.25], [0.018, w, 0.0015], c ? look.hairLight : look.hair, H, { flat: 0.45, seg: 7, steps: 8 });
+      b.add(new THREE.TorusGeometry(0.017, 0.0036, 6, 16), '#ffd65a', H, { at: [0.137 * k, hc - 0.062, 0.002], rot: [0, 0.5, 0] });
+      for (const [x, y, l, w, c] of [[0.05, 0.0, -0.36, 0.06, 0], [-0.05, 0.0, -0.33, 0.06, 0], [0.0, 0.01, -0.45, 0.07, 0], [0.022, 0.03, -0.4, 0.03, 1], [-0.03, 0.03, -0.42, 0.028, 1]] as const) b.strand([x * 0.3, hc + 0.05 + y, -0.15], [x * 1.4, hc + 0.0 + y, -0.27 - (c ? 0.03 : 0)], [x * 1.1, hc + l, -0.17 - (c ? 0.035 : 0)], [0.03, w, 0.004], c ? look.hairLight : look.hair, (t) => (t < 0.4 ? H : [[B.head, Math.max(0.2, 1.2 - t)], [B.chest, Math.min(0.8, t - 0.2)]]), { flat: 0.75, steps: 10 });
+    }
   } else if (look.hat?.kind === 'baker') {
     const hy = hc + 0.1; b.tube([{ y: hy + 0.075, rx: 0.14, rz: 0.14, z: -0.01, w: H }, { y: hy - 0.01, rx: 0.147, rz: 0.147, z: -0.01, w: H }], look.hat.band, { capTop: false, capBottom: false, seg: 18 });
     for (let i = 0; i < 6; i++) { const a = i * 1.047; b.add(new THREE.SphereGeometry(0.085, 10, 8), look.hat.color, H, { at: [Math.sin(a) * 0.085, hy + 0.12, Math.cos(a) * 0.085 - 0.012] }); } b.add(new THREE.SphereGeometry(0.11, 12, 9), look.hat.color, H, { at: [0, hy + 0.14, -0.012] });
@@ -182,7 +205,7 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
     for (const s of [1, -1]) b.strand([s * 0.062, sY + 0.06, 0.066], [s * 0.032, sY - 0.018, 0.112], [0, sY - 0.095, 0.121], [0.0075, 0.0075, 0.0075], look.trim, [[B.chest, 1]], { seg: 6, steps: 8 });
     b.tube([{ y: hipY + 0.14, rx: 0.134 * g, rz: 0.108, w: mix(B.spine, B.hips, 0.2) }, { y: hipY + 0.115, rx: 0.141 * g, rz: 0.114, w: mix(B.spine, B.hips, 0.3) }, { y: hipY + 0.085, rx: 0.144 * g, rz: 0.117, w: mix(B.spine, B.hips, 0.5) }, { y: hipY + 0.062, rx: 0.146 * g, rz: 0.118, w: mix(B.spine, B.hips, 0.7) }], look.belt, { capTop: false, capBottom: false, seg: 22 });
   }
-  if (soft && !beast) {
+  if (soft && !beast && !crop) {
     // Pies blandos, gota en la barbilla y gotas que cuelgan de codos y dedos
     for (const s of [1, -1]) { const hx = s * f.hip, Fo = s > 0 ? B.footL : B.footR, FA = s > 0 ? B.foreL : B.foreR, x = s * f.shoulder, e = sY - m.upper; b.add(new THREE.SphereGeometry(1, 16, 11), look.boots, [[Fo, 1]], { at: [hx, 0.042, 0.05], scale: [0.078 * g, 0.05, 0.125], deform: (v) => { if (v.y < -0.5) v.y = -0.86; } }); b.strand([x, e - 0.02, -0.03], [x, e - 0.07, -0.05], [x, e - 0.12, -0.045], [0.026, 0.02, 0.008], look.skin, [[FA, 1]], { seg: 8, steps: 5 }); }
     b.strand([0, hc - 0.108, 0.085], [0.002, hc - 0.128, 0.09], [0.002, hc - 0.15, 0.088], [0.017, 0.015, 0.011], look.skin, [[B.head, 1]], { seg: 9, steps: 5 });
