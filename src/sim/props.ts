@@ -2,6 +2,7 @@
 // de aire, hadas guía y monedas. Todo con estado propio y sin render.
 import { CONFIG as C } from '../data/config.ts';
 import { LAP } from '../data/slimes.ts';
+import { RACE } from '../data/harbor.ts';
 import { clamp, dist2, dist3, wrap, yawOf, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { PropDef } from './level.ts';
@@ -38,9 +39,9 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug', 'breach', 'bonegate', 'boulder', 'drift']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug', 'breach', 'bonegate', 'boulder', 'drift', 'customs']);
 /** Lo que solo abre la historia. */
-const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor', 'breach', 'bonegate', 'boulder']);
+const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor', 'breach', 'bonegate', 'boulder', 'customs']);
 /** ¿Chisporrotea ahora la bobina? Mientras lo hace, tocarla quema. */
 export const coilLive = (o: Prop): boolean => !o.on && o.t % C.coil.cycle < C.coil.live;
 /** Altura de cada burbuja de una columna, sobre su base. */
@@ -59,7 +60,7 @@ export class Props {
   close(g: Game): void {
     for (const p of this.list) {
       const d = p.def; if (!GATES.has(d.kind)) continue;
-      if (g.story?.has('gate:' + d.id)) { p.on = true; continue; }
+      if (g.story?.has('gate:' + (d.group ?? d.id))) { p.on = true; continue; }
       const w = d.r! * 2; this.gates.set(p, d.kind === 'slab' ? g.physics.gate({ ...p.pos, y: p.pos.y - 0.3 }, w, 0.6, w, 0, true) : g.physics.gate({ ...p.pos, y: p.pos.y + d.h! / 2 - 1 }, w, d.h! + 2, 1.6, d.yaw ?? 0));
     }
     g.physics.commit();
@@ -107,6 +108,9 @@ export class Props {
           p.vel.y = Math.min(15, p.vel.y + (C.physics.gravity + 55) * dt); p.onGround = false; p.jumping = false; p.refreshAir();
           if (Math.floor(o.t * 2) !== Math.floor((o.t - dt) * 2)) g.emit('wind', p.pos);
         }
+      } else if (d.kind === 'fogbank') {
+        // Niebla que empuja: no deja llegar a lo que esconde.
+        o.set(!!g.story?.has(d.needs!)); const k = dist2(o.pos, p.pos); if (!o.on && !p.dead && k < d.r!) { const x = (p.pos.x - o.pos.x) / (k || 1), z = (p.pos.z - o.pos.z) / (k || 1), v = p.vel.x * x + p.vel.z * z, w = 7 + (d.r! - k) * 0.6; if (v < w) { p.vel.x += x * (w - v); p.vel.z += z * (w - v); } if (p.kit.riding) p.kit.stopRide(); if (Math.floor(o.t * 1.4) !== Math.floor((o.t - dt) * 1.4)) g.emit('denied', p.center, { text: 'La niebla empuja hacia fuera' }); }
       } else if (d.kind === 'bubble') this.bubble(o, dt, g);
       else if (d.kind === 'geyser') this.geyser(o, dt, g);
       else if (d.kind === 'plug') {
@@ -166,9 +170,10 @@ export class Props {
   /** Circuito: el primer aro pone el reloj en marcha; hay que volver a él pasando por todos. */
   private hoops(o: Prop, dt: number, g: Game): void {
     const p = g.player, path = o.def.path!, n = path.length, s = g.story, at = (i: number) => { const q = path[i % n]; return dist2(q, p.pos) < 4.9 && p.pos.y - q.y > -2 && p.pos.y - q.y < 7; }; if (!s || p.dead) { o.left = 0; this.lap = null; return; }
-    if (o.left <= 0) { this.lap = null; if (o.since > 1.5 && at(0) && p.kit.riding && !s.busy) { o.left = LAP.time; o.leg = 1; o.since = 0; g.emit('hoop', p.center, { kind: 'sale', text: '¡Tiempo!' }); s.tip('circuito'); } return; }
-    o.left -= dt; this.lap = { left: Math.max(0, o.left), i: o.leg - 1, n }; if (o.left <= 0) { o.since = 0; g.emit('hoop', p.center, { kind: 'falla', text: 'Fuera de tiempo' }); return; }
-    if (!at(o.leg)) return; o.since = 0; if (++o.leg > n) { const t = LAP.time - o.left; o.left = 0; this.lap = null; g.emit('hoop', p.center, { kind: 'meta' }); s.lapDone(t); } else g.emit('hoop', p.center, { kind: 'pasa', a: o.leg - 1 });
+    const time = o.def.id === 'bahia' ? RACE.time : LAP.time; if (o.def.id === 'bahia' && !s.has('q_regata')) return;
+    if (o.left <= 0) { if (dist2(o.pos, p.pos) > 90) return; this.lap = null; if (o.since > 1.5 && at(0) && p.kit.riding && !s.busy) { o.left = time; o.leg = 1; o.since = 0; g.emit('hoop', p.center, { kind: 'sale', text: '¡Tiempo!' }); s.tip('circuito'); } return; }
+    o.left -= dt; this.lap = { left: Math.max(0, o.left), i: o.leg - 1, n }; if (o.left <= 0) { o.since = 0; this.lap = null; g.emit('hoop', p.center, { kind: 'falla', text: 'Fuera de tiempo' }); return; }
+    if (!at(o.leg)) return; o.since = 0; if (++o.leg > n) { const t = time - o.left; o.left = 0; this.lap = null; g.emit('hoop', p.center, { kind: 'meta' }); s.lapDone(t, o.def.id); } else g.emit('hoop', p.center, { kind: 'pasa', a: o.leg - 1 });
   }
   /** Golpe a una bobina: solo cuenta cuando está callada. */
   private coil(o: Prop, g: Game, melee: boolean): void {

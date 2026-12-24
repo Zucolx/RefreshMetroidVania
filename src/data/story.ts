@@ -46,6 +46,9 @@ export const TEXTS = {
   bonegate: 'Un portón de costillas y colmillos, atrancado por el otro lado. Hay un cartel: «TROLLZ. NO PAZAR». Alguien ha tachado el «NO» y luego se ha arrepentido.',
   boulder: 'Un peñasco redondo encajado en la entrada. Las bombas solo lo tiznan. Haría falta algo igual de duro, igual de redondo y con mucha prisa.',
   drift: 'Una duna entera, metida donde no cabe. La arena vuelve a su sitio en cuanto la apartas, como si alguien le hubiera dicho que se quedara.',
+  customs: 'Una puerta con el escudo de la Aduana y, encima, una calavera pintada con prisa. No tiene cerradura: tiene un loro.',
+  galleon: 'La escala sigue recogida. Arriba hay luces, huele a pólvora y a naranjas, y una voz de chica le grita «¡MUÉVETE!» al timón. Hoy no piensa bajar nadie.',
+  scoreHarbor: ['Saloma de los ahogados', 'La cantaban para izar las velas todos a la vez. Desde que se hundieron la cantan todos a destiempo, y es mucho más bonita.'],
   scoreMoor: ['Canto del páramo', 'Esta tierra fue un mar. Las rocas aún guardan sal, y los escorpiones duermen sobre los huesos de los barcos.'],
   score: ['Canción del primer brote', 'Antes de que hubiera reinos, el bosque ya guardaba el agua. Los antiguos lo llamaban «el que recuerda».'],
 };
@@ -159,13 +162,32 @@ export const SEALED: Record<string, [string, string]> = {
   boca: ['mina', 'Dentro del volcán'], superior: ['mina', 'Dentro del volcán'], camara: ['mina', 'Dentro del volcán'], osario: ['mina', 'Dentro del volcán'], losas: ['mina', 'Dentro del volcán'], chimenea: ['mina', 'Dentro del volcán'], volcan: ['mina', 'Dentro del volcán'], lagarto: ['lagarto', 'Tras un tapón de magma'],
   tumba: ['tumba', 'Bajo un suelo agrietado'], hornacina: ['hornacina', 'Tras un peñasco redondo'], 'bodega-barco': ['bodega-barco', 'Tras una duna que no se deja apartar'], cala: ['costa', 'Más allá de la muralla de roca'], 'mirador-mar': ['costa', 'Más allá de la muralla de roca'], 'vault-ostra': ['ostra', 'Por una rendija estrecha'],
   'vault-salazon': ['salazon', 'Tras una reja oxidada'], 'vault-espejismo': ['espejismo', 'Tras un velo de ánimas'], 'vault-pararrayos': ['pararrayos', 'Tras una puerta galvánica'], 'vault-espolon': ['espolon', 'Tras una cerradura de espino'],
+  aduana: ['aduana', 'Tras una puerta que guarda un loro'], 'vault-salmuera': ['salmuera', 'Tras una reja oxidada'], 'vault-camposanto': ['camposanto', 'Tras un velo de ánimas'], 'vault-dinamo': ['dinamo', 'Tras una puerta galvánica'], 'vault-acantilado': ['acantilado', 'Tras una cerradura de espino'], 'vault-cangrejo': ['cangrejo', 'Por una rendija estrecha'],
   'vault-escoria': ['escoria', 'Por una rendija estrecha'], 'vault-ceniza': ['ceniza', 'Tras un velo de ánimas'], 'vault-crisol': ['crisol', 'Tras una puerta galvánica'], 'vault-lima': ['lima', 'Tras una cerradura de espino'],
   'vault-esqueje': ['esqueje', 'Tras una reja oxidada'], 'vault-trepadora': ['trepadora', 'Por una rendija estrecha'], 'vault-sepia': ['sepia', 'Tras un velo de ánimas'], 'vault-dedal': ['dedal', 'Tras una cerradura de espino'], 'vault-corchete': ['corchete', 'Tras una cerradura de espino'],
   'vault-sumidero': ['sumidero', 'Por una rendija estrecha'], 'vault-alambique': ['alambique', 'Tras una reja oxidada'], 'vault-condensador': ['condensador', 'Tras una puerta galvánica'], 'vault-acumulador': ['acumulador', 'Tras una puerta galvánica'], 'vault-molino': ['molino', 'Tras una puerta galvánica'], 'vault-relojero': ['relojero', 'Tras una puerta galvánica'], 'vault-rocio': ['rocio', 'Tras una puerta galvánica'], 'vault-turbina': ['turbina', 'Tras una puerta galvánica'],
   poza: ['poza', 'Bajo un suelo agrietado'], 'vault-jardin': ['jardin', 'Tras un velo de ánimas'], 'vault-capullo': ['capullo', 'Tras una reja oxidada'],
 };
+/** Tesoros que están bajo el agua: hay que saber bucear. */
+export const SUNKEN = new Set(['pecio', 'arrecife', 'pilotes', 'cenote']);
+/** Páginas del diario del capitán. */
+export const DIARY = [
+  '«Día 1. Hemos saqueado Puerto Salitre. Nos llevamos el arca del pueblo, llena de plata. Fiesta».',
+  '«Día 2. Sigue la fiesta. Dice el contramaestre que el barco se hundió anoche y que estamos muertos. Le he descontado el ron».',
+  '«Día 3. Tormenta. El arca resbaló por la borda y se fue al fondo, debajo del barco. Maldito mar».',
+  '«Día 4. He apagado el faro y me he quedado la llave. Con niebla se busca mejor: nadie pregunta».',
+  '«Día 5. Muerdemuelles y yo bajamos a por ella. Empezaremos por el viejo muelle. Y si alguien se acerca a MI tesoro, que se lo explique a mi tiburón».',
+];
+/** Recados en botellas, por orden de lectura. */
+export const LETTERS = [
+  '«Día 1. Se busca barco. Grande. Con velas. No importa si viene con fantasmas. Firmado: S.»',
+  '«Día 4. He encontrado uno. Tiene velas, cañones y fantasmas. No tiene capitán. ¡¡NO TIENE CAPITÁN!! S.»',
+  '«Día 5. Le he dicho al timón que se mueva. Se lo he dicho de ocho maneras. Dos eran educadas. S.»',
+  '«Día 9. Los muertos no bailan mal. El loro dice que sin insignia no hay barco. El loro me cae bien, pero es un loro. S.»',
+  '«Día 12. Dicen que el Ojo lo ve todo. Pues que mire bien: voy a ser capitana. S.»',
+];
 /** Tesoros que se ganan hablando: se suman al recuento. */
-export const GIFTS = { heart: 3, gem: 5 };
+export const GIFTS = { heart: 4, gem: 6 };
 export const TIPS: Record<string, string> = {
   poseido: 'Un ojo en rombo sobre la cabeza: el Ojo lo mira a él y él te mira a ti. Los poseídos aguantan más y lanzan esquirlas, pero sueltan el doble de monedas.',
   brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
@@ -233,6 +255,19 @@ export const TIPS: Record<string, string> = {
   aguijon: '¡Atascado! Mientras tira del aguijón, todo le duele la mitad más.',
   desenterrar: 'Lo has sacado de la arena. La explosión ({boom}), las bombas y las ondas llegan hasta ahí abajo.',
   arena: 'Con el amuleto de arena, {boom} levanta un remolino que gira contigo, atraviesa corazas y barre las dunas que tapan un paso. Comparte pétalo con el de fuego.',
+  pirata: 'Los piratas ahogados avisan antes del sablazo: páralos cuando brille el sable. Y si puedes, échalos por la borda: el mar se los queda.',
+  borda: '¡Al agua! Los ahogados no saben nadar. Un empujón junto al borde los quita de en medio al momento.',
+  ahogados: 'Estos viven aquí abajo: saltan más lejos y ven a quien bucea. {attack} lanza burbujas; {dash} te aparta en cualquier dirección.',
+  canonero: 'El cañonero tarda en girar el cañón. Rodéalo: de frente lo tapa el hierro, y por detrás le duele casi el doble.',
+  canonero2: '¡Por la espalda! Ahí no hay cañón que lo tape.',
+  pirana: 'Un corro de burbujas avisa: ahí va a saltar una piraña. Apártate de la línea y caerá aleteando.',
+  tiburon: 'Bajo el agua no se le alcanza, pero se le ve: mira adónde nada. Cuando suba al muelle, a por él.',
+  noray: '¡Contra el noray! Cuando vaya a embestir, colócate con un noray detrás… y quítate en el último momento.',
+  bocado: 'En el agua manda Muerdemuelles. Sal cuanto antes: {jump}.',
+  mareas: 'Amuleto de las mareas: el agua te sostiene. Anda, corre y monta por el mar. Para bucear, ponte sobre agua honda y pulsa {focus} + {jump}.',
+  mareas2: 'Estás de pie sobre el mar. Mantén {dash} para montar por encima de las olas, o {focus} + {jump} para sumergirte.',
+  bucear2: 'Bajo el agua: {jump} sube, {focus} baja y {dash} da una brazada en cualquier dirección. {attack} lanza burbujas que buscan a los enemigos. No te falta el aire.',
+  regata: 'Pasa por todas las boyas antes de que se acabe el tiempo y vuelve a la primera. Montado y por encima del mar.',
   crias: 'Acércate despacio a una cría de lagarto y pulsa {item} para que se suba a tu mochila.',
   yunque: 'Las monedas de plata mejoran a cada compañero en el yunque de Dura.',
   hablar: 'Acércate a alguien y pulsa {item} para hablar. Las mesas sirven para descansar y guardar.',

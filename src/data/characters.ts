@@ -14,7 +14,7 @@ export const CHARS: Record<CharId, { name: string; color: string; voice: string;
 };
 export const CHAR_IDS = Object.keys(CHARS) as CharId[];
 
-export type AmuletId = 'agua' | 'fuego' | 'tierra' | 'viento' | 'lodo' | 'espinas' | 'magma' | 'arena';
+export type AmuletId = 'agua' | 'fuego' | 'tierra' | 'viento' | 'lodo' | 'espinas' | 'magma' | 'arena' | 'mareas';
 /** Pétalos de la flor de amuletos: uno por ranura. */
 export const SLOTS = { arriba: 'Explosión', centro: 'Magia cargada', abajo: 'Caída y escudo', izquierda: 'Dash y aire', derecha: 'Ataques básicos' } as const;
 export const AMULETS: Record<AmuletId, { name: string; slot: keyof typeof SLOTS; color: string; glow: string; text: string; opens: string }> = {
@@ -26,5 +26,6 @@ export const AMULETS: Record<AmuletId, { name: string; slot: keyof typeof SLOTS;
   espinas: { name: 'Amuleto de espinas', slot: 'abajo', color: '#ff6a9a', glow: '#ffd0e0', text: 'El escudo mágico devuelve el golpe a quien lo da, y a tus pies brotan zarzas que lo retienen.', opens: '' },
   magma: { name: 'Amuleto de magma', slot: 'abajo', color: '#ff5a1a', glow: '#ffd27a', text: 'La lava se enfría bajo tus pies: cada pisada deja un momento de basalto. Y el fuego te hace la mitad de daño.', opens: 'Enfría los tapones de magma.' },
   arena: { name: 'Amuleto de arena', slot: 'arriba', color: '#e8b04a', glow: '#fff0c0', text: 'La explosión levanta un remolino de arena que gira contigo unos segundos y desgasta a quien se acerque. Atraviesa corazas.', opens: 'Barre las dunas que tapan un paso.' },
+  mareas: { name: 'Amuleto de las mareas', slot: 'derecha', color: '#3fb8d8', glow: '#c8f4ff', text: 'El agua te sostiene: anda, corre y cabalga sobre ella, o bucea como un pez. El primer golpe de cada combo suelta burbujas que atrapan.', opens: 'Hace del mar un camino más.' },
 };
 export const AMULET_IDS = Object.keys(AMULETS) as AmuletId[];

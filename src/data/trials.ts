@@ -12,7 +12,11 @@ const SENDERO = ['q_duelo', 'duelo_si', 'arena:duelo', 'gate:bosque', 'claro_fin
 
 const FRAGUA = ['gate:fragua', 'rosas_visto'], VOLCAN = ['q_mina', 'gate:mina', 'amulet_magma', 'gate:lagarto', 'arena:lagarto', 'lobo_une'], PARAMO = ['fragua_viva', 'crias_fin', 'fragua_fin', 'gate:brecha', 'q_crias'];
 
+const MAR = ['paramo_visto', 'q_rueda', 'rueda', 'rueda_puesta', 'arena:escorpion', 'amulet_arena', 'gate:costa', 'costa_vista', 'q_caracolas', 'caracolas_fin', 'paramo_fin'], MAREAS = ['farol_arco', 'gate:puerto', 'puerto_visto', 'q_puerto', 'catalejo', 'sombrero', 'garfio', 'gate:aduana', 'diario', 'faro', 'arena:tiburon', 'camp:h1', 'camp:h2', 'camp:h3', 'camp:h4', 'camp:h5', 'amulet_mareas'];
+
 export const TRIALS: Trial[] = [
+  { id: 'puerto', name: 'Puerto Salitre', text: 'desde el Arco de Salitre', at: [-558, -385, -1.57], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN, ...PARAMO, ...MAR], team: ['espadachin', 'maga', 'lobodragon'], track: 'arco' },
+  { id: 'mareas', name: 'Puerto con el amuleto de las mareas', text: 'el pueblo, libre: andar sobre el mar y bucear', at: [-716, -384, -1.57], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN, ...PARAMO, ...MAR, ...MAREAS], team: ['espadachin', 'maga', 'lobodragon'], track: 'arca' },
   { id: 'paramo', name: 'Páramo rocoso', text: 'desde la grieta del volcán', at: [-226, -402, -0.7], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN, ...PARAMO], team: ['espadachin', 'maga', 'lobodragon'], track: 'rueda' },
   { id: 'fragua', name: 'Fragua enana y Volcán', text: 'desde el camino de la fragua', at: [0, -198, 3.14], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA], team: ['espadachin', 'maga', 'artificiero'], track: 'mina' },
   { id: 'lobodragon', name: 'Volcán con el Lobo-Dragón', text: 'ya unido al equipo, en la plaza de los enanos', at: [6, -272, 3.14], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN], team: ['lobodragon', 'maga', 'espadachin'], track: 'yunque' },

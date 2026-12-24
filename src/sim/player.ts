@@ -24,6 +24,8 @@ import { Zone } from './zone.ts';
 
 /** Las teclas 1, 2 y 3 son los puestos del equipo. */
 const DIRECT = ['char1', 'char2', 'char3'] as const;
+/** Primer golpe del combo de cada uno. */
+const OPENERS = new Set(['slash1', 'cast1', 'whip1', 'flask1', 'brush1', 'jab', 'cut', 'claw1']);
 export type HurtResult = 'ignored' | 'blocked' | 'hit';
 
 /** Movimiento, magia, daño y estados comunes a todos los personajes. */
@@ -161,12 +163,12 @@ export class Player extends Actor {
     if (this.leech && (f.pressed.attack || f.pressed.dash || f.pressed.burst)) this.leech.shake(g);
     const free = this.hurtT <= 0;
     const inp: KitInput = { f, move: this.move, moving, locked: !!g.lock };
-    this.updateSwim(dt, g, moving);
-    if (free && this.swim !== null) this.swimKeys(g, f, moving);
+    this.updateSwim(dt, g, moving); if (this.diving && !this.tides) this.diving = false;
+    if (this.diving) { if (free) this.diveKeys(dt, g, f, moving); } else if (free && this.swim !== null) this.swimKeys(g, f, moving);
     else if (free && this.entryT <= 0.3) {
       this.updateJump(dt, g, f);
       this.updateDash(g, f, moving);
-      this.kit.update(dt, g, inp);
+      const was = this.kit.atk; this.kit.update(dt, g, inp); if (this.kit.atk && this.kit.atk !== was && OPENERS.has(this.kit.atk.type)) this.foam(g);
       this.updateMagic(dt, g, f);
       if (f.pressed.item) this.useItem(g);
     }
@@ -176,8 +178,11 @@ export class Player extends Actor {
   }
 
   /** Nadando: altura del agua. null: fuera del agua o haciendo pie. */
-  swim: number | null = null; /** Avance de la brazada (para la animación y las ondas). */ stroke = 0; private swimOut = 0; private wake = 0;
+  swim: number | null = null; /** Amuleto de las mareas: altura del agua sobre la que está de pie, y si bucea. */ tread: number | null = null; diving = false; /** Inclinación al bucear (radianes, + hacia arriba). */ divePitch = 0; private volley = 0; private diveDash: V3 | null = null;
+  get tides(): boolean { return this.amulets.has('mareas'); }
+  /** Avance de la brazada (para la animación y las ondas). */ stroke = 0; private swimOut = 0; private wake = 0;
   private updateSwim(dt: number, g: Game, moving: boolean): void {
+    if (this.diving) return; if (this.tides) { if (this.swim !== null) { this.pos.y = this.swim; this.swim = null; this.vel.y = 0; } return; }
     const S = C.swim; this.swimOut = Math.max(0, this.swimOut - dt); const w = surface(g.level, this.pos.x, this.pos.z), deep = w - this.pos.y, in_ = this.swim !== null;
     if (w < -90 || deep < (in_ ? S.deep - 0.12 : S.deep) || deep > 9 || this.swimOut > 0) { if (in_) { this.swim = null; this.sprinting = false; } return; }
     if (!in_) {
@@ -187,6 +192,44 @@ export class Player extends Actor {
     this.swim = w; this.onGround = false; this.refreshAir(); this.jumping = false; this.fallTop = this.pos.y; this.stroke += dt * (this.dashT > 0 ? 11 : moving ? (this.sprinting ? 6.4 : 4.7) : 2.2);
     this.wake -= dt; if (this.wake <= 0) { this.wake = moving ? (this.sprinting ? 0.24 : 0.36) : 1.1; g.emit('swim', { x: this.pos.x, y: w, z: this.pos.z }, { a: moving ? 1 : 0 }); }
   }
+  // --- Amuleto de las mareas: bucear ---
+  /** ¿Hay agua de sobra debajo para sumergirse? */
+  canDive(g: Game): boolean { return this.tread !== null && this.tread - g.level.height(this.pos.x, this.pos.z) > C.tides.depth && (g.physics.ground(this.pos.x, this.tread + 0.2, this.pos.z, C.tides.depth)?.y ?? -99) < this.tread - C.tides.depth; }
+  submerge(g: Game): void {
+    this.kit.cancel(g); this.kit.stopRide(); this.endSprint(); this.highT = null; this.magicT = null; this.gliding = false; this.dashT = 0; this.focusUsed = true; this.diving = true; this.onGround = false; const w = this.tread ?? this.pos.y; this.tread = null; this.pos.y = w - 1; this.vel = { x: this.vel.x * 0.6, y: -7, z: this.vel.z * 0.6 }; this.stroke = 0; this.volley = 0; this.diveDash = null;
+    g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: 0.7 }); g.emit('dive', this.center, { kind: 'entra' }); g.story?.tip('bucear2');
+  }
+  /** Sale a la superficie y se queda de pie sobre ella. */
+  private emerge(g: Game, w: number, hop: boolean): void { this.diving = false; this.divePitch = 0; this.dashT = 0; this.diveDash = null; this.pos.y = w; this.tread = w; this.onGround = !hop; this.vel.y = hop ? C.player.jumpVel * 0.62 : 0; this.jumping = false; this.refreshAir(); g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: 0.6 }); g.emit('dive', this.center, { kind: 'sale' }); }
+  private diveKeys(dt: number, g: Game, f: InputFrame, moving: boolean): void {
+    const D = C.dive; this.volley = Math.max(0, this.volley - dt); if (f.pressed.item) this.useItem(g);
+    if (f.pressed.dash && this.dashCd <= 0) { const up = (f.held.jump ? 1 : 0) - (f.held.focus ? 1 : 0), d = moving || up ? { x: this.move.x, y: up || this.lookUp(g, f), z: this.move.z } : { x: Math.sin(this.yaw), y: 0, z: Math.cos(this.yaw) }, l = Math.hypot(d.x, d.y, d.z) || 1; this.diveDash = { x: d.x / l, y: d.y / l, z: d.z / l }; this.dashT = C.dash.duration * 1.25; this.dashCd = C.dash.cooldown + this.dashT; if (d.x || d.z) this.yaw = yawOf(d.x, d.z); g.emit('dash', this.center); g.emit('dive', this.center, { kind: 'brazada' }); }
+    // Abajo no hay sitio para la esgrima: se ataca con ráfagas de burbujas que buscan.
+    if (f.held.attack && this.volley <= 0) { this.volley = D.volley * this.pace; this.castT = 0.25; const d = g.aimDir(this, 20), c = this.center, y = yawOf(d.x, d.z); this.faceTo(y); for (const k of [-0.22, 0, 0.22]) g.projectiles.push(new Projectile({ kind: 'burbuja', owner: 'player', pos: { x: c.x + Math.sin(y + k) * 0.7, y: c.y, z: c.z + Math.cos(y + k) * 0.7 }, vel: { x: Math.sin(y + k) * 15, y: d.y * 17, z: Math.cos(y + k) * 15 }, radius: 0.34, damage: D.bubble / 2, range: 20, target: g.aimTarget(this, 20), mana: 0.3 })); g.emit('bubble', c, { kind: 'rafaga' }); }
+    this.updateMagic(dt, g, f);
+  }
+  /** Con el ratón, nadar hacia delante es nadar hacia donde se mira. */
+  private lookUp(g: Game, f: InputFrame): number { const s = f.plunge && g.sight && !g.lock ? g.sight.dir.y : 0; return Math.abs(s) > 0.2 ? clamp(s * 1.5, -0.95, 0.95) * f.my : 0; }
+  private swimDeep(dt: number, g: Game, f: InputFrame, free: boolean): void {
+    const D = C.dive, w = surface(g.level, this.pos.x, this.pos.z); this.stroke += dt * (this.dashT > 0 ? 12 : 2 + Math.hypot(this.vel.x, this.vel.y, this.vel.z) * 0.62); this.fallTop = this.pos.y; this.wake -= dt; if (this.wake <= 0) { this.wake = 0.5; g.emit('bubble', { ...this.center, y: this.pos.y + 1.5 }, { kind: 'suelta' }); }
+    const moving = Math.hypot(this.move.x, this.move.z) > 0.15, up = free ? (f.held.jump ? 1 : 0) - (f.held.focus ? 1 : 0) || this.lookUp(g, f) : 0;
+    if (this.dashT > 0 && this.diveDash) { this.dashT -= dt; const d = this.diveDash; this.vel = { x: d.x * D.dash, y: d.y * D.dash, z: d.z * D.dash }; if (this.dashT <= 0) { this.diveDash = null; this.sprinting = moving; } }
+    else { if (!moving && !up) this.sprinting = false; const v = free ? (this.sprinting ? D.fast : D.speed) : 0, tx = this.move.x * v * (1 - Math.abs(up) * 0.25), tz = this.move.z * v * (1 - Math.abs(up) * 0.25), ty = up * v * 0.85, dx = tx - this.vel.x, dy = ty - this.vel.y, dz = tz - this.vel.z, l = Math.hypot(dx, dy, dz) || 1, st = approach(0, l, D.accel * dt) / l; this.vel.x += dx * st; this.vel.y += dy * st; this.vel.z += dz * st; }
+    if (free && this.faceYaw === null && moving) this.yaw = turnTo(this.yaw, yawOf(this.move.x, this.move.z), D.turn * dt); const h = Math.hypot(this.vel.x, this.vel.z), sp = Math.hypot(h, this.vel.y); this.divePitch += ((sp > 1 ? Math.atan2(this.vel.y, Math.max(h, 0.6)) : 0) - this.divePitch) * Math.min(1, dt * 7);
+    // Arriba, la superficie: se sale empujando hacia ella; si no, se queda justo debajo.
+    if (w < -90) { this.diving = false; return; } if (this.pos.y > w - 1.05) { if (this.vel.y > 1.5 && this.dashT <= 0 || this.dashT > 0 && this.vel.y > 6) { this.emerge(g, w, this.dashT > 0 || f.held.jump); return; } this.pos.y = Math.min(this.pos.y, w - 1); this.vel.y = Math.min(this.vel.y, 0); }
+  }
+  /** Lo que pesa el agua bajo los pies: se queda de pie encima. */
+  private stand(dt: number, g: Game): void {
+    if (!this.tides || this.diving) { this.tread = null; return; } const w = surface(g.level, this.pos.x, this.pos.z), was = this.tread;
+    if (w < -90 || this.pos.y > w + 0.03 || this.vel.y > 0.5 || this.pos.y < w - 2.4) { if (w > -90 && this.pos.y < w - 2.4 && this.pos.y > w - 30 && g.level.height(this.pos.x, this.pos.z) < w - 2) { this.tread = w; this.submerge(g); this.pos.y = Math.min(this.pos.y, w - 1); return; } this.tread = null; return; }
+    const hit = -this.vel.y; this.pos.y += clamp(w - this.pos.y, 0, was === null ? 9 : Math.max(0.02, 8 * dt)); this.vel.y = 0; this.onGround = true; this.tread = w; if (was === null && hit > 5) g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: clamp(hit / 30, 0.2, 0.9) }); g.story?.tip('mareas2');
+    this.wake -= dt * (this.speed > 1 ? 1 : 0.25); if (this.wake <= 0) { const ride = !!this.kit.riding; this.wake = ride ? 0.05 : this.sprinting ? 0.2 : 0.34; g.emit(ride ? 'spray' : 'swim', { x: this.pos.x, y: w, z: this.pos.z }, { a: this.speed > 1 ? 1 : 0, color: '#e8fbff' }); }
+  }
+  /** Lo lanzan por los aires (el bocado del tiburón devuelve a quien se cae). */
+  toss(v: V3): void { this.diving = false; this.swim = null; this.tread = null; this.swimOut = 0.5; this.vel = { ...v }; this.onGround = false; this.jumping = false; this.refreshAir(); }
+  /** Burbujas del primer golpe de cada combo. */
+  foam(g: Game): void { if (!this.tides || this.diving) return; const T = C.tides, c = this.center, y = this.faceYaw ?? this.yaw; for (let i = 0; i < T.bubbles; i++) { const a = y + (i - (T.bubbles - 1) / 2) * 0.42; g.projectiles.push(new Projectile({ kind: 'burbuja', owner: 'player', pos: { x: c.x + Math.sin(a) * 0.8, y: c.y + 0.1, z: c.z + Math.cos(a) * 0.8 }, vel: { x: Math.sin(a) * T.bubbleSpeed, y: 0.6, z: Math.cos(a) * T.bubbleSpeed }, radius: 0.32, damage: T.bubbleDamage, range: T.bubbleRange })); } g.emit('bubble', c, { kind: 'rafaga' }); }
   /** En el agua solo se nada: salir de un salto, brazada fuerte (dash), usar y relevo. */
   private swimKeys(g: Game, f: InputFrame, moving: boolean): void {
     if (f.pressed.jump) { this.swim = null; this.swimOut = 0.3; this.dashT = 0; this.jump(C.swim.jump, g, 'jump'); this.jumping = false; /* un toque basta */ g.emit('splash', { x: this.pos.x, y: this.pos.y + 0.1, z: this.pos.z }, { a: 0.3 }); return; }
@@ -219,6 +262,7 @@ export class Player extends Actor {
   private updateJump(dt: number, g: Game, f: InputFrame): void {
     if (f.pressed.jump && this.kit.onJump(g)) return;
     if (f.pressed.jump) {
+      if (f.held.focus && this.canDive(g) && !this.kit.drives()) { this.submerge(g); return; }
       if (f.held.focus && this.onGround && !this.kit.busy()) { this.highT = 0; this.endSprint(); } else this.jumpBuf = C.player.jumpBuffer;
     }
     if (this.highT !== null) {
@@ -342,7 +386,8 @@ export class Player extends Actor {
       this.faceT -= dt;
       if (this.faceT <= 0 && !this.kit.atk) this.faceYaw = null;
     }
-    if (this.kit.drives()) this.kit.drive(dt, g, inp);
+    if (this.diving) this.swimDeep(dt, g, inp.f, free);
+    else if (this.kit.drives()) this.kit.drive(dt, g, inp);
     else if (this.dashT > 0) {
       this.dashT -= dt;
       this.vel.x = Math.sin(this.dashYaw) * this.dashV; this.vel.z = Math.cos(this.dashYaw) * this.dashV;
@@ -373,12 +418,12 @@ export class Player extends Actor {
         else if (inp.moving && !this.kit.atk) this.yaw = turnTo(this.yaw, yawOf(this.move.x, this.move.z), P.turnRate * (this.onGround ? 1 : 0.7) * dt);
       }
     }
-    if (this.dashT <= 0 && this.swim === null) this.vel.y = Math.max(-Math.min(C.physics.maxFall, this.kit.fallCap()), this.vel.y - C.physics.gravity * dt);
+    if (this.dashT <= 0 && this.swim === null && !this.diving) this.vel.y = Math.max(-Math.min(C.physics.maxFall, this.kit.fallCap()), this.vel.y - C.physics.gravity * dt);
     // Planeo: mantener saltar después del doble salto.
-    const was = this.gliding; this.gliding = free && this.swim === null && !this.onGround && this.airJumps <= 0 && inp.f.held.jump && this.vel.y < 0 && this.dashT <= 0 && !this.kit.drives() && !this.kit.atk && (this.kit.glides || this.amulets.has('viento'));
+    const was = this.gliding; this.gliding = free && this.swim === null && !this.diving && !this.onGround && this.airJumps <= 0 && inp.f.held.jump && this.vel.y < 0 && this.dashT <= 0 && !this.kit.drives() && !this.kit.atk && (this.kit.glides || this.amulets.has('viento'));
     if (this.gliding) { this.vel.y = Math.max(this.vel.y, -C.amulets.glideFall); this.fallTop = this.pos.y; if (!was) g.emit('glide', this.center); }
     this.fallTop = Math.max(this.fallTop, this.pos.y);
-    const wasGround = this.onGround, vy = this.vel.y, impact = this.integrate(dt, g.physics), slope = this.onGround && this.swim === null ? g.physics.steep(this.pos, this.radius) : null;
+    const wasGround = this.onGround, vy = this.vel.y, impact = this.integrate(dt, g.physics); if (this.diving) { this.onGround = false; return; } this.stand(dt, g); if (this.diving) return; const slope = this.onGround && this.tread === null && this.swim === null ? g.physics.steep(this.pos, this.radius) : null;
     if (slope) {
       // Pared: resbala hacia abajo y no recupera saltos, así que no se escala a brincos.
       const into = Math.min(0, this.vel.x * slope.x + this.vel.z * slope.z); this.onGround = false; this.wall = slope; this.vel.x += slope.x * (2.4 - into); this.vel.z += slope.z * (2.4 - into); this.vel.y = Math.max(-Math.min(18, this.kit.fallCap()), Math.min(vy, -6));
@@ -400,14 +445,14 @@ export class Player extends Actor {
 
   /** Barro y agua por las rodillas: frenan a quien va a pie. */
   private footing(g: Game): number {
-    if (!this.onGround || this.pos.y - g.level.height(this.pos.x, this.pos.z) > 0.3) return 1; const lodo = this.amulets.has('lodo'), m = lodo ? 0 : g.level.mud(this.pos.x, this.pos.z), w = g.level.water(this.pos.x, this.pos.z) - this.pos.y;
+    if (!this.onGround || this.tread !== null || this.pos.y - g.level.height(this.pos.x, this.pos.z) > 0.3) return 1; const lodo = this.amulets.has('lodo'), m = lodo ? 0 : g.level.mud(this.pos.x, this.pos.z), w = g.level.water(this.pos.x, this.pos.z) - this.pos.y;
     if (m > 0.5) g.story?.tip('barro'); return (1 - 0.5 * m) * (w > 0.3 && !lodo ? 0.82 : 1) * (1 + C.slick.run * g.level.slick(this.pos.x, this.pos.z));
   }
   /** Vida que se va sin golpe ni retroceso. */
   sip(v: number, g: Game): void { if (!this.dead && this.shieldT <= 0) this.damage(v, g); }
   private updateMana(dt: number, g: Game, f: InputFrame, moving: boolean): void {
     const M = C.magic;
-    const acting = moving || !this.onGround || this.swim !== null || this.hurtT > 0 || this.kit.busy() || Object.keys(f.pressed).length > 0 || this.magicT !== null || this.highT !== null || this.speed > 0.8;
+    const acting = moving || !this.onGround || this.swim !== null || this.diving || this.hurtT > 0 || this.kit.busy() || Object.keys(f.pressed).length > 0 || this.magicT !== null || this.highT !== null || this.speed > 0.8;
     this.stillT = acting ? 0 : this.stillT + dt;
     const cap = this.maxHp * M.meditateHpCap;
     const needs = this.mana < this.maxMana || this.hp < cap;
@@ -462,7 +507,7 @@ export class Player extends Actor {
     if (this.invulnT > 0 || C.debug.godMode) return 'ignored';
     this.kit.cancel(g); this.highT = null; this.magicT = null; this.sprinting = false;
     this.hurtT = 0.28; this.invulnT = this.mercyT = C.player.invulnTime;
-    this.vel.x = dx / d * C.player.hurtKnockback; this.vel.z = dz / d * C.player.hurtKnockback; this.vel.y = 9; this.onGround = false; this.jumping = false;
+    this.vel.x = dx / d * C.player.hurtKnockback; this.vel.z = dz / d * C.player.hurtKnockback; this.vel.y = this.diving ? 0 : 9; this.onGround = false; this.jumping = false;
     g.hitstop = Math.max(g.hitstop, 0.06);
     g.emit('hurt', this.center, { a: dmg }); g.seeds.hit(g);
     this.damage(dmg, g);
@@ -478,13 +523,13 @@ export class Player extends Actor {
   private updateDead(dt: number, g: Game): void {
     this.deadT += dt;
     this.vel.x *= Math.exp(-4 * dt); this.vel.z *= Math.exp(-4 * dt);
-    if (this.swim !== null) this.vel.y = (this.swim - 0.25 - this.pos.y) * 4; // flota
+    if (this.diving) this.vel.y = 1.4; else if (this.swim !== null) this.vel.y = (this.swim - 0.25 - this.pos.y) * 4; // flota
     else this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
     this.integrate(dt, g.physics);
     if (this.deadT > 1.8) this.respawn(g);
   }
   respawn(g: Game): void {
-    this.dead = false; this.swim = null; this.reviveAll(0.5); this.hp = Math.max(1, this.maxHp * 0.5); this.entryT = 0; this.mana = Math.max(this.mana, 5);
+    this.dead = false; this.swim = null; this.diving = false; this.tread = null; this.reviveAll(0.5); this.hp = Math.max(1, this.maxHp * 0.5); this.entryT = 0; this.mana = Math.max(this.mana, 5);
     this.pos = { ...this.checkpoint.pos }; this.vel = { x: 0, y: 0, z: 0 }; this.yaw = this.checkpoint.yaw; this.safe = { ...this.pos };
     this.kit.cancel(g); this.kit.stopRide(); this.kit.thrown = null; this.sprinting = false; this.fallTop = this.pos.y; this.invulnT = this.mercyT = 1.5; this.dashT = 0; this.hurtT = 0; this.webT = 0; this.resting = null; this.faceYaw = null;
     g.setLock(null); g.snapCamera = true;

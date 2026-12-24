@@ -24,7 +24,7 @@ import { Story } from './story.ts';
 
 export const STEP = 1 / 60;
 /** Estados de quien no te ha visto y de quien está atacando. */
-const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding']), ATTACKING = new Set(['aim', 'windup', 'bite', 'mark', 'drop', 'axe', 'leap']);
+const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding', 'lurk']), ATTACKING = new Set(['aim', 'windup', 'bite', 'mark', 'drop', 'axe', 'leap', 'crouch', 'ready', 'charge']);
 
 /** Estado completo de la partida. No sabe nada de pantalla, sonido ni teclas. */
 /** Animales y gente con cuerpo propio. A los slimes no: «quizá no tenemos nada que poseer». Al Claro la mirada no llega. */
@@ -224,6 +224,8 @@ export class Game {
     const e = this.nearestEnemy(at, r + 1.4, (k) => k.charmT <= 0 && !k.concealed && k.type !== 'frog'); if (!e) return;
     if (e.spawn.elite) { e.takeDamage(C.alchemist.charmElite, { x: 0, z: 0 }, 0, this, { source: 'encanto' }); return; } e.charmT = C.alchemist.charmTime; this.releaseToken(e); if (this.lock === e) this.setLock(null); this.emit('charm', e.center, { text: '¡Encantado!' });
   }
+  /** Burbuja de las mareas: encierra un momento a los ligeros, y a cada uno solo de vez en cuando. */
+  trap(e: Enemy): void { const T = C.tides; if (e.dead || e.heavy || e.boss || e.spawn.elite || e.solid || e.concealed || this.time - e.bubbleAt < T.again) return; e.bubbleAt = this.time; e.bubbleT = T.trap; e.parryT = 0; this.releaseToken(e); this.emit('bubble', e.center, { kind: 'atrapa' }); }
   /** La Maga convierte a un enemigo en rana. */
   morph(e: Enemy): void {
     if (e.dead || e.spawn.elite || e.type === 'frog' || e.hp <= 0) return; e.dead = e.lost = true; this.releaseToken(e);

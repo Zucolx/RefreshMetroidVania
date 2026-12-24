@@ -14,6 +14,7 @@ export type EventType =
   | 'zap' | 'hoop' | 'bubble'
   | 'seed' | 'lantern' | 'racer'
   | 'cart' | 'geyser' | 'basalt' | 'clonk' | 'bowl' | 'sandburst' | 'furrow' | 'shell'
+  | 'spray' | 'dive' | 'beacon'
   | 'mate' | 'idle'
   | 'skin' | 'charm' | 'puddle' | 'relic' | 'toll'
   | 'toast' | 'banner' | 'tip' | 'quest' | 'omen';

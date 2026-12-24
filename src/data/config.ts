@@ -188,7 +188,16 @@ export const CONFIG = {
   moonMoth: { hp: 640, scale: 2.5, range: 60, lightRange: 60, dive: 23, damage: 16, gustDamage: 12, windup: 0.6, cooldown: 1.6, rest: 2.6 },
   fencer: { hp: 420, speed: 7.5, reach: 2.9, damage: 9, lungeDamage: 15, block: 0.5 },
   weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
-  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90], armadillo: [4, 7], troll: [10, 16], eagle: [4, 7], scorpion: [80, 95] } as Record<string, [number, number]>,
+  // Puerto Salitre
+  pirata: { hp: 64, range: 16, leash: 36, speed: 6.9, reach: 2.2, damage: 13, windup: 0.36, leapDamage: 15, leapRange: 9.5, cooldown: 0.85 },
+  canonero: { hp: 120, range: 26, speed: 2.4, turn: 1.55, aim: 0.62, cooldown: 2.3, ballSpeed: 15, ballDamage: 17, blast: 2, backMult: 1.7 },
+  pirana: { hp: 14, range: 15, leap: 8, swim: 6.4, gravity: 34, warn: 0.42, cooldown: 2, damage: 9 },
+  bosun: { hp: 620, scale: 1.45 },
+  tiburon: { hp: 2600, rageMult: 1.25, swim: 15, hunt: 13, bite: 16, leap: 6.4, contact: 15, anchor: 15, rifle: 13, shot: 27, aim: 0.85, reload: 0.46, warn: 0.75, charge: 22, chargeDamage: 20, stunned: 2.7, openMult: 1.5, window: 3.8, piranhaWarn: 0.8 },
+  // Amuleto de las mareas: burbujas y buceo
+  tides: { bubbles: 3, bubbleDamage: 5, bubbleSpeed: 15, bubbleRange: 11, trap: 1.5, again: 14, /** Hay que tener esta agua debajo para sumergirse. */ depth: 1.9 },
+  dive: { speed: 6.6, fast: 9.6, accel: 22, dash: 19, turn: 9, volley: 0.34, bubble: 12 },
+  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90], armadillo: [4, 7], troll: [10, 16], eagle: [4, 7], scorpion: [80, 95], pirata: [4, 7], canonero: [7, 11], pirana: [2, 3], tiburon: [90, 110] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -275,7 +284,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
     ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
-    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['mecha.hp', 'Mecha Goblin: vida', 200, 4000, 50], ['witch.hp', 'Bruja: vida', 200, 4000, 50], ['scrapBoss.hp', 'Chatarrón: vida', 100, 2000, 20], ['fatlizard.hp', 'Gran Lagarto: vida', 200, 4000, 50], ['scorpion.hp', 'Escorpión: vida', 200, 4000, 50], ['troll.hp', 'Troll: vida', 20, 600, 5], ['troll.regen', 'Troll: vida que recupera por segundo', 0, 30, 1], ['armadillo.bowlSpeed', 'Armadillo lanzado: velocidad', 8, 45, 1], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
+    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['mecha.hp', 'Mecha Goblin: vida', 200, 4000, 50], ['witch.hp', 'Bruja: vida', 200, 4000, 50], ['scrapBoss.hp', 'Chatarrón: vida', 100, 2000, 20], ['fatlizard.hp', 'Gran Lagarto: vida', 200, 4000, 50], ['tiburon.hp', 'Domatiburones: vida', 200, 5000, 50], ['pirata.hp', 'Pirata: vida', 10, 300, 2], ['canonero.hp', 'Cañonero: vida', 20, 500, 5], ['scorpion.hp', 'Escorpión: vida', 200, 4000, 50], ['troll.hp', 'Troll: vida', 20, 600, 5], ['troll.regen', 'Troll: vida que recupera por segundo', 0, 30, 1], ['armadillo.bowlSpeed', 'Armadillo lanzado: velocidad', 8, 45, 1], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
     ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.shotSpeed', 'Proyectiles enemigos: velocidad', 0.5, 2.5, 0.05], ['valleyFierce.sight', 'Valle: hasta dónde te ven', 0.5, 2.5, 0.05], ['valleyFierce.speed', 'Valle: carrera', 0.5, 2, 0.05], ['valleyFierce.haste', 'Valle: prisa por atacar', 0.5, 3, 0.05], ['valleyFierce.warn', 'Valle: aviso antes del golpe', 0.5, 1.5, 0.05], ['valleyFierce.tokens', 'Valle: atacan a la vez', 1, 6, 1], ['valleyFierce.pack', 'Valle: se avisan entre ellos (m)', 0, 40, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];

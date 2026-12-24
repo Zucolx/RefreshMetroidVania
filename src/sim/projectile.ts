@@ -3,7 +3,7 @@ import { clamp, dist3, type V3 } from '../core/math.ts';
 import type { Game } from './game.ts';
 import type { Enemy } from './enemies/enemy.ts';
 
-export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire' | 'flask' | 'rock' | 'paint' | 'bucket' | 'missile' | 'seed' | 'brew';
+export type ProjectileKind = 'bolt' | 'charged' | 'crescent' | 'orb' | 'web' | 'egg' | 'berry' | 'sonic' | 'spark' | 'butterfly' | 'star' | 'bomb' | 'bouncer' | 'fire' | 'flask' | 'rock' | 'paint' | 'bucket' | 'missile' | 'seed' | 'brew' | 'bala' | 'tiro' | 'ancla' | 'burbuja';
 export interface Blast { r: number; damage: number; knock: number; source: string; /** Impulso si estalla junto a sus pies. */ boost?: number }
 export interface ProjectileOptions {
   kind: ProjectileKind; owner: 'player' | 'enemy'; pos: V3; vel: V3; radius: number; damage: number; range: number;
@@ -65,6 +65,7 @@ export class Projectile {
         if (e.dead || this.hit.has(e) || !e.touchesSphere(this.pos, this.radius)) continue;
         this.hit.add(e);
         if (this.kind === 'berry') { e.berryBack(this, g); this.end(g, true); return; }
+        if (this.kind === 'burbuja') g.trap(e);
         const l = Math.hypot(this.vel.x, this.vel.z) || 1;
         e.takeDamage(this.damage, { x: this.vel.x / l, z: this.vel.z / l }, this.kind === 'bolt' || this.kind === 'spark' || this.kind === 'star' ? 5 : this.kind === 'paint' ? 1.5 : 12, g, { source: this.water ? 'agua' : this.kind });
         if (o.mana) g.player.gainMana(o.mana); if (o.morph && g.rng.chance(o.morph)) g.morph(e); if (o.blast) { this.end(g, true); return; }
@@ -92,7 +93,8 @@ export class Projectile {
     if (this.o.land && this.owner === 'enemy') { this.o.land(g, { ...this.pos }); return; }
     if (this.o.blast && this.owner === 'player') { g.blast(this.pos, this.o.blast, this.o.tint); if (this.o.acid) g.spill(this.pos, this.o.acid); if (this.o.charm) g.charm(this.pos, this.o.blast.r); return; }
     if (this.kind === 'egg') { if (burst) g.hatch(this.pos); return; }
-    g.emit(this.kind === 'berry' || this.kind === 'rock' || this.kind === 'missile' ? 'pop' : 'fizzle', this.pos, { kind: this.kind, r: 1.4, color: this.kind === 'butterfly' || this.kind === 'spark' ? '#d8b8ff' : undefined });
+    g.emit(this.kind === 'berry' || this.kind === 'rock' || this.kind === 'missile' || this.kind === 'ancla' || this.kind === 'burbuja' ? 'pop' : 'fizzle', this.pos, { kind: this.kind, r: 1.4, color: this.kind === 'butterfly' || this.kind === 'spark' ? '#d8b8ff' : undefined });
+    if (this.kind === 'bala') { g.emit('blast', this.pos, { r: C.canonero.blast, kind: 'bala' }); if (this.owner === 'enemy' && dist3(g.player.center, this.pos) < C.canonero.blast) g.player.hurt(this.damage, this.pos, g, { projectile: true, shooter: this.source ?? undefined }); else if (this.owner === 'player') g.areaDamage(this.pos, C.canonero.blast, this.damage, 10, 'bala', 8); }
     // Las bayas estallan: también dañan si caen cerca.
     if (this.kind === 'berry' && this.owner === 'enemy' && dist3(g.player.center, this.pos) < 1.7) g.player.hurt(this.damage, this.pos, g, { projectile: true });
   }

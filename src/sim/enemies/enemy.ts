@@ -36,6 +36,7 @@ export class Enemy extends Actor {
   knockMult = 1;
   /** Demasiado pesado para tirar de él: el gancho lleva al Artificiero hasta allí. */
   get heavy(): boolean { return this.scale > 1.4; }
+  /** Vive en el agua: no se ahoga y ve a quien bucea. */ aquatic = false; /** Dentro de una burbuja de las mareas (s) y cuándo cayó en la última. */ bubbleT = 0; bubbleAt = -99;
   /** Se mueve por su cuenta, sin gravedad ni choques. */
   flying = false;
   /** Jefe: su nombre para la barra grande, lo que la explica, lo que grita y si está furioso. */
@@ -87,7 +88,8 @@ export class Enemy extends Actor {
     this.stunCd = Math.max(0, this.stunCd - dt); this.paintT = Math.max(0, this.paintT - dt); this.parryT = Math.max(0, this.parryT - dt);
     if (this.iceT > 0) { this.burnT = 0; this.iced(dt, g); return; }
     if (this.burnT > 0) { this.burnT -= dt; this.burnTick -= dt; if (this.burnTick <= 0) { this.burnTick = 0.5; this.takeDamage(C.wolfdragon.burn / 2, { x: 0, z: 0 }, 0, g, { source: 'burn' }); if (this.dead) return; } }
-    if (this.stun > 0 || C.enemies.frozen) {
+    if (this.bubbleT > 0) { this.bubbleT -= dt; this.vel.x *= Math.exp(-4 * dt); this.vel.z *= Math.exp(-4 * dt); if (!this.flying) { this.vel.y = C.physics.gravity * dt + (this.bubbleT > 0.25 ? 1.1 : 0); this.onGround = false; } if (this.bubbleT <= 0) g.emit('bubble', this.center, { kind: 'pop' }); }
+    else if (this.stun > 0 || C.enemies.frozen) {
       this.stun = Math.max(0, this.stun - dt);
       if (this.onGround) this.brake(dt, 30);
     } else if (this.charmT > 0) this.befriend(dt, g); else { this.think(dt, g); if (this.possessed) this.haunt(dt, g); }
@@ -95,7 +97,7 @@ export class Enemy extends Actor {
     this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
     if (this.flung > 0) this.updateFlung(dt, g);
     this.integrate(dt, g.physics); if (this.hurled) this.land(g);
-    if (!this.dead && (hazardAt(g.level, this.pos) || this.pos.y < -30)) this.die(g);
+    if (!this.dead && (!this.aquatic && hazardAt(g.level, this.pos) || this.pos.y < -30)) this.die(g);
   }
 
   /** La pintura azul lo hiela; a los grandes solo los frena. */
@@ -186,11 +188,11 @@ export class Enemy extends Actor {
     const h = g.physics.cast({ x: this.pos.x, y: this.pos.y + 0.55, z: this.pos.z }, x, 0, z, this.radius + 1);
     if (h && h.ny < 0.6) return 'wall';
     const r = this.radius + 0.9, px = this.pos.x + x * r, pz = this.pos.z + z * r;
-    if (hazardNear(g.level, { x: px, y: this.pos.y, z: pz }, 1)) return 'ledge';
+    if (!this.aquatic && hazardNear(g.level, { x: px, y: this.pos.y, z: pz }, 1)) return 'ledge';
     return g.physics.ground(px, this.pos.y + 1, pz, maxDrop + 1) ? null : 'ledge';
   }
   seesPlayer(g: Game, range: number): boolean {
-    return !g.player.dead && dist2(this.pos, g.player.pos) < range && Math.abs(g.player.pos.y - this.pos.y) < 9 &&
+    return !g.player.dead && (!g.player.diving || this.aquatic) && dist2(this.pos, g.player.pos) < range && Math.abs(g.player.pos.y - this.pos.y) < 9 &&
       g.physics.sees({ x: this.pos.x, y: this.pos.y + this.height * 0.8, z: this.pos.z }, g.player.center);
   }
   /** Daño al jugador si está delante y a su altura. */

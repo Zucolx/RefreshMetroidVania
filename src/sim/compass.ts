@@ -1,6 +1,6 @@
 // Brújula Destinofortuna: señala el tesoro por recoger que tengas más a mano.
 import { dist2, dist3 } from '../core/math.ts';
-import { SEALED } from '../data/story.ts';
+import { SEALED, SUNKEN } from '../data/story.ts';
 import type { Game } from './game.ts';
 import type { Prop } from './props.ts';
 
@@ -25,7 +25,7 @@ export class Compass {
 
   /** Qué impide cogerlo todavía. */
   static barrier(p: Prop, g: Game): string {
-    const s = g.story!, seal = SEALED[p.def.id]; if (seal && !s.has('gate:' + seal[0])) return seal[1]; if (p.def.id.startsWith('garra-') && !s.has('lobo_une')) return 'En lo alto de una pared arañada';
+    const s = g.story!, seal = SEALED[p.def.id]; if (seal && !s.has('gate:' + seal[0])) return seal[1]; if (p.def.id.startsWith('garra-') && !s.has('lobo_une')) return 'En lo alto de una pared arañada'; if (SUNKEN.has(p.def.id) && !s.has('amulet_mareas')) return 'Bajo el agua: hay que saber bucear';
     const l = p.def.lock; if (l && !s.has(l)) { const k = l.split(':')[0]; return k === 'camp' ? 'Lo guardan unos enemigos' : k === 'bell' ? 'Haz sonar las tres campanas' : k === 'arena' ? 'Supera la sala de desafío' : k === 'vuelta' ? 'Da una vuelta al circuito' : 'Sigue a la luz perdida'; } return '';
   }
   update(dt: number, g: Game): void {

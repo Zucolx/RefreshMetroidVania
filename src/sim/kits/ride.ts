@@ -13,7 +13,7 @@ export const RELEASE = 0.18;
 /** Agua donde se hunde: honda y sin puente, pasarela ni hielo encima. */
 function deep(g: Game, x: number, y: number, z: number): boolean {
   const m = g.level.lava(x, z); if (m > -90 && m - g.level.height(x, z) > 0.1 && m < y + 1.5 && !(g.story?.has('amulet_magma') && !g.story.data.off.includes('magma')) && (g.physics.ground(x, y + 1.5, z, y + 1.5 - m + 1)?.y ?? -99) < m + 0.2) return true;
-  const w = g.level.water(x, z); return w - g.level.height(x, z) > 0.95 && w < y + 1 && (g.physics.ground(x, y + 1.5, z, y + 1.5 - w + 1)?.y ?? -99) < w - 0.95;
+  if (g.player.tides) return false; const w = g.level.water(x, z); return w - g.level.height(x, z) > 0.95 && w < y + 1 && (g.physics.ground(x, y + 1.5, z, y + 1.5 - w + 1)?.y ?? -99) < w - 0.95;
 }
 /** Suelo o agua bajo quien flota, mirando un poco por delante para subir las orillas; null si no hay nada cerca. */
 export function skim(g: Game, p: { pos: V3; vel: V3 }): number | null {
