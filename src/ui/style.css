@@ -31,10 +31,12 @@ kbd { display: inline-block; min-width: 1.7em; padding: .08em .45em; border-radi
 .vig { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 140px #c2203acc; } .fade { position: absolute; inset: 0; background: var(--bg); opacity: 0; transition: opacity .35s; }
 
 /* --- Portada --- */
-.title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding-left: clamp(40px, 9vw, 160px); background: linear-gradient(90deg, #f4f5f7f2 0%, #f4f5f7cc 34%, #f4f5f700 62%); }
+.title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; padding-left: clamp(40px, 9vw, 160px); background: linear-gradient(90deg, #f4f5f7f2 0%, #f4f5f7cc 34%, #f4f5f700 62%); }
 .title h1 { font-size: clamp(54px, 7.4vw, 116px); line-height: .95; letter-spacing: -.02em; font-weight: 800; color: var(--pri); } .title h1 small { font-size: .42em; vertical-align: super; color: var(--acc); letter-spacing: 0; margin-left: .15em; }
 .title p { font-size: 18px; color: var(--mut); margin: 14px 0 30px; max-width: 30em; line-height: 1.5; }
 .menu { display: grid; gap: 8px; justify-items: start; } .menu button { min-width: 250px; text-align: left; padding: 12px 20px; font-size: 19px; font-weight: 600; border-radius: 6px; background: #ffffffcc; border-left: 5px solid transparent; } .menu button:hover, .menu button:focus-visible { background: var(--pri); color: #fff; border-left-color: var(--acc); outline: none; }
+.menu.many { grid-template-columns: repeat(2, max-content); } .menu.many button { width: 100%; padding: 9px 18px; font-size: 18px; }
+@media (max-width: 720px) { .menu.many { grid-template-columns: max-content; gap: 5px; } .menu.many button { padding: 7px 14px; font-size: 16px; } }
 .menu small { display: block; font-size: 14px; font-weight: 400; opacity: .72; margin-top: 2px; } .menu button:hover small, .menu button:focus-visible small { opacity: .9; } .menu button:has(small) { min-width: 330px; }
 
 /* --- Ventanas --- */

@@ -75,8 +75,8 @@ export class UI {
   /** Lista de biomas para probar, en el sitio del menú de la portada. */
   private trials(m: HTMLElement): void {
     const back = [...m.children], p = this.title.querySelector('p')!, text = p.textContent; m.replaceChildren(); p.textContent = 'Empieza en la entrada de un bioma, con lo anterior hecho. Se guarda aparte: tu partida no cambia.';
-    for (const t of TRIALS) button(`${t.name}<small>${t.text}</small>`, '', () => { sessionStorage.setItem('reimage3d.empezar', '1'); goMode('bioma=' + t.id); }, m);
-    button('Atrás', '', () => { m.replaceChildren(...back); p.textContent = text; (back.find((b) => b.textContent === 'Probar un bioma') as HTMLElement).focus(); }, m); (m.firstChild as HTMLElement).focus();
+    m.classList.add('many'); for (const t of TRIALS) button(`${t.name}<small>${t.text}</small>`, '', () => { sessionStorage.setItem('reimage3d.empezar', '1'); goMode('bioma=' + t.id); }, m);
+    button('Atrás', '', () => { m.classList.remove('many'); m.replaceChildren(...back); p.textContent = text; (back.find((b) => b.textContent === 'Probar un bioma') as HTMLElement).focus(); }, m); (m.firstChild as HTMLElement).focus();
   }
 
   // --- Pantallas ---
