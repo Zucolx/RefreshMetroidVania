@@ -10,10 +10,12 @@ export interface Spot { x: number; y: number; z: number; /** Nadando. */ swim?: 
 export class Explorer {
   private layers = new Map<string, Spot[]>(); reached = new Set<Spot>();
   private g: Game;
-  constructor(g: Game) { this.g = g; for (const p of g.props.list) p.t = 0; }
+  /** Hasta dónde se mira (para no recorrer el continente entero). */ private within: (x: number, z: number) => boolean;
+  constructor(g: Game, within: (x: number, z: number) => boolean = () => true) { this.within = within; this.g = g; for (const p of g.props.list) p.t = 0; }
   private at(i: number, j: number): Spot[] {
     const k = i + ',' + j; let l = this.layers.get(k); if (l) return l;
     l = []; const x = i * CELL, z = j * CELL; let y = 95;
+    if (!this.within(x, z)) { this.layers.set(k, l); return l; }
     if (this.g.level.inside(x, z)) for (let n = 0, k = 0; n < 8 && k < 70; k++) {
       const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break; if (h.y > y - 0.01) { y -= 1; continue; } n++; // dentro de una roca gruesa: sigue bajando
       // Suelo pisable, con sitio para estar de pie y sin peligro.
@@ -21,7 +23,7 @@ export class Explorer {
       y = h.y - 0.9; if (y < -20) break;
     }
     // El agua honda también se cruza: se nada por arriba y se sale de un salto.
-    const w = surface(this.g.level, x, z); if (w > -90 && this.g.level.inside(x, z)) { const f = w - C.swim.float, b = this.g.physics.ground(x, w + 0.5, z, 12); if ((!b || b.y < w - C.swim.deep) && w - this.g.level.height(x, z) < 9 && !this.g.physics.cast({ x, y: w, z }, 0, 1, 0, 0.9)) l.push({ x, y: f, z, swim: true }); }
+    const w = surface(this.g.level, x, z); if (w > -90 && this.g.level.inside(x, z)) { const f = w - C.swim.float, b = this.g.physics.ground(x, w + 0.5, z, 12); if ((!b || b.y < w - C.swim.deep) && w - this.g.level.height(x, z) < (x < -576 ? 24 : 9) && !this.g.physics.cast({ x, y: w, z }, 0, 1, 0, 0.9)) l.push({ x, y: f, z, swim: true }); }
     this.layers.set(k, l); return l;
   }
   /** `drop`: caída máxima que se acepta (para fingir que no se salta a un cráter). */
@@ -35,6 +37,7 @@ export class Explorer {
         if ((!di && !dj) || Math.hypot(di, dj) > R + 0.3) continue;
         for (const t of this.at(i + di, j + dj)) {
           const dy = t.y - s.y, far = Math.hypot(di, dj) > 3.2; if (dy > (far && !b ? 2 : up) || -dy > drop || this.reached.has(t)) continue;
+          if (s.swim && t.swim) { if (Math.abs(di) > 1 || Math.abs(dj) > 1) continue; this.reached.add(t); q.push(t); continue; }
           const y = Math.max(s.y, t.y) + 1.1;
           if (!P.sees({ x: s.x, y: s.y + 0.5, z: s.z }, { x: s.x, y, z: s.z }) || !P.sees({ x: s.x, y, z: s.z }, { x: t.x, y, z: t.z }) || !P.sees({ x: t.x, y, z: t.z }, { x: t.x, y: t.y + 0.5, z: t.z })) continue;
           this.reached.add(t); q.push(t);

@@ -14,6 +14,7 @@ import { initPhysics } from '../src/sim/physics.ts';
 import type { Progress } from '../src/sim/progress.ts';
 import type { Canonero, Pirana, Pirata, SharkPirate } from '../src/sim/enemies/pirates.ts';
 import { Projectile } from '../src/sim/projectile.ts';
+import { Explorer } from './explorador.ts';
 
 await initPhysics();
 const level = buildWorld(), R = level.regions.find((r) => r.id === 'puerto')!, QUAY: V3 = { x: -718, y: 2.6, z: -392 };
@@ -45,6 +46,10 @@ test('Puerto: se recorren andando todos los caminos, de ida y de vuelta', () => 
   const w = new Trip(progress('gate:puerto'), false); C.debug.godMode = true;
   for (const r of ROADS) for (const path of [r, [...r].reverse()]) { const P = path.filter(([x]) => x < -572); w.put({ x: P[0][0], y: level.height(P[0][0], P[0][1]), z: P[0][1] }); let t = 0; for (const [x, z] of P) { while (Math.hypot(x - w.p.pos.x, z - w.p.pos.z) > 2 && t < 70) { w.cam = yawOf(x - w.p.pos.x, z - w.p.pos.z); w.inp.stick = { x: 0, y: 1 }; w.run(STEP); t += STEP; } assert.ok(t < 70, `no llega a ${x}, ${z}: se queda en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.y.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); } w.inp.stick = { x: 0, y: 0 }; }
 });
+test('Puerto: a pie y a nado se llega a todo, menos a lo sellado', () => {
+  const g = new Game({ level, enemies: false, progress: progress('gate:puerto') }), ex = new Explorer(g, (x) => x < -556).run({ x: -606, y: 7.2, z: -384 }), bad: string[] = [], tight = (id: string) => /^vault|^garra/.test(id);
+  for (const p of level.props) { if (!IN(p) || ['mist', 'fogbank', 'hoops', 'wisp', 'anchor', 'clawwall', 'wind'].includes(p.kind)) continue; const shut = tight(p.id) || p.id === 'aduana' && p.kind === 'chest', ok = ex.near(p, shut ? 1.3 : 2.4); if (ok === shut) bad.push(`${p.kind} ${p.id} ${ok ? 'debería estar sellado' : 'no se alcanza'} (${p.x.toFixed(0)}, ${p.y.toFixed(1)}, ${p.z.toFixed(0)})`); } for (const n of level.npcs) if (IN(n) && !ex.near(n)) bad.push('vecino ' + n.id); for (const t of level.tables) if (IN(t) && !ex.near(t)) bad.push('mesa ' + t.name); assert.deepEqual(bad, []);
+});
 test('faro: la rampa se sube andando y arriba hay sitio; las vergas llevan a la cofa y el puente a la otra', () => {
   const w = new Trip(progress('gate:puerto'), false), L = LIGHT, y0 = level.height(L.x, L.z), b = level.buildings.find((q) => q.type === 'lighthouse')!, a0 = b.yaw; w.put({ x: L.x + Math.sin(a0) * L.path, y: y0, z: L.z + Math.cos(a0) * L.path }); let a = a0, t = 0; while (w.p.pos.y < y0 + L.h - 0.7 && t < 40) { a = Math.atan2(w.p.pos.x - L.x, w.p.pos.z - L.z); const n = a + 0.32; w.cam = yawOf(L.x + Math.sin(n) * L.path - w.p.pos.x, L.z + Math.cos(n) * L.path - w.p.pos.z); w.inp.stick = { x: 0, y: 1 }; w.run(STEP); t += STEP; } assert.ok(w.p.pos.y > y0 + L.h - 0.8, `se queda a ${(w.p.pos.y - y0).toFixed(1)} m`);
   w.cam = yawOf(L.x - w.p.pos.x, L.z - w.p.pos.z); w.tap('jump', 0.1).run(0.5); w.inp.stick = { x: 0, y: 0 }; w.run(0.4); assert.ok(Math.abs(w.p.pos.y - y0 - L.h) < 0.6 && Math.hypot(w.p.pos.x - L.x, w.p.pos.z - L.z) < 4.6, 'en la galería');
@@ -75,7 +80,7 @@ test('bajo el agua: se ataca con burbujas, los de tierra no te ven y los del fon
 });
 
 test('pirata: sablazo que se para, salto con el sable y, por la borda, al agua', () => {
-  const w = new Trip(progress('gate:puerto'), false, { x: -686, y: 4.4, z: -376 }), e = w.foe<Pirata>('pirata', 0, 7, undefined, false); assert.ok(e.dancing); const seen = new Set<string>(); C.debug.godMode = true; w.run(9, () => seen.add(e.state)); for (const k of ['chase', 'windup', 'slash', 'crouch', 'leap']) assert.ok(seen.has(k), k);
+  const w = new Trip(progress('gate:puerto'), false, { x: -686, y: 4.4, z: -376 }), e = w.foe<Pirata>('pirata', 0, 7); assert.ok(e.dancing); C.enemies.frozen = false; const seen = new Set<string>(); C.debug.godMode = true; w.run(9, () => seen.add(e.state)); for (const k of ['chase', 'windup', 'slash', 'crouch', 'leap']) assert.ok(seen.has(k), k);
   C.debug.godMode = false; e.dead = true; w.put({ x: -686, y: 4.4, z: -376 }); const b = w.foe<Pirata>('pirata', 0, 1.6); b.state = 'windup'; b.timer = 0.4; b.parryT = 0.5; b.yaw = Math.PI; w.p.yaw = 0; w.p.hp = w.p.maxHp; w.run(0.3); b.pos = { ...w.p.pos, z: w.p.pos.z + 1.5 }; b.parryT = 0.5; w.tap('attack', 0.35); assert.ok(w.ev.includes('parry'));
   const c = w.foe<Pirata>('pirata', 0, 0, { x: -723.4, y: 2.6, z: -360 }); C.enemies.frozen = false; c.vel = { x: -14, y: 4, z: 0 }; c.stun = 3; w.run(1.6); assert.ok(c.dead, `se ahoga: ${c.pos.x.toFixed(1)}, ${c.pos.y.toFixed(1)}`);
 });
