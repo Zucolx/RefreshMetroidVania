@@ -162,14 +162,14 @@ export class Fairy extends Enemy {
     super.takeDamage(d, dir, k, g, o);
   }
   think(dt: number, g: Game): void {
-    const F = this.stats, p = g.player, c = p.center, d = dist3(c, this.center); this.wave -= dt; this.dodgeCd -= dt;
+    const F = this.stats, p = g.player, c = p.center, d = dist3(c, this.center); this.wave -= dt * this.fierce.haste; this.dodgeCd -= dt;
     if (this.state === 'idle') {
       const x = this.home.x + Math.sin(this.t * 0.7) * 1.6, z = this.home.z + Math.cos(this.t * 0.5) * 1.6;
       this.vel = { x: (x - this.pos.x) * 2, y: (this.home.y + Math.sin(this.t * 1.7) * 0.4 - this.pos.y) * 2, z: (z - this.pos.z) * 2 }; this.yaw = this.t * 0.7;
-      if (!p.dead && d < F.range && g.physics.sees(this.center, c)) { this.state = 'chase'; this.a = yawOf(this.pos.x - p.pos.x, this.pos.z - p.pos.z); g.story?.tip(this.type === 'blackFairy' ? 'negra' : 'hada'); g.emit('alert', this.center); }
+      if (!p.dead && d < F.range * this.fierce.sight && g.physics.sees(this.center, c)) { this.state = 'chase'; this.rally(g); this.a = yawOf(this.pos.x - p.pos.x, this.pos.z - p.pos.z); g.story?.tip(this.type === 'blackFairy' ? 'negra' : 'hada'); g.emit('alert', this.center); }
       return;
     }
-    if (p.dead || d > F.range * 1.8) { this.state = 'idle'; this.angry = 0; return; }
+    if (p.dead || d > F.range * 1.8 * this.fierce.sight) { this.state = 'idle'; this.angry = 0; return; }
     if (g.rng.chance(dt * 0.4)) this.w *= -1;
     this.a += this.w * dt; this.r = approach(this.r, 3.4 + Math.sin(this.t * 0.8) * 1.4, dt * 2.5);
     const to = { x: p.pos.x + Math.sin(this.a) * this.r, y: p.pos.y + 1.1 + Math.sin(this.t * 2.1) * 0.5, z: p.pos.z + Math.cos(this.a) * this.r };

@@ -154,7 +154,7 @@ export class Game {
   // --- Turnos de ataque ---
   takeToken(e: Enemy): boolean {
     if (this.tokens.has(e)) return true;
-    if (this.tokens.size >= C.enemies.attackTokens) return false;
+    if (this.tokens.size >= Math.max(C.enemies.attackTokens, e.fierce.tokens)) return false;
     this.tokens.add(e);
     return true;
   }

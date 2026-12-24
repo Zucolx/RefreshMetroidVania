@@ -30,7 +30,7 @@ export class Projectile {
   constructor(o: ProjectileOptions) {
     this.o = o; this.kind = o.kind; this.owner = o.owner; this.pos = { ...o.pos }; this.vel = o.vel; this.radius = o.radius;
     this.damage = o.damage; this.range = o.range; this.pierce = !!o.pierce; this.target = o.target ?? null;
-    this.gravity = o.gravity ?? 0; this.bounces = o.bounces ?? 0; this.source = o.source ?? null; this.water = !!o.water; this.ghost = !!o.ghost;
+    this.gravity = o.gravity ?? 0; if (o.owner === 'enemy') { const k = C.enemies.shotSpeed; this.vel = { x: o.vel.x * k, y: o.vel.y * k, z: o.vel.z * k }; this.gravity *= k * k; } this.bounces = o.bounces ?? 0; this.source = o.source ?? null; this.water = !!o.water; this.ghost = !!o.ghost;
   }
 
   update(dt: number, g: Game): void {
@@ -47,7 +47,7 @@ export class Projectile {
       this.vel.y += ((c.y - this.pos.y) / d * sp - this.vel.y) * k;
       this.vel.z += ((c.z - this.pos.z) / d * sp - this.vel.z) * k;
     }
-    if (o.chase && this.owner === 'enemy' && this.age > (o.wait ?? 0) && !g.player.dead) { const c = g.player.center, d = dist3(c, this.pos) || 1, k = clamp(dt * 2.6, 0, 1); for (const a of ['x', 'y', 'z'] as const) this.vel[a] += ((c[a] - this.pos[a]) / d * o.chase - this.vel[a]) * k; }
+    if (o.chase && this.owner === 'enemy' && this.age > (o.wait ?? 0) && !g.player.dead) { const c = g.player.center, d = dist3(c, this.pos) || 1, k = clamp(dt * 2.6, 0, 1); for (const a of ['x', 'y', 'z'] as const) this.vel[a] += ((c[a] - this.pos[a]) / d * o.chase * C.enemies.shotSpeed - this.vel[a]) * k; }
     this.vel.y -= this.gravity * dt;
     const step = sp * dt;
     const wall = this.ghost ? null : g.physics.cast(this.pos, this.vel.x, this.vel.y, this.vel.z, step + this.radius * 0.5);

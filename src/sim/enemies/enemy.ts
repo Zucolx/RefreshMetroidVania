@@ -9,6 +9,9 @@ export interface DamageOpts { source: string; melee?: boolean; lift?: number; st
 type Dir = { x: number; z: number };
 /** Destino de un enemigo lanzado con el gancho. */
 export interface Hurl { kind: 'enemigo' | 'muro' | 'suelo'; at: V3; foe: Enemy | null }
+/** Cuánto aprietan los enemigos de una tierra. */
+export interface Fierce { sight: number; speed: number; haste: number; warn: number; tokens: number; pack: number }
+const CALM: Fierce = { sight: 1, speed: 1, haste: 1, warn: 1, tokens: 0, pack: 0 };
 let nextId = 1;
 
 export class Enemy extends Actor {
@@ -55,6 +58,9 @@ export class Enemy extends Actor {
     this.shardT = P.shardEvery; g.story?.tip('poseido'); const c = { ...this.center, y: this.center.y + 0.35 }, d = { x: p.center.x - c.x, y: p.center.y - c.y, z: p.center.z - c.z }, l = Math.hypot(d.x, d.y, d.z) || 1;
     g.projectiles.push(new Projectile({ kind: 'spark', owner: 'enemy', pos: c, radius: 0.24, damage: P.shardDamage, range: 22, tint: 1, vel: { x: d.x / l * P.shardSpeed, y: d.y / l * P.shardSpeed, z: d.z / l * P.shardSpeed } })); g.emit('spark', c, { a: 1 });
   }
+  /** Fiereza de su tierra. */ fierce: Fierce = CALM; get wild(): boolean { return this.fierce !== CALM; }
+  /** Te ha visto: avisa a los suyos, que dejan lo que hacían. */
+  protected rally(g: Game): void { const r = this.fierce.pack; if (r > 0) for (const e of g.enemies) if (e !== this && !e.dead && e.wild && !e.concealed && !e.spawn.arena === !this.spawn.arena && dist2(e.pos, this.pos) < r && Math.abs(e.pos.y - this.pos.y) < 8) e.onHurt(g); }
   /** Camuflado: ni se fija ni atrae la puntería. */
   get concealed(): boolean { return false; }
   /** Su cuerpo corta el paso y la vista. */

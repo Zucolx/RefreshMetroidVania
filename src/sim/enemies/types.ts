@@ -20,7 +20,21 @@ export class Patroller extends Enemy {
     super(g, s, 0.62, 1.1, C.patroller.hp);
     this.type = 'patroller'; this.state = 'walk'; this.heading = this.yaw; this.knockMult = 1.2;
   }
+  /** En las tierras fieras no pasea: carga contra quien ve. */
+  onHurt(g: Game): void { if (this.wild && this.state === 'walk') { this.state = 'charge'; g.emit('alert', this.center); } }
+  private charge(dt: number, g: Game): boolean {
+    const p = g.player, F = this.fierce, d = dist2(p.pos, this.pos); if (this.state === 'walk') { if (d > 11 * F.sight || g.story?.busy || !this.seesPlayer(g, 11 * F.sight)) return false; this.onHurt(g); this.rally(g); }
+    if (p.dead || d > 26 || dist2(this.pos, this.home) > 24) { this.state = 'walk'; return false; }
+    const x = (p.pos.x - this.pos.x) / (d || 1), z = (p.pos.z - this.pos.z) / (d || 1), v = C.patroller.speed * C.patroller.charge * F.speed, b = this.onGround ? this.blocked(g, x, z, 3) : null; this.face(p.pos.x, p.pos.z, 7, dt); this.heading = this.yaw; if (b === 'wall') this.vel.y = 16; this.steer(b === 'ledge' ? 0 : x * v, b === 'ledge' ? 0 : z * v, this.onGround ? 26 : 8, dt); return true;
+  }
   think(dt: number, g: Game): void {
+    if (!(this.wild && this.charge(dt, g))) this.stroll(dt, g);
+    const p = g.player;
+    if (!p.dead && dist2(p.pos, this.pos) < this.radius + p.radius + 0.05 && p.pos.y < this.pos.y + this.height && p.pos.y + p.height > this.pos.y) {
+      p.hurt(C.patroller.contactDamage, this.center, g, { attacker: this });
+    }
+  }
+  private stroll(dt: number, g: Game): void {
     const f = { x: Math.sin(this.heading), z: Math.cos(this.heading) };
     this.pause -= dt;
     if (this.onGround && this.pause <= 0) {
@@ -34,10 +48,6 @@ export class Patroller extends Enemy {
     const turning = Math.abs(wrap(this.heading - this.yaw)) > 0.4;
     this.yaw += Math.max(-4 * dt, Math.min(4 * dt, wrap(this.heading - this.yaw)));
     if (this.onGround) this.steer(turning ? 0 : f.x * C.patroller.speed, turning ? 0 : f.z * C.patroller.speed, 24, dt);
-    const p = g.player;
-    if (!p.dead && dist2(p.pos, this.pos) < this.radius + p.radius + 0.05 && p.pos.y < this.pos.y + this.height && p.pos.y + p.height > this.pos.y) {
-      p.hurt(C.patroller.contactDamage, this.center, g, { attacker: this });
-    }
   }
 }
 
@@ -62,10 +72,10 @@ export class Wolf extends Enemy {
     } else { this.state = 'chase'; g.emit('alert', this.center); }
   }
   think(dt: number, g: Game): void {
-    const W = C.wolf, p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01;
-    this.timer -= dt; this.biteCd -= dt;
+    const W = C.wolf, F = this.fierce, p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01;
+    this.timer -= dt; this.biteCd -= dt * F.haste;
     this.scale += Math.max(-dt * 0.8, Math.min(dt * 0.8, this.goal - this.scale));
-    const sp = W.speed * (this.scale > 1.05 ? 1.15 : 1);
+    const sp = W.speed * F.speed * (this.scale > 1.05 ? 1.15 : 1), leash = W.leashRange * F.sight;
     switch (this.state) {
       case 'idle': {
         if (this.timer <= 0) { this.timer = g.rng.range(1, 3); this.side = g.rng.range(-Math.PI, Math.PI); }
@@ -73,7 +83,7 @@ export class Wolf extends Enemy {
         const x = Math.sin(h), z = Math.cos(h), go = this.timer > 0.9 && !this.blocked(g, x, z) ? 2 : 0;
         if (go) this.face(this.pos.x + x, this.pos.z + z, 3, dt);
         this.steer(x * go, z * go, 14, dt);
-        if (this.seesPlayer(g, W.aggroRange)) { this.side = g.rng.chance(0.5) ? 1 : -1; this.alert(g); }
+        if (this.seesPlayer(g, W.aggroRange * F.sight)) { this.side = g.rng.chance(0.5) ? 1 : -1; this.alert(g); this.rally(g); }
         break;
       }
       case 'howl':
@@ -81,17 +91,17 @@ export class Wolf extends Enemy {
         if (this.timer <= 0) this.state = 'chase';
         break;
       case 'chase': {
-        if (p.dead || dist2(this.pos, this.home) > W.leashRange || d > W.leashRange) { this.state = 'return'; this.goal = 1; this.howled = false; g.releaseToken(this); break; }
+        if (p.dead || dist2(this.pos, this.home) > leash || d > leash) { this.state = 'return'; this.goal = 1; this.howled = false; g.releaseToken(this); break; }
         this.face(p.pos.x, p.pos.z, 9, dt);
         const level = Math.abs(p.pos.y - this.pos.y) < 1.6;
         const mine = this.biteCd <= 0 && level && d < 9 && g.takeToken(this);
-        if (mine && d < W.biteRange * this.scale) { this.state = 'windup'; this.timer = W.windup; break; }
+        if (mine && d < W.biteRange * this.scale) { this.state = 'windup'; this.timer = W.windup * F.warn; break; }
         let vx = dx / d, vz = dz / d, v = sp;
         if (!mine && d < 6.5) {
           // Sin turno: rodea a media distancia, esperando.
           const push = (d - 5) * 0.5, tx = vz * this.side, tz = -vx * this.side;
           vx = tx + vx * push; vz = tz + vz * push;
-          const l = Math.hypot(vx, vz) || 1; vx /= l; vz /= l; v = W.circleSpeed;
+          const l = Math.hypot(vx, vz) || 1; vx /= l; vz /= l; v = W.circleSpeed * F.speed;
         }
         const wall = this.onGround ? this.blocked(g, vx, vz, 5) : null;
         if (wall === 'wall') { if (v > 5) this.vel.y = 21; else this.side *= -1; }
@@ -112,7 +122,7 @@ export class Wolf extends Enemy {
         break;
       case 'bite':
         if (!this.bitten && this.strike(g, 1.25 * this.scale, Math.round(W.biteDamage * this.power))) this.bitten = true;
-        if (this.timer <= 0) { this.state = 'recover'; this.timer = 0.55; this.biteCd = W.biteCooldown + g.rng.range(0, 0.8); g.releaseToken(this); }
+        if (this.timer <= 0) { this.state = 'recover'; this.timer = 0.55 / F.haste; this.biteCd = W.biteCooldown + g.rng.range(0, 0.8); g.releaseToken(this); }
         break;
       case 'recover':
         this.brake(dt, 34);
@@ -124,7 +134,7 @@ export class Wolf extends Enemy {
         this.face(this.home.x, this.home.z, 7, dt);
         this.steer(hx / h * sp * 0.7, hz / h * sp * 0.7, 40, dt);
         if (this.onGround && this.blocked(g, hx, hz) === 'wall') this.vel.y = 21;
-        if (this.seesPlayer(g, W.aggroRange * 0.6) && dist2(p.pos, this.home) < W.leashRange) this.state = 'chase';
+        if (this.seesPlayer(g, W.aggroRange * 0.6) && dist2(p.pos, this.home) < leash) this.state = 'chase';
         break;
       }
     }
@@ -136,6 +146,7 @@ export class Shooter extends Enemy {
   private cooldown = 1;
   private hopCd = 0;
   private strafe = 1;
+  private burst = 0;
   constructor(g: Game, s: Spawn) {
     super(g, s, 0.4, 1.55, C.shooter.hp);
     this.type = 'shooter'; this.cooldown = 1 + g.rng.next();
@@ -155,11 +166,11 @@ export class Shooter extends Enemy {
   }
   think(dt: number, g: Game): void {
     const S = C.shooter, p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01;
-    this.cooldown -= dt; this.hopCd -= dt; this.timer -= dt;
+    this.cooldown -= dt * this.fierce.haste; this.hopCd -= dt; this.timer -= dt;
     const sees = this.seesPlayer(g, S.range);
     if (this.state === 'idle') {
       this.brake(dt, 20);
-      if (sees) { this.state = 'aware'; g.emit('alert', this.center); }
+      if (sees) { this.state = 'aware'; g.emit('alert', this.center); this.rally(g); }
       return;
     }
     if (p.dead || d > S.range * 1.4) { this.state = 'idle'; return; }
@@ -167,10 +178,11 @@ export class Shooter extends Enemy {
     if (this.state === 'aim') {
       if (this.onGround) this.brake(dt, 50);
       if (this.timer > 0) return;
-      this.state = 'aware'; this.cooldown = S.fireRate * g.rng.range(0.85, 1.2);
+      // En las tierras fieras, el segundo disparo va pegado al primero.
+      if (this.wild && !this.burst) { this.burst = 1; this.timer = 0.3; } else { this.burst = 0; this.state = 'aware'; this.cooldown = S.fireRate * g.rng.range(0.85, 1.2); }
       const f = this.forward, from = { x: this.pos.x + f.x * 0.7, y: this.pos.y + 1.1, z: this.pos.z + f.z * 0.7 };
       // Se adelanta un poco al movimiento del jugador.
-      const c = p.center, tt = (dist3(c, from) / S.projSpeed) * 0.45;
+      const c = p.center, tt = (dist3(c, from) / (S.projSpeed * C.enemies.shotSpeed)) * 0.45;
       const v = { x: c.x + p.vel.x * tt - from.x, y: c.y - from.y, z: c.z + p.vel.z * tt - from.z }, l = Math.hypot(v.x, v.y, v.z) || 1;
       g.projectiles.push(new Projectile({ kind: 'orb', owner: 'enemy', pos: from, radius: 0.28, damage: S.projDamage, range: 40,
         vel: { x: v.x / l * S.projSpeed, y: v.y / l * S.projSpeed, z: v.z / l * S.projSpeed } }));
@@ -195,7 +207,7 @@ export class Shooter extends Enemy {
 }
 
 export function createEnemy(g: Game, s: Spawn): Enemy {
-  const e = make(g, s);
+  const e = make(g, s); if (g.level.region(s.x, s.z)?.id === 'valle') e.fierce = C.valleyFierce;
   if (s.elite && s.type !== 'fencer' && s.type !== 'mecha' && s.type !== 'witch' && s.type !== 'fatlizard') { const E = s.type === 'orc' ? C.orcChief : s.type === 'moth' ? C.moonMoth : s.type === 'greenSlime' ? C.bigSlime : s.type === 'scrapbot' ? C.scrapBoss : C.weaver; e.scale = E.scale; e.hp = e.maxHp = E.hp; e.radius *= E.scale * 0.85; e.height *= E.scale * 0.85; }
   return e;
 }

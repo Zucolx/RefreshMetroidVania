@@ -129,8 +129,11 @@ export const CONFIG = {
   enemies: {
     meleeStunChance: 0.05, meleeStunTime: 2, meleeStunCooldown: 10,
     knockScale: 0.45, respawnDelay: 20, attackTokens: 1, frozen: false,
+    /** Todo lo que lanzan vuela así de rápido: misma parábola, menos tiempo para apartarse. */ shotSpeed: 1.4,
   },
-  patroller: { hp: 45, speed: 3.2, contactDamage: 10 },
+  /** Fiereza del Valle: vista, carrera, prisa por volver a atacar, aviso antes del golpe, cuántos atacan a la vez y hasta dónde se llaman unos a otros. */
+  valleyFierce: { sight: 1.4, speed: 1.25, haste: 1.9, warn: 0.82, tokens: 3, pack: 16 },
+  patroller: { hp: 45, speed: 3.2, contactDamage: 10, /** Veces más deprisa cuando carga (solo en tierras fieras). */ charge: 2.1 },
   wolf: { hp: 68, speed: 10.5, circleSpeed: 4.5, aggroRange: 18, leashRange: 32, biteDamage: 12, contactDamage: 0, biteRange: 2.6, windup: 0.34, biteCooldown: 1.1, howlChance: 0.25, howlScale: 1.3 },
   shooter: { hp: 60, speed: 7, range: 26, keepDistance: 13, evadeRange: 7.5, fireRate: 1.5, telegraph: 0.45, projSpeed: 16, projDamage: 12, hopVel: 17, dodgeChance: 0.6 },
   // Bosque mágico (cifras de RE·IMAGE en metros)
@@ -140,7 +143,7 @@ export const CONFIG = {
   fairy: { hp: 1, range: 12.5, drain: 1.5, waveDamage: 10, waveCooldown: 1.6, dodgeChance: 0.15 },
   // Valle del castillo
   blackFairy: { hp: 1, range: 14, drain: 3.4, waveDamage: 14, waveCooldown: 1.2, dodgeChance: 0.4 },
-  orc: { hp: 130, speed: 4.4, range: 20, leash: 34, axeRange: 2.3, axeDamage: 18, axeCooldown: 1, windup: 0.5, rockDamage: 14, rockCooldown: 2.8, callChance: 0.18 },
+  orc: { hp: 130, speed: 4.4, range: 20, leash: 34, axeRange: 2.3, axeDamage: 18, axeCooldown: 1, windup: 0.5, rockDamage: 14, rockCooldown: 2.8, callChance: 0.18, /** Carrera de lejos (solo en tierras fieras). */ rush: 1.55 },
   orcChief: { hp: 820, scale: 1.55, axeDamage: 20, leapDamage: 24, leapRadius: 4.8, leapCooldown: 6.5, leapRest: 1.3 },
   // Pantano
   goblin: { hp: 58, speed: 6.6, range: 14, leash: 32, reach: 2.1, damage: 12, windup: 0.42, cooldown: 1.1 },
@@ -266,7 +269,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
     ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
     ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['mecha.hp', 'Mecha Goblin: vida', 200, 4000, 50], ['witch.hp', 'Bruja: vida', 200, 4000, 50], ['scrapBoss.hp', 'Chatarrón: vida', 100, 2000, 20], ['fatlizard.hp', 'Gran Lagarto: vida', 200, 4000, 50], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
-    ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
+    ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.shotSpeed', 'Proyectiles enemigos: velocidad', 0.5, 2.5, 0.05], ['valleyFierce.sight', 'Valle: hasta dónde te ven', 0.5, 2.5, 0.05], ['valleyFierce.speed', 'Valle: carrera', 0.5, 2, 0.05], ['valleyFierce.haste', 'Valle: prisa por atacar', 0.5, 3, 0.05], ['valleyFierce.warn', 'Valle: aviso antes del golpe', 0.5, 1.5, 0.05], ['valleyFierce.tokens', 'Valle: atacan a la vez', 1, 6, 1], ['valleyFierce.pack', 'Valle: se avisan entre ellos (m)', 0, 40, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];
 
