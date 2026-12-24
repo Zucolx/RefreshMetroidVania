@@ -44,7 +44,7 @@ El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), u
 - **Fragua y Volcán** (`data/forge.ts`): `dwarf` es el pueblo, `ash` la ladera, `crater` el interior y `magma` la cámara del jefe; `forged` (la fragua encendida) lo aclara todo un poco. El volcán es un cono hueco dentro de la misma región: `terrace` da la altura de las galerías, y lo que el relieve no puede hacer (techo de la mina, bóveda de la cámara, pasarelas) son cuerpos físicos aparte. Bajo techo, los enemigos necesitan `y`: si no, aparecerían encima.
 - **Páramo rocoso** (`data/moor.ts`): región al sur de la Fragua. `moor` es la ladera y la meseta, `rift` el cañón, `dunes` las dunas, `nest` el nido y la madriguera, y `coast` lo que hay tras la muralla de roca. `RIFT` y `PASS` (en `data/forge.ts`) son la grieta del volcán y el paso exterior: el relieve de las dos regiones los usa para que casen. En el suelo, `uV` 2 pinta estratos en las paredes y ondas en la arena. Más allá del borde sur solo hay una lámina de mar, barcos y bancos de niebla (`seaarch` en `render/moor-buildings.ts`), que se quitarán cuando exista Puerto Salitre. Desde el Páramo, `OpenWorld` no dibuja las regiones que tapan las montañas.
 - **Bolos** (`sim/bowling.ts`): la bolera es una simulación aparte, sin cuerpos físicos. En combate, `Armadillo.launch` hace lo mismo con un enemigo de verdad, y `Props.smash` parte los peñascos.
-- **Proyectiles enemigos** (`C.enemies.shotSpeed`): `Projectile` multiplica velocidad y gravedad de todo lo que lanza un enemigo, de modo que la parábola no cambia y solo tarda menos. **Fiereza** (`Enemy.fierce`): vista, carrera, prisa, aviso, turnos y manada de los enemigos de una tierra; hoy solo la usa el Valle (`C.valleyFierce`).
+- **Proyectiles enemigos** (`C.enemies.shotSpeed`): `Projectile` multiplica velocidad y gravedad de todo lo que lanza un enemigo, de modo que la parábola no cambia y solo tarda menos. **Fiereza** (`Enemy.fierce`): vista, carrera, prisa, aviso, turnos y manada de los enemigos de una tierra; hoy solo la usa el Valle (`C.valleyFierce`). El turno de ataque (`Game.takeToken`) caduca si quien lo tiene se queda lejos, helado o tarda más de 6 s.
 - **Lava** (`level.lava`, `hazardAt`): la altura a la que quema en cada punto. Quema y devuelve al último sitio firme. Con el amuleto de magma, `Game.floes` guarda las losas de basalto que cuajan bajo los pies. `render/forge-buildings.ts` dibuja lava, cascadas y canal con el mismo sombreador.
 - **Fuego** (`render/flame.ts`): `Jet` (llamarada en cono), `fireRing` (ola que corre por el suelo) y `Tongues` (hogueras). En `Jet` el color se pasa a sRGB antes de multiplicarlo por la opacidad: al revés, varias capas se queman en amarillo.
 - **Barro** (`level.mud`, `MUD` en `data/bog.ts`): de 0 a 1 en cada punto. `Player.footing` lo convierte en freno, igual que el agua que no cubre.
@@ -128,7 +128,7 @@ En los golpes, `shoulder()` gira el hombro del brazo armado: el codo da vueltas 
 
 `FollowCamera` recibe la pelea (`foes`, `focus`) o un punto de interés (`interest`, la anilla del gancho) y mezcla el encuadre con pesos suaves. Con el ratón (`free`) solo acompaña: nunca gira mientras lo mueves.
 
-Con una pared a la espalda (`FollowCamera.climb`), en vez de pegarse al personaje, la cámara sube por la pared y mira desde arriba. La superficie del agua también la frena (`GameView.overWater`).
+Con una pared a la espalda (`FollowCamera.climb`), en vez de pegarse al personaje, la cámara sube por la pared y mira desde arriba. Si además hay un enemigo delante, `flank()` la abre al lado con más sitio para ver la pelea de perfil; con el ratón en la mano no se mueve sola. La superficie del agua también la frena (`GameView.overWater`).
 
 Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del ratón son teclas normales llamadas `Mouse0`, `Mouse1` y `Mouse2`.
 
@@ -179,7 +179,7 @@ La malla se genera por código en `humanoid.ts`. Si más adelante se usan modelo
 
 ## Añadir cosas
 
-- **Una región:** un archivo en `data/` con su altura, pintura, agua y piezas; en el borde, su altura debe coincidir con la de la vecina. Súmala en `buildWorld()`, dale ambiente en `open-world.ts` y música en `main.ts`. Las pruebas miden la junta y buscan sitios inalcanzables o vacíos; sigue el ejemplo de `tests/valle.test.ts`.
+- **Una región:** un archivo en `data/` con su altura, pintura, agua y piezas; en el borde, su altura debe coincidir con la de la vecina. Súmala en `buildWorld()`, dale ambiente en `open-world.ts` y música en `main.ts`. Las pruebas miden la junta y buscan sitios inalcanzables o vacíos; sigue el ejemplo de `tests/valle.test.ts`. Los identificadores (cofres, puertas, campamentos) son únicos en todo el mundo: lo comprueba `tests/mundo.test.ts`.
 - **Un número ajustable:** ponlo en `CONFIG` y añade su línea en `TUNABLES`.
 - **Un enemigo:** una clase en `sim/enemies/types.ts`, su vista en `render/enemy-view.ts` y su aparición en el nivel.
 - **Un personaje:** un `Kit` nuevo, un aspecto en `data/looks.ts` y sus posturas.

@@ -15,7 +15,7 @@ Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo ab
 | Mundo | 21 zonas, 182 enemigos, 44 mesas, 3 pasos secretos | 6 niveles sueltos |
 | Contenido | 9 amuletos, 25 pistas, tiendas, mejoras, 10 salas de desafío | 5 amuletos |
 | Código | 42.280 líneas en `src/` | 11.452 líneas, mejor separadas del DOM |
-| Pruebas | Validador de niveles | 227 pruebas (pasan todas) y validador |
+| Pruebas | Validador de niveles | 287 pruebas (pasan todas) y validador |
 | Plataformas | Web y HTML portable | Web, Android y Steam |
 
 **Conclusión:** el contenido y las reglas salen de RE·IMAGE; la forma de organizar el código, las pruebas y
