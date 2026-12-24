@@ -108,9 +108,13 @@ test('fiereza del Valle: ven de lejos, se avisan, cargan y atacan de dos en dos;
   const q = new Trip(), z = q.foe('patroller', 10, 0, false); q.put(FIELD); q.run(1.2); assert.equal(z.state, 'charge'); assert.ok(Math.hypot(z.pos.x - q.p.pos.x, z.pos.z - q.p.pos.z) < 6);
   // Turnos: tres en el Valle, uno fuera.
   const t = new Trip(), wolves = [0, 1, 2, 3].map((i) => t.foe('wolf', 5, i * 2)); assert.deepEqual(wolves.map((e) => t.g.takeToken(e)), [true, true, true, false]);
-  const c = new Trip(), calm = [0, 2].map((i) => c.g.spawn({ type: 'wolf', x: 6 + i, z: -80 })); assert.ok(calm.every((e) => !e.wild)); assert.deepEqual(calm.map((e) => c.g.takeToken(e)), [true, false]);
+  const c = new Trip(); c.put({ x: 6, y: 2, z: -76 }); const calm = [0, 2].map((i) => c.g.spawn({ type: 'wolf', x: 6 + i, z: -80 })); assert.ok(calm.every((e) => !e.wild)); assert.deepEqual(calm.map((e) => c.g.takeToken(e)), [true, false]);
 });
 test('proyectiles enemigos: llegan antes y caen en el mismo sitio; los tuyos no cambian', () => {
   const land = (speed: number, owner: 'enemy' | 'player') => { const w = new Trip(); w.put(FIELD, -30); C.enemies.shotSpeed = speed; const r = new Projectile({ kind: 'rock', owner, pos: { ...FIELD, y: FIELD.y + 3 }, vel: { x: 0, y: 8, z: 9 }, gravity: 30, radius: 0.3, damage: 1, range: 60 }); w.g.projectiles.push(r); let t = 0; while (!r.dead && t < 4) { w.run(STEP); t += STEP; } return { t, z: r.pos.z - FIELD.z }; };
   const slow = land(1, 'enemy'), fast = land(1.4, 'enemy'), mine = land(1.4, 'player'); assert.ok(Math.abs(fast.z - slow.z) < 0.6, `${slow.z} ${fast.z}`); assert.ok(Math.abs(slow.t / fast.t - 1.4) < 0.12, `${slow.t} ${fast.t}`); assert.ok(Math.abs(mine.t - slow.t) < 0.04);
+});
+test('turno de ataque: si te vas mientras alguien iba a golpear, los demás siguen atacando', () => {
+  const w = new Trip(progress(), false), T = (w.g as unknown as { tokens: Map<unknown, number> }).tokens, far = { x: 0, y: 8, z: -100 }; C.debug.godMode = true; w.put(far); const a = w.g.spawn({ type: 'wolf', x: 2, z: -95 }); let n = 0; while (!T.has(a) && n++ < 900) w.run(STEP); assert.ok(T.has(a), 'el lobo pide turno');
+  w.put({ x: 0, y: 2, z: 10 }); w.run(1); const b = w.g.spawn({ type: 'wolf', x: 3, z: 16 }); let bites = 0; for (let i = 0; i < 900; i++) { w.run(STEP); if (b.state === 'bite') bites++; } assert.ok(bites > 0, 'el segundo lobo ataca'); assert.ok(!T.has(a));
 });

@@ -63,7 +63,7 @@ export class Game {
   camYaw = 0;
   /** La cámara debe saltar a su sitio (reaparición). */
   snapCamera = false;
-  private tokens = new Set<Enemy>();
+  /** Quién tiene ahora el turno de atacar y desde cuándo. */ private tokens = new Map<Enemy, number>();
   private respawns: { spawn: Spawn; t: number }[] = [];
   private pending: InputFrame | null = null;
 
@@ -154,9 +154,11 @@ export class Game {
 
   // --- Turnos de ataque ---
   takeToken(e: Enemy): boolean {
+    // Quien se queda lejos, dormido, helado o tarda demasiado pierde el turno: si no, los demás no atacarían nunca más.
+    for (const [o, t] of this.tokens) if (o.dead || o !== e && (dist2(o.pos, this.player.pos) > 34 || o.iceT > 0 || o.stun > 0.05 || this.time - t > 6)) this.tokens.delete(o);
     if (this.tokens.has(e)) return true;
     if (this.tokens.size >= Math.max(C.enemies.attackTokens, e.fierce.tokens)) return false;
-    this.tokens.add(e);
+    this.tokens.set(e, this.time);
     return true;
   }
   releaseToken(e: Enemy): void { this.tokens.delete(e); }

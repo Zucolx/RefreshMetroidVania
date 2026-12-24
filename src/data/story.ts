@@ -181,7 +181,7 @@ export const TIPS: Record<string, string> = {
   rosa: 'Slime Rosa: {attack} da brochazos que salpican. Mantén {special} y suelta en el color que quieras: rojo explota, verde envenena y azul hiela. Sobre el agua, el azul deja placas que se pisan.',
   rendija: 'La Slime Rosa cabe por las rendijas estrechas. Hay una en casi todas las tierras que ya conoces.',
   metal: 'Slime Metálico: {attack} estira el brazo hasta muy lejos, luego martillo y cuchillas. Mantén {attack} y suelta: esfera Tesla. {special} es un impulso que atraviesa; si cruza su propia esfera, los rayos salen de él.',
-  pared: 'El Slime Metálico se pega a las paredes: empuja hacia ella y pulsa {jump} para impulsarte. De pared en pared se sube a cualquier sitio.',
+  pared: 'El Slime Metálico se pega a las paredes: empuja hacia ella y pulsa {jump} para impulsarte. En los muros, tantas veces como quieras; en la roca viva solo agarra una vez por salto.',
   volt: 'El Slime Metálico lleva corriente: las puertas galvánicas se abren en cuanto se acerca. Hay una en cada tierra que ya conoces.',
   pintura: 'La pintura de la Slime Rosa conduce: a un enemigo manchado, la electricidad del Slime Metálico le duele la mitad más.',
   amarilla: 'La gelatina amarilla acelera. Montado, se corre casi la mitad más, y el impulso dura un poco al salir de ella.',

@@ -20,6 +20,8 @@ export class Metal extends Kit {
   coil: { t: number; max: number; zapT: number } | null = null;
   /** Pegado a una pared (normal) y lo que dura el tirón del salto. */
   cling: { x: number; z: number } | null = null; private grip = 0; private away = 0;
+  /** En la roca natural solo agarra una vez por salto: los muros construidos no tienen límite, pero los acantilados cierran el mundo. */
+  private scaled = false;
   wave: Ride | null = null; private bumped = new Map<Enemy, number>();
   get riding(): Ride | null { return this.wave; }
   get live(): boolean { return true; }
@@ -82,15 +84,16 @@ export class Metal extends Kit {
       const v = C.player.runSpeed * 1.35; this.zip = null; p.vel = { x: stop ? 0 : z.dir.x * v, y: z.dir.y > 0.2 ? C.player.jumpVel * 0.5 : 0, z: stop ? 0 : z.dir.z * v }; p.refreshAir(); return;
     }
     if (this.ball && p.onGround) { for (const e of g.enemies) if (!e.dead && dist2(e.pos, p.pos) - e.radius < M.shockRadius && Math.abs(e.pos.y - p.pos.y) < 1.8) { const d = dist2(e.pos, p.pos) || 1; shock(g, e, M.shockDamage, { x: (e.pos.x - p.pos.x) / d, z: (e.pos.z - p.pos.z) / d }, 9); } g.emit('slam', p.pos, { r: M.shockRadius, kind: 'chispas' }); this.bounce(g, M.groundBounce); }
-    if (p.onGround) this.airZip = false;
+    if (p.onGround) this.airZip = this.scaled = false;
     // Paredes: se pega mientras empujas hacia ella
-    const n = p.wall; this.cling = !p.onGround && n && p.vel.y < 1 && n.x * p.move.x + n.z * p.move.z < -0.35 ? n : null; if (this.cling) { this.grip = 0.16; this.last = this.cling; this.airZip = false; if (g.rng.chance(0.12)) g.emit('spark', { x: p.pos.x - this.cling.x * 0.4, y: p.pos.y + 0.8, z: p.pos.z - this.cling.z * 0.4 }, { a: 2 }); g.story?.tip('pared'); }
+    const n = p.wall; const rock = !!n && !p.onGround && g.level.height(p.pos.x - n.x * 0.9, p.pos.z - n.z * 0.9) > p.pos.y + 0.2;
+    this.cling = !p.onGround && n && p.vel.y < 1 && !(rock && this.scaled) && n.x * p.move.x + n.z * p.move.z < -0.35 ? n : null; if (this.cling) { this.grip = 0.16; this.last = this.cling; this.onRock = rock; if (!rock) this.airZip = false; if (g.rng.chance(0.12)) g.emit('spark', { x: p.pos.x - this.cling.x * 0.4, y: p.pos.y + 0.8, z: p.pos.z - this.cling.z * 0.4 }, { a: 2 }); g.story?.tip('pared'); }
   }
-  private last = { x: 0, z: 1 };
+  private last = { x: 0, z: 1 }; private onRock = false;
   fallCap(): number { return this.cling ? C.metal.wallSlide : Infinity; }
   onJump(g: Game): boolean {
     const p = this.p, M = C.metal; if (this.zip || this.ball) return true; if (p.onGround || this.grip <= 0) return false;
-    const n = this.last; p.vel = { x: n.x * M.wallJump, y: M.wallUp, z: n.z * M.wallJump }; p.yaw = yawOf(n.x, n.z); p.faceYaw = null; p.jumping = false; p.refreshAir(); this.grip = 0; this.cling = null; this.away = 0.2; g.emit('jump', p.pos); g.emit('pop', { ...p.pos, y: p.pos.y + 0.7 }, { r: 0.5, kind: 'metal' }); return true;
+    const n = this.last; p.vel = { x: n.x * M.wallJump, y: M.wallUp, z: n.z * M.wallJump }; p.yaw = yawOf(n.x, n.z); p.faceYaw = null; p.jumping = false; if (this.onRock) this.scaled = true; else p.refreshAir(); this.grip = 0; this.cling = null; this.away = 0.2; g.emit('jump', p.pos); g.emit('pop', { ...p.pos, y: p.pos.y + 0.7 }, { r: 0.5, kind: 'metal' }); return true;
   }
   get launching(): boolean { return this.away > 0; }
   invulnerable(): boolean { return !!this.zip || !!this.wave; }

@@ -10,6 +10,7 @@ import type { EnemyType, Table } from '../src/sim/level.ts';
 import { initPhysics } from '../src/sim/physics.ts';
 import { newProgress, readProgress, type Progress } from '../src/sim/progress.ts';
 import { Projectile } from '../src/sim/projectile.ts';
+import { GATES } from '../src/sim/props.ts';
 import type { V3 } from '../src/core/math.ts';
 import { Explorer } from './explorador.ts';
 
@@ -144,4 +145,13 @@ test('el Gran Árbol se escala repisa a repisa con saltos normales', () => {
   const last = all[all.length - 1], first = deck.sort((a, b) => Math.hypot(a.x - last.x, a.z - last.z) - Math.hypot(b.x - last.x, b.z - last.z))[0];
   for (const s of [...all, first]) { const y = s.y + s.h / 2; w.inp.stick = { x: 0, y: 0 }; w.run(0.25); w.inp.hold('jump'); let n = 0, second = false; while (n++ < 150 && !(w.p.onGround && n > 8 && Math.abs(w.p.pos.y - y) < 0.4 && Math.hypot(w.p.pos.x - s.x, w.p.pos.z - s.z) < s.r * 0.7)) { if (!second && w.p.vel.y < 3 && n > 6) { w.inp.hold('jump', false); w.run(STEP); w.inp.hold('jump'); second = true; } steer(w, s.x, s.z); } w.inp.hold('jump', false); assert.ok(n < 150, `no llega a la repisa de ${y.toFixed(1)} m (está a ${w.p.pos.y.toFixed(1)})`); }
   assert.ok(w.p.pos.y > 33);
+});
+test('identificadores: nada se llama igual en dos tierras (abrir una cosa no abre otra)', () => {
+  const at = (o: { x: number; z: number }) => level.region(o.x, o.z)!.id, seen = new Map<string, string>(), bad: string[] = [], add = (k: string, o: { x: number; z: number }) => { const w = seen.get(k); if (w) bad.push(`${k}: ${w} y ${at(o)}`); else seen.set(k, at(o)); };
+  for (const p of level.props) { if (!['inspect', 'bell', 'anchor'].includes(p.kind)) add(p.kind + ':' + p.id, p); if (GATES.has(p.kind)) add('puerta:' + p.id, p); } for (const a of level.arenas) add('sala:' + a.id, a); for (const n of level.npcs) add('vecino:' + n.id, n); for (const t of level.tables) add('mesa:' + t.name, t);
+  const camps = new Map<string, Set<string>>(); for (const s of level.spawns) if (s.camp) (camps.get(s.camp) ?? camps.set(s.camp, new Set()).get(s.camp)!).add(at(s)); for (const [k, v] of camps) if (v.size > 1) bad.push(`campamento ${k}: ${[...v].join(' y ')}`); for (const p of level.props) if (p.lock?.startsWith('camp:')) assert.ok(camps.get(p.lock.slice(5))?.has(at(p)), `${p.id}: su campamento está en otra tierra`); assert.deepEqual(bad, []);
+});
+test('enemigos: los de a pie nacen en suelo llano, no colgados de una ladera', () => {
+  const g = new Game({ level }), air = new Set<EnemyType>(['fairy', 'blackFairy', 'moth', 'bug', 'eagle', 'spider']), bad: string[] = [];
+  for (const e of g.enemies) { if (e.boss || air.has(e.type)) continue; const h = e.home, q = g.physics.ground(h.x, h.y + 1.5, h.z, 6); if (!q || q.ny < 0.74 || Math.abs(q.y - h.y) > 0.8) bad.push(`${e.type} ${h.x}, ${h.z}: ${q ? `cuesta ${q.ny.toFixed(2)}, a ${(h.y - q.y).toFixed(1)} m` : 'sin suelo'}`); } assert.deepEqual(bad, []);
 });

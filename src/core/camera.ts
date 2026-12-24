@@ -43,12 +43,13 @@ export class FollowCamera {
   fight = 0; private seek = 0; private shoulder = 0; private off: V3 = { x: 0, y: 0, z: 0 };
   /** Lo que ha subido de más porque detrás no cabía (radianes). */
   lift = 0; private blocked = false; /** Hay alguien volando por encima (0…1): entonces no se sube por la pared, se acerca. */ private high = 0;
+  /** Acorralado: cuánto se abre a un lado para ver la pelea de perfil (radianes; 0 = por detrás). */ private side = 0; private sideT = 0;
   private shakeT = 0;
   private shakeA = 0;
   private t = 0;
 
   snap(s: CameraSubject): void {
-    this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0; this.lift = this.high = 0; this.blocked = false; this.fight = this.seek = 0; this.off = { x: 0, y: 0, z: 0 };
+    this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0; this.lift = this.high = 0; this.blocked = false; this.fight = this.seek = this.side = this.sideT = 0; this.off = { x: 0, y: 0, z: 0 };
     this.pivot = { x: s.pos.x, y: s.pos.y + C.camera.height, z: s.pos.z };
     this.dist = this.clip = C.camera.distance * this.zoom;
     this.place(0, () => null);
@@ -89,6 +90,7 @@ export class FollowCamera {
       pitch = lerp(pitch, clamp(K.pitch - el * 0.42, -0.2, 0.42), this.seek); dist += 1.8 * this.seek;
     }
 
+    this.flank(dt, s, fighting && !s.aim && !s.rail && this.manual <= 0 ? s.target ?? s.focus ?? null : null, cast);
     if (s.rail) { dist += 1.6; pitch = 0.34; }
     this.shoulder = damp(this.shoulder, s.aim ? 1 : 0, s.aim ? 9 : 6, dt); if (s.aim) { this.manual = Math.max(this.manual, 0.3); this.fight = damp(this.fight, 0, 6, dt); ox = oy = oz = 0; }
     if (s.target) {
@@ -96,7 +98,7 @@ export class FollowCamera {
       const dx = s.target.x - s.pos.x, dz = s.target.z - s.pos.z, d = Math.hypot(dx, dz);
       // De cerca, más de lado y desde más arriba: el personaje no tapa al enemigo.
       const near = clamp(1 - (d - 1.5) / 5, 0, 1);
-      if (this.manual <= 0 && d > 0.8) this.yaw = dampAngle(this.yaw, yawOf(dx, dz) + 0.2 + near * 0.4, K.lockFollow, dt);
+      if (this.manual <= 0 && d > 0.8) this.yaw = dampAngle(this.yaw, yawOf(dx, dz) + (this.side || 0.2 + near * 0.4), K.lockFollow, dt);
       const k = Math.min(0.35, 3.5 / Math.max(d, 1));
       px += dx * k; pz += dz * k; py += clamp(s.target.y - py, -2, 4) * 0.35;
       dist += Math.min(d, 18) * 0.12;
@@ -108,7 +110,8 @@ export class FollowCamera {
     } else if (this.manual <= 0 && s.combat && s.focus) {
       // Enfoque automático: solo gira si el enemigo se acerca al borde de la imagen.
       const d = wrap(yawOf(s.focus.x - s.pos.x, s.focus.z - s.pos.z) - this.yaw), a = Math.abs(d), free = s.free ? 0.95 : 0.5;
-      if (a > free) this.yaw += Math.sign(d) * (a - free) * (1 - Math.exp(-K.combatFollow * (s.free ? 0.55 : 1) * dt));
+      if (this.side) this.yaw = dampAngle(this.yaw, yawOf(s.focus.x - s.pos.x, s.focus.z - s.pos.z) + this.side, K.combatFollow * 1.4, dt);
+      else if (a > free) this.yaw += Math.sign(d) * (a - free) * (1 - Math.exp(-K.combatFollow * (s.free ? 0.55 : 1) * dt));
     } else if (this.manual <= 0 && s.interest && !fighting) {
       const d = wrap(yawOf(s.interest.x - s.pos.x, s.interest.z - s.pos.z) - this.yaw), a = Math.abs(d); if (a > 0.12) this.yaw += Math.sign(d) * (a - 0.12) * (1 - Math.exp(-K.hookFollow * (s.free ? 0.5 : 1) * dt));
     } else if (this.manual <= 0) {
@@ -139,6 +142,13 @@ export class FollowCamera {
     this.place(dt, cast);
   }
 
+  /** Con una pared detrás y el enemigo delante, subir no basta: el enemigo taparía al personaje. Se va al lado con más sitio. */
+  private flank(dt: number, s: CameraSubject, foe: V3 | null, cast: CastFn): void {
+    this.sideT -= dt; if (!foe) { if (this.sideT <= 0) this.side = 0; return; } if (this.sideT > 0) return; this.sideT = 0.2;
+    const at = yawOf(foe.x - s.pos.x, foe.z - s.pos.z), keep = this.yaw, full = this.dist, p = { x: s.pos.x, y: s.pos.y + C.camera.height, z: s.pos.z }, free = (o: number): number => { this.yaw = at + o; return this.room(p, Math.min(this.pitch, 0.5), cast, 3); };
+    const back = free(0.2); let best = 0, score = back + (this.side ? 0 : 1.5); if (back < full * (this.side ? 0.85 : 0.62)) for (const o of [0.7, 1.1, 1.5]) for (const d of [o, -o]) { const v = free(d) - (o - 0.7) * 1.4 + (Math.abs(d - this.side) < 0.5 ? 1.6 : 0); if (v > score) { score = v; best = d; } }
+    this.yaw = keep; if (best && !this.side) this.sideT = 0.9; this.side = best;
+  }
   /** Metros libres hacia atrás con esta inclinación. Cinco rayos (centro y esquinas) para que la imagen no atraviese esquinas. */
   private room(p: V3, pitch: number, cast: CastFn, rays = 5): number {
     const cp = Math.cos(pitch), dx = -Math.sin(this.yaw) * cp, dy = Math.sin(pitch), dz = -Math.cos(this.yaw) * cp, rx = Math.cos(this.yaw) * 0.28, rz = -Math.sin(this.yaw) * 0.28; let free = this.dist;

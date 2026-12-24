@@ -10,7 +10,7 @@ const ROSA = ['gate:pantano', 'juncia', 'q_rosa', 'pieza:orilla', 'pieza:troncos
 
 const SENDERO = ['q_duelo', 'duelo_si', 'arena:duelo', 'gate:bosque', 'claro_fin'], BRUJA = ['linde', 'arena:zarzas', 'raiz:linde', 'raiz:rosaleda', 'raiz:zarzal', 'gate:cima', 'cima_habla', 'bruja_vista', 'arena:bruja', 'gate:rosas', 'esgrimista_une'];
 
-const FRAGUA = ['gate:fragua', 'rosas_visto'], VOLCAN = ['q_mina', 'gate:mina', 'amulet_magma', 'gate:lagarto', 'arena:lagarto', 'lobo_une'], PARAMO = ['fragua_viva', 'crias_fin', 'fragua_fin', 'gate:grieta', 'q_crias'];
+const FRAGUA = ['gate:fragua', 'rosas_visto'], VOLCAN = ['q_mina', 'gate:mina', 'amulet_magma', 'gate:lagarto', 'arena:lagarto', 'lobo_une'], PARAMO = ['fragua_viva', 'crias_fin', 'fragua_fin', 'gate:brecha', 'q_crias'];
 
 export const TRIALS: Trial[] = [
   { id: 'paramo', name: 'Páramo rocoso', text: 'desde la grieta del volcán', at: [-226, -402, -0.7], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN, ...PARAMO], team: ['espadachin', 'maga', 'lobodragon'], track: 'rueda' },

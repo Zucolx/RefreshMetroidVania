@@ -94,7 +94,7 @@ export function thornRegion(o: Parts, claro: Region, valle: Region): Region {
 
   // --- Zarzas: las mechas, y las que cortan el paso ---
   for (const [id, f] of Object.entries(FUSES)) { prop('ember', id, ...f.ember, { r: 1 }); prop('root', id, ...ROOTS[id].at, { r: 1.7, needs: id === 'linde' ? 'arena:zarzas' : undefined }); post(...([ROOTS[id].at[0], height(...ROOTS[id].at), ROOTS[id].at[1]] as const), 1.5, 2.8, false); for (const [x, z] of f.path) foe('bramble', x, z, { unless: 'raiz:' + id, fuse: true }); }
-  for (const [x, z] of [[272, 420], [276, 416], [308, 446], [306, 438], [348, 290], [352, 296], [386, 278], [390, 294], [440, 298], [444, 308], [412, 372], [404, 370]] as P2[]) foe('bramble', x, z);
+  for (const [x, z] of [[272, 420], [276, 416], [308, 446], [306, 438], [348, 290], [352, 296], [384, 281], [394, 292], [440, 302], [443, 307], [412, 372], [404, 370]] as P2[]) foe('bramble', x, z);
   for (const [id, x, z] of [['paso', 300, 452], ['subida', 372, 270], ['repisa', 449, 298]] as const) prop('ember', id, x, z, { r: 1 });
   /** Rosales: en el Bosque, uno de cada tantos respira. */
   const BUSHES: [number, number, number][] = [[222, 418, 1], [226, 380, 1.2], [250, 392, 0.9], [262, 398, 1.1], [270, 446, 1], [248, 438, 1.2], [246, 356, 1], [262, 334, 1.1], [232, 322, 0.9], [286, 408, 1.2], [322, 460, 1], [346, 408, 1.1], [318, 398, 0.9], [352, 462, 1.2], [360, 466, 1], [338, 512, 1.1], [370, 512, 0.9], [372, 300, 1], [356, 264, 1.1], [398, 312, 1.2], [426, 338, 1], [402, 352, 0.9], [424, 366, 1.1], [398, 414, 1], [426, 432, 1.2], [406, 456, 1], [466, 330, 1.1], [488, 326, 0.9], [494, 344, 1.2]];
@@ -106,7 +106,7 @@ export function thornRegion(o: Parts, claro: Region, valle: Region): Region {
   { const path = ([[250, 380], [262, 366], [274, 350], [286, 328], [290, 300], [282, 276]] as P2[]).map(([x, z]) => ({ x, y: height(x, z) + 1.3, z })); props.push({ kind: 'wisp', id: 'w7', ...path[0], path }); chest('petalo', 280, 270, 0.4, { gives: 'mana', lock: 'wisp:w7' }); }
 
   // --- Poza de los pétalos ---
-  memory('cinta', PX + 0.6, PZ - 0.8); chest('poza', PX - 1.6, PZ + 1.8, 0.6, { coins: 60 }); for (const [x, z, r] of [[PX - 10.5, PZ + 8, 1.5], [PX - 6.4, PZ + 12.6, 1.3], [PX + 11, PZ - 6, 1.4]] as const) pillar(x, PETAL + 0.12, z, r, 0.35, 'lily');
+  memory('cinta', PX + 0.6, PZ - 0.8); chest('poza-petalos', PX - 1.6, PZ + 1.8, 0.6, { coins: 60 }); for (const [x, z, r] of [[PX - 10.5, PZ + 8, 1.5], [PX - 6.4, PZ + 12.6, 1.3], [PX + 11, PZ - 6, 1.4]] as const) pillar(x, PETAL + 0.12, z, r, 0.35, 'lily');
 
   // --- Claro de las zarzas: sala de desafío ---
   arenas.push({ id: 'zarzas', name: 'Claro de las zarzas', x: AX, y: 12, z: AZ, r: 16, waves: [
@@ -136,7 +136,7 @@ export function thornRegion(o: Parts, claro: Region, valle: Region): Region {
   const lair = build('thornhall', WX, WZ, 0); for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2, q = Math.abs(Math.atan2(Math.sin(a - LAIR.a), Math.cos(a - LAIR.a))); if (q < 0.24) continue; solids.push({ x: WX + Math.sin(a) * LAIR.r, y: lair.y + 7, z: WZ + Math.cos(a) * LAIR.r, w: 6.2, h: 17, d: 2, yaw: a, kind: 'stone' }); }
   { const x = WX + Math.sin(LAIR.a) * LAIR.r, z = WZ + Math.cos(LAIR.a) * LAIR.r; prop('thorndoor', 'cima', x, z, { yaw: LAIR.a, r: LAIR.door, h: 11 }); npc('esgri_cima', 'Esgrimista', 'esgrimista', x + 7.4, z - 6, -2.4, 'fencer'); }
   arenas.push({ id: 'bruja', name: 'La bruja del bosque espinoso', x: WX, y: 46, z: WZ, r: 23, boss: 'Vuela alto. La jaula, no tanto', needs: 'bruja_lista', waves: [[{ type: 'witch', x: 0, z: 9, elite: true }]] }); prop('hat', 'bruja', WX + 2, WZ + 7, { needs: 'arena:bruja', r: 2.4 }); chest('guarida', WX - 9, WZ + 15, 2.6, { gives: 'heart', coins: 90, lock: 'arena:bruja' }); npc('cardo_cima', 'Cardo', 'cardo', WX + 1.4, WZ - 1.2, -0.6); npc('esgri_fin', 'Esgrimista', 'esgrimista', WX - 0.5, WZ - 0.2, 1.4, 'fencer'); prop('gem', 'guarida', WX + 11, WZ + 14, { needs: 'arena:bruja' });
-  chest('barranco', 492, 252, 0.6, { coins: 60, lock: 'camp:t2' }); foe('palegob', 486, 258, { camp: 't2' }); foe('palegob', 498, 260, { camp: 't2' }); foe('vinetreant', 492, 264, { camp: 't2' }); foe('blackFairy', 512, 448); foe('palegob', 516, 462); foe('vinetreant', 522, 470); foe('vinetreant', 462, 322); foe('blackFairy', 486, 330, { y: 48.6 }); foe('palegob', 492, 336);
+  chest('barranco', 492, 252, 0.6, { coins: 60, lock: 'camp:t2' }); foe('palegob', 486, 258, { camp: 't2' }); foe('palegob', 498, 260, { camp: 't2' }); foe('vinetreant', 492, 264, { camp: 't2' }); foe('blackFairy', 512, 448); foe('palegob', 516, 462); foe('vinetreant', 522, 470); foe('vinetreant', 471, 313); foe('blackFairy', 486, 330, { y: 48.6 }); foe('palegob', 492, 336);
 
   // --- Pueblo de las Rosas: cerrado mientras viva la bruja ---
   prop('thorndoor', 'rosas', MX, MZ, { yaw: 0.36, r: 9, h: 10 });
@@ -152,7 +152,7 @@ export function thornRegion(o: Parts, claro: Region, valle: Region): Region {
   table('Linde espinosa', LX - 1.5, LZ - 11.5, 0.5); table('Poza de los pétalos', 259, 337, 2.2); table('Rosaleda', GX - 11, GZ + 31, 1.2); table('El jardín vacío', 340, 488, 0.9); table('Zarzal alto', ZX + 5, ZZ - 9, 2.4); table('Cima espinosa', 484, 331, -0.6); table('Pueblo de las Rosas', VX - 5, VZ + 13, 1.1);
 
   // --- Criaturas sueltas ---
-  for (const [x, z] of [[268, 372], [286, 480], [316, 278], [318, 500], [360, 418]] as P2[]) foe('palegob', x, z); for (const [x, z] of [[250, 393.5], [287, 409], [323, 461], [373, 301], [347, 409], [271, 447]] as P2[]) foe('vinetreant', x, z); for (const [x, z] of [[300, 360], [370, 400]] as P2[]) foe('fairy', x, z); for (const [x, z] of [[300, 520], [352, 246]] as P2[]) foe('blackFairy', x, z);
+  for (const [x, z] of [[268, 372], [286, 480], [316, 278], [318, 500], [360, 418]] as P2[]) foe('palegob', x, z); for (const [x, z] of [[250, 393.5], [287, 409], [319, 463], [373, 301], [347, 409], [271, 447]] as P2[]) foe('vinetreant', x, z); for (const [x, z] of [[300, 360], [370, 400]] as P2[]) foe('fairy', x, z); for (const [x, z] of [[300, 520], [352, 246]] as P2[]) foe('blackFairy', x, z);
 
   // --- Árboles ---
   const own_ = (q: { x: number; z: number }) => Math.abs(q.x - CX) < HALF && Math.abs(q.z - CZ) < HALF, clear: [number, number, number][] = [[LX - 4, LZ - 8, 17], [AX, AZ, 21], [PX, PZ, 27], [GX, GZ, 30], [HX, HZ, 16], [ZX, ZZ, 12], [WX, WZ, 34], [RX, RZ, 19], [VX, VZ, 33], [SX, SZ, 10], [MX, MZ, 11], [410, 420, 13]];

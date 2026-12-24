@@ -148,7 +148,7 @@ export class Ground {
     const mat = toon({ rim: 0, key: 'suelo', patch: (s) => {
       Object.assign(s.uniforms, this.U);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform sampler2D uMap; uniform float uSize; uniform vec2 uO; uniform vec3 uRkA, uRkB; uniform float uV; float vGlow = 0.0;
+        uniform sampler2D uMap; uniform float uSize; uniform vec2 uO; uniform vec3 uRkA, uRkB; uniform float uV; float vGlow = 0.0, gRock = 0.0;
         float gh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
         ${noiseGLSL('gn')}`)
         .replace('#include <color_fragment>', `
@@ -170,7 +170,10 @@ export class Ground {
           float fl = smoothstep(0.50, 0.60, gn(vec2(va * 4.2 + 3.0, vr * 0.012)) * 0.75 + gn(vec2(va * 11.0, vr * 0.05)) * 0.25) * out1; gc = mix(gc, vec3(0.030, 0.022, 0.026) * (0.7 + 0.9 * gn(vWorldP.xz * 0.9)), fl * 0.88);
           float vn = smoothstep(0.055, 0.0, abs(gn(vec2(va * 30.0 + gn(vec2(vr * 0.16, 3.0)) * 1.6, vr * 0.028)) - 0.5)) + smoothstep(0.03, 0.0, abs(gn(vec2(va * 44.0, vr * 0.07 + 9.0)) - 0.5)) * 0.5; vGlow = fl * vn * smoothstep(0.35, 0.6, gn(vWorldP.xz * 0.11 + 5.0)) * 0.9;
           float in1 = smoothstep(84.0, 76.0, vr), up = smoothstep(30.0, 0.0, vWorldP.y - 5.0); vGlow += in1 * up * up * (0.10 + 0.10 * rock); }
-        diffuseColor.rgb = gc;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * vec3(1.0, 0.23, 0.035);');
+        gRock = rock; diffuseColor.rgb = gc;`)
+        // En la roca la luz pasa de un tono a otro sin escalón: en caras tan grandes el corte dibujaba triángulos.
+        .replace('#include <gradientmap_pars_fragment>', `uniform sampler2D gradientMap;
+        vec3 getGradientIrradiance(vec3 n, vec3 l){ float d = dot(n, l); return vec3(mix(texture2D(gradientMap, vec2(d * 0.5 + 0.5, 0.0)).r, mix(0.549, 1.0, smoothstep(-0.35, 0.65, d)), gRock)); }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * vec3(1.0, 0.23, 0.035);');
     } });
     const N = l.cells / SECTOR, c = l.size / l.cells, Q = SECTOR + 1;
     // Índices compartidos por los tres niveles; la falda tapa las juntas.
@@ -241,10 +244,10 @@ export class Ground {
 /** Láminas de agua: color por profundidad, espuma en la orilla y reflejos de dibujo. */
 export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: THREE.Group; mat: THREE.ShaderMaterial } {
   const group = new THREE.Group(), mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 }, night: { value: 0 }, bog: { value: r.id === 'pantano' ? 1 : 0 } },
+    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 }, night: { value: 0 }, bog: { value: r.id === 'pantano' ? 1 : 0 }, sea: { value: r.id === 'paramo' ? 1 : 0 } },
     vertexShader: '#include <fog_pars_vertex>\nvarying vec3 w; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); w = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `#include <fog_pars_fragment>
-      varying vec3 w; uniform float t, uSize, uN, glow, night, bog; uniform sampler2D uH; uniform vec2 uO;
+      varying vec3 w; uniform float t, uSize, uN, glow, night, bog, sea; uniform sampler2D uH; uniform vec2 uO;
       ${noiseGLSL('n')}
       void main(){
         float gy = texture2D(uH, (((w.xz - uO) / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r, dp = w.y - gy; if (dp < -0.05) discard;
@@ -265,7 +268,9 @@ export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: 
           vec3 rv = reflect(-v, normalize(vec3((r - 0.5) * 0.22, 1.0, (n(p * 1.9 + 3.0) - 0.5) * 0.22))); d += vec3(0.85, 0.92, 1.0) * pow(max(dot(rv, normalize(vec3(0.30, 0.42, 0.86))), 0.0), 60.0) * 1.1; d += s * vec3(0.10, 0.16, 0.26) + vec3(0.45, 0.8, 0.9) * clamp(k, 0.0, 1.0) * 0.4; c = mix(c, d, night);
         }
         c += glow * vec3(0.12, 0.42, 0.5) * (0.6 + 0.4 * r);
-        gl_FragColor = vec4(c, clamp(0.30 + bog * 0.22 + smoothstep(0.0, 4.5, dp) * 0.34 + s * 0.16 + k * 0.45 + fr * 0.34, 0.0, 0.92));
+        // Mar abierto: hacia el borde de la tierra le deja el sitio al mar de fuera (moor-buildings).
+        float open = sea * smoothstep(540.0, 568.0, -w.x);
+        gl_FragColor = vec4(c, (1.0 - open) * clamp(0.30 + bog * 0.22 + smoothstep(0.0, 4.5, dp) * 0.34 + s * 0.16 + k * 0.45 + fr * 0.34, 0.0, 0.92));
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
