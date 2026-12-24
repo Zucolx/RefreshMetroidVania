@@ -54,7 +54,7 @@ export class WolfDragon extends Kit {
 
   // --- Cargado: lanzallamas ---
   /** Alcance del fuego. */ get flameRange(): number { return C.wolfdragon.flameRange * (this.furious ? C.wolfdragon.furyFlame : 1); }
-  /** Hocico, de donde sale el fuego. */ get muzzle(): V3 { const p = this.p, s = Math.sin(p.yaw), c = Math.cos(p.yaw); return { x: p.pos.x + s * 0.75, y: p.pos.y + 1.35, z: p.pos.z + c * 0.75 }; }
+  /** Hocico, de donde sale el fuego. */ get muzzle(): V3 { const p = this.p, s = Math.sin(p.yaw), c = Math.cos(p.yaw); return { x: p.pos.x + s * 0.34, y: p.pos.y + 1.28, z: p.pos.z + c * 0.34 }; }
   private breathe(dt: number, g: Game): void {
     const W = C.wolfdragon, p = this.p, T = 0.15; this.flame! -= dt; p.faceYaw = null; const t = g.aimTarget(p, 9); if (t) p.yaw = turnTo(p.yaw, yawOf(t.pos.x - p.pos.x, t.pos.z - p.pos.z), 7 * dt); else if (p.move.x || p.move.z) p.yaw = turnTo(p.yaw, yawOf(p.move.x, p.move.z), 4 * dt); if (!p.onGround) p.vel.y = Math.max(p.vel.y, -5);
     const R = this.flameRange, y0 = p.pos.y - 0.8, y1 = p.pos.y + p.height + 1; this.tickT -= dt; if (this.tickT <= 0) { this.tickT = T; for (const e of g.sector(p.center, p.yaw, R, W.flameHalf, y0, y1)) { if (e.charmT > 0) continue; e.takeDamage(W.flameDps * T, { x: Math.sin(p.yaw), z: Math.cos(p.yaw) }, 1.5, g, { source: 'fuego' }); if (this.furious) e.ignited(W.burnTime); } }

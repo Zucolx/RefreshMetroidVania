@@ -38,7 +38,7 @@ const IDLE: Record<string, Partial<Pose>> = {
   jardinero: { Rx: -0.14, Ry: -0.16, Rz: 0.2, Re: 0.8, bx: 0.05, by: 1, bz: 0.08, Lx: 0.12, Ly: -0.4, Lz: 0.08, sPitch: 0.05 },
   cardo: { Lx: 0.15, Ly: -0.28, Lz: 0.14, Le: 0.9, Rx: -0.12, Ry: -0.12, Rz: 0.2, Re: 0.7, bx: -0.2, by: 0.8, bz: 0.6, sPitch: -0.03, lx: 0.13, rx: -0.12 },
   lobodragon: { hy: -0.1, sPitch: 0.36, nPitch: -0.34, lx: 0.17, lz: 0.08, lt: 0.35, rx: -0.17, rz: -0.08, rt: -0.4, Lx: 0.17, Ly: -0.4, Lz: 0.12, Le: 0.85, Rx: -0.17, Ry: -0.4, Rz: 0.12, Re: 0.85, bx: 0, by: -0.6, bz: 0.8 },
-  brok: { Rx: -0.13, Ry: -0.22, Rz: 0.2, Re: 0.8, bx: 0.15, by: 0.92, bz: 0.3, Lx: 0.14, Ly: -0.33, Lz: 0.02, Le: 1, lx: 0.16, rx: -0.16, sPitch: -0.02 },
+  brok: { Rx: -0.2, Ry: -0.4, Rz: 0.2, Re: 0.5, bx: -0.06, by: -0.98, bz: 0.1, Lx: 0.14, Ly: -0.33, Lz: 0.02, Le: 1, lx: 0.16, rx: -0.16, sPitch: -0.02 },
   runa: { Lx: 0.04, Ly: -0.24, Lz: 0.2, Rx: -0.04, Ry: -0.24, Rz: 0.2, Le: 0.9, Re: 0.9, sPitch: 0.05, nPitch: 0.04, hRoll: 0.03, lx: 0.13, rx: -0.13 },
   tolva: { Rx: -0.06, Ry: -0.14, Rz: 0.18, Re: 0.7, bx: -0.1, by: 0.66, bz: -0.74, Lx: 0.14, Ly: -0.34, Lz: 0.02, Le: 1, lx: 0.15, rx: -0.14, hYaw: -0.15 },
   cocinero: { Lx: 0.1, Ly: -0.28, Lz: 0.22, Rx: -0.11, Ry: -0.12, Rz: 0.22, Re: 0.8, sPitch: -0.06, lx: 0.15, rx: -0.15, bx: 0.1, by: 0.95, bz: 0.2 },
@@ -52,7 +52,7 @@ export function held(id: string): THREE.Object3D | null {
   else if (id === 'guardia') { k.cyl(0.022, 0.022, 2.3, '#6b4a35', [0, 0.25, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(0, 0.42); s.lineTo(0.09, 0.08); s.lineTo(0, 0); s.lineTo(-0.09, 0.08); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), '#cfd6e2', [0, 1.38, -0.01]); k.box(0.2, 0.05, 0.05, '#c5a059', [0, 1.38, 0]); }
   else if (id === 'lenadora') { k.cyl(0.022, 0.026, 0.95, '#8a6243', [0, 0.2, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(-0.04, 0.09); s.lineTo(0.12, 0.13); s.quadraticCurveTo(0.2, 0, 0.12, -0.13); s.lineTo(-0.04, -0.07); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }), '#b8c2d0', [0.02, 0.6, -0.017]); }
   else if (id === 'dura') { k.cyl(0.024, 0.028, 0.8, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.36, 0.17, 0.17, '#8f98a8', [0, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [0.13, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [-0.13, 0.52, 0]); }
-  else if (id === 'brok') { k.cyl(0.028, 0.034, 0.95, '#6b4630', [0, 0.16, 0], undefined, 8); k.box(0.46, 0.22, 0.22, '#5c6474', [0, 0.64, 0], undefined, { top: '#9aa0b0' }); for (const x of [-0.16, 0.16]) k.box(0.05, 0.25, 0.25, '#c9a227', [x, 0.64, 0]); }
+  else if (id === 'brok') { k.cyl(0.028, 0.034, 1.03, '#6b4630', [0, 0.2, 0], undefined, 8); k.box(0.46, 0.22, 0.22, '#5c6474', [0, 0.71, 0], undefined, { top: '#9aa0b0' }); for (const x of [-0.16, 0.16]) k.box(0.05, 0.25, 0.25, '#c9a227', [x, 0.71, 0]); }
   else if (id === 'tolva') { k.cyl(0.024, 0.028, 0.95, '#8a6243', [0, 0.18, 0], undefined, 8); k.add(new THREE.TorusGeometry(0.42, 0.035, 6, 12, 1.5).rotateZ(PIC), '#8f98a8', [0, 0.24, 0]); }
   else if (id === 'cocinero') { k.cyl(0.018, 0.02, 0.62, '#8a6243', [0, 0.18, 0], undefined, 7); k.ball(0.08, '#b98c5e', [0, 0.52, 0.02], [1, 0.9, 0.5], 10); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }

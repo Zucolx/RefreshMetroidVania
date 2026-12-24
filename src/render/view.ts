@@ -4,6 +4,7 @@ import { FollowCamera } from '../core/camera.ts';
 import { damp, yawOf, type V3 } from '../core/math.ts';
 import { IntroStage } from './intro-stage.ts';
 import { CONFIG as C } from '../data/config.ts';
+import { CHARS } from '../data/characters.ts';
 import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import type { Artificer } from '../sim/kits/artificer.ts';
@@ -192,7 +193,7 @@ export class GameView {
     const n = s.partner; if (!n || !s.dialog) return n && this.wasCine ? { pos: this.cam.pos, look: this.cam.look, cut: false } : null;
     // Plano y contraplano suaves: de tres cuartos, con los dos en cuadro.
     if (!this.wasCine) this.side = Math.sin(this.cam.yaw - Math.atan2(n.x - p.pos.x, n.z - p.pos.z)) > 0 ? -1 : 1;
-    const a = Math.atan2(n.x - p.pos.x, n.z - p.pos.z), hero = s.dialog.npc === 'heroe', who = hero ? null : g.level.npcs.find((k) => k.id === s.dialog!.npc) ?? n, f = who ?? { ...p.pos }, o = who ? p.pos : n, look = { x: f.x * 0.72 + o.x * 0.28, y: f.y + (n.look.startsWith('gel:') ? (who ? 0.5 : 0.95) : 1.18), z: f.z * 0.72 + o.z * 0.28 };
+    const a = Math.atan2(n.x - p.pos.x, n.z - p.pos.z), id = s.dialog.npc, near = id && id !== n.id ? g.level.npcs.find((k) => k.id === id && Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < 14) : null, hero = id === 'heroe' || !near && !!id && id !== n.id && (id in CHARS || id === 'lobo'), who = hero ? null : near ?? n, f = who ?? { ...p.pos }, o = who ? p.pos : n, look = { x: f.x * 0.72 + o.x * 0.28, y: f.y + (n.look.startsWith('gel:') ? (who ? 0.5 : 0.95) : 1.18), z: f.z * 0.72 + o.z * 0.28 };
     return this.clear(g, look, (who ? a + Math.PI : a) + this.side * 0.62, 2.9, 0.28, !this.wasCine);
   }
   private clear(g: Game, look: V3, yaw: number, d: number, up: number, cut: boolean): { pos: V3; look: V3; cut: boolean } {

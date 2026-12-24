@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime** y el **Bosque espinoso** con el Pueblo de las Rosas, que esperan tu prueba.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas y la **Fragua enana** con su **Volcán**, que esperan tu prueba.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -259,7 +259,8 @@ Cada fase acaba en algo jugable.
 | Pantano | Slime Rosa | Hecho; falta tu prueba |
 | Asentamiento slime | Slime Metálico | Hecho; falta tu prueba |
 | Bosque espinoso y Pueblo de las Rosas | Esgrimista | Hecho; falta tu prueba |
-| Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
+| Fragua enana y Volcán | Lobo-Dragón | Hecho; falta tu prueba |
+| Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
 
 Decisiones tomadas en el Valle:
 
@@ -319,7 +320,14 @@ Decisiones tomadas en el Bosque espinoso:
 - **Cerraduras de espino:** una en cada tierra anterior, para volver con el Esgrimista.
 - **El amanecer del bosque:** al caer la bruja, la penumbra se aclara poco a poco.
 
-**Dónde encaja el Lobo-Dragón.** Se une en el Volcán, que es de la fase 5: persigue a la bestia que quemó la aldea de su clan. El Volcán está pegado a la Fragua, así que se puede adelantar construyendo los dos seguidos.
+Decisiones tomadas en la Fragua y el Volcán:
+
+- **Los dos juntos y en la misma región.** El plan ponía el Volcán en la fase 5, pero sin él el Lobo-Dragón no tenía dónde unirse. La mina de los enanos lleva del pueblo al cráter sin cargas.
+- **Se entra con una bomba** por el oeste de Brisaclara. El resto se abre desde dentro: Brok quita la tranca de la mina, el amuleto de magma enfría el tapón y detrás duerme el jefe.
+- **El Lobo-Dragón es el octavo.** Conserva garras, lanzallamas, brazo y pierna de metal, cuernos con anillos, cola y alas. Aquí además trepa por paredes arañadas, y hay una en cada tierra anterior.
+- **El Gran Lagarto** conserva lo del original: rueda contra las paredes, tira piedras del techo, abrasa, se lanza en plancha y acaba enterrado por su propia embestida. Se puede apagar con agua.
+- **La vagoneta, las crías y la Charca de magma** son nuevas. También los vecinos con encargos: Runa y Tolva.
+- **La lava vuelve al canal** cuando cae el lagarto: la fragua se enciende y el yunque de Brok mejora a cualquiera.
 
 ## 10. Riesgos
 
