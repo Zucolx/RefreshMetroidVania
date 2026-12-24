@@ -8,6 +8,7 @@ import { toon, withOutline } from './toon.ts';
 import { choirFrog, jelly } from './bog-view.ts';
 import { slimeProps } from './slime-props.ts';
 import { thornProps } from './thorn-props.ts';
+import { forgeProps } from './forge-props.ts';
 
 const PI = Math.PI, GOLD = '#c5a059';
 const solid = () => toon({ vertexColors: true, rim: 0.4 });
@@ -185,8 +186,8 @@ function extraProps(): typeof make {
     anvil(p) { const g = new THREE.Group(), k = new StaticKit(); g.rotation.y = p.def.yaw ?? 0; k.cyl(0.42, 0.5, 0.55, '#7a5236', [0, 0.27, 0], undefined, 10); k.box(0.7, 0.14, 0.42, '#5a6070', [0, 0.62, 0]); k.box(0.36, 0.18, 0.28, '#5a6070', [0, 0.77, 0]); k.box(0.9, 0.2, 0.42, '#7a8294', [0.02, 0.94, 0], undefined, { top: '#aab4c6' }); k.add(new THREE.ConeGeometry(0.15, 0.5, 10), '#7a8294', [0.7, 0.94, 0], [0, 0, -PI / 2]); k.box(0.34, 0.12, 0.12, '#ff9a3a', [-0.1, 1.1, 0]); const s = halo('#ffb35a', 1.6, 0.5); s.position.y = 1.15; g.add(mesh(k, solid(), true), s); return { g, update(_d, t) { s.material.opacity = 0.4 + Math.sin(t * 5) * 0.12; } }; },
     amulet(p) {
       if (p.def.id === 'agua') return water(p);
-      const c = { fuego: ['#ff7a2a', '#ffd27a'], tierra: ['#c9a35a', '#f2dca0'], viento: ['#7fe8c8', '#e0fff4'], lodo: ['#8a6a3a', '#d8e88a'], espinas: ['#ff5a8a', '#ffd0de'] }[p.def.id]!, g = new THREE.Group(), k = new StaticKit(), gem = new THREE.Group(), id = p.def.id; k.cyl(1, 1.3, 0.3, '#8b8793', [0, 0.12, 0], undefined, 10, { top: '#a5a3ac' }); k.cyl(0.55, 0.75, 0.7, '#9a96a2', [0, 0.6, 0], undefined, 10); k.cyl(0.75, 0.62, 0.16, '#b3afb8', [0, 1, 0], undefined, 10);
-      const core = withOutline(new THREE.Mesh(id === 'fuego' ? new THREE.ConeGeometry(0.22, 0.6, 7).translate(0, 0.08, 0) : id === 'tierra' ? new THREE.DodecahedronGeometry(0.27) : id === 'lodo' ? new THREE.SphereGeometry(0.25, 18, 12).scale(1.15, 0.8, 1.15) : new THREE.TorusKnotGeometry(0.17, 0.06, 48, 8, 2, 3), toon({ color: c[0], rim: 1.2 })), 0.9), ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 8, 28), toon({ color: GOLD, rim: 0.8 })), pl = new Glow(c[0], 10, 14, 1.4), ray = column(0.7, 12, c[1], 6); gem.add(core, ring, halo(c[0], 3.2, 0.7)); pl.position.y = 2; g.add(mesh(k), gem, ray, pl);
+      const c = { fuego: ['#ff7a2a', '#ffd27a'], tierra: ['#c9a35a', '#f2dca0'], viento: ['#7fe8c8', '#e0fff4'], lodo: ['#8a6a3a', '#d8e88a'], espinas: ['#ff5a8a', '#ffd0de'], magma: ['#ff5a1a', '#ffd27a'] }[p.def.id]!, g = new THREE.Group(), k = new StaticKit(), gem = new THREE.Group(), id = p.def.id; k.cyl(1, 1.3, 0.3, '#8b8793', [0, 0.12, 0], undefined, 10, { top: '#a5a3ac' }); k.cyl(0.55, 0.75, 0.7, '#9a96a2', [0, 0.6, 0], undefined, 10); k.cyl(0.75, 0.62, 0.16, '#b3afb8', [0, 1, 0], undefined, 10);
+      const core = withOutline(new THREE.Mesh(id === 'fuego' ? new THREE.ConeGeometry(0.22, 0.6, 7).translate(0, 0.08, 0) : id === 'tierra' || id === 'magma' ? new THREE.DodecahedronGeometry(0.27) : id === 'lodo' ? new THREE.SphereGeometry(0.25, 18, 12).scale(1.15, 0.8, 1.15) : new THREE.TorusKnotGeometry(0.17, 0.06, 48, 8, 2, 3), toon({ color: c[0], rim: 1.2 })), 0.9), ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 8, 28), toon({ color: GOLD, rim: 0.8 })), pl = new Glow(c[0], 10, 14, 1.4), ray = column(0.7, 12, c[1], 6); gem.add(core, ring, halo(c[0], 3.2, 0.7)); pl.position.y = 2; g.add(mesh(k), gem, ray, pl);
       return { g, update(_d, t, o, game) { const ok = !o.def.needs || !!game.story?.has(o.def.needs); gem.visible = !o.on; gem.position.y = 1.75 + Math.sin(t * 1.6) * 0.1; gem.rotation.y = t * 0.9; ray.visible = ok && !o.on; ray.material.uniforms.t.value = t; pl.intensity = o.on ? 0 : ok ? 10 : 3; } };
     },
   };
@@ -194,11 +195,11 @@ function extraProps(): typeof make {
 /** Modelo suelto de un objeto (editor). */
 export const propModel = (p: Prop): View | null => make[p.def.kind]?.(p) ?? null;
 /** Objetos del Asentamiento que se ven desde lejos. */
-const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat']);
+const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat', 'minedoor', 'plug', 'clawwall', 'cart', 'cartstop', 'geyser']);
 export class PropsView {
   private views = new Map<Prop, View>(); private coins = new Map<Coin, THREE.Mesh>(); private scene: THREE.Scene;
   private coinGeo = [0.17, 0.25].map((r) => { const k = new StaticKit(); k.cyl(r, r, 0.05, '#dfe5ee', [0, 0, 0], [PI / 2, 0, 0], 16); k.cyl(r * 0.72, r * 0.72, 0.07, '#b9c2d0', [0, 0, 0], [PI / 2, 0, 0], 14); return k.build(); }); private coinMat = toon({ vertexColors: true, rim: 1 });
-  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; Object.assign(make, slimeProps(), thornProps()); for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
+  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; Object.assign(make, slimeProps(), thornProps(), forgeProps()); for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
   private lamps = [0, 1].map(() => new THREE.PointLight('#ffffff', 0, 14, 1.4)); private glows: { o: Glow; v: View }[] = [];
   private light(c: { x: number; y: number; z: number }): void {
     const near = this.glows.filter((k) => k.v.g.visible && k.o.intensity > 0.2).map((k) => ({ ...k, d: Math.hypot(k.v.g.position.x - c.x, k.v.g.position.z - c.z) })).filter((k) => k.d < 45).sort((a, b) => a.d - b.d);

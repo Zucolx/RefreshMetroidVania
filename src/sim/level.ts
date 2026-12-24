@@ -3,11 +3,11 @@
 import { clamp, smooth, type V3 } from '../core/math.ts';
 import type { Physics } from './physics.ts';
 
-export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light' | 'shelf' | 'moss' | 'wood' | 'bark' | 'rock' | 'lily' | 'jelly';
+export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light' | 'shelf' | 'moss' | 'wood' | 'bark' | 'rock' | 'lily' | 'jelly' | 'basalt';
 export interface Block { x: number; y: number; z: number; w: number; h: number; d: number; yaw?: number; pitch?: number; roll?: number; kind: Kind }
 export interface Pillar { x: number; y: number; z: number; r: number; h: number; kind: Kind }
 export interface Hazard { kind: 'spike' | 'lava' | 'water'; x: number; z: number; w: number; d: number; y: number }
-export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy' | 'frog' | 'blackFairy' | 'orc' | 'moth' | 'fencer' | 'goblin' | 'greenSlime' | 'bug' | 'scrapbot' | 'sparkgob' | 'mecha' | 'bramble' | 'vinetreant' | 'palegob' | 'witch' | 'cage';
+export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy' | 'frog' | 'blackFairy' | 'orc' | 'moth' | 'fencer' | 'goblin' | 'greenSlime' | 'bug' | 'scrapbot' | 'sparkgob' | 'mecha' | 'bramble' | 'vinetreant' | 'palegob' | 'witch' | 'cage' | 'lizard' | 'golem' | 'hyena' | 'fatlizard';
 /** `camp`: grupo que, al vencerlo entero, no vuelve y abre su cofre. */
 export interface Spawn { type: EnemyType; x: number; z: number; y?: number; camp?: string; summoned?: boolean;
   /** No aparece si la partida ya tiene esta marca. */ unless?: string;
@@ -20,12 +20,12 @@ export interface Table { name: string; x: number; y: number; z: number; yaw: num
 export interface Sign { x: number; y: number; z: number; title: string; text: string }
 /** `y`: solo por encima de esa altura (copas…). */
 export interface Zone { name: string; x: number; z: number; r: number; y?: number; below?: number }
-export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom' | 'autumn' | 'cypress' | 'bare' | 'luna' | 'lila' | 'mangle' | 'sauce' | 'chicle' | 'menta' | 'espino' | 'rosal';
+export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom' | 'autumn' | 'cypress' | 'bare' | 'luna' | 'lila' | 'mangle' | 'sauce' | 'chicle' | 'menta' | 'espino' | 'rosal' | 'brasa';
 export interface Tree { x: number; y: number; z: number; s: number; yaw: number; kind: TreeKind }
-export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost' | 'vault' | 'ruinhouse' | 'belfry' | 'well' | 'aqueduct' | 'crypt' | 'grave' | 'palisade' | 'watchtower' | 'tent' | 'bonfire' | 'totem' | 'castle' | 'watchruin' | 'hay' | 'scarecrow' | 'cart' | 'brokenbridge' | 'mushhouse' | 'lightfount' | 'bloomlamp' | 'dewtree' | 'bigshroom' | 'chrysalis' | 'moonarch' | 'crystals' | 'moonstones' | 'boat' | 'thorngate' | 'mudgate' | 'duelring' | 'stilthouse' | 'dock' | 'boardwalk' | 'mangrove' | 'biglog' | 'stump' | 'vent' | 'umbrella' | 'lectern' | 'mudcave' | 'mudpillar' | 'gobhut' | 'gobtower' | 'cauldron' | 'workgate' | 'scrapheap' | 'conveyor' | 'goblincrane' | 'rainbench' | 'slimedome' | 'slimeinn' | 'jellyfount' | 'flask' | 'bigbook' | 'bubblevent' | 'crusher' | 'workshop' | 'cable' | 'starthoop' | 'rosebush' | 'hedge' | 'roundstone' | 'stems' | 'thornhall' | 'elfhouse' | 'rosetemper' | 'elflamp';
+export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost' | 'vault' | 'ruinhouse' | 'belfry' | 'well' | 'aqueduct' | 'crypt' | 'grave' | 'palisade' | 'watchtower' | 'tent' | 'bonfire' | 'totem' | 'castle' | 'watchruin' | 'hay' | 'scarecrow' | 'cart' | 'brokenbridge' | 'mushhouse' | 'lightfount' | 'bloomlamp' | 'dewtree' | 'bigshroom' | 'chrysalis' | 'moonarch' | 'crystals' | 'moonstones' | 'boat' | 'thorngate' | 'mudgate' | 'duelring' | 'stilthouse' | 'dock' | 'boardwalk' | 'mangrove' | 'biglog' | 'stump' | 'vent' | 'umbrella' | 'lectern' | 'mudcave' | 'mudpillar' | 'gobhut' | 'gobtower' | 'cauldron' | 'workgate' | 'scrapheap' | 'conveyor' | 'goblincrane' | 'rainbench' | 'slimedome' | 'slimeinn' | 'jellyfount' | 'flask' | 'bigbook' | 'bubblevent' | 'crusher' | 'workshop' | 'cable' | 'starthoop' | 'rosebush' | 'hedge' | 'roundstone' | 'stems' | 'thornhall' | 'elfhouse' | 'rosetemper' | 'elflamp' | 'dwarfforge' | 'dwarfhouse' | 'hatchery' | 'brazier' | 'dwarfstatue' | 'lavacanal' | 'minegate' | 'minetunnel' | 'volcano' | 'railway' | 'fireshrine' | 'bonepile' | 'magmahall' | 'oldforge' | 'obsidian' | 'clawtower';
 export interface Building { type: BuildingType; x: number; y: number; z: number; yaw: number; s?: number; color?: string; roof?: string; len?: number; sign?: string; w?: number; h?: number; d?: number }
 export interface PropDef {
-  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem' | 'rust' | 'veil' | 'portcullis' | 'relic' | 'townbell' | 'seed' | 'lantern' | 'racer' | 'mist' | 'fount' | 'mudbridge' | 'crack' | 'piece' | 'croaker' | 'pond' | 'volt' | 'workdoor' | 'arc' | 'coil' | 'bubble' | 'page' | 'hoops' | 'hopper' | 'flask' | 'mecha' | 'ember' | 'root' | 'thornlock' | 'thorndoor' | 'memory' | 'tomb' | 'temper' | 'hat';
+  kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem' | 'rust' | 'veil' | 'portcullis' | 'relic' | 'townbell' | 'seed' | 'lantern' | 'racer' | 'mist' | 'fount' | 'mudbridge' | 'crack' | 'piece' | 'croaker' | 'pond' | 'volt' | 'workdoor' | 'arc' | 'coil' | 'bubble' | 'page' | 'hoops' | 'hopper' | 'flask' | 'mecha' | 'ember' | 'root' | 'thornlock' | 'thorndoor' | 'memory' | 'tomb' | 'temper' | 'hat' | 'minedoor' | 'plug' | 'cart' | 'cartstop' | 'nest' | 'cria' | 'geyser' | 'clawwall';
   id: string; x: number; y: number; z: number; yaw?: number;
   coins?: number; gives?: 'heart' | 'mana'; lock?: string; group?: string; v?: number; r?: number; h?: number; path?: V3[]; text?: string; name?: string; needs?: string; color?: string;
 }
@@ -41,6 +41,7 @@ export interface Region {
   water(x: number, z: number): number;
   /** Barro que frena (0…1). */ mud?(x: number, z: number): number;
   /** Gelatina amarilla que acelera (0…1). */ slick?(x: number, z: number): number;
+  /** Altura de la lava en ese punto, o -99. */ lava?(x: number, z: number): number;
 }
 
 export interface Level {
@@ -60,11 +61,11 @@ export interface Level {
   arenas: ArenaDef[];
   paint(x: number, z: number): Paint;
   /** Regiones del continente (vacío en el campo de pruebas). */
-  regions: Region[]; region(x: number, z: number): Region | null; water(x: number, z: number): number; mud(x: number, z: number): number; slick(x: number, z: number): number;
+  regions: Region[]; region(x: number, z: number): Region | null; water(x: number, z: number): number; mud(x: number, z: number): number; slick(x: number, z: number): number; lava(x: number, z: number): number;
   /** ¿Está dentro de los límites del mundo? */
   inside(x: number, z: number): boolean;
 }
-export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }), regions: [], region: () => null, water: () => -99, mud: () => 0, slick: () => 0, inside: (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 92 };
+export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }), regions: [], region: () => null, water: () => -99, mud: () => 0, slick: () => 0, lava: () => -99, inside: (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 92 };
 
 const SIZE = 192, CELLS = 128, CELL = SIZE / CELLS;
 /** 1 dentro del círculo, 0 fuera, con borde suave. */
@@ -192,6 +193,7 @@ export function surface(l: Level, x: number, z: number): number { let y = l.wate
 /** ¿Hay un peligro en ese punto del suelo? (para no pisarlo ni guardarlo como sitio seguro) */
 export function hazardNear(l: Level, p: V3, margin = 0): boolean {
   return l.hazards.some((h) => {
+    if (h.kind === 'lava' && l.regions.length) { if (!inside(h, p, margin) || p.y > h.y + 5 || p.y < h.y - 4) return false; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p.x + a * margin, z = p.z + b * margin, y = l.lava(x, z); if (y > -90 && l.height(x, z) < y - 0.1) return true; } return false; }
     if (h.kind !== 'water') return inside(h, p, margin) && Math.abs(p.y - h.y) < 4;
     if (!inside(h, p, margin) || p.y > h.y + 2.5) return false;
     // Agua honda en el propio punto o en el margen.
@@ -200,5 +202,5 @@ export function hazardNear(l: Level, p: V3, margin = 0): boolean {
   });
 }
 export function hazardAt(l: Level, p: V3, margin = 0, swims = false): Hazard | null {
-  return l.hazards.find((h) => !(swims && h.kind === 'water') && inside(h, p, margin) && p.y < h.y + (h.kind === 'water' ? -0.95 : 0.25) && p.y > h.y - 5) ?? null;
+  return l.hazards.find((h) => !(swims && h.kind === 'water') && inside(h, p, margin) && (h.kind !== 'lava' || !l.regions.length || l.lava(p.x, p.z) > -90) && p.y < h.y + (h.kind === 'water' ? -0.95 : 0.25) && p.y > h.y - 5) ?? null;
 }

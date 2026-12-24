@@ -12,12 +12,13 @@ export const RELEASE = 0.18;
 
 /** Agua donde se hunde: honda y sin puente, pasarela ni hielo encima. */
 function deep(g: Game, x: number, y: number, z: number): boolean {
+  const m = g.level.lava(x, z); if (m > -90 && m - g.level.height(x, z) > 0.1 && m < y + 1.5 && !(g.story?.has('amulet_magma') && !g.story.data.off.includes('magma')) && (g.physics.ground(x, y + 1.5, z, y + 1.5 - m + 1)?.y ?? -99) < m + 0.2) return true;
   const w = g.level.water(x, z); return w - g.level.height(x, z) > 0.95 && w < y + 1 && (g.physics.ground(x, y + 1.5, z, y + 1.5 - w + 1)?.y ?? -99) < w - 0.95;
 }
 /** Suelo o agua bajo quien flota, mirando un poco por delante para subir las orillas; null si no hay nada cerca. */
 export function skim(g: Game, p: { pos: V3; vel: V3 }): number | null {
   let best: number | null = null;
-  for (const t of [0, 0.07, 0.14]) { const x = p.pos.x + p.vel.x * t, z = p.pos.z + p.vel.z * t, h = g.physics.ground(x, p.pos.y + 0.9, z, 16), w = g.level.water(x, z), y = h ? h.y : -99, v = w > y && w < p.pos.y + 0.6 ? w : h && h.ny > 0.66 ? y : null; if (v !== null && (best === null || v > best)) best = v; } return best;
+  for (const t of [0, 0.07, 0.14]) { const x = p.pos.x + p.vel.x * t, z = p.pos.z + p.vel.z * t, h = g.physics.ground(x, p.pos.y + 0.9, z, 16), w = Math.max(g.level.water(x, z), g.level.lava(x, z) + 0.3), y = h ? h.y : -99, v = w > y && w < p.pos.y + 0.6 ? w : h && h.ny > 0.66 ? y : null; if (v !== null && (best === null || v > best)) best = v; } return best;
 }
 /** Distancia libre en un rumbo, a la altura de las rodillas y sin caer al agua honda. */
 function room(g: Game, at: V3, yaw: number, max: number, float: boolean): number {

@@ -88,7 +88,7 @@ export function thornRegion(o: Parts, claro: Region, valle: Region): Region {
     const petals = smooth(clamp((noise(x / 13 + 40, z / 13 + 8) - 0.42) * 3.4, 0, 1));
     return { path: Math.max(path, bare * 0.8 * (1 - stone)), stone, forest: petals * (1 - path * 0.8) * (1 - stone), grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.55 + n * 0.55), 0, 1) };
   };
-  const { wall, build, prop, post, pillar, chest, ring, bounce, table, npc, foe, vault, local } = placer(height, o), { props, trees, arenas, solids, spawns } = o;
+  const { wall, build, prop, post, pillar, chest, ring, bounce, table, npc, foe, vault, tower, local } = placer(height, o), { props, trees, arenas, solids, spawns } = o;
   const face = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
   const memory = (id: string, x: number, z: number, y = height(x, z)) => props.push({ kind: 'memory', id, x, y, z });
 
@@ -146,7 +146,7 @@ export function thornRegion(o: Parts, claro: Region, valle: Region): Region {
   npc('espina', 'Maestra Espina', 'espina', VX + 3.4, VZ - 1.6, -2.4); npc('zarzamora', 'Anciana Zarzamora', 'zarzamora', VX - 8, VZ + 7, 1.4); npc('jardinero2', 'Elfo jardinero', 'jardinero', VX + 12, VZ + 3, -1.8); npc('cardo', 'Cardo', 'cardo', VX - 3.4, VZ - 6.6, 2.8); chest('pueblo', 470, 526, -1.6, { coins: 80 }); chest('corral', 428, 524, 1.4, { gives: 'mana' });
 
   // --- Casetas y salidas ---
-  vault('esqueje', 292, 246, 0.5, 'rust', { gives: 'heart', coins: 40 }); vault('trepadora', 290, 302, 1.2, 'crack', { gives: 'mana', coins: 50 }); vault('sepia', 430, 246, 0.4, 'veil', { gives: 'heart', coins: 50 }); vault('dedal', 324, 534, -2.4, 'thornlock', { gives: 'heart', coins: 60 }); vault('corchete', 470, 454, 3.0, 'thornlock', { gives: 'mana', coins: 70 }); ring('tallo', 372, 38, 462);
+  tower('espinas', 348, 368, -2.2, 15, { gives: 'heart', coins: 70 }); vault('esqueje', 292, 246, 0.5, 'rust', { gives: 'heart', coins: 40 }); vault('trepadora', 290, 302, 1.2, 'crack', { gives: 'mana', coins: 50 }); vault('sepia', 430, 246, 0.4, 'veil', { gives: 'heart', coins: 50 }); vault('dedal', 324, 534, -2.4, 'thornlock', { gives: 'heart', coins: 60 }); vault('corchete', 470, 454, 3.0, 'thornlock', { gives: 'mana', coins: 70 }); ring('tallo', 372, 38, 462);
 
   // --- Mesas ---
   table('Linde espinosa', LX - 1.5, LZ - 11.5, 0.5); table('Poza de los pétalos', 259, 337, 2.2); table('Rosaleda', GX - 11, GZ + 31, 1.2); table('El jardín vacío', 340, 488, 0.9); table('Zarzal alto', ZX + 5, ZZ - 9, 2.4); table('Cima espinosa', 484, 331, -0.6); table('Pueblo de las Rosas', VX - 5, VZ + 13, 1.1);

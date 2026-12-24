@@ -18,6 +18,8 @@ export const REST = {
   Le: 0.35, Re: 0.35,
   // Dirección de la hoja en el espacio del pecho
   bx: -0.25, by: -0.6, bz: 0.75,
+  // A cuatro patas, las rodillas miran hacia la cabeza (1) y no hacia el pecho (0)
+  kn: 0,
 };
 export type Pose = typeof REST;
 export type PoseKey = keyof Pose;
@@ -103,7 +105,7 @@ export function applyPose(r: Rig, p: Pose, ground: { l: number; r: number } = { 
     const pitch = L ? p.lp : p.rp, turn = L ? p.lt : p.rt;
     joint.copy(thigh.position).applyQuaternion(qHips).add(hips);
     target.set(L ? p.lx : p.rx, m.ankle + (L ? p.ly + ground.l : p.ry + ground.r), L ? p.lz : p.rz);
-    pole.set(Math.sin(turn) * 0.7, 0.1, 1).applyQuaternion(qT.setFromAxisAngle(tmp.set(0, 1, 0), p.hYaw));
+    pole.set(Math.sin(turn) * 0.7, 0.1 + p.kn * 3, 1 - p.kn).applyQuaternion(qT.setFromAxisAngle(tmp.set(0, 1, 0), p.hYaw));
     limb(thigh, shin, qHips, m.thigh, m.shin, 1);
     qA.setFromEuler(E.set(pitch, turn + p.hYaw * 0.6, 0, 'YXZ'));
     foot.quaternion.copy(qT.copy(qB).invert().multiply(qA));

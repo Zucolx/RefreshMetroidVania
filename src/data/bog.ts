@@ -68,7 +68,7 @@ export function bogRegion(o: Parts): Region {
     const bare = Math.max(disc(x, z, GX, GZ, 13, 7) * 0.8, disc(x, z, AX, AZ, 7, 4) * 0.7, disc(x, z, MX, MZ, 16, 3), disc(x, z, VX, VZ, 9, 6) * 0.7, disc(x, z, TX, TZ, 13, 5) * 0.75, disc(x, z, TX, TZ, 4.3, 0.5), mud), wet = smooth(clamp((noise(x / 19 + 12, z / 19 + 4) - 0.45) * 4, 0, 1));
     return { path: Math.max(path, bare * 0.8 * (1 - stone)), stone, forest: wet * (1 - path), grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (0.72 + n * 0.5) * clamp((walkDist(x, z) - 2.4) / 0.5, 0, 1), 0, 1) };
   };
-  const { wall, build, prop, post, pillar, chest, ring, bounce, table, npc, foe, vault } = placer(height, o), { props, trees, arenas, solids } = o;
+  const { wall, build, prop, post, pillar, chest, ring, bounce, table, npc, foe, vault, tower } = placer(height, o), { props, trees, arenas, solids } = o;
   const face = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
 
   // --- Entrada y embarcadero ---
@@ -108,7 +108,7 @@ export function bogRegion(o: Parts): Region {
   ] }); prop('piece', 'olla', OX, OZ, { needs: 'arena:olla' }); chest('olla', OX - 9, OZ + 9, 2.4, { gives: 'heart', coins: 60, lock: 'arena:olla' });
 
   // --- Lo demás ---
-  vault('aguijon', 134, 630, -1.5, 'thornlock', { gives: 'mana', coins: 50 }); prop('piece', 'orilla', -20, 624); chest('orilla', -66, 640, 1.4, { coins: 45 }); chest('raices', 146, 706, -1.6, { gives: 'heart' }); chest('barro', -18, 832, -2.6, { coins: 55, lock: 'camp:p1' }); prop('gem', 'lodazal', 142, 868); vault('cienaga', -150, 760, 1.4, 'rust', { gives: 'mana', coins: 40 }); vault('hondon', 128, 906, -2.5, 'veil', { coins: 90 }); vault('turbina', -128, 900, 1.1, 'volt', { gives: 'heart', coins: 40 });
+  tower('marisma', -40, 676, 0.6, 15, { gives: 'mana', coins: 60 }); vault('aguijon', 134, 630, -1.5, 'thornlock', { gives: 'mana', coins: 50 }); prop('piece', 'orilla', -20, 624); chest('orilla', -66, 640, 1.4, { coins: 45 }); chest('raices', 146, 706, -1.6, { gives: 'heart' }); chest('barro', -18, 832, -2.6, { coins: 55, lock: 'camp:p1' }); prop('gem', 'lodazal', 142, 868); vault('cienaga', -150, 760, 1.4, 'rust', { gives: 'mana', coins: 40 }); vault('hondon', 128, 906, -2.5, 'veil', { coins: 90 }); vault('turbina', -128, 900, 1.1, 'volt', { gives: 'heart', coins: 40 });
   { const path = ([[-58, 720], [-70, 742], [-82, 764], [-70, 782], [-52, 812]] as P2[]).map(([x, z]) => ({ x, y: Math.max(height(x, z), BOG) + 1.3, z })); props.push({ kind: 'wisp', id: 'w5', ...path[0], path }); chest('fuegofatuo', -50, 815, 2.8, { gives: 'heart', lock: 'wisp:w5' }); }
   bounce('troncos', 78, 642, 30); props.push({ kind: 'mana', id: 'junco', x: -148, y: height(-148, 880), z: 880 });
   for (const [x, z, s] of [[-14, 600, 1.1], [62, 676, 1.2], [-92, 716, 1], [150, 740, 1.2], [-20, 890, 1.1]] as const) { build('roots', x, z, x, { s }); }

@@ -18,6 +18,8 @@ import { PartyUI } from './party-ui.ts';
 import { CHARS, type CharId } from '../data/characters.ts';
 import { MAP_MODES } from './minimap.ts';
 import { StoryUI } from './story-ui.ts';
+import { LAMPS } from '../data/forge.ts';
+import type { WolfDragon } from '../sim/kits/wolfdragon.ts';
 // @ts-ignore — módulos JS.
 import { applyVolume } from '../audio/audio.js';
 // @ts-ignore
@@ -36,7 +38,7 @@ export class UI {
   private root = document.getElementById('ui')!;
   private hud: HTMLElement; private hp: HTMLElement[]; private hpText: HTMLElement; private mp: HTMLElement; private mpBar: HTMLElement; private pots: HTMLElement;
   private keys: HTMLElement; private zone: HTMLElement; private tip: HTMLElement; private toastEl: HTMLElement; private fps: HTMLElement; private dbg: HTMLElement; private vig: HTMLElement; private fade: HTMLElement; private info: HTMLElement;
-  private boss: HTMLElement; private bossW = ''; private shout: HTMLElement; private lap: HTMLElement;
+  private heat: HTMLElement; private boss: HTMLElement; private bossW = ''; private shout: HTMLElement; private lap: HTMLElement;
   private floats: HTMLElement; private nums: { e: HTMLElement; x: number; y: number; z: number; t: number; dx: number }[] = []; private bars = new Map<Enemy, { e: HTMLElement; i: HTMLElement }>();
   private title: HTMLElement; private modal: HTMLElement; private section!: HTMLElement; private tabs = new Map<Tab, HTMLElement>(); private tab: Tab = 'tecnicas';
   private panel: HTMLElement; private touch: HTMLElement;
@@ -48,9 +50,9 @@ export class UI {
     this.g = g; this.input = input;
     const r = this.root;
     this.floats = el('div', 'floats', '', r); this.boss = el('div', 'boss hide', '<h4></h4><div class="vida"><i></i><i></i></div><p></p>', r); this.shout = el('div', 'shout hide', '', r); this.lap = el('div', 'lap hide', '<b></b><span></span>', r); this.vig = el('div', 'vig', '', r);
-    this.hud = el('div', 'hud', `<div class="face">${EYE}</div><div class="bar hp"><i class="lag"></i><i class="v"></i><b></b></div><div class="bar mp"><i class="v"></i></div><div class="pots"></div>`, r);
+    this.hud = el('div', 'hud', `<div class="face">${EYE}</div><div class="bar hp"><i class="lag"></i><i class="v"></i><b></b></div><div class="bar mp"><i class="v"></i></div><div class="bar heat hide" title="Calor de las garras"><i class="v"></i></div><div class="pots"></div>`, r);
     this.hp = [...this.hud.querySelectorAll<HTMLElement>('.hp i')]; this.hpText = this.hud.querySelector('.hp b')!; this.mpBar = this.hud.querySelector('.mp')!; this.mp = this.hud.querySelector('.mp i')!; this.pots = this.hud.querySelector('.pots')!;
-    this.party = new PartyUI(r, this.hud.querySelector('.face')!, g);
+    this.party = new PartyUI(r, this.hud.querySelector('.face')!, g); this.heat = this.hud.querySelector('.heat')!;
     this.info = el('div', 'info', '', r); this.fps = el('div', 'fps', '', this.info); this.dbg = el('div', 'dbg', '', this.info);
     this.keys = el('div', 'keys', '', r); this.zone = el('div', 'zone', '<h2></h2>', r); this.tip = el('div', 'tip hide', '', r); this.toastEl = el('div', 'toast', '', r);
     this.clickEl = el('div', 'clic hide', 'Haz clic para mover la cámara con el ratón', r);
@@ -122,7 +124,7 @@ export class UI {
     if (t === 'tecnicas') this.party.techs(s, (x) => this.keysIn(x), this.techWho ?? this.g.player.who, (id) => { this.techWho = id; this.show(t); this.section.querySelector<HTMLElement>('.picks .on')?.focus(); });
     if (t === 'amuletos') this.party.amulets(s, again);
     if (t === 'equipo') this.party.roster(s, again);
-    if (t === 'yunque') this.party.anvil(s, again);
+    if (t === 'yunque') { const p = this.g.player.pos, brok = this.g.level.region(p.x, p.z)?.id === 'fragua'; if (brok) el('p', '', 'Fuego de volcán. Maese Brok afila lo que le traigáis: espadas, ganchos o garras.', s); this.party.anvil(s, again, brok ? 'Yunque de Brok' : 'Yunque de Dura'); }
     if (t === 'fuente') this.party.anvil(s, again, 'Fuente de luz', ['maga', 'alquimista']); if (t === 'matraz') { el('p', '', 'Nuestra ciencia es exacta: con unas monedas de plata, vuestra masa golpeará con más densidad.', s); this.party.anvil(s, again, 'Laboratorio gelatinoso', ['rosa', 'metal']); } if (t === 'rosal') { el('p', '', 'Una hoja élfica no se forja: se templa con savia de rosal.', s); this.party.anvil(s, again, 'Rosal templador', ['esgrimista']); }
     if (t === 'viajar') {
       el('h3', '', 'Viajar a una zona', s); const p = el('div', 'places', '', s), go = (n: string, x: number, z: number, y?: number) => button(n, 'btn', () => { this.returnTo = 'play'; this.onTravel(x, z, y); this.play(); }, p);
@@ -255,14 +257,16 @@ export class UI {
       const q = v.project(e.pos.x, e.pos.y + e.height * e.scale + 0.45, e.pos.z); b.e.classList.toggle('lock', g.lock === e); b.i.style.width = `${Math.max(0, e.hp / e.maxHp) * 100}%`; b.e.style.transform = q ? `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)` : 'translate(-999px,0)';
     }
     // Jefe: barra ancha con lo que lleva puesto, y lo que grita por encima de la cabina
-    const boss = g.story?.busy || p.dead ? undefined : g.enemies.find((e) => e.boss && !e.dead && e.state !== 'ending' && e.state !== 'wait'), note = boss?.note, loud = g.enemies.find((e) => !!e.speech); this.boss.classList.toggle('hide', !boss); if (boss) { const nm = this.boss.children[0]; if (nm.textContent !== boss.boss) nm.textContent = boss.boss!; this.zone.classList.remove('on'); const bar = this.boss.children[1] as HTMLElement, tx = this.boss.children[2] as HTMLElement, w = `${(boss.hp / boss.maxHp * 100).toFixed(1)}%`; if (this.bossW !== w) { this.bossW = w; for (const i of Array.from(bar.children)) (i as HTMLElement).style.width = w; } bar.classList.toggle('furia', boss.rage); const m = note?.text ?? (boss instanceof Mecha ? boss.rage ? 'Furioso: dos defensas a la vez' : 'Os está estudiando' : boss.rage ? 'Fuera de sí' : 'La jaula cuelga de su escoba: es su punto débil'); if (tx.textContent !== m) { tx.textContent = m; tx.style.color = note?.color ?? '#cfd8ff'; } }
+    const boss = g.story?.busy || p.dead ? undefined : g.enemies.find((e) => e.boss && !e.dead && e.state !== 'ending' && e.state !== 'wait'), note = boss?.note, loud = g.enemies.find((e) => !!e.speech); this.boss.classList.toggle('hide', !boss); if (boss) { const nm = this.boss.children[0]; if (nm.textContent !== boss.boss) nm.textContent = boss.boss!; this.zone.classList.remove('on'); const bar = this.boss.children[1] as HTMLElement, tx = this.boss.children[2] as HTMLElement, w = `${(boss.hp / boss.maxHp * 100).toFixed(1)}%`; if (this.bossW !== w) { this.bossW = w; for (const i of Array.from(bar.children)) (i as HTMLElement).style.width = w; } bar.classList.toggle('furia', boss.rage); const m = note?.text ?? (boss instanceof Mecha ? boss.rage ? 'Furioso: dos defensas a la vez' : 'Os está estudiando' : boss.rage ? 'Fuera de sí' : boss.type === 'witch' ? 'La jaula cuelga de su escoba: es su punto débil' : 'Hazle rodar contra las paredes hasta que se maree'); if (tx.textContent !== m) { tx.textContent = m; tx.style.color = note?.color ?? '#cfd8ff'; } }
     const say = loud?.speech?.text ?? ''; if (say !== this.shout.textContent) this.shout.textContent = say; this.shout.classList.toggle('hide', !say); if (loud && say) {
       // A un lado de la cabina, para no tapar al piloto; en vertical no cabe y va debajo de la barra.
       const q = v.project(loud.pos.x, loud.pos.y + loud.height * loud.scale * (loud.radius > 1.5 ? 1 : 1.25), loud.pos.z), tall = innerWidth < 520, w = this.shout.offsetWidth, side = q ? q.x + 96 + w < innerWidth - (innerWidth > 900 ? 210 : 20) : true; this.shout.classList.toggle('izq', !tall && side); this.shout.classList.toggle('der', !tall && !side);
       this.shout.style.transform = !q ? 'translate(-999px,0)' : tall ? `translate(${innerWidth / 2 - w / 2}px, 178px)` : `translate(${side ? q.x + 96 : Math.max(12, q.x - 96 - w)}px, ${Math.min(innerHeight - 160, Math.max(innerWidth > 900 ? 112 : 84, q.y - 30))}px)`;
     }
     // Vuelta al circuito en marcha
-    const lap = g.props.lap; this.lap.classList.toggle('hide', !lap || !!g.story?.busy); if (lap) { const T = `${lap.left.toFixed(1).replace('.', ',')} s`, N = `${lap.i} de ${lap.n} aros`; const a = this.lap.children[0], c = this.lap.children[1]; if (a.textContent !== T) a.textContent = T; if (c.textContent !== N) c.textContent = N; this.lap.classList.toggle('poco', lap.left < 6); }
+    { const w = g.player.who === 'lobodragon' ? (g.player.kit as WolfDragon) : null; this.heat.classList.toggle('hide', !w); if (w) { const s = `${Math.round(w.heat)}%`, i = this.heat.firstElementChild as HTMLElement; if (i.style.width !== s) i.style.width = s; this.heat.classList.toggle('on', w.furious); } }
+    const cart = g.player.cart; if (cart) { const d = cart.gapAhead(), T = d !== null && d < 13 && !cart.air ? '¡Salta!' : cart.reach() >= 0 ? '¡Golpea!' : 'Vagoneta', N = `${cart.lamps.size} de ${LAMPS.length} faroles`, a = this.lap.children[0], c = this.lap.children[1]; if (a.textContent !== T) a.textContent = T; if (c.textContent !== N) c.textContent = N; this.lap.classList.toggle('poco', T !== 'Vagoneta'); }
+    const lap = g.props.lap; this.lap.classList.toggle('hide', !lap && !cart || !!g.story?.busy); if (lap) { const T = `${lap.left.toFixed(1).replace('.', ',')} s`, N = `${lap.i} de ${lap.n} aros`; const a = this.lap.children[0], c = this.lap.children[1]; if (a.textContent !== T) a.textContent = T; if (c.textContent !== N) c.textContent = N; this.lap.classList.toggle('poco', lap.left < 6); }
     // Avisos en el borde: alguien fuera de la imagen está a punto de golpearte.
     let n = 0; if (!g.story?.busy && !p.dead) for (const e of g.threats) {
       if (n >= 4 || e.dead || !g.isAttacking(e)) continue; const c = e.center, q = v.project(c.x, c.y, c.z); if (q && q.x > 30 && q.x < innerWidth - 30 && q.y > 20 && q.y < innerHeight - 20) continue;

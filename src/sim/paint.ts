@@ -31,10 +31,11 @@ export class PaintWave {
 }
 /** Placa de hielo sobre el agua. */
 export class Floe {
-  pos: V3; t = 0; dead = false; private free: () => void;
-  constructor(g: Game, at: V3) { this.pos = { ...at, y: at.y + 0.12 }; for (const f of g.floes) if (!f.dead && dist2(f.pos, at) < 1.1) f.melt(); this.free = g.physics.gate({ x: at.x, y: at.y - 0.08, z: at.z }, C.painter.floe * 2, 0.4, C.painter.floe * 2, 0, true); g.physics.commit(); }
+  pos: V3; t = 0; dead = false; /** Basalto sobre la lava, en vez de hielo. */ readonly hot: boolean; private free: () => void;
+  constructor(g: Game, at: V3, hot = false) { this.hot = hot; const r = hot ? C.basalt.size : C.painter.floe, up = hot ? 0.34 : 0.12; this.pos = { ...at, y: at.y + up }; for (const f of g.floes) if (!f.dead && dist2(f.pos, at) < (hot ? 0.7 : 1.1)) f.melt(); this.free = g.physics.gate({ x: at.x, y: at.y + up - 0.2, z: at.z }, r * 2, 0.4, r * 2, 0, true); g.physics.commit(); }
+  private get span(): number { return this.hot ? C.basalt.time : C.painter.floeTime; }
   /** 1 entera … 0 a punto de deshacerse. */
-  get life(): number { return 1 - this.t / C.painter.floeTime; }
-  update(dt: number): void { this.t += dt; if (this.t > C.painter.floeTime) this.melt(); }
+  get life(): number { return 1 - this.t / this.span; }
+  update(dt: number): void { this.t += dt; if (this.t > this.span) this.melt(); }
   melt(): void { if (!this.dead) { this.dead = true; this.free(); } }
 }

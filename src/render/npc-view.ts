@@ -14,6 +14,7 @@ import { GelView } from './slime-props.ts';
 import { Chain } from './springs.ts';
 import { StaticKit } from './static-kit.ts';
 import { toon, withOutline } from './toon.ts';
+import { dressWolf, type WolfParts } from './wolf-view.ts';
 
 /** Postura de espera de cada uno. */
 const IDLE: Record<string, Partial<Pose>> = {
@@ -36,6 +37,11 @@ const IDLE: Record<string, Partial<Pose>> = {
   espina: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.13, Ry: -0.36, Rz: 0.02, Re: 1, hRoll: 0.05, sRoll: -0.04, lx: 0.14, lt: 0.35, rx: -0.12, rt: -0.3 },
   jardinero: { Rx: -0.14, Ry: -0.16, Rz: 0.2, Re: 0.8, bx: 0.05, by: 1, bz: 0.08, Lx: 0.12, Ly: -0.4, Lz: 0.08, sPitch: 0.05 },
   cardo: { Lx: 0.15, Ly: -0.28, Lz: 0.14, Le: 0.9, Rx: -0.12, Ry: -0.12, Rz: 0.2, Re: 0.7, bx: -0.2, by: 0.8, bz: 0.6, sPitch: -0.03, lx: 0.13, rx: -0.12 },
+  lobodragon: { hy: -0.1, sPitch: 0.36, nPitch: -0.34, lx: 0.17, lz: 0.08, lt: 0.35, rx: -0.17, rz: -0.08, rt: -0.4, Lx: 0.17, Ly: -0.4, Lz: 0.12, Le: 0.85, Rx: -0.17, Ry: -0.4, Rz: 0.12, Re: 0.85, bx: 0, by: -0.6, bz: 0.8 },
+  brok: { Rx: -0.13, Ry: -0.22, Rz: 0.2, Re: 0.8, bx: 0.15, by: 0.92, bz: 0.3, Lx: 0.14, Ly: -0.33, Lz: 0.02, Le: 1, lx: 0.16, rx: -0.16, sPitch: -0.02 },
+  runa: { Lx: 0.04, Ly: -0.24, Lz: 0.2, Rx: -0.04, Ry: -0.24, Rz: 0.2, Le: 0.9, Re: 0.9, sPitch: 0.05, nPitch: 0.04, hRoll: 0.03, lx: 0.13, rx: -0.13 },
+  tolva: { Rx: -0.06, Ry: -0.14, Rz: 0.18, Re: 0.7, bx: -0.1, by: 0.66, bz: -0.74, Lx: 0.14, Ly: -0.34, Lz: 0.02, Le: 1, lx: 0.15, rx: -0.14, hYaw: -0.15 },
+  cocinero: { Lx: 0.1, Ly: -0.28, Lz: 0.22, Rx: -0.11, Ry: -0.12, Rz: 0.22, Re: 0.8, sPitch: -0.06, lx: 0.15, rx: -0.15, bx: 0.1, by: 0.95, bz: 0.2 },
   lenadora: { Rx: -0.05, Ry: -0.17, Rz: 0.2, Re: 0.6, bx: -0.12, by: 0.62, bz: -0.78, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
 };
 /** Lo que llevan en la mano. */
@@ -46,6 +52,9 @@ export function held(id: string): THREE.Object3D | null {
   else if (id === 'guardia') { k.cyl(0.022, 0.022, 2.3, '#6b4a35', [0, 0.25, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(0, 0.42); s.lineTo(0.09, 0.08); s.lineTo(0, 0); s.lineTo(-0.09, 0.08); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), '#cfd6e2', [0, 1.38, -0.01]); k.box(0.2, 0.05, 0.05, '#c5a059', [0, 1.38, 0]); }
   else if (id === 'lenadora') { k.cyl(0.022, 0.026, 0.95, '#8a6243', [0, 0.2, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(-0.04, 0.09); s.lineTo(0.12, 0.13); s.quadraticCurveTo(0.2, 0, 0.12, -0.13); s.lineTo(-0.04, -0.07); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }), '#b8c2d0', [0.02, 0.6, -0.017]); }
   else if (id === 'dura') { k.cyl(0.024, 0.028, 0.8, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.36, 0.17, 0.17, '#8f98a8', [0, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [0.13, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [-0.13, 0.52, 0]); }
+  else if (id === 'brok') { k.cyl(0.028, 0.034, 0.95, '#6b4630', [0, 0.16, 0], undefined, 8); k.box(0.46, 0.22, 0.22, '#5c6474', [0, 0.64, 0], undefined, { top: '#9aa0b0' }); for (const x of [-0.16, 0.16]) k.box(0.05, 0.25, 0.25, '#c9a227', [x, 0.64, 0]); }
+  else if (id === 'tolva') { k.cyl(0.024, 0.028, 0.95, '#8a6243', [0, 0.18, 0], undefined, 8); k.add(new THREE.TorusGeometry(0.42, 0.035, 6, 12, 1.5).rotateZ(PIC), '#8f98a8', [0, 0.24, 0]); }
+  else if (id === 'cocinero') { k.cyl(0.018, 0.02, 0.62, '#8a6243', [0, 0.18, 0], undefined, 7); k.ball(0.08, '#b98c5e', [0, 0.52, 0.02], [1, 0.9, 0.5], 10); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
   else if (id === 'juncia') { k.cyl(0.02, 0.022, 0.9, '#7a5a3a', [0, 0.1, 0], undefined, 7); k.add(new THREE.CylinderGeometry(0.05, 0.035, 0.09, 8), '#5a4a3a', [0.03, 0.58, 0], [0, 0, -0.5]); }
   // El jardinero, su rastrillo; Cardo, una espada de palo
@@ -59,10 +68,11 @@ export function held(id: string): THREE.Object3D | null {
   g.rotation.x = Math.PI / 2; g.position.set(0, -0.07, 0.02); w.add(g); return w;
 }
 
+const PIC = Math.PI / 2 - 0.75;
 const fairyWing = (s: number) => { const p = new THREE.Shape(); p.moveTo(0, 0); p.bezierCurveTo(0.12, 0.42, 0.62, 0.62, 0.74, 0.4); p.bezierCurveTo(0.76, 0.16, 0.4, -0.02, 0, 0); return new THREE.ShapeGeometry(p, 10).scale(s, 1, 1); };
 const ELVES = new Set(['esgrimista', 'zarzamora', 'espina', 'jardinero', 'cardo']);
 class NpcView {
-  readonly m: HumanoidModel; private pose: Pose = { ...REST }; private chains: Chain[] = []; private yaw: number; private t = Math.random() * 9; private blinkT = 2; private look = 0; readonly d: NpcDef; private wings: THREE.Mesh[] = [];
+  readonly m: HumanoidModel; private pose: Pose = { ...REST }; private chains: Chain[] = []; private yaw: number; private t = Math.random() * 9; private blinkT = 2; private look = 0; readonly d: NpcDef; private wings: THREE.Mesh[] = []; private beast: WolfParts | null = null;
   constructor(d: NpcDef) {
     this.d = d; this.m = buildHumanoid(LOOKS[d.look as keyof typeof LOOKS]); this.yaw = d.yaw; const o = { gravity: 26, drag: 2.3, back: 0.12, flutter: 1 }, r = this.m.rig, L = this.m.look;
     this.m.group.scale.setScalar(L.family.height); const h = held(d.look); if (h) r.bones.handR.add(h);
@@ -70,6 +80,7 @@ class NpcView {
     this.m.group.position.set(d.x, d.y, d.z);
     // Alas de hada: cuatro láminas finas que casi no paran quietas
     if (L.wings) { const wm = new THREE.MeshBasicMaterial({ color: L.wings, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }); for (const s of [1, -1]) for (const [q, y, a] of [[0.95, 0.06, 0.35], [0.66, -0.06, -0.55]] as const) { const w = new THREE.Mesh(fairyWing(s), wm); w.scale.setScalar(q); w.position.set(s * 0.03, y, -0.11); w.rotation.z = s * a; this.wings.push(w); r.bones.chest.add(w); } const h = halo(L.wings, 2.6, 0.13); h.position.y = 1; this.m.group.add(h); }
+    if (L.beast) this.beast = dressWolf(this.m);
     if (L.wings || ELVES.has(d.look)) r.bones.head.add(elfEars(L.skin, d.look === 'reina' ? L.trim : undefined));
   }
   update(dt: number, g: Game): void {
@@ -82,6 +93,8 @@ class NpcView {
     const f = 1 - Math.exp(-8 * dt); for (const k of KEYS) this.pose[k] += (T[k] - this.pose[k]) * f;
     this.m.group.rotation.y = this.yaw; applyPose(this.m.rig, this.pose); this.m.group.updateMatrixWorld(true); for (const c of this.chains) c.update(dt, t);
     if (this.wings.length) { this.m.group.position.y = this.d.y + 0.34 + Math.sin(t * 1.9) * 0.07; this.wings.forEach((w, i) => { w.rotation.y = (i < 2 ? 1 : -1) * (0.3 + Math.abs(Math.sin(t * 13 + (i % 2) * 0.5)) * 0.6); }); }
+    // El Lobo-Dragón cae del techo, y al rugir abre la boca
+    if (this.beast) { const w = s?.wolfT ?? 9, k = clamp(1 - w / 0.55, 0, 1); this.m.group.position.y = this.d.y + k * 11; this.beast.update(dt, t, { glow: 0.25, fury: w < 2.4 ? 1 : 0, wings: 0, flap: 0, speed: 0, turn: 0, up: 0, gape: w > 0.9 && w < 2 ? 1 : talking ? Math.max(0, Math.sin(t * 13)) * 0.5 : 0, prone: 0 }); }
     this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3; this.m.blink(this.blinkT < 0 ? 1 : 0);
   }
 }

@@ -10,6 +10,7 @@ import { BugView, GoblinView, SlimeView } from './bog-view.ts';
 import { MechaView, ScrapView, SparkView } from './scrap-view.ts';
 import { BrambleView, CageView, PaleView, VineTreantView, WitchView } from './thorn-view.ts';
 import { FencerView, MothView } from './glade-view.ts';
+import { FatLizardView, GolemView, HyenaView, LizardView } from './forge-view.ts';
 import { OrcView } from './orc-view.ts';
 import { FrogView } from './frog-view.ts';
 import { MeshBuilder, type Weight } from './geometry.ts';
@@ -151,7 +152,7 @@ export type { EnemyView };
 export function enemyView(e: Enemy): EnemyView {
   switch (e.type) {
     case 'wolf': return new WolfView(e); case 'shooter': return new ShooterView(e); case 'treant': return new TreantView(e);
-    case 'bramble': return new BrambleView(e); case 'vinetreant': return new VineTreantView(e); case 'palegob': return new PaleView(e); case 'witch': return new WitchView(e); case 'cage': return new CageView(e);
+    case 'bramble': return new BrambleView(e); case 'vinetreant': return new VineTreantView(e); case 'palegob': return new PaleView(e); case 'witch': return new WitchView(e); case 'cage': return new CageView(e); case 'lizard': return new LizardView(e); case 'golem': return new GolemView(e); case 'hyena': return new HyenaView(e); case 'fatlizard': return new FatLizardView(e);
     case 'scrapbot': return new ScrapView(e); case 'sparkgob': return new SparkView(e); case 'mecha': return new MechaView(e);
     case 'spider': case 'spiderling': return new SpiderView(e); case 'fairy': case 'blackFairy': return new FairyView(e); case 'orc': return new OrcView(e); case 'moth': return new MothView(e); case 'fencer': return new FencerView(e); case 'goblin': return new GoblinView(e); case 'greenSlime': return new SlimeView(e); case 'bug': return new BugView(e); case 'frog': return new FrogView(e);
     default: return new BeetleView(e);

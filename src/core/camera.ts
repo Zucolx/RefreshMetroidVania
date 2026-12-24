@@ -20,6 +20,8 @@ export interface CameraSubject {
   aim?: boolean;
   /** Radio del enemigo que importa: a los grandes se les mira desde más lejos. */
   size?: number;
+  /** En la vagoneta: siempre por detrás, mirando la vía. */
+  rail?: boolean;
   /** El jugador lleva la cámara con el ratón: la automática solo acompaña. */
   free?: boolean;
 }
@@ -87,6 +89,7 @@ export class FollowCamera {
       pitch = lerp(pitch, clamp(K.pitch - el * 0.42, -0.2, 0.42), this.seek); dist += 1.8 * this.seek;
     }
 
+    if (s.rail) { dist += 1.6; pitch = 0.34; }
     this.shoulder = damp(this.shoulder, s.aim ? 1 : 0, s.aim ? 9 : 6, dt); if (s.aim) { this.manual = Math.max(this.manual, 0.3); this.fight = damp(this.fight, 0, 6, dt); ox = oy = oz = 0; }
     if (s.target) {
       // Enemigo fijado: los dos en plano, con el jugador un poco a un lado.
@@ -98,7 +101,8 @@ export class FollowCamera {
       px += dx * k; pz += dz * k; py += clamp(s.target.y - py, -2, 4) * 0.35;
       dist += Math.min(d, 18) * 0.12;
       pitch += near * 0.08; ox *= 0.4; oz *= 0.4;
-    } else if (this.recentering > 0) {
+    } else if (s.rail && this.manual <= 0) this.yaw = dampAngle(this.yaw, s.yaw, 3.2, dt);
+    else if (this.recentering > 0) {
       this.recentering -= dt;
       this.yaw = dampAngle(this.yaw, this.goal ?? s.yaw, K.recenter, dt);
     } else if (this.manual <= 0 && s.combat && s.focus) {

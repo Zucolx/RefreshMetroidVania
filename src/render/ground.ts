@@ -6,6 +6,7 @@ import { noise } from '../data/terrain.ts';
 import { BOG, BP, mudAt } from '../data/bog.ts';
 import { GP, LAMPS } from '../data/glade.ts';
 import { TP } from '../data/thorn.ts';
+import { FP, LAIR, SHRINE, VC } from '../data/forge.ts';
 import { SP, slickAt, trackAt, TRACK_W } from '../data/slimes.ts';
 import { PLACES } from '../data/world.ts';
 import type { Level, Paint, Region } from '../sim/level.ts';
@@ -24,6 +25,9 @@ const B = { grass: rgb('#5d7848'), hi: rgb('#7f8c50'), wet: rgb('#3f5c42'), dirt
 const N = { grass: rgb('#3f7f86'), grassHi: rgb('#5fa58e'), violet: rgb('#5d5a9a'), dirt: rgb('#8e84a6'), stone: rgb('#b9b4d6'), glow: rgb('#7fe8d0'), sand: rgb('#7f86b0'), warm: rgb('#e8dca0'), glass: rgb('#6f86c8') };
 const J = { grass: rgb('#86cfa0'), hi: rgb('#b9e2a4'), rose: rgb('#8fd8c0'), sky: rgb('#d3e88f'), dirt: rgb('#ecd3bd'), stone: rgb('#cfd0e6'), iron: rgb('#77737c'), junk: rgb('#a08f78'), slick: rgb('#ffd02e'), slickHi: rgb('#fff09a'), rim: rgb('#ef9f1e'), quartz: rgb('#f2cfe6') };
 const T = { grass: rgb('#5c7a58'), hi: rgb('#8a9a66'), plum: rgb('#6f5a78'), dirt: rgb('#a88a88'), stone: rgb('#b4a6ae'), petal: rgb('#e08aa4'), moss: rgb('#3f6a55'), den: rgb('#6a5a58'), denHi: rgb('#8c7a70'), warm: rgb('#a8bc6a'), rose: rgb('#f0a8b8'), cream: rgb('#dcc8b4') };
+const F = { grass: rgb('#9a9058'), hi: rgb('#b8a868'), ash: rgb('#75696c'), ashHi: rgb('#92857f'), char: rgb('#4e4246'), dirt: rgb('#ab8d78'), slab: rgb('#93867f'), core: rgb('#4d3a3c'), coreHi: rgb('#74564e'), hot: rgb('#d85a26'), black: rgb('#2c2432'), glass: rgb('#5a4c74') };
+/** Roca de las paredes, si no es la gris de siempre: tono hondo y tono claro (lineales). */
+const ROCKS: Record<string, [RGB, RGB]> = { fragua: [[0.092, 0.074, 0.084], [0.225, 0.172, 0.172]] };
 /** Color del suelo de cada región. */
 const SHADES: Record<string, Shade> = {
   brisaclara: (x, z, p, _h, n, n2) => {
@@ -63,6 +67,17 @@ const SHADES: Record<string, Shade> = {
     // Al sur aún manda el Valle, y al oeste la noche del Claro.
     const s = smooth(clamp((z - 194) / 40, 0, 1)), w = smooth(clamp((x - 194) / 40, 0, 1)); if (s < 1) c = mixc(SHADES.valle(x, z, { ...p, forest: 0 }, h, n, n2), c, s); return w < 1 ? mixc(SHADES.claro(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
   },
+  // Fragua y Volcán: hierba seca junto al pueblo, ceniza en las faldas, obsidiana al sur y roca al rojo dentro del cráter.
+  fragua: (x, z, p, h, n, n2) => {
+    const near = (q: readonly number[], r: number, w: number) => smooth(clamp((r - Math.hypot(x - q[0], z - q[1])) / w, 0, 1)), rv = Math.hypot(x - VC.x, z - VC.z), f = noise(x / 3 + 30, z / 3);
+    let c = mixc(mixc(F.ash, F.ashHi, clamp(n * 1.4 - 0.25, 0, 1)), F.char, smooth(clamp(n2 * 2 - 0.85, 0, 1)) * 0.75); c = mixc(c, mixc(F.grass, F.hi, n), p.grass * smooth(clamp(n * 1.8 - 0.2, 0, 1)) * 0.9);
+    c = mixc(c, mixc(F.black, F.glass, smooth(clamp(f * 2 - 0.7, 0, 1))), near(FP.obsidian, 24, 12) * 0.85); const core = Math.max(smooth(clamp((90 - rv) / 6, 0, 1)), near([LAIR.x, LAIR.z], LAIR.r + 6, 4)); c = mixc(c, mixc(F.core, F.coreHi, clamp(n * 1.5 - 0.3, 0, 1)), core);
+    c = mixc(c, mixc(F.dirt, F.coreHi, core * 0.75), p.path * 0.85); c = mixc(c, mixc(F.slab, F.coreHi, near([SHRINE.x, SHRINE.z], 14, 6) * 0.5), p.stone * 0.9);
+    // La orilla de la lava está al rojo.
+    const lv = Math.hypot(x - FP.pool[0], z - FP.pool[1]) < 27 ? 8.4 : rv < 62 ? 6 : -99; if (lv > 0) c = mixc(c, F.hot, smooth(clamp((lv + 1.5 + f * 0.8 - h) / 1.3, 0, 1)) * 0.85);
+    // Junto al paso aún manda Brisaclara.
+    const w = smooth(clamp((-z - 194) / 38, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+  },
   // Noche del Claro: hierba azulada, manchas de musgo que brilla y charcos de luz bajo las flores de luna.
   claro: (x, z, p, h, n, n2) => {
     let c = mixc(mixc(N.grass, N.grassHi, clamp(n * 1.3 - 0.2, 0, 1)), N.violet, smooth(clamp(n2 * 2 - 0.8, 0, 1)) * 0.75); c = mixc(c, N.glow, p.forest * 0.34 * n);
@@ -86,7 +101,7 @@ export class Ground {
     this.region = r;
     const n = l.cells + 1, h = new Uint16Array(n * n); for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) h[z * n + x] = THREE.DataUtils.toHalfFloat(r.node(x, z));
     this.height = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.HalfFloatType); this.height.magFilter = this.height.minFilter = THREE.LinearFilter; this.height.needsUpdate = true;
-    this.U = { uMap: { value: null }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() } };
+    this.U = { uMap: { value: null }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() }, uV: { value: r.id === 'fragua' ? 1 : 0 }, uRkA: { value: new THREE.Vector3(...(ROCKS[r.id]?.[0] ?? [0.36, 0.35, 0.40])) }, uRkB: { value: new THREE.Vector3(...(ROCKS[r.id]?.[1] ?? [0.56, 0.53, 0.52])) } };
   }
   *build(l: Level): Generator<void> {
     this.map = yield* this.bake(l); this.U.uMap.value = this.map; yield* this.terrain(l);
@@ -108,7 +123,7 @@ export class Ground {
     yield;
     // Sombra suave al pie de árboles y edificios: asienta todo a lo lejos.
     const shade = (x: number, z: number, r: number, a: number, bare: number) => { const ci = (x - X0) / px, cj = (z - Z0) / px, R = Math.ceil(r / px); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = Math.hypot(i, j) * px / r; if (q >= 1) continue; const a1 = Math.floor(ci + i), b1 = Math.floor(cj + j); if (a1 < 0 || b1 < 0 || a1 >= MAP || b1 >= MAP) continue; const k = (b1 * MAP + a1) * 4, m = 1 - a * smooth(1 - q); d[k] *= m; d[k + 1] *= m; d[k + 2] *= m * 0.4 + 0.6 * Math.sqrt(m); if (q < bare) d[k + 3] = 0; } };
-    const buildings = l.buildings.filter(near); for (const b of buildings) if (b.type === 'ruinhouse') shade(b.x, b.z, 6.5, 0.32, 0.6); else if (b.type === 'belfry' || b.type === 'elfhouse') shade(b.x, b.z, 6 * (b.s ?? 1), 0.35, 0.7); else if (b.type === 'rosebush') shade(b.x, b.z, 1.9, 0.3, 0.4); else if (b.type === 'hedge') shade(b.x, b.z, 2.6, 0.3, 0.5); else if (b.type === 'stems') shade(b.x, b.z, 15, 0.4, 0.4); else if (b.type === 'tent' || b.type === 'hay' || b.type === 'cart') shade(b.x, b.z, 2.8, 0.25, 0.6);
+    const buildings = l.buildings.filter(near); for (const b of buildings) if (b.type === 'dwarfhouse' || b.type === 'hatchery') shade(b.x, b.z, 6.4, 0.36, 0.7); else if (b.type === 'dwarfforge' || b.type === 'clawtower') shade(b.x, b.z, 7, 0.4, 0.7); else if (b.type === 'obsidian') shade(b.x, b.z, 2.6, 0.35, 0.4); else if (b.type === 'ruinhouse') shade(b.x, b.z, 6.5, 0.32, 0.6); else if (b.type === 'belfry' || b.type === 'elfhouse') shade(b.x, b.z, 6 * (b.s ?? 1), 0.35, 0.7); else if (b.type === 'rosebush') shade(b.x, b.z, 1.9, 0.3, 0.4); else if (b.type === 'hedge') shade(b.x, b.z, 2.6, 0.3, 0.5); else if (b.type === 'stems') shade(b.x, b.z, 15, 0.4, 0.4); else if (b.type === 'tent' || b.type === 'hay' || b.type === 'cart') shade(b.x, b.z, 2.8, 0.25, 0.6);
     for (const t of l.trees) if (near(t)) shade(t.x - 0.8, t.z + 0.9, 3.3 * t.s, 0.3, 0.12);
     for (const b of buildings) if (b.type === 'cottage' || b.type === 'tavern' || b.type === 'mill') shade(b.x, b.z, b.type === 'tavern' ? 10 : b.type === 'mill' ? 5 : 6, 0.35, b.type === 'mill' ? 0.7 : 0.72);
     for (const b of buildings) if (b.type === 'tavern') for (const q of [-4.6, -1.5, 1.5, 4.6]) shade(b.x + Math.sin(b.yaw) * 7.1 + Math.cos(b.yaw) * q, b.z + Math.cos(b.yaw) * 7.1 - Math.sin(b.yaw) * q, 3.5, 0.05, 0.95);
@@ -122,7 +137,7 @@ export class Ground {
     const mat = toon({ rim: 0, key: 'suelo', patch: (s) => {
       Object.assign(s.uniforms, this.U);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform sampler2D uMap; uniform float uSize; uniform vec2 uO;
+        uniform sampler2D uMap; uniform float uSize; uniform vec2 uO; uniform vec3 uRkA, uRkB; uniform float uV; float vGlow = 0.0;
         float gh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
         ${noiseGLSL('gn')}`)
         .replace('#include <color_fragment>', `
@@ -133,9 +148,14 @@ export class Ground {
         float dirt = 1.0 - smoothstep(0.05, 0.35, gm.a); vec2 pb = vWorldP.xz * 2.6, pc = floor(pb); vec2 po = vec2(gh(pc), gh(pc + 7.0)) * 0.6 + 0.2; float pr = length((fract(pb) - po) * vec2(1.0, 1.35)); float pk = step(0.62, gh(pc + 3.0)) * dirt * far1; gc *= 1.0 + pk * (smoothstep(0.19, 0.15, pr) * 0.16 - smoothstep(0.26, 0.19, pr) * 0.10 * step(0.19, pr));
         // Paredes de roca en las pendientes, con vetas horizontales y musgo arriba
         float sl = 1.0 - vWorldN.y; float bed = gn(vec2(vWorldP.y * 1.1 + gn(vWorldP.xz * 0.35) * 2.6, (vWorldP.x + vWorldP.z) * 0.12));
-        vec3 rk = mix(vec3(0.36, 0.35, 0.40), vec3(0.56, 0.53, 0.52), smoothstep(0.35, 0.62, bed)); rk = mix(rk, gm.rgb * 0.75, 0.22 + 0.2 * gn(vWorldP.xz * 0.5));
+        vec3 rk = mix(uRkA, uRkB, smoothstep(0.35, 0.62, bed)); rk = mix(rk, gm.rgb * 0.75, 0.22 + 0.2 * gn(vWorldP.xz * 0.5));
         float rock = smoothstep(0.26, 0.36, sl + (gn(vWorldP.xz * 0.9 + vWorldP.y) - 0.5) * 0.14); gc = mix(gc, rk, rock);
-        diffuseColor.rgb = gc;`);
+        // Volcán: coladas negras por la falda con grietas al rojo y, dentro, el resplandor que sube del lago.
+        if (uV > 0.5) { vec2 dv = vWorldP.xz - vec2(0.0, -430.0); float vr = length(dv), va = atan(dv.x, dv.y) + (gn(vec2(vr * 0.05, 7.0)) - 0.5) * 0.35; float out1 = smoothstep(84.0, 92.0, vr) * smoothstep(158.0, 132.0, vr) * smoothstep(14.0, 22.0, vWorldP.y);
+          float fl = smoothstep(0.50, 0.60, gn(vec2(va * 4.2 + 3.0, vr * 0.012)) * 0.75 + gn(vec2(va * 11.0, vr * 0.05)) * 0.25) * out1; gc = mix(gc, vec3(0.030, 0.022, 0.026) * (0.7 + 0.9 * gn(vWorldP.xz * 0.9)), fl * 0.88);
+          float vn = smoothstep(0.055, 0.0, abs(gn(vec2(va * 30.0 + gn(vec2(vr * 0.16, 3.0)) * 1.6, vr * 0.028)) - 0.5)) + smoothstep(0.03, 0.0, abs(gn(vec2(va * 44.0, vr * 0.07 + 9.0)) - 0.5)) * 0.5; vGlow = fl * vn * smoothstep(0.35, 0.6, gn(vWorldP.xz * 0.11 + 5.0)) * 0.9;
+          float in1 = smoothstep(84.0, 76.0, vr), up = smoothstep(30.0, 0.0, vWorldP.y - 5.0); vGlow += in1 * up * up * (0.10 + 0.10 * rock); }
+        diffuseColor.rgb = gc;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * vec3(1.0, 0.23, 0.035);');
     } });
     const N = l.cells / SECTOR, c = l.size / l.cells, Q = SECTOR + 1;
     // Índices compartidos por los tres niveles; la falda tapa las juntas.

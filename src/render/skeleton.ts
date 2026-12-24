@@ -9,6 +9,7 @@ export const FAMILIES = {
   media: { name: 'Media', height: 1, leg: 1, arm: 1, shoulder: 0.168, hip: 0.085, girth: 1, head: 1 },
   alta: { name: 'Alta y fina', height: 1.06, leg: 1.06, arm: 1.04, shoulder: 0.165, hip: 0.08, girth: 0.88, head: 0.96 },
   robusta: { name: 'Robusta', height: 1.04, leg: 0.98, arm: 1.02, shoulder: 0.2, hip: 0.1, girth: 1.2, head: 0.98 },
+  fiera: { name: 'Fiera', height: 1.03, leg: 0.95, arm: 1.12, shoulder: 0.192, hip: 0.096, girth: 1.08, head: 1 },
   menuda: { name: 'Menuda', height: 0.9, leg: 0.9, arm: 0.95, shoulder: 0.15, hip: 0.08, girth: 0.95, head: 1.12 },
 } satisfies Record<string, Family>;
 

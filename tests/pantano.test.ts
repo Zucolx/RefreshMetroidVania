@@ -51,7 +51,7 @@ const GATED = Object.keys(SEALED).filter((k) => /cienaga|hondon|desague|turbina|
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !['anchor', 'wisp', 'racer', 'wind'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 test('Pantano: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
   const w = new Trip(), ex = new Explorer(w.g).run({ x: -44, y: 6, z: 600 }), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
-  for (const { n, o, id } of seen) { const tight = id.startsWith('vault'), sealed = GATED.includes(id); if (ex.near(o, tight ? 1.4 : n.startsWith('pond') || id === 'rosa' ? 8 : 2.6, tight ? 1 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
+  for (const { n, o, id } of seen) { const tight = id.startsWith('vault'), sealed = GATED.includes(id) || id.startsWith('garra-'); if (ex.near(o, tight ? 1.4 : n.startsWith('pond') || id === 'rosa' ? 8 : 2.6, tight ? 1 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN(o)) { const y = w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99; if (Math.abs(y - o.y) > 0.35) bad.push('flota: ' + o.name); if (o.y < BOG + 0.1) bad.push('en el agua: ' + o.name); }
   for (const t of level.tables) if (IN(t)) { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); if (Math.max(...h) - Math.min(...h) > 0.6) bad.push(`mesa en cuesta: ${t.name} ${(Math.max(...h) - Math.min(...h)).toFixed(2)}`); }
   for (const b of level.buildings) if (IN(b) && ['gobhut', 'bonfire', 'stilthouse', 'counter', 'totem'].includes(b.type) && level.height(b.x, b.z) < BOG + 0.2) bad.push(`${b.type} en el agua`);
@@ -127,7 +127,7 @@ test('Monturas: la ayuda bordea el agua honda en vez de meterse en ella', () => 
 });
 
 test('Probar un bioma: cada prueba empieza en suelo firme, con el equipo hecho y su misión a la vista', () => {
-  const first: Record<string, string> = { pantano: 'puente', rosa: 'taller', claro: 'claro', valle: 'valle', slimes: 'porton', metal: 'vuelta', espinoso: 'raices', esgrimista: 'rosas' };
+  const first: Record<string, string> = { pantano: 'puente', rosa: 'taller', claro: 'claro', valle: 'valle', slimes: 'porton', metal: 'vuelta', espinoso: 'raices', esgrimista: 'rosas', fragua: 'mina', lobodragon: 'yunque' };
   for (const t of TRIALS) {
     const d = trialProgress(t); assert.deepEqual(readProgress(JSON.stringify(d)), d, `${t.id}: se guarda y se lee igual`); const w = new Trip(d); for (const c of t.team) assert.ok(w.s.roster.includes(c as CharId), `${t.id}: ${c}`); assert.equal(w.p.who, t.team[0]);
     w.put({ x: t.at[0], y: level.height(t.at[0], t.at[1]), z: t.at[1] }); w.run(1); assert.ok(w.p.onGround && Math.hypot(w.p.pos.x - t.at[0], w.p.pos.z - t.at[1]) < 0.6, `${t.id}: de pie en su sitio`); assert.equal(w.s.tracked()?.id, first[t.id], `${t.id}: misión ${w.s.tracked()?.id}`);

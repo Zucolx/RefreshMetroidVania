@@ -26,7 +26,7 @@ const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding']), ATTACKING 
 
 /** Estado completo de la partida. No sabe nada de pantalla, sonido ni teclas. */
 /** Animales y gente con cuerpo propio. A los slimes no: «quizá no tenemos nada que poseer». Al Claro la mirada no llega. */
-const POSSESSABLE = new Set<Spawn['type']>(['wolf', 'patroller', 'shooter', 'orc', 'goblin', 'sparkgob', 'spider', 'bug']);
+const POSSESSABLE = new Set<Spawn['type']>(['wolf', 'patroller', 'shooter', 'orc', 'goblin', 'sparkgob', 'spider', 'bug', 'lizard', 'hyena']);
 export class Game {
   physics = new Physics();
   level: Level;

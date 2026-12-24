@@ -41,6 +41,8 @@ export class Enemy extends Actor {
   lost = false;
   /** Frenado por vapores o ácido, y encantado: pelea de tu lado. */
   slowT = 0; charmT = 0; /** Manchado de pintura: conduce mejor la electricidad. */ paintT = 0; private charmCd = 0;
+  /** Ardiendo (garras del Lobo-Dragón): segundos que le quedan. */ burnT = 0; private burnTick = 0;
+  ignited(t: number): void { this.burnT = Math.max(this.burnT, t); }
   /** Congelado en un cubo de hielo que se puede pisar. */
   iceT = 0; private block: (() => void) | null = null;
   /** Lo que era antes de ser rana. */
@@ -77,7 +79,8 @@ export class Enemy extends Actor {
     this.t += dt;
     this.flash = Math.max(0, this.flash - dt); this.showHp = Math.max(0, this.showHp - dt);
     this.stunCd = Math.max(0, this.stunCd - dt); this.paintT = Math.max(0, this.paintT - dt); this.parryT = Math.max(0, this.parryT - dt);
-    if (this.iceT > 0) { this.iced(dt, g); return; }
+    if (this.iceT > 0) { this.burnT = 0; this.iced(dt, g); return; }
+    if (this.burnT > 0) { this.burnT -= dt; this.burnTick -= dt; if (this.burnTick <= 0) { this.burnTick = 0.5; this.takeDamage(C.wolfdragon.burn / 2, { x: 0, z: 0 }, 0, g, { source: 'burn' }); if (this.dead) return; } }
     if (this.stun > 0 || C.enemies.frozen) {
       this.stun = Math.max(0, this.stun - dt);
       if (this.onGround) this.brake(dt, 30);

@@ -104,7 +104,22 @@ export const CONFIG = {
     stanceTime: 0.5, stanceCooldown: 1.2, counterCooldown: 0.35, counterInvuln: 0.45, counter: 32, counterRange: 24,
     broomSpeed: 25, broomTurn: 2.7, joust: 16,
   },
+  /** Lobo-Dragón (cifras de RE·IMAGE en metros). */
+  wolfdragon: {
+    claw1: 11, claw2: 11, claw3: 16, time: 0.25, time3: 0.36, comboWindow: 0.42, reach: 2.6, lift: 13,
+    heat: 14, heatPogo: 10, heatDelay: 2.5, heatCool: 20, furyTime: 6, furySpeed: 1.25, burn: 6, burnTime: 2.5,
+    chargeDelay: 0.3, chargeTime: 0.55, flameTime: 1.2, flameDps: 34, flameRange: 5.6, flameHalf: 0.5, flameMove: 0.35, furyFlame: 1.35,
+    pounceSpeed: 21, pounceUp: 13, pounceTime: 0.62, grabTime: 0.45, bite: 7, pounceCooldown: 1.2, holdTime: 0.8, bigReach: 1.45, bigMult: 1.8, bigHeat: 35,
+    climb: 7.2, climbJump: 13, climbUp: 19,
+    runSpeed: 24, runTurn: 2.8, runDamage: 14, trailEvery: 2.3, trailRadius: 1, trailTime: 1.6, trailDps: 8,
+    entryDamage: 18, entryRadius: 5,
+  },
   hazards: { spike: 15, lava: 25, water: 0 },
+  /** Amuleto de magma: la lava se enfría bajo los pies. */
+  basalt: { size: 1.7, gap: 1.5, time: 2.6 },
+  geyser: { every: 5, warn: 1.1, blow: 0.8, damage: 26 },
+  /** Vagoneta de la mina. */
+  cart: { start: 7, cruise: 15.5, min: 9, max: 23, slope: 13, jump: 15.5, gravity: 40, reach: 3.4, lamp: 6 },
   /** Nadar: `deep` es la hondura a la que se deja de hacer pie y `float`, lo que queda bajo el agua. */
   swim: { deep: 0.95, float: 1.14, speed: 5.6, fast: 8.2, accel: 26, jump: 19.5, lip: 1.5 },
   /** `auto`: el enfoque elige solo al enemigo que importa y la cámara lo encuadra. */
@@ -146,6 +161,13 @@ export const CONFIG = {
   palegob: { hp: 40, range: 18, leash: 30, walk: 4, run: 8.4, keep: 10, flee: 6, aim: 0.42, cooldown: 1.6, damage: 9, speedOut: 18 },
   /** La bruja: cifras de RE·IMAGE en metros, con más vida porque aquí peleáis tres. */
   witch: { hp: 2500, height: 5.6, chain: 2.5, cageHits: 3, fallTime: 3.2, fallMult: 1.5, seedDamage: 8, maxBrambles: 5, fireSpeed: 14, fireDamage: 19, potionDamage: 22, potionRadius: 3, poisonDamage: 9, poisonRadius: 2.2, poisonTime: 5, thornDamage: 20, thornRadius: 1.8, thornWarn: 0.75, swoopSpeed: 20, swoopDamage: 24, allyThrust: 32, allyBlock: 1.4 },
+  // Volcán
+  volcano: { fireTaken: 0.55, waterTaken: 1.5 },
+  lizard: { hp: 44, range: 14, leash: 32, keep: 3.4, speed: 6.4, jump: 10, every: 0.62, reach: 4.8, half: 0.42, windup: 0.42, flameTime: 0.6, damage: 11, choke: 1.7, chokeChance: 0.1, openMult: 1.5, cooldown: 1.8 },
+  golem: { hp: 170, range: 13, leash: 24, speed: 1.7, aura: 2.1, auraDamage: 9, windup: 0.85, slamRadius: 3.1, damage: 18, rest: 1.2, cooldown: 2.4, fuse: 2, blast: 5, blastDamage: 26, blastFoes: 45 },
+  hyena: { hp: 60, range: 16, leash: 34, speed: 8.6, reach: 2.5, windup: 0.32, damage: 12, cooldown: 1.2, dashWarn: 0.5, dashSpeed: 19, dashTime: 0.6, dashDamage: 17, dashCooldown: 4 },
+  /** Gran Lagarto: cifras de RE·IMAGE en metros, con más vida porque aquí peleáis tres. */
+  fatlizard: { hp: 2850, scale: 1.3, speed: 3.4, armor: 0.35, openMult: 1.5, rollSpeed: 18.5, rollDamage: 19, wall: 16.6, trailEvery: 2.4, trailRadius: 1.15, trailTime: 3.2, trailDamage: 9, dizzy: 2.6, inhale: 1, flameTime: 1.7, flameRange: 12, flameHalf: 0.36, flameDamage: 15, pant: 1.7, douseTime: 3.4, flopTime: 0.85, flopRadius: 5.2, flopDamage: 18, flopRest: 1, ringSpeed: 11, ringDamage: 12, ringRange: 16, rockRadius: 1.9, rockDamage: 14, tailWarn: 0.55, tailReach: 5.4, tailDamage: 15 },
   ember: { radius: 4.2, damage: 22, rest: 7 },
   thorns: { damage: 18, time: 3, radius: 1.9, dps: 14, cooldown: 0.6 },
   coil: { hits: 4, cycle: 4.4, live: 2.4, shock: 9 },
@@ -156,7 +178,7 @@ export const CONFIG = {
   moonMoth: { hp: 640, scale: 2.5, range: 60, lightRange: 60, dive: 23, damage: 16, gustDamage: 12, windup: 0.6, cooldown: 1.6, rest: 2.6 },
   fencer: { hp: 420, speed: 7.5, reach: 2.9, damage: 9, lungeDamage: 15, block: 0.5 },
   weaver: { hp: 520, scale: 1.9, slamDamage: 20, slamRadius: 5, slamCooldown: 5, downTime: 2.4, mark: 0.65, roam: 11 },
-  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80] } as Record<string, [number, number]>,
+  drops: { weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -227,6 +249,9 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   { group: 'Slime Metálico', items: [
     ['metal.jab', 'Puñetazo: daño', 1, 40, 1], ['metal.jabRange', 'Puñetazo: alcance', 2, 8, 0.2], ['metal.zipSpeed', 'Impulso: velocidad', 15, 90, 1], ['metal.zipCooldown', 'Impulso: recarga (s)', 0, 4, 0.05], ['metal.orbDamage', 'Esfera Tesla: daño por rayo', 1, 40, 1], ['metal.orbCooldown', 'Esfera Tesla: recarga (s)', 0, 20, 0.5], ['metal.surfSpeed', 'Surf: velocidad', 10, 45, 1],
   ] },
+  { group: 'Lobo-Dragón', items: [
+    ['wolfdragon.claw1', 'Zarpazo: daño', 1, 40, 1], ['wolfdragon.time', 'Zarpazo: ritmo (s)', 0.12, 0.6, 0.01], ['wolfdragon.heat', 'Calor por golpe', 1, 60, 1], ['wolfdragon.furyTime', 'Furia ígnea (s)', 1, 20, 0.5], ['wolfdragon.flameDps', 'Lanzallamas: daño por segundo', 1, 100, 1], ['wolfdragon.pounceSpeed', 'Zarpada: velocidad', 8, 45, 1], ['wolfdragon.runSpeed', 'Carrera a cuatro patas', 10, 45, 1],
+  ] },
   { group: 'Equipo y amuletos', items: [['swap.cooldown', 'Espera del relevo (s)', 0, 10, 0.5], ['amulets.glideFall', 'Planeo: caída (m/s)', 1, 10, 0.2]] },
   { group: 'Cámara', items: [
     ['camera.distance', 'Distancia', 3, 14, 0.2], ['camera.height', 'Altura', 0.5, 3, 0.05], ['camera.pitch', 'Inclinación', -0.1, 0.9, 0.02],
@@ -239,7 +264,7 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
     ['wolf.speed', 'Lobo: velocidad', 3, 18, 0.5], ['wolf.windup', 'Lobo: aviso (s)', 0.1, 1, 0.02], ['wolf.biteDamage', 'Lobo: daño', 0, 50, 1],
     ['shooter.fireRate', 'Tirador: cadencia (s)', 0.4, 4, 0.1], ['shooter.projSpeed', 'Tirador: proyectil', 5, 40, 1],
     ['treant.throwCooldown', 'Treant: cadencia (s)', 0.6, 5, 0.1], ['spider.webTime', 'Araña: enredo (s)', 0, 5, 0.1], ['fairy.drain', 'Hada: maná por segundo', 0, 5, 0.1],
-    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['mecha.hp', 'Mecha Goblin: vida', 200, 4000, 50], ['witch.hp', 'Bruja: vida', 200, 4000, 50], ['scrapBoss.hp', 'Chatarrón: vida', 100, 2000, 20], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
+    ['orc.axeDamage', 'Orco: hacha', 0, 50, 1], ['orcChief.hp', 'Caudillo: vida', 100, 2000, 20], ['weaver.hp', 'Tejedora: vida', 100, 2000, 20], ['moonMoth.hp', 'Polilla lunar: vida', 100, 2000, 20], ['bigSlime.hp', 'Gran Slime: vida', 100, 2000, 20], ['mecha.hp', 'Mecha Goblin: vida', 200, 4000, 50], ['witch.hp', 'Bruja: vida', 200, 4000, 50], ['scrapBoss.hp', 'Chatarrón: vida', 100, 2000, 20], ['fatlizard.hp', 'Gran Lagarto: vida', 200, 4000, 50], ['fencer.hp', 'Esgrimista: vida', 100, 1500, 20],
     ['enemies.attackTokens', 'Atacan a la vez', 1, 6, 1], ['enemies.respawnDelay', 'Reaparecen (s)', 2, 90, 1],
   ] },
 ];

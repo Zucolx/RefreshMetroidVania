@@ -1,7 +1,7 @@
 // Textos de la historia. Parten de RE·IMAGE; se adaptan donde el mundo 3D lo pide.
 export const TEXTS = {
   passages: {
-    west: 'El camino de la fragua. Un desprendimiento corta el paso y, al otro lado, los enanos golpean la roca. Tardarán en abrirlo.',
+    west: 'El camino de la fragua. Un desprendimiento corta el paso y, al otro lado, los enanos golpean la roca. A este ritmo les queda para meses. Con una buena bomba, para un momento.',
     north: 'El camino del valle. La guardia ha bajado el rastrillo: nadie sale hacia el castillo hasta nueva orden.',
     exit: 'La senda del Claro de las hadas. Un velo de luz la cierra, tibio al tacto. No es el momento… todavía.',
     thorn: 'El camino del Bosque espinoso. Las zarzas se cierran al acercar la mano, como si alguien las avisara. Al otro lado, muy lejos, una risa.',
@@ -37,6 +37,11 @@ export const TEXTS = {
   scoreGlade: ['Nana de la primera hada', 'Se canta bajito y sin letra. Al dorso, con tinta que brilla: «Mientras alguien la recuerde, el Ojo no sabrá dónde estamos».'],
   mist: 'Un velo de luz tibia cierra la senda del claro. Dentro se oyen risas muy pequeñas, como si alguien os estuviera mirando.',
   scoreValley: ['Toque de anochecer', 'Tres campanadas y un silencio. Al dorso, con otra letra: «El conde ha pedido que dejemos de tocar. Dice que el reloj del castillo se atrasa cuando nos oye».'],
+  scoreForge: ['Martillo y yunque', 'Compás de dos por cuatro, sin melodía: solo golpes. Al dorso, con carbón: «Si la montaña no sigue el ritmo, golpea más despacio. Es muy mayor».'],
+  minedoor: 'Un portón de roble y hierro, con el dintel tallado a martillo: «Pasa, pero limpia las botas». Está atrancado por orden de Maese Brok.',
+  plug: 'Un tapón de magma a medio cuajar cierra la grieta. Por las rendijas se cuela un ronquido, largo y profundo. Haría falta algo capaz de enfriarlo de golpe.',
+  clawwall: 'Una pared llena de surcos, de abajo arriba. Son marcas de garras: alguien sube por aquí a menudo. Con las manos no hay quien se agarre.',
+  coldanvil: 'El yunque está frío. Encima, un martillo bien colocado y una nota: «Vuelvo cuando vuelva el fuego».',
   score: ['Canción del primer brote', 'Antes de que hubiera reinos, el bosque ya guardaba el agua. Los antiguos lo llamaban «el que recuerda».'],
 };
 
@@ -100,6 +105,11 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
     [(h) => h('lino_fin'), ['He ido a la casa del jardín a regar. Había una regadera junto a la lápida. No era mía.', 'No pregunto. En este oficio se aprende a no preguntar quién riega.']],
     [() => true, ['En casa. He besado una valla. No se lo contéis a nadie.', 'Abajo, junto a la Rosaleda, hay una casa sin nadie. Era de una mujer que sabía más de rosas que todos nosotros juntos.']],
   ],
+  cocinero: [
+    [(h) => h('fragua_viva'), ['¡Horno! ¡Tengo horno! Llevaba un mes friendo piedras.', 'Hoy hay estofado de verdad. El pan sigue siendo pan de enano. Hay tradiciones que no se tocan.']],
+    [(h) => h('crias_fin'), ['Brasa se me ha metido en la olla. Dice Runa que es buena señal. La sopa opina otra cosa.', 'El pan de los enanos es duro como la piedra. No es un insulto: es la receta.']],
+    [() => true, ['El pan de los enanos es duro como la piedra. No es un insulto: es la receta.', 'Sin fuego en los hornos solo puedo servir cosas frías. Sopa fría. Asado frío. Té frío. Empiezan a mirarme mal.', 'Si subís al volcán, no piséis donde borbotea. O pisad, si tenéis prisa por subir.']],
+  ],
   zarzamora: [
     [(h) => h('lino_fin'), ['Rosaura. Claro que me acuerdo. Me enseñó a injertar cuando yo ya era vieja y ella todavía no.', 'Un día dejó de bajar al mercado. Y ninguno subimos a preguntar. Eso también es una espina.']],
     [() => true, ['Los elfos cuidamos estas rosas desde antes de que el cielo tuviera ojos.', 'La bruja sembró zarzas en el camino y nos dejó aislados. Gracias por abrirlo.', 'El rosal templador de la plaza afila las hojas élficas. Pregunta a la maestra Espina.']],
@@ -141,12 +151,14 @@ export const SEALED: Record<string, [string, string]> = {
   taller: ['taller', 'Tras la valla de rayos del taller'],
   espinas: ['zarzal', 'Bajo un suelo agrietado'], hoyo: ['zarzal', 'Bajo un suelo agrietado'], guarida: ['cima', 'En la guarida de la bruja'], pueblo: ['rosas', 'En el Pueblo de las Rosas'], corral: ['rosas', 'En el Pueblo de las Rosas'],
   'vault-estoque': ['estoque', 'Tras una cerradura de espino'], 'vault-duelista': ['duelista', 'Tras una cerradura de espino'], 'vault-aguja': ['aguja', 'Tras una cerradura de espino'], 'vault-aguijon': ['aguijon', 'Tras una cerradura de espino'], 'vault-alfiler': ['alfiler', 'Tras una cerradura de espino'],
+  boca: ['mina', 'Dentro del volcán'], superior: ['mina', 'Dentro del volcán'], camara: ['mina', 'Dentro del volcán'], osario: ['mina', 'Dentro del volcán'], losas: ['mina', 'Dentro del volcán'], chimenea: ['mina', 'Dentro del volcán'], volcan: ['mina', 'Dentro del volcán'], lagarto: ['lagarto', 'Tras un tapón de magma'],
+  'vault-escoria': ['escoria', 'Por una rendija estrecha'], 'vault-ceniza': ['ceniza', 'Tras un velo de ánimas'], 'vault-crisol': ['crisol', 'Tras una puerta galvánica'], 'vault-lima': ['lima', 'Tras una cerradura de espino'],
   'vault-esqueje': ['esqueje', 'Tras una reja oxidada'], 'vault-trepadora': ['trepadora', 'Por una rendija estrecha'], 'vault-sepia': ['sepia', 'Tras un velo de ánimas'], 'vault-dedal': ['dedal', 'Tras una cerradura de espino'], 'vault-corchete': ['corchete', 'Tras una cerradura de espino'],
   'vault-sumidero': ['sumidero', 'Por una rendija estrecha'], 'vault-alambique': ['alambique', 'Tras una reja oxidada'], 'vault-condensador': ['condensador', 'Tras una puerta galvánica'], 'vault-acumulador': ['acumulador', 'Tras una puerta galvánica'], 'vault-molino': ['molino', 'Tras una puerta galvánica'], 'vault-relojero': ['relojero', 'Tras una puerta galvánica'], 'vault-rocio': ['rocio', 'Tras una puerta galvánica'], 'vault-turbina': ['turbina', 'Tras una puerta galvánica'],
   poza: ['poza', 'Bajo un suelo agrietado'], 'vault-jardin': ['jardin', 'Tras un velo de ánimas'], 'vault-capullo': ['capullo', 'Tras una reja oxidada'],
 };
 /** Tesoros que se ganan hablando: se suman al recuento. */
-export const GIFTS = { heart: 1, gem: 3 };
+export const GIFTS = { heart: 2, gem: 4 };
 export const TIPS: Record<string, string> = {
   poseido: 'Un ojo en rombo sobre la cabeza: el Ojo lo mira a él y él te mira a ti. Los poseídos aguantan más y lanzan esquirlas, pero sueltan el doble de monedas.',
   brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
@@ -194,6 +206,19 @@ export const TIPS: Record<string, string> = {
   viento: 'Con el amuleto de viento, todos planean: mantén {jump} después del doble salto.',
   fuego: 'Con el amuleto de fuego, {boom} lanza tres bolas. Queman las telarañas gruesas.',
   tierra: 'Con el amuleto de tierra, cae desde muy alto para crear una onda: rompe el suelo agrietado. Un salto alto cargado ({focus} + {jump}) basta.',
+  lagarto: 'Al lagarto de fuego se le hincha la garganta antes de escupir: apártate de lado, o golpéalo en ese instante y se atragantará. Panza arriba recibe más daño.',
+  golem: 'El gólem de lava estalla dos segundos después de caer: aléjate, o empújalo contra los demás. La magia de agua lo vuelve piedra y se desmorona sin ruido.',
+  lagartazo: 'Hecho una bola, el Gran Lagarto casi no nota los golpes. Hazle rodar contra las paredes: acaba mareado. Un escudo a tiempo también lo frena.',
+  boca: 'Cuando el Gran Lagarto coge aire, abre la boca. Magia cargada de agua, ahí dentro: mantén {magic} y suelta.',
+  apagado: '¡Apagado! Mientras esté gris no puede escupir fuego y todo le duele más.',
+  magma: 'Amuleto de magma: camina sobre la lava y cuajará bajo tus pies. No te pares: el basalto dura poco. Comparte pétalo con el de tierra.',
+  basalto: 'La lava se enfría donde pisas. Sigue andando: cada losa aguanta un par de segundos.',
+  respiradero: 'Cuando un respiradero borbotea, está a punto de soplar. Súbete para salir volando, o lleva hasta él a los enemigos.',
+  lobodragon: 'Lobo-Dragón: {attack} da zarpazos y cada uno calienta sus garras; al rojo vivo entra en Furia ígnea. Mantén {attack} y suelta: lanzallamas. {special}: se abalanza y se agarra al lomo; cuanto más lo mantienes, más lejos llega.',
+  furia: '¡Furia ígnea! Durante unos segundos corre más, sus garras queman y el lanzallamas llega más lejos.',
+  trepar: 'El Lobo-Dragón trepa por las paredes arañadas: empuja hacia ella para subir y pulsa {jump} para soltarte. Hay una en cada tierra que ya conoces.',
+  vagoneta: 'La vagoneta corre sola. {jump} salta los tramos sin vía y {attack} golpea los faroles al pasar.',
+  crias: 'Acércate despacio a una cría de lagarto y pulsa {item} para que se suba a tu mochila.',
   yunque: 'Las monedas de plata mejoran a cada compañero en el yunque de Dura.',
   hablar: 'Acércate a alguien y pulsa {item} para hablar. Las mesas sirven para descansar y guardar.',
   mapa: 'Pulsa {menu} para ver el mapa. Desde él puedes viajar a cualquier mesa en la que te hayas sentado.',

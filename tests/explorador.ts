@@ -14,8 +14,8 @@ export class Explorer {
   private at(i: number, j: number): Spot[] {
     const k = i + ',' + j; let l = this.layers.get(k); if (l) return l;
     l = []; const x = i * CELL, z = j * CELL; let y = 95;
-    if (this.g.level.inside(x, z)) for (let n = 0; n < 8; n++) {
-      const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break;
+    if (this.g.level.inside(x, z)) for (let n = 0, k = 0; n < 8 && k < 70; k++) {
+      const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break; if (h.y > y - 0.01) { y -= 1; continue; } n++; // dentro de una roca gruesa: sigue bajando
       // Suelo pisable, con sitio para estar de pie y sin peligro.
       if (h.ny > 0.62 && !this.g.physics.cast({ x, y: h.y + 0.15, z }, 0, 1, 0, 1.6) && !hazardAt(this.g.level, { x, y: h.y, z })) l.push({ x, y: h.y, z });
       y = h.y - 0.9; if (y < -20) break;
@@ -24,7 +24,8 @@ export class Explorer {
     const w = surface(this.g.level, x, z); if (w > -90 && this.g.level.inside(x, z)) { const f = w - C.swim.float, b = this.g.physics.ground(x, w + 0.5, z, 12); if ((!b || b.y < w - C.swim.deep) && w - this.g.level.height(x, z) < 9 && !this.g.physics.cast({ x, y: w, z }, 0, 1, 0, 0.9)) l.push({ x, y: f, z, swim: true }); }
     this.layers.set(k, l); return l;
   }
-  run(from: Spot): this {
+  /** `drop`: caída máxima que se acepta (para fingir que no se salta a un cráter). */
+  run(from: Spot, drop = Infinity): this {
     const cell = (v: number) => Math.round(v / CELL), start = this.at(cell(from.x), cell(from.z)).sort((a, b) => Math.abs(a.y - from.y) - Math.abs(b.y - from.y))[0];
     const q = [start]; this.reached.add(start); const P = this.g.physics;
     const boost = this.g.props.list.filter((p) => p.def.kind === 'bounce' || p.def.kind === 'wind' || p.def.kind === 'bubble').map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.def.r ?? 1, up: p.def.kind === 'wind' || p.def.kind === 'bubble' ? p.def.h! + 4 : p.def.v! ** 2 / 124 + 4 }));
@@ -33,7 +34,7 @@ export class Explorer {
       for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) {
         if ((!di && !dj) || Math.hypot(di, dj) > R + 0.3) continue;
         for (const t of this.at(i + di, j + dj)) {
-          const dy = t.y - s.y, far = Math.hypot(di, dj) > 3.2; if (dy > (far && !b ? 2 : up) || this.reached.has(t)) continue;
+          const dy = t.y - s.y, far = Math.hypot(di, dj) > 3.2; if (dy > (far && !b ? 2 : up) || -dy > drop || this.reached.has(t)) continue;
           const y = Math.max(s.y, t.y) + 1.1;
           if (!P.sees({ x: s.x, y: s.y + 0.5, z: s.z }, { x: s.x, y, z: s.z }) || !P.sees({ x: s.x, y, z: s.z }, { x: t.x, y, z: t.z }) || !P.sees({ x: t.x, y, z: t.z }, { x: t.x, y: t.y + 0.5, z: t.z })) continue;
           this.reached.add(t); q.push(t);

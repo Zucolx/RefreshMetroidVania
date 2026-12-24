@@ -11,7 +11,7 @@ export type Mood = 'normal' | 'pain' | 'calm' | 'fierce';
 /** Rasgos de cada cual. 1 es la medida normal. */
 export interface Face {
   jaw?: number; chin?: number; long?: number; ear?: number; nose?: number; noseW?: number; lips?: number;
-  eye?: { w?: number; h?: number; tilt?: number; gap?: number };
+  eye?: { w?: number; h?: number; tilt?: number; gap?: number; /** Pupila rasgada de fiera. */ slit?: boolean };
   brow?: { thick?: number; tilt?: number; arch?: number; color?: string };
   mouth?: { w?: number; curve?: number; smirk?: number };
   marks?: ('pecas' | 'cicatriz' | 'barba' | 'arrugas' | 'colorete')[];
@@ -131,7 +131,7 @@ function carve(col: Colors, f: Face, lite: boolean): HeadParts {
     const almond = [...line(15, (t) => { const x = -ew + 2 * ew * t; return out(x, hi(x)); }), ...line(13, (t) => { const x = ew - 2 * ew * t; return out(x, lo(x)); }).slice(1, -1)], inside = (q: XY[], m = 0.0004): XY[] => q.map(([x, y]) => out(x, Math.min(hi(x) - m, Math.max(lo(x) + m, y)))), oval = (x: number, y: number, a: number, b: number, n = 22): XY[] => line(n + 1, (t) => [x + Math.cos(t * 6.2832) * a, y + Math.sin(t * 6.2832) * b] as XY).slice(0, -1);
     // Iris grande que llena el ojo: borde oscuro, color, pupila y un brillo
     const ix = -0.002, iy = 0.0005, ir = 0.0158 * (0.45 + 0.55 * (e.w ?? 1)), iv = Math.max(0.0165, eh * 0.98); A.push(patch(almond, ball, 0, '#fbf9f4'));
-    A.push(patch(inside(oval(ix, iy, ir, iv)), ball, 0.0006, tint(col.eyes, '#14142c', 0.66)), patch(inside(oval(ix, iy - 0.0012, ir * 0.83, iv * 0.84)), ball, 0.0011, col.eyes), patch(inside(oval(ix, iy - iv * 0.4, ir * 0.6, iv * 0.38)), ball, 0.0015, tint(col.eyes, '#ffffff', 0.36)), patch(inside(oval(ix, iy + 0.0008, ir * 0.43, iv * 0.47)), ball, 0.0019, '#10101f'));
+    A.push(patch(inside(oval(ix, iy, ir, iv)), ball, 0.0006, tint(col.eyes, '#14142c', 0.66)), patch(inside(oval(ix, iy - 0.0012, ir * 0.83, iv * 0.84)), ball, 0.0011, col.eyes), patch(inside(oval(ix, iy - iv * 0.4, ir * 0.6, iv * 0.38)), ball, 0.0015, tint(col.eyes, '#ffffff', 0.36)), patch(inside(oval(ix, iy + 0.0008, ir * (e.slit ? 0.2 : 0.43), iv * (e.slit ? 0.78 : 0.47))), ball, 0.0019, '#10101f'));
     A.push(patch(inside(oval(ix - s * 0.0056, iy + iv * 0.4, 0.0046, 0.0055, 14), 0.0016), ball, 0.0027, '#ffffff'));
     // Párpado de arriba: borde grueso y oscuro que acaba en punta, y pliegue de piel
     const up = line(17, (t) => { const x = -ew * 1.04 + 2.2 * ew * t; return out(x, x > ew ? hi(ew) + (x - ew) * 0.42 : hi(x) + 0.0006); }), low = line(9, (t) => { const x = -ew * 0.1 + 1.08 * ew * t; return out(x, lo(x) - 0.0005); });

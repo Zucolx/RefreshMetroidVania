@@ -17,6 +17,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: .08em .45em; border-radi
 .bar i { position: absolute; inset: 2px; right: auto; border-radius: 3px; transition: width .12s; } .bar .lag { background: #fff; transition: width .5s .25s; } .bar.hp .v { background: linear-gradient(#a92a4b, var(--pri)); }
 .bar b { position: absolute; inset: 0; text-align: right; padding-right: 7px; font-size: 12px; line-height: 18px; color: #fff; font-variant-numeric: tabular-nums; }
 .bar.mp { height: 11px; width: 82%; } .bar.mp .v { background: linear-gradient(#73b8ff, #2f6fd6); } .bar.mp.low { animation: shake .3s; }
+.bar.heat { height: 9px; width: 66%; grid-column: 2; } .bar.heat .v { background: linear-gradient(90deg, #c5a059, #ff7a2a); } .bar.heat.on .v { background: linear-gradient(90deg, #ff4a1e, #ffd23a); } .bar.heat.on { box-shadow: 0 0 10px #ff6a2ab0; }
 .pots { display: flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 600; } .pots span { width: 13px; height: 17px; border-radius: 3px 3px 7px 7px; background: #c23a4a; border: 2px solid var(--ink); border-top-width: 4px; } .pots span.off { background: #fff8; border-color: #1e1e1e66; }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .info { position: absolute; right: 24px; top: 20px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; display: grid; gap: 6px; justify-items: end; }

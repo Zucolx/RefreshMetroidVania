@@ -25,7 +25,7 @@ export class Compass {
 
   /** Qué impide cogerlo todavía. */
   static barrier(p: Prop, g: Game): string {
-    const s = g.story!, seal = SEALED[p.def.id]; if (seal && !s.has('gate:' + seal[0])) return seal[1];
+    const s = g.story!, seal = SEALED[p.def.id]; if (seal && !s.has('gate:' + seal[0])) return seal[1]; if (p.def.id.startsWith('garra-') && !s.has('lobo_une')) return 'En lo alto de una pared arañada';
     const l = p.def.lock; if (l && !s.has(l)) { const k = l.split(':')[0]; return k === 'camp' ? 'Lo guardan unos enemigos' : k === 'bell' ? 'Haz sonar las tres campanas' : k === 'arena' ? 'Supera la sala de desafío' : k === 'vuelta' ? 'Da una vuelta al circuito' : 'Sigue a la luz perdida'; } return '';
   }
   update(dt: number, g: Game): void {

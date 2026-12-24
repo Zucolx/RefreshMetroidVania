@@ -78,7 +78,7 @@ test('las puertas de habilidad solo ceden a lo suyo, y se recuerdan', () => {
   const w = new Team('artificiero', 'amulet_fuego', 'amulet_tierra'), r = w.prop('rubble', 'cantera'); w.put(r.pos, 9); w.g.areaDamage(r.pos, 8, 10, 0, 'explosion'); assert.ok(!r.on); w.p.yaw = -Math.PI / 2; w.cam = -Math.PI / 2; w.inp.stick = { x: 0, y: 0.2 }; w.run(0.1); w.inp.stick = { x: 0, y: 0 }; w.hold('attack', 1).run(2.6); assert.ok(r.on, 'la bomba abre el derrumbe'); assert.ok(w.s.has('gate:cantera'));
   const n = w.prop('web', 'nido'); w.put(n.pos, 8); w.p.mana = 15; w.p.yaw = -Math.PI / 2; w.tech('special', 1.5); assert.ok(n.on, 'el fuego quema la telaraña');
   const s = w.prop('slab', 'hondo1'); w.put(s.pos); w.tap('jump', 1.2); assert.ok(!s.on, 'un salto normal no basta'); w.inp.hold('focus'); w.run(STEP); w.inp.hold('jump'); w.run(1.5); w.inp.hold('jump', false); w.run(STEP); w.inp.hold('focus', false); w.run(2); assert.ok(s.on, 'la caída alta lo rompe'); assert.ok(w.p.pos.y < 2);
-  const g = new Game({ level, enemies: false, progress: w.saved! }); assert.ok(g.props.list.filter((p) => p.def.kind === 'rubble' || p.def.kind === 'web').every((p) => p.on));
+  const g = new Game({ level, enemies: false, progress: w.saved! }); assert.ok(g.props.list.filter((p) => (p.def.kind === 'rubble' || p.def.kind === 'web') && p.def.id !== 'fragua').every((p) => p.on));
 });
 test('sala de desafío: se cierra, tres oleadas y premio; si cae el equipo, se reinicia', () => {
   const w = new Team('espadachin', 'gate:cantera'), d = level.arenas.find((a) => a.id === 'forja')!, a = w.g.arenas.list.find((k) => k.def === d)!; w.put(d); w.run(1.5); assert.equal(a.state, 'fight'); assert.equal(w.g.arenas.active, a);

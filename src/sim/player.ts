@@ -13,6 +13,9 @@ import type { Kit, KitInput } from './kits/kit.ts';
 import { Mage } from './kits/mage.ts';
 import { Metal } from './kits/metal.ts';
 import { Duelist } from './kits/duelist.ts';
+import { WolfDragon } from './kits/wolfdragon.ts';
+import type { Cart } from './cart.ts';
+import { Floe } from './paint.ts';
 import { Painter } from './kits/painter.ts';
 import { Swordsman } from './kits/swordsman.ts';
 import type { Bug } from './enemies/bog.ts';
@@ -27,7 +30,8 @@ export class Player extends Actor {
   // --- Equipo ---
   who: CharId = 'espadachin';
   team: CharId[] = ['espadachin'];
-  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this), esgrimista: new Duelist(this) };
+  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this), esgrimista: new Duelist(this), lobodragon: new WolfDragon(this) };
+  /** Montado en la vagoneta de la mina. */ cart: Cart | null = null; private slab: V3 | null = null;
   /** Mosquito agarrado a la espalda. */
   leech: Bug | null = null; private mudAt = 0;
   kit: Kit = this.kits.espadachin;
@@ -140,6 +144,7 @@ export class Player extends Actor {
     if (this.dead) { this.updateDead(dt, g); return; }
 
     if (this.resting) { this.updateRest(dt, g, f); return; }
+    if (this.cart) { this.cart.update(dt, g, f); return; }
     // Palanca → mundo, según la cámara.
     const s = Math.sin(camYaw), c = Math.cos(camYaw);
     this.move = { x: s * f.my - c * f.mx, z: c * f.my + s * f.mx };
@@ -411,7 +416,7 @@ export class Player extends Actor {
   }
 
   private updateGroundState(dt: number, g: Game): void {
-    const hz = hazardAt(g.level, this.pos, 0, true);
+    if (this.amulets.has('magma')) this.cool(g); const hz = hazardAt(g.level, this.pos, 0, true);
     if (hz || this.pos.y < -30) {
       this.damage(hz ? C.hazards[hz.kind] : 10, g);
       g.emit('hazard', this.pos, { kind: hz?.kind });
@@ -424,6 +429,12 @@ export class Player extends Actor {
     if (this.safeT > 0.25 && !hazardNear(g.level, this.pos, 1.2)) this.safe = { ...this.pos };
   }
 
+  /** Amuleto de magma: la lava cuaja justo donde se va a pisar. */
+  private cool(g: Game): void {
+    const B = C.basalt, k = 0.07, x = this.pos.x + this.vel.x * k, z = this.pos.z + this.vel.z * k, y = g.level.lava(x, z); if (y < -90 || this.pos.y > y + 2.4 || this.pos.y < y - 0.6 || this.vel.y > 2 || g.level.height(x, z) > y - 0.05) { if (this.onGround && y < -90) this.slab = null; return; }
+    if (this.speed < 1.5 && this.pos.y < y + 0.9) return; // parado no cuaja nada nuevo
+    if (this.slab && dist2(this.slab, { x, z }) < B.gap && g.floes.some((f) => !f.dead && f.hot && f.t < B.time * 0.6 && dist2(f.pos, { x, z }) < B.gap)) return; const at = { x, y, z }; this.slab = at; g.floes.push(new Floe(g, at, true)); g.emit('basalt', { ...at, y: y + 0.3 }); g.story?.tip('basalto');
+  }
   private damage(v: number, g: Game): void {
     // En un duelo amistoso nadie cae: se para en el último toque.
     if (v >= this.hp && g.arenas.yield(g)) { this.hp = Math.max(1, this.hp); return; }
@@ -438,9 +449,9 @@ export class Player extends Actor {
     this.dead = true; this.deadT = 0; g.setLock(null);
   }
 
-  hurt(dmg: number, from: V3, g: Game, o: { projectile?: boolean; attacker?: Enemy; /** Quién lo ha lanzado. */ shooter?: Enemy } = {}): HurtResult {
-    if (this.dead || this.dashT > 0 || this.kit.invulnerable() || o.attacker && (this.kit.ethereal || o.attacker.charmT > 0)) return 'ignored';
-    dmg = Math.max(1, Math.round(dmg * this.kit.takenMult()));
+  hurt(dmg: number, from: V3, g: Game, o: { projectile?: boolean; /** Quema: el amuleto de magma lo rebaja. */ fire?: boolean; attacker?: Enemy; /** Quién lo ha lanzado. */ shooter?: Enemy } = {}): HurtResult {
+    if (this.dead || this.cart || this.dashT > 0 || this.kit.invulnerable() || o.attacker && (this.kit.ethereal || o.attacker.charmT > 0)) return 'ignored';
+    dmg = Math.max(1, Math.round(dmg * this.kit.takenMult() * (o.fire && this.amulets.has('magma') ? 0.5 : 1)));
     const dx = this.pos.x - from.x, dz = this.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
     const shoved = (v: number) => { if (o.attacker) { o.attacker.vel.x -= dx / d * v; o.attacker.vel.z -= dz / d * v; } };
     if (this.shieldT > 0) { shoved(10); g.emit('block', from); if (this.amulets.has('espinas')) this.bristle(g, o.attacker ?? o.shooter); return 'blocked'; }

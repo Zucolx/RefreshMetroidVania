@@ -76,6 +76,32 @@ export const LOOKS = {
     family: { ...FAMILIES.alta, girth: 0.92, shoulder: 0.165 }, skin: '#f0caa8', hair: '#2c2448', hairLight: '#463a6c', eyes: '#3a9ad0',
     torso: '#f2f0ee', trim: '#c5a059', belt: '#c8304a', pants: '#2f2a44', boots: '#241c34', cuff: '#c8304a', glove: '#f2f0ee', hairStyle: 'tail', scarf: '#c8304a',
   },
+  // --- Fragua enana y Volcán (colores de RE·IMAGE) ---
+  lobodragon: {
+    face: { jaw: 1.1, chin: 0.6, long: 1.02, nose: 0.1, noseW: 1, ear: 0.1, eye: { tilt: 0.26, h: 0.94, w: 1.1, slit: true }, brow: { thick: 1.5, tilt: 0.34, arch: 0.002, color: '#8a2014' }, mouth: { w: 0.5, curve: -0.001 }, lips: 0 },
+    family: FAMILIES.fiera, skin: '#eab48c', hair: '#d83a2a', hairLight: '#ea5a3e', eyes: '#ffb000',
+    torso: '#3a2a30', trim: '#5a4450', belt: '#ff7a3a', pants: '#2a2026', boots: '#1a1214', cuff: '#eab48c', glove: '#eab48c', hairStyle: 'messy', beast: true,
+  },
+  brok: {
+    face: { jaw: 1.06, chin: 0, long: 0.95, nose: 1.35, noseW: 1.7, eye: { tilt: 0.02, h: 0.82 }, brow: { thick: 1.9, tilt: 0.12, color: '#c8c2bc' }, marks: ['arrugas', 'cicatriz'] },
+    family: { ...FAMILIES.robusta, height: 0.8, girth: 1.56, head: 1.16, shoulder: 0.222 }, skin: '#d89a70', hair: '#b8b0aa', hairLight: '#e0dad4', eyes: '#5a4a3a', old: true,
+    torso: '#6a3a2a', trim: '#c9a227', belt: '#2a1c16', pants: '#3f332e', boots: '#2a2220', cuff: '#5a4030', glove: '#4a3a30', hairStyle: 'messy', beard: '#c8c2bc', apron: '#4a3428', goggles: '#c9a227',
+  },
+  runa: {
+    face: { jaw: 1, chin: 0, long: 0.93, nose: 0.85, noseW: 1.35, lips: 0.4, eye: { tilt: 0.06, h: 1.08, w: 1.05 }, brow: { thick: 1, tilt: 0.02, arch: 0.007 }, mouth: { curve: 0.0028 }, marks: ['colorete', 'pecas'] },
+    family: { ...FAMILIES.robusta, height: 0.74, girth: 1.3, head: 1.18, shoulder: 0.19 }, skin: '#eebd92', hair: '#e8a23a', hairLight: '#ffc862', eyes: '#c0602a', lashes: true,
+    torso: '#c85a2a', trim: '#ffd27a', belt: '#4a2a1a', pants: '#5a3a2a', boots: '#3a2620', cuff: '#8a3a1a', glove: '#7a5a3a', hairStyle: 'long', apron: '#8a6a4a', scarf: '#ffb347',
+  },
+  tolva: {
+    face: { jaw: 1.04, chin: 0, long: 0.94, nose: 1.2, noseW: 1.5, eye: { tilt: 0.02, h: 1.05 }, brow: { thick: 1.3, tilt: -0.04 }, mouth: { w: 1.1, curve: 0.002, smirk: 1 }, marks: ['pecas'] },
+    family: { ...FAMILIES.robusta, height: 0.76, girth: 1.36, head: 1.15, shoulder: 0.2 }, skin: '#e8b084', hair: '#a8481e', hairLight: '#c8683a', eyes: '#4a7a8a',
+    torso: '#4a5a6a', trim: '#c9a227', belt: '#2f241c', pants: '#4a4038', boots: '#30261f', cuff: '#5a4a3a', glove: '#e8b084', hairStyle: 'short', beard: '#b8542a', hat: { kind: 'guard', color: '#d8a020', band: '#5a4a2a' }, strap: '#3f2c20',
+  },
+  cocinero: {
+    face: { jaw: 1.08, chin: 0, long: 0.94, nose: 1.15, noseW: 1.8, eye: { tilt: -0.02, h: 0.9 }, brow: { thick: 1.5, tilt: -0.06, color: '#d8d8e0' }, mouth: { curve: 0.0024 }, marks: ['colorete'] },
+    family: { ...FAMILIES.robusta, height: 0.75, girth: 1.66, head: 1.17, shoulder: 0.205 }, skin: '#ecb890', hair: '#d8d8e0', hairLight: '#ffffff', eyes: '#6a5a4a',
+    torso: '#8a8a5a', trim: '#f0e8d4', belt: '#4a3a2a', pants: '#5a4a3a', boots: '#3a2c24', cuff: '#8a8a5a', glove: '#ecb890', hairStyle: 'short', beard: '#d8d8e0', apron: '#f4eee0', hat: { kind: 'baker', color: '#ffffff', band: '#e8e0cc' },
+  },
   // --- Bosque espinoso y Pueblo de las Rosas (colores de RE·IMAGE) ---
   bruja: {
     face: { jaw: 0.96, chin: 2.3, long: 1.06, nose: 2.1, noseW: 1.05, ear: 1.3, lips: 0.12, eye: { tilt: 0.26, h: 0.78, w: 1.1 }, brow: { thick: 1.1, tilt: 0.36, arch: 0.006, color: '#6a5a80' }, mouth: { w: 1.35, curve: 0.0036 }, marks: ['arrugas'] },

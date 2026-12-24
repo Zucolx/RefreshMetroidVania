@@ -65,7 +65,7 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
     const bare = Math.max(disc(x, z, OX, OZ, 30, 4) * (0.72 + n * 0.3), smooth(clamp((13 - Math.abs(x - gorge(z))) / 2, 0, 1)) * 0.8, disc(x, z, SX, SZ, 7.5, 1.2), disc(x, z, KX, KZ, 18, 6) * 0.5), wheat = disc(x, z, FX, FZ, 25 + (noise(x / 11, z / 11) - 0.5) * 12, 4) * (1 - path);
     return { path: Math.max(path, bare * 0.8 * (1 - stone)), stone, forest: wheat, grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (1 - wheat * 0.75) * (0.62 + n * 0.55), 0, 1) };
   };
-  const { local, wall, build, prop, post, pillar, chest, ring, bounce, table, npc, foe, vault } = placer(height, o), { solids, props, trees, arenas } = o;
+  const { local, wall, build, prop, post, pillar, chest, ring, bounce, table, npc, foe, vault, tower } = placer(height, o), { solids, props, trees, arenas } = o;
 
   // ================= Valdecuervo, el pueblo vacío =================
   /** Casa en ruinas: medio tejado hundido y un altillo de madera al que se puede subir. */
@@ -115,7 +115,7 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
     [{ type: 'orc', x: 8, z: 0, elite: true }, { type: 'wolf', x: 3, z: 8 }, { type: 'wolf', x: 3, z: -8 }],
   ] });
   props.push({ kind: 'relic', id: 'campana', x: 510, y: 21, z: -36, needs: 'arena:cuartel' }); chest('cuartel', 519, -36, -1.57, { gives: 'heart', coins: 80, lock: 'arena:cuartel' });
-  vault('duelista', 382, -130, 0.6, 'thornlock', { gives: 'mana', coins: 50 }); vault('celda', 526, -24, -2.2, 'rust', { coins: 90 }); vault('grieta', 268, 84, 0.4, 'crack', { gives: 'mana', coins: 40 }); vault('relojero', 304, 46, -0.6, 'volt', { gives: 'heart', coins: 40 });
+  tower('valle', 376, 28, 3.0, 15, { gives: 'heart', coins: 60 }); vault('duelista', 382, -130, 0.6, 'thornlock', { gives: 'mana', coins: 50 }); vault('celda', 526, -24, -2.2, 'rust', { coins: 90 }); vault('grieta', 268, 84, 0.4, 'crack', { gives: 'mana', coins: 40 }); vault('relojero', 304, 46, -0.6, 'volt', { gives: 'heart', coins: 40 });
 
   // ================= Castillo =================
   const cas = build('castle', DX, DZ, Math.PI, { y: 36 }); wall(cas, 0, -2, 0, 34, 24, 16); for (const s of [-1, 1]) { const p = local(cas, s * 17, 0, 6); post(p.x, 34, p.z, 5, 36, false); } for (const s of [-1, 1]) { const p = local(cas, s * 6, 0, 9); post(p.x, 35, p.z, 2.4, 20, false); }

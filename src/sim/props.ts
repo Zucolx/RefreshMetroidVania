@@ -38,9 +38,9 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug']);
 /** Lo que solo abre la historia. */
-const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor']);
+const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor']);
 /** ¿Chisporrotea ahora la bobina? Mientras lo hace, tocarla quema. */
 export const coilLive = (o: Prop): boolean => !o.on && o.t % C.coil.cycle < C.coil.live;
 /** Altura de cada burbuja de una columna, sobre su base. */
@@ -106,7 +106,11 @@ export class Props {
           if (Math.floor(o.t * 2) !== Math.floor((o.t - dt) * 2)) g.emit('wind', p.pos);
         }
       } else if (d.kind === 'bubble') this.bubble(o, dt, g);
-      else if (d.kind === 'volt') {
+      else if (d.kind === 'geyser') this.geyser(o, dt, g);
+      else if (d.kind === 'plug') {
+        // El tapón se enfría al acercarse con el amuleto, se agrieta y cae.
+        if (!o.on && !p.dead && !g.story?.busy) { const near = !!g.story?.has('amulet_magma') && dist2(o.pos, p.pos) < d.r! + 3 && Math.abs(p.pos.y - o.pos.y) < 4; if (near && o.left === 0) g.emit('fizzle', { ...o.pos, y: o.pos.y + 3 }, { kind: 'vapor', color: '#e8f0f4', r: 4 }); o.left = near ? o.left + dt : Math.max(0, o.left - dt); if (o.left > 1.5) { this.open(o, g); g.emit('break', { ...o.pos, y: o.pos.y + 2.5 }, { r: d.r, kind: 'rubble' }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(o); } }
+      } else if (d.kind === 'volt') {
         // Dos bornes pelados: basta con que alguien con corriente se arrime.
         if (!o.on && p.kit.live && dist2(o.pos, p.pos) < d.r! + 1.3 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('zap', { ...o.pos, y: o.pos.y + 1.3 }, { to: p.center }); g.emit('spark', { ...o.pos, y: o.pos.y + 1.4 }, { a: 2 }); g.story?.gateOpened(o); }
       } else if (d.kind === 'thornlock') {
@@ -126,6 +130,12 @@ export class Props {
         if (o.left > 0 && !g.story?.has('bell:' + d.group)) { o.left -= dt; if (o.left <= 0) o.set(false); }
       } else if (d.kind === 'wisp') this.wisp(o, dt, g);
     }
+  }
+  /** Respiradero: borbotea, sopla y lanza por los aires a quien esté encima. */
+  private geyser(o: Prop, dt: number, g: Game): void {
+    const G = C.geyser, d = o.def, p = g.player, t = (o.t + 500 + o.def.x * 0.37) % G.every, was = t - dt, up = G.every - G.blow, hot = up - G.warn; o.wait = Math.max(0, o.wait - dt); o.left = t < hot ? 0 : t < up ? (t - hot) / G.warn : 2;
+    if (was < hot && t >= hot) g.emit('geyser', o.pos, { kind: 'aviso', r: d.r }); if (was < up && t >= up) { o.since = 0; g.emit('geyser', o.pos, { kind: 'sopla', r: d.r }); for (const e of g.enemies) if (!e.dead && dist2(e.pos, o.pos) < d.r! + e.radius && Math.abs(e.pos.y - o.pos.y) < 3) e.takeDamage(G.damage, { x: 0, z: 0 }, 0, g, { source: 'vapor', lift: 16 }); }
+    if (t >= up && o.wait <= 0 && !p.dead && dist2(o.pos, p.pos) < d.r! + 0.2 && p.pos.y > o.pos.y - 0.6 && p.pos.y < o.pos.y + 3) { o.wait = 1.4; p.vel.y = d.v!; p.onGround = false; p.jumping = false; p.dashT = 0; p.refreshAir(); g.emit('bounce', o.pos, { kind: 'vapor' }); g.story?.tip('respiradero'); }
   }
   /** Hada que juega al corro: huye por su vuelta y se rinde si la alcanzas. Devuelve true si ya está en casa. */
   private racer(o: Prop, dt: number, g: Game): boolean {

@@ -99,6 +99,7 @@ function grow(): Record<TreeKind, Def> {
     menta: mk(PC2, candy, [{ x: 0, y: 4.3, z: 0, r: 1.75 }, { x: 0, y: 5.9, z: 0, r: 1.4 }, { x: 0, y: 7.2, z: 0, r: 0.95 }, { x: 0.05, y: 8.1, z: 0, r: 0.5 }], 80, 0.76, '#3fa89c', '#d6fff0', [H(0xffffff), H(0xe4fffa), [0.96, 1.04, 1.1], H(0xf4ffe4)], 13),
     espino: mk(PE, espino, eb, 74, 1, '#1f4244', '#7f9f78', [H(0xffffff), H(0xf4e4ea), H(0xe4f4ee), [1.02, 0.94, 0.98]], 14),
     rosal: mk(PE, espino, eb, 78, 0.94, '#8f2450', '#ffb4c4', [H(0xffffff), H(0xffe8f0), [1.06, 0.92, 0.98], H(0xfff0e4)], 15),
+    brasa: mk(PB, bare, [{ x: 0.9, y: 4, z: 0.2, r: 1.15 }, { x: -1, y: 4.5, z: -0.3, r: 1.05 }, { x: 0.1, y: 5.2, z: 0.4, r: 1 }, { x: 0.3, y: 3.6, z: -0.9, r: 0.85 }], 26, 0.62, '#6e1a12', '#ff9a42', [H(0xffffff), H(0xffe0c8), [1.06, 0.9, 0.86]], 17),
     bare: mk(PB, bare, [{ x: 1.1, y: 3.7, z: 0.2, r: 0.5 }, { x: -1.0, y: 4.4, z: -0.3, r: 0.45 }], 7, 0.45, '#7a4a34', '#c98a4a', [H(0xffffff), H(0xe8dcd0)], 7),
   };
 }
