@@ -268,14 +268,16 @@ export class Player extends Actor {
     g.emit('dash', this.center);
   }
 
+  /** Amuleto de arena: una sacudida y un remolino que gira a tu alrededor. */
+  private whirl(g: Game): void { const A = C.amulets; g.areaDamage(this.center, A.sandRadius, A.sandDamage, 14, 'arena', 8); for (const z of g.zones) if (z.kind === 'arena') z.dead = true; const w = new Zone('arena', this.pos, A.whirlRadius, A.whirlTime, A.whirlDps); w.follow = this; g.zones.push(w); }
   private updateMagic(dt: number, g: Game, f: InputFrame): void {
     const M = C.magic;
     if ((f.pressed.burst || f.pressed.special && f.held.focus) && this.spend(M.explosionCost, g)) {
       this.castT = 0.35; this.webT = 0;
-      const fire = this.amulets.has('fuego');
-      if (fire) this.fireOrbs(g); else g.areaDamage(this.center, M.explosionRadius, M.explosionDamage, 16, 'explosion', 9);
+      const fire = this.amulets.has('fuego'), sand = this.amulets.has('arena');
+      if (fire) this.fireOrbs(g); else if (sand) this.whirl(g); else g.areaDamage(this.center, M.explosionRadius, M.explosionDamage, 16, 'explosion', 9);
       if (!fire) for (const pr of g.projectiles) if (pr.owner === 'enemy' && Math.hypot(pr.pos.x - this.pos.x, pr.pos.z - this.pos.z) < M.explosionRadius) pr.dead = true;
-      if (!fire) { g.hitstop = Math.max(g.hitstop, 0.05); g.emit('explosion', this.center, { r: M.explosionRadius }); }
+      if (!fire) { g.hitstop = Math.max(g.hitstop, 0.05); g.emit('explosion', this.center, { r: M.explosionRadius, kind: sand ? 'arena' : undefined }); }
     }
     if (f.pressed.magic) {
       if (f.held.focus) {

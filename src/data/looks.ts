@@ -97,6 +97,16 @@ export const LOOKS = {
     family: { ...FAMILIES.robusta, height: 0.76, girth: 1.36, head: 1.15, shoulder: 0.2 }, skin: '#e8b084', hair: '#a8481e', hairLight: '#c8683a', eyes: '#4a7a8a',
     torso: '#4a5a6a', trim: '#c9a227', belt: '#2f241c', pants: '#4a4038', boots: '#30261f', cuff: '#5a4a3a', glove: '#e8b084', hairStyle: 'short', beard: '#b8542a', hat: { kind: 'guard', color: '#d8a020', band: '#5a4a2a' }, strap: '#3f2c20',
   },
+  salmuera: {
+    face: { jaw: 1.02, chin: 0, long: 0.99, nose: 1.05, noseW: 1.2, lips: 0.4, eye: { tilt: 0.05, h: 0.9 }, brow: { thick: 1.3, tilt: 0.04, color: '#e8e0d0' }, mouth: { w: 1.1, smirk: 1 }, marks: ['arrugas', 'pecas'] },
+    family: { ...FAMILIES.robusta, height: 0.97, girth: 1.14, head: 1.04, shoulder: 0.2 }, skin: '#b87850', hair: '#e8e0d0', hairLight: '#ffffff', eyes: '#3a8a9a', lashes: true,
+    torso: '#4a8290', trim: '#f4ecd8', belt: '#5a3a26', pants: '#6a5a4a', boots: '#4a3428', cuff: '#f4ecd8', glove: '#a87850', hairStyle: 'long', apron: '#e8dcc0', scarf: '#d8704a', strap: '#5a3a26',
+  },
+  caliza: {
+    face: { jaw: 0.96, chin: 0, long: 1.02, nose: 0.95, lips: 0.3, eye: { tilt: 0.02, h: 1.12, w: 1.06 }, brow: { thick: 1, tilt: -0.06, arch: 0.006 }, mouth: { curve: 0.002 }, marks: ['pecas'] },
+    family: { ...FAMILIES.media, height: 0.93, girth: 0.92 }, skin: '#e8b890', hair: '#7a4a3a', hairLight: '#a86a50', eyes: '#5a7a4a',
+    torso: '#c8a468', trim: '#7a5a3a', belt: '#5a4030', pants: '#8a7450', boots: '#5a4230', cuff: '#a88850', glove: '#8a6a48', hairStyle: 'messy', goggles: '#c5a059', scarf: '#7ab0a8', strap: '#5a4030',
+  },
   cocinero: {
     face: { jaw: 1.08, chin: 0, long: 0.94, nose: 1.15, noseW: 1.8, eye: { tilt: -0.02, h: 0.9 }, brow: { thick: 1.5, tilt: -0.06, color: '#d8d8e0' }, mouth: { curve: 0.0024 }, marks: ['colorete'] },
     family: { ...FAMILIES.robusta, height: 0.75, girth: 1.66, head: 1.17, shoulder: 0.205 }, skin: '#ecb890', hair: '#d8d8e0', hairLight: '#ffffff', eyes: '#6a5a4a',
@@ -174,5 +184,5 @@ export const LOOKS = {
 /** Altura de los ojos de un vecino, en metros sobre sus pies (los slimes son una gota; las hadas flotan). */
 export function stature(look: string): number {
   if (look.startsWith('gel:')) return look === 'gel:sabia' ? 0.9 : look === 'gel:gelatinito' ? 0.52 : 0.7;
-  const l = (LOOKS as Record<string, Look>)[look]; if (!l) return 1.5; return (l.family.leg * 0.81 + 0.785) * l.family.height * 0.985 + (l.wings ? 0.34 : 0);
+  if (look === 'grum') return 1.95; const l = (LOOKS as Record<string, Look>)[look]; if (!l) return 1.5; return (l.family.leg * 0.81 + 0.785) * l.family.height * 0.985 + (l.wings ? 0.34 : 0);
 }

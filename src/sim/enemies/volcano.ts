@@ -17,7 +17,7 @@ const inCone = (g: Game, o: V3, yaw: number, range: number, half: number): boole
   const p = g.player, dx = p.pos.x - o.x, dz = p.pos.z - o.z, d = Math.hypot(dx, dz); return !p.dead && d < range + p.radius && p.pos.y < o.y + 1.6 && p.pos.y + p.height > o.y - 1.6 && (d < 0.9 || Math.abs(wrap(yawOf(dx, dz) - yaw)) < half) && g.physics.sees(o, p.center);
 };
 /** Vuelve a su sitio cuando te pierde. Devuelve true al llegar. */
-function goHome(e: Enemy, g: Game, dt: number, v: number, jump: number): boolean { const hx = e.home.x - e.pos.x, hz = e.home.z - e.pos.z, h = Math.hypot(hx, hz); if (h < 1.6) { e.hp = e.maxHp; return true; } e.face(e.home.x, e.home.z, 6, dt); e.steer(hx / h * v, hz / h * v, 24, dt); if (e.onGround && e.blocked(g, hx, hz) === 'wall') e.vel.y = jump; return false; }
+export function goHome(e: Enemy, g: Game, dt: number, v: number, jump: number): boolean { const hx = e.home.x - e.pos.x, hz = e.home.z - e.pos.z, h = Math.hypot(hx, hz); if (h < 1.6) { e.hp = e.maxHp; return true; } e.face(e.home.x, e.home.z, 6, dt); e.steer(hx / h * v, hz / h * v, 24, dt); if (e.onGround && e.blocked(g, hx, hz) === 'wall') e.vel.y = jump; return false; }
 
 /** Lagarto de fuego: se acerca a saltitos y escupe una llamarada corta. Una de cada diez veces se atraganta y queda panza arriba. */
 export class Lizard extends Enemy {

@@ -42,6 +42,11 @@ export const TEXTS = {
   plug: 'Un tapón de magma a medio cuajar cierra la grieta. Por las rendijas se cuela un ronquido, largo y profundo. Haría falta algo capaz de enfriarlo de golpe.',
   clawwall: 'Una pared llena de surcos, de abajo arriba. Son marcas de garras: alguien sube por aquí a menudo. Con las manos no hay quien se agarre.',
   coldanvil: 'El yunque está frío. Encima, un martillo bien colocado y una nota: «Vuelvo cuando vuelva el fuego».',
+  breach: 'La pared de la galería está cuarteada de arriba abajo. Al apoyar la oreja se oye viento, y el viento huele a sal. Un golpe de los que derrumban techos la abriría.',
+  bonegate: 'Un portón de costillas y colmillos, atrancado por el otro lado. Hay un cartel: «TROLLZ. NO PAZAR». Alguien ha tachado el «NO» y luego se ha arrepentido.',
+  boulder: 'Un peñasco redondo encajado en la entrada. Las bombas solo lo tiznan. Haría falta algo igual de duro, igual de redondo y con mucha prisa.',
+  drift: 'Una duna entera, metida donde no cabe. La arena vuelve a su sitio en cuanto la apartas, como si alguien le hubiera dicho que se quedara.',
+  scoreMoor: ['Canto del páramo', 'Esta tierra fue un mar. Las rocas aún guardan sal, y los escorpiones duermen sobre los huesos de los barcos.'],
   score: ['Canción del primer brote', 'Antes de que hubiera reinos, el bosque ya guardaba el agua. Los antiguos lo llamaban «el que recuerda».'],
 };
 
@@ -152,13 +157,15 @@ export const SEALED: Record<string, [string, string]> = {
   espinas: ['zarzal', 'Bajo un suelo agrietado'], hoyo: ['zarzal', 'Bajo un suelo agrietado'], guarida: ['cima', 'En la guarida de la bruja'], pueblo: ['rosas', 'En el Pueblo de las Rosas'], corral: ['rosas', 'En el Pueblo de las Rosas'],
   'vault-estoque': ['estoque', 'Tras una cerradura de espino'], 'vault-duelista': ['duelista', 'Tras una cerradura de espino'], 'vault-aguja': ['aguja', 'Tras una cerradura de espino'], 'vault-aguijon': ['aguijon', 'Tras una cerradura de espino'], 'vault-alfiler': ['alfiler', 'Tras una cerradura de espino'],
   boca: ['mina', 'Dentro del volcán'], superior: ['mina', 'Dentro del volcán'], camara: ['mina', 'Dentro del volcán'], osario: ['mina', 'Dentro del volcán'], losas: ['mina', 'Dentro del volcán'], chimenea: ['mina', 'Dentro del volcán'], volcan: ['mina', 'Dentro del volcán'], lagarto: ['lagarto', 'Tras un tapón de magma'],
+  tumba: ['tumba', 'Bajo un suelo agrietado'], hornacina: ['hornacina', 'Tras un peñasco redondo'], 'bodega-barco': ['bodega-barco', 'Tras una duna que no se deja apartar'], cala: ['costa', 'Más allá de la muralla de roca'], 'mirador-mar': ['costa', 'Más allá de la muralla de roca'], 'vault-ostra': ['ostra', 'Por una rendija estrecha'],
+  'vault-salazon': ['salazon', 'Tras una reja oxidada'], 'vault-espejismo': ['espejismo', 'Tras un velo de ánimas'], 'vault-pararrayos': ['pararrayos', 'Tras una puerta galvánica'], 'vault-espolon': ['espolon', 'Tras una cerradura de espino'],
   'vault-escoria': ['escoria', 'Por una rendija estrecha'], 'vault-ceniza': ['ceniza', 'Tras un velo de ánimas'], 'vault-crisol': ['crisol', 'Tras una puerta galvánica'], 'vault-lima': ['lima', 'Tras una cerradura de espino'],
   'vault-esqueje': ['esqueje', 'Tras una reja oxidada'], 'vault-trepadora': ['trepadora', 'Por una rendija estrecha'], 'vault-sepia': ['sepia', 'Tras un velo de ánimas'], 'vault-dedal': ['dedal', 'Tras una cerradura de espino'], 'vault-corchete': ['corchete', 'Tras una cerradura de espino'],
   'vault-sumidero': ['sumidero', 'Por una rendija estrecha'], 'vault-alambique': ['alambique', 'Tras una reja oxidada'], 'vault-condensador': ['condensador', 'Tras una puerta galvánica'], 'vault-acumulador': ['acumulador', 'Tras una puerta galvánica'], 'vault-molino': ['molino', 'Tras una puerta galvánica'], 'vault-relojero': ['relojero', 'Tras una puerta galvánica'], 'vault-rocio': ['rocio', 'Tras una puerta galvánica'], 'vault-turbina': ['turbina', 'Tras una puerta galvánica'],
   poza: ['poza', 'Bajo un suelo agrietado'], 'vault-jardin': ['jardin', 'Tras un velo de ánimas'], 'vault-capullo': ['capullo', 'Tras una reja oxidada'],
 };
 /** Tesoros que se ganan hablando: se suman al recuento. */
-export const GIFTS = { heart: 2, gem: 4 };
+export const GIFTS = { heart: 3, gem: 5 };
 export const TIPS: Record<string, string> = {
   poseido: 'Un ojo en rombo sobre la cabeza: el Ojo lo mira a él y él te mira a ti. Los poseídos aguantan más y lanzan esquirlas, pero sueltan el doble de monedas.',
   brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
@@ -218,6 +225,14 @@ export const TIPS: Record<string, string> = {
   furia: '¡Furia ígnea! Durante unos segundos corre más, sus garras queman y el lanzallamas llega más lejos.',
   trepar: 'El Lobo-Dragón trepa por las paredes arañadas: empuja hacia ella para subir y pulsa {jump} para soltarte. Hay una en cada tierra que ya conoces.',
   vagoneta: 'La vagoneta corre sola. {jump} salta los tramos sin vía y {attack} golpea los faroles al pasar.',
+  armadillo: 'Hecho una bola, el armadillo casi no nota los golpes… pero un golpe lo manda rodando adonde apuntes. Lánzalo contra los demás o contra un peñasco.',
+  bolo: '¡Así! Un armadillo lanzado tumba a quien pille y parte los peñascos redondos. Luego se queda mareado.',
+  troll: 'El troll se cura si pasa tres segundos sin recibir golpes: no lo sueltes. El barrido se puede parar cuando brilla; el garrotazo al suelo, se salta.',
+  aguila: 'El águila chilla antes de lanzarse en picado por donde estás. Apártate, o golpéala al pasar: cae al suelo y ahí sí se la alcanza.',
+  escorpion: 'La sombra roja del aguijón te sigue y se queda quieta al final: muévete entonces. Si lo clava en la arena, se le atasca.',
+  aguijon: '¡Atascado! Mientras tira del aguijón, todo le duele la mitad más.',
+  desenterrar: 'Lo has sacado de la arena. La explosión ({boom}), las bombas y las ondas llegan hasta ahí abajo.',
+  arena: 'Con el amuleto de arena, {boom} levanta un remolino que gira contigo, atraviesa corazas y barre las dunas que tapan un paso. Comparte pétalo con el de fuego.',
   crias: 'Acércate despacio a una cría de lagarto y pulsa {item} para que se suba a tu mochila.',
   yunque: 'Las monedas de plata mejoran a cada compañero en el yunque de Dura.',
   hablar: 'Acércate a alguien y pulsa {item} para hablar. Las mesas sirven para descansar y guardar.',

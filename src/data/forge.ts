@@ -38,10 +38,14 @@ const GRADED: P3[][] = [
   [[58, -264, 9.6], [80, -260, 11], [92, -260, 12]],
   [[0, -264, 9], [-30, -262, 9], [-60, -268, 9.4], [-82, -282, 10], [-98, -306, 11], [-108, -326, 12]],
 ];
+/** Grieta que se abrió al caer el Gran Lagarto: del fondo de la galería inferior a la ladera del Páramo. */
+export const RIFT: P3[] = [[...polar(-1.535, 73), 10], [-110, -421, 11.4], [-150, -425, 13.6], [-192, -412, 16.6], [-224, -403, 18.6]] as P3[];
+/** Paso exterior al Páramo, por el Campo de obsidiana. */
+export const PASS: P3[] = [[-98, -306, 11], [-124, -303, 12.5], [-152, -306, 14.5], [-176, -311, 16.5], [-198, -314, 18]];
 const arc = (a: number, b: number, r: number, n: number): P2[] => Array.from({ length: n + 1 }, (_, i) => polar(a + ((b - a) * i) / n, r));
-export const ROADS: P2[][] = [...GRADED.map((r) => r.map(([x, z]) => [x, z] as P2)), [[0, -308], [0, -330], [0, -352], [0, -362]], arc(0.1, 1.7, 66, 9), arc(1.72, 2.72, 65.2, 6), arc(2.72, 3.18, 66, 3), arc(-0.1, -1.14, 65, 6), [...arc(-1.14, -1.3, 58, 1), ...arc(-1.42, -2.06, 45.5, 5), ...arc(-2.2, -2.3, 56, 1)], [polar(-2.3, 56), polar(-2.31, 80), [LAIR.x + (VC.x - LAIR.x) * 0.16, LAIR.z + (VC.z - LAIR.z) * 0.16]]];
-const pathDist = distTo(ROADS), outDist = distTo(ROADS.slice(0, 4));
-function grade(x: number, z: number): { d: number; y: number } { let d = 99, y = 0; for (const r of GRADED) for (let i = 1; i < r.length; i++) { const a = r[i - 1], b = r[i], s = segDist(x, z, [a[0], a[1]], [b[0], b[1]]); if (s.d < d) { d = s.d; y = lerp(a[2], b[2], s.t); } } return { d, y }; }
+export const ROADS: P2[][] = [...GRADED.map((r) => r.map(([x, z]) => [x, z] as P2)), PASS.slice(0, 4).map(([x, z]) => [x, z] as P2), [[0, -308], [0, -330], [0, -352], [0, -362]], arc(0.1, 1.7, 66, 9), arc(1.72, 2.72, 65.2, 6), arc(2.72, 3.18, 66, 3), arc(-0.1, -1.14, 65, 6), [...arc(-1.14, -1.3, 58, 1), ...arc(-1.42, -2.06, 45.5, 5), ...arc(-2.2, -2.3, 56, 1)], [polar(-2.3, 56), polar(-2.31, 80), [LAIR.x + (VC.x - LAIR.x) * 0.16, LAIR.z + (VC.z - LAIR.z) * 0.16]]];
+const pathDist = distTo([...ROADS, RIFT.map(([x, z]) => [x, z] as P2)]), outDist = distTo(ROADS.slice(0, 5));
+function grade(x: number, z: number): { d: number; y: number } { let d = 99, y = 0; for (const r of [...GRADED, PASS]) for (let i = 1; i < r.length; i++) { const a = r[i - 1], b = r[i], s = segDist(x, z, [a[0], a[1]], [b[0], b[1]]); if (s.d < d) { d = s.d; y = lerp(a[2], b[2], s.t); } } return { d, y }; }
 /** Suelo de la galería de la mina. */
 export const TUNNEL = { from: -308, to: -354, half: 4.6, h: 7.4, y: (z: number) => lerp(9, 16, clamp((-308 - z) / 40, 0, 1)) };
 
@@ -72,6 +76,8 @@ function own(x: number, z: number): number {
   { const p = polar(-2.31, 66), s = segDist(x, z, p, [LAIR.x, LAIR.z]); if (s.t > 0.02) h = lerp(h, lerp(10, LAIR.y, s.t), smooth(clamp((4.4 - s.d) / 1.6, 0, 1))); } h = lerp(h, LAIR.y, disc(x, z, LAIR.x, LAIR.z, LAIR.r + (noise(x / 5, z / 5) - 0.5) * 1.6, 2.6));
   // La mina: una zanja que luego se cubre
   if (z < TUNNEL.from + 6 && z > TUNNEL.to - 3) h = lerp(h, TUNNEL.y(z), smooth(clamp((TUNNEL.half + 1 - Math.abs(x)) / 1.4, 0, 1)));
+  // La grieta: un tajo de arriba abajo en la montaña
+  if (x < -70) { let d = 99, y = 0; for (let i = 1; i < RIFT.length; i++) { const a = RIFT[i - 1], b = RIFT[i], s = segDist(x, z, [a[0], a[1]], [b[0], b[1]]); if (s.d < d) { d = s.d; y = lerp(a[2], b[2], s.t); } } if (x < -86) h = Math.max(h, lerp(h, 50 + (noise(x / 9 + 5, z / 9) - 0.5) * 9, smooth(clamp((21 - d) / 6, 0, 1)))); h = lerp(h, y, smooth(clamp((4.6 + (noise(x / 5, z / 5) - 0.5) * 1.8 - d) / 1.7, 0, 1))); }
   return h;
 }
 

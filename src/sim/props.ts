@@ -38,9 +38,9 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug', 'breach', 'bonegate', 'boulder', 'drift']);
 /** Lo que solo abre la historia. */
-const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor']);
+const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor', 'breach', 'bonegate', 'boulder']);
 /** ¿Chisporrotea ahora la bobina? Mientras lo hace, tocarla quema. */
 export const coilLive = (o: Prop): boolean => !o.on && o.t % C.coil.cycle < C.coil.live;
 /** Altura de cada burbuja de una columna, sobre su base. */
@@ -70,10 +70,12 @@ export class Props {
     for (const p of this.list) {
       const k = p.def.kind; if (k === 'coil' && !p.on && dist2(p.pos, at) < r + 1.4 && Math.abs(at.y - p.pos.y - 1.6) < r + 1.6) { this.coil(p, g, false); continue; } if (p.on || !GATES.has(k) || STORY.has(k)) continue;
       const near = dist2(p.pos, at) < r + p.def.r! * (k === 'slab' ? 0.9 : 0.75) && Math.abs(at.y - p.pos.y) < r + (p.def.h ?? 1); if (!near) continue;
-      if ((k === 'rubble' && source === 'bomba') || (k === 'web' && (source === 'fuego' || source === 'brasa')) || (k === 'slab' && source === 'tierra') || (k === 'rust' && source === 'acido')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : k === 'rust' ? 'puddle' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
+      if ((k === 'rubble' && source === 'bomba') || (k === 'web' && (source === 'fuego' || source === 'brasa')) || (k === 'slab' && source === 'tierra') || (k === 'rust' && source === 'acido') || (k === 'drift' && source === 'arena')) { this.open(p, g); g.emit(k === 'web' ? 'burn' : k === 'rust' ? 'puddle' : 'break', { ...p.pos, y: p.pos.y + (p.def.h ?? 0) / 3 }, { r: p.def.r, kind: k }); g.hitstop = Math.max(g.hitstop, 0.1); g.story?.gateOpened(p); }
       else p.since = 0;
     }
   }
+  /** Un armadillo lanzado parte los peñascos. */
+  smash(g: Game, at: V3, r: number): boolean { const p = this.list.find((k) => k.def.kind === 'boulder' && !k.on && dist2(k.pos, at) < r + k.def.r! * 0.8 && Math.abs(at.y - k.pos.y) < k.def.h!); if (!p) return false; this.open(p, g); g.emit('break', { ...p.pos, y: p.pos.y + 1.4 }, { r: p.def.r, kind: 'boulder' }); g.emit('quake', p.pos, { r: 4 }); g.hitstop = Math.max(g.hitstop, 0.12); g.story?.gateOpened(p); return true; }
   /** ¿Hay un derrumbe sin abrir pegado a este punto? */
   fragile(at: V3, m: number): boolean { return this.list.some((p) => p.def.kind === 'rubble' && !p.on && dist2(p.pos, at) < p.def.r! + m && Math.abs(at.y - p.pos.y) < p.def.h!); }
   burnable(c: V3, range: number): V3 | null { const p = this.list.find((k) => k.def.kind === 'web' && !k.on && dist2(k.pos, c) < range); return p ? { ...p.pos, y: p.pos.y + 1.6 } : null; }
@@ -192,14 +194,15 @@ export class Props {
   /** Golpe de espada (sector) sobre cristales y campanas. */
   strike(g: Game, o: V3, yaw: number, range: number, half: number, y0: number, y1: number, seen: Set<Prop>): void {
     for (const p of this.list) {
-      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell' && p.def.kind !== 'croaker' && p.def.kind !== 'coil' && p.def.kind !== 'ember') || seen.has(p)) continue;
-      const d = dist2(p.pos, o); if (d > range + (p.def.r ?? 0.6) || p.pos.y > y1 + 0.4 || p.pos.y + 1.4 < y0) continue;
+      if ((p.def.kind !== 'crystal' && p.def.kind !== 'bell' && p.def.kind !== 'croaker' && p.def.kind !== 'coil' && p.def.kind !== 'ember' && p.def.kind !== 'ball') || seen.has(p)) continue;
+      if (p.def.kind === 'ball') p.pos = { ...g.bowling.pos }; const d = dist2(p.pos, o); if (d > range + (p.def.r ?? 0.6) || p.pos.y > y1 + 0.4 || p.pos.y + 1.4 < y0) continue;
       if (d > 0.9 && Math.abs(wrap(yawOf(p.pos.x - o.x, p.pos.z - o.z) - yaw)) > half + 0.3) continue;
-      seen.add(p); if (p.def.kind === 'coil') this.coil(p, g, true); else this.hit(p, g);
+      seen.add(p); if (p.def.kind === 'ball') { g.bowling.hit(yawOf(p.pos.x - o.x, p.pos.z - o.z), g); continue; } if (p.def.kind === 'coil') this.coil(p, g, true); else this.hit(p, g);
     }
   }
   /** Proyectiles y escudo. */
   touch(g: Game, at: V3, r: number): boolean {
+    { const b = g.bowling; if (b.state === 'ready' && dist3({ ...b.pos, y: b.pos.y + 0.5 }, at) < r + 0.6 && this.list.some((p) => p.def.kind === 'ball')) { b.hit(yawOf(b.pos.x - g.player.pos.x, b.pos.z - g.player.pos.z), g); return true; } }
     for (const p of this.list) if (p.def.kind === 'coil' && !p.on && dist2(p.pos, at) < r + 1.2 && at.y > p.pos.y - 0.3 && at.y < p.pos.y + 4.2) { this.coil(p, g, false); return true; }
     for (const p of this.list) if ((p.def.kind === 'crystal' || p.def.kind === 'bell' || p.def.kind === 'croaker' || p.def.kind === 'ember' && !p.on) && dist3({ ...p.pos, y: p.pos.y + (p.def.kind === 'bell' ? 0 : 0.8) }, at) < r + 0.85 && p.since > 0.3) { this.hit(p, g); return true; }
     return false;

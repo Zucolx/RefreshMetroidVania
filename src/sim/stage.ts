@@ -19,7 +19,7 @@ export interface Extra { who: CharId; pos: V3; yaw: number; act: 'stand' | 'talk
 /** Quien está en escena: pies, altura de los ojos, grosor y hasta dónde llega con el sombrero. */
 interface Body { id: string; x: number; y: number; z: number; h: number; r: number; top: number; party: boolean }
 /** Lo que el sombrero (o el pelo) añade sobre los ojos. */
-const HATS: Record<string, number> = { maga: 0.62, juncia: 0.55, 'gel:guardiana': 1.1, 'gel:sabia': 0.95, reina: 0.4, cocinero: 0.4, lobodragon: 0.4 };
+const HATS: Record<string, number> = { maga: 0.62, juncia: 0.55, 'gel:guardiana': 1.1, 'gel:sabia': 0.95, reina: 0.4, cocinero: 0.4, lobodragon: 0.4, grum: 0.55 };
 const hat = (look: string): number => HATS[look] ?? 0.24;
 
 /** Voz de cada personaje jugable y su aspecto cuando aún es un vecino. */
@@ -65,7 +65,7 @@ export class Stage {
   private side0 = 1;
 
   private leader(g: Game): Body { const p = g.player; return mate(p.who, p.pos); }
-  private villager(n: { id: string; x: number; y: number; z: number; look: string }): Body { return { id: n.id, x: n.x, y: n.y, z: n.z, h: stature(n.look), r: n.look.startsWith('gel:') ? 0.62 : 0.3, top: stature(n.look) + hat(n.look), party: false }; }
+  private villager(n: { id: string; x: number; y: number; z: number; look: string }): Body { return { id: n.id, x: n.x, y: n.y, z: n.z, h: stature(n.look), r: n.look.startsWith('gel:') ? 0.62 : n.look === 'grum' ? 0.8 : 0.3, top: stature(n.look) + hat(n.look), party: false }; }
   /** El vecino que pone la voz, si está a la vista. */
   private neighbour(g: Game, s: Story, d: Dialog) { const c = d.npc ? CAST[d.npc] : null, p = g.player.pos; if (!d.npc) return null; return g.level.npcs.filter((n) => (n.id === d.npc || c && n.look === (c === 'espadachin' ? '' : c)) && s.present(n) && Math.hypot(n.x - p.x, n.z - p.z) < NEAR && Math.abs(n.y - p.y) < 6).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null; }
   private speaker(g: Game, s: Story, d: Dialog): Body | null {
@@ -96,10 +96,11 @@ export class Stage {
   private compose(g: Game, s: Story, B: Body, O: Body | null, far: boolean): { frame: Frame; score: number } {
     const D = O ? Math.hypot(O.x - B.x, O.z - B.z) : 0, unseen = B.id === 'voz', w = unseen ? 0.5 : this.narrow ? 0.06 : O && D > 0.1 ? Math.min(0.25, 0.6 / D) : 0, all = this.bodies(g, s), head = { x: B.x, y: B.y + B.h, z: B.z };
     const look = { x: B.x + (O ? O.x - B.x : 0) * w, y: B.y + B.h * (this.narrow ? 0.7 : 0.79), z: B.z + (O ? O.z - B.z : 0) * w }, axis = far && O && D > 0.5 ? yawOf(B.x - O.x, B.z - O.z) : this.axis, line = Math.abs(wrap(axis - this.axis)) < 1.25 ? this.axis : axis;
-    const P = s.partner ? g.player.pos : null; let best = -1e9, frame: Frame = { pos: { ...look, y: look.y + 1 }, look, cut: true };
-    for (const reach of unseen ? [5.6, 4.4] : [2.95, 2.3]) for (const dy of [0, 0.2, -0.2, 0.42, -0.42, 0.75, 1.1]) for (const up of [0.24, 0.44, 0.08]) {
+    // A quien abulta el doble (Grum) se le mira desde más atrás.
+    const near = B.r > 0.7 ? this.narrow ? 5 : 3.9 : 2.95, P = s.partner ? g.player.pos : null; let best = -1e9, frame: Frame = { pos: { ...look, y: look.y + 1 }, look, cut: true };
+    for (const reach of unseen ? [5.6, 4.4] : [near, near * 0.78]) for (const dy of [0, 0.2, -0.2, 0.42, -0.42, 0.75, 1.1]) for (const up of [0.24, 0.44, 0.08]) {
       const a = far ? line + Math.PI + this.hand * (0.6 + dy) : line - this.hand * (0.6 + dy), l = Math.hypot(1, up), x = Math.sin(a) / l, y = up / l, z = Math.cos(a) / l, h = g.physics.cast(look, x, y, z, reach + 0.3, true), r = h ? Math.max(0.7, h.dist - 0.3) : reach;
-      const pos = { x: look.x + x * r, y: look.y + y * r, z: look.z + z * r }, hx = pos.x - head.x, hy = pos.y - head.y, hz = pos.z - head.z, hl = Math.hypot(hx, hy, hz); let v = (r / (unseen ? 5.6 : 2.95)) * 2 - Math.abs(dy) * 0.6 - Math.abs(up - 0.24) * 0.9 - (r < 1.7 ? (1.7 - r) * 1.6 : 0);
+      const pos = { x: look.x + x * r, y: look.y + y * r, z: look.z + z * r }, hx = pos.x - head.x, hy = pos.y - head.y, hz = pos.z - head.z, hl = Math.hypot(hx, hy, hz); let v = (r / (unseen ? 5.6 : near)) * 2 - Math.abs(dy) * 0.6 - Math.abs(up - 0.24) * 0.9 - (r < 1.7 ? (1.7 - r) * 1.6 : 0);
       if (g.physics.cast(head, hx, hy, hz, hl - 0.05, true)) v -= 2.5;
       // Nunca al otro lado de la línea, aunque el que habla esté apartado
       if (P && ((pos.x - P.x) * Math.cos(line) - (pos.z - P.z) * Math.sin(line)) * this.hand > -0.12) v -= 2;

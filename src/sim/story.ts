@@ -10,6 +10,7 @@ import { MEMORIES, ROOTS } from '../data/thorn.ts';
 import { FencerAlly, type Witch } from './enemies/thorn.ts';
 import { LANTERNS, RACES } from '../data/glade.ts';
 import { HATCH, LAMPS } from '../data/forge.ts';
+import { MP, SHELLS } from '../data/moor.ts';
 import { Cart } from './cart.ts';
 import { EYE, CRYSTALS, INGREDIENTS, INTRO, MEMORY_TEXT, PAGES_TEXT, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
 import type { Game } from './game.ts';
@@ -58,7 +59,7 @@ export class Story {
     for (const p of g.props.of('ingredient')) p.on = this.has('ing_' + p.def.id);
     for (const p of g.props.of('amulet')) p.on = this.has('amulet_' + p.def.id); for (const p of g.props.of('relic')) p.on = this.has(p.def.id);
     for (const p of g.props.of('piece')) p.on = this.has('pieza:' + p.def.id); for (const p of g.props.of('pond')) p.on = this.has('rosa_une'); for (const p of g.props.of('coil')) p.on = this.has('bobina:' + p.def.id); for (const p of g.props.of('page')) p.on = this.has('pagina:' + p.def.id); for (const p of g.props.of('mecha')) p.on = this.has('arena:mecha');
-    for (const p of g.props.of('root')) p.on = this.has('raiz:' + p.def.id); for (const p of g.props.of('memory')) p.on = this.has('recuerdo:' + p.def.id); for (const p of g.props.of('tomb')) p.on = this.has('lino_fin'); for (const p of g.props.of('hat')) p.on = this.has('arena:bruja'); for (const p of g.props.of('cria')) p.on = this.has('cria:' + p.def.id);
+    for (const p of g.props.of('root')) p.on = this.has('raiz:' + p.def.id); for (const p of g.props.of('memory')) p.on = this.has('recuerdo:' + p.def.id); for (const p of g.props.of('tomb')) p.on = this.has('lino_fin'); for (const p of g.props.of('hat')) p.on = this.has('arena:bruja'); for (const p of g.props.of('cria')) p.on = this.has('cria:' + p.def.id); for (const p of g.props.of('shell')) p.on = this.has('caracola:' + p.def.id); if (this.has('arena:lagarto') && this.has('lobo_une')) this.flag('gate:grieta');
     for (const k of ['seed', 'lantern'] as const) for (const p of g.props.of(k)) p.on = this.has('farol:' + p.def.id);
     for (const q of this.quests()) if (!q.done) this.known.add(q.id);
     const last = g.level.tables.find((t) => t.name === data.last);
@@ -207,6 +208,14 @@ export class Story {
       if (h('lobo_une')) out.push({ id: 'yunque', title: 'El fuego vuelve a casa', done: h('fragua_viva'), text: 'Cuéntale a Maese Brok que la vena está libre', at: npc('brok') });
       if (h('q_crias') || n > 0) out.push({ id: 'crias', title: 'Cuatro que no son malas', done: h('crias_fin'), text: n >= k ? 'Lleva las crías a Runa' : `Crías de lagarto: ${n}/${k} (falta${k - n > 1 ? 'n' : ''} ${Object.entries(HATCH).filter(([i]) => !h('cria:' + i)).map(([, v]) => `${v.name}, ${v.where}`).join('; ')})`, at: n >= k ? npc('runa') : near(this.g.props.of('cria').filter((p) => !p.on)) });
       if (h('q_vagoneta')) out.push({ id: 'vagoneta', title: 'Inspección de faroles', done: h('vagoneta_fin'), text: h('vagoneta_5') ? 'Cuéntale a Tolva que los cinco faroles siguen en su sitio' : `Golpea los ${LAMPS.length} faroles en un solo viaje de vagoneta. Sale de la Boca del volcán`, at: h('vagoneta_5') ? npc('picapedrero') : pr('cart', 'mina') });
+      // --- Páramo rocoso ---
+      const shells = this.count('caracola:'), total = Object.keys(SHELLS).length;
+      if (h('gate:grieta')) out.push({ id: 'grieta', title: 'La grieta que huele a sal', done: h('paramo_visto'), text: 'Al caer, el Gran Lagarto abrió una grieta en la Galería inferior del volcán. Sal por ella hacia el sur', at: pr('breach', 'grieta') });
+      if (h('paramo_visto')) out.push({ id: 'rueda', title: 'Una rueda de menos', done: h('rueda_puesta'), text: h('rueda') ? 'Devuélvele la rueda a Salmuera, en la Parada de la sal' : h('q_rueda') ? 'Los trolls tienen la rueda en lo alto de su tarima. Despeja el Campamento troll y cógela' : 'Hay humo de hoguera en la Ladera del volcán. Acércate a la Parada de la sal', at: h('q_rueda') && !h('rueda') ? pr('relic', 'rueda') : npc('salmuera') });
+      if (h('q_rueda') || h('arena:escorpion')) out.push({ id: 'escorpion', title: 'La duna que ronca', done: h('amulet_arena'), text: h('arena:escorpion') ? 'Coge el amuleto, al fondo del Nido' : 'Baja al Nido del escorpión, bajo las dunas, y despierta a lo que duerme', at: h('arena:escorpion') ? pr('amulet', 'arena') : this.arenaSpot('escorpion') });
+      if (h('amulet_arena')) out.push({ id: 'costa', title: 'Donde se fue el mar', done: h('costa_vista'), text: h('gate:costa') ? 'Sube al Mirador del mar, al otro lado de la muralla de roca' : 'Una duna tapa el desfiladero del sur. Bárrela con la explosión de arena', at: h('gate:costa') ? pr('inspect', 'mirador-mar') : pr('drift', 'costa') });
+      if (h('q_caracolas') || shells > 0) out.push({ id: 'caracolas', title: 'Esta tierra fue un mar', done: h('caracolas_fin'), text: shells >= total ? 'Cuéntale a Caliza lo que guardan las caracolas' : `Caracolas fósiles: ${shells}/${total} (falta${total - shells > 1 ? 'n' : ''} ${Object.entries(SHELLS).filter(([i]) => !h('caracola:' + i)).map(([, v]) => `${v.name}, ${v.where}`).join('; ')})`, at: shells >= total ? npc('caliza') : near(this.g.props.of('shell').filter((p) => !p.on)) });
+      if (h('q_bolos')) out.push({ id: 'bolos', title: 'Diez huesos', done: h('bolos_fin'), text: h('bolos_10') ? 'Los diez al suelo. Díselo a Grum' : 'Golpea a Canto en la bolera de Grum y tumba los diez huesos en dos tiradas', at: h('bolos_10') ? npc('grum') : pr('pins', 'bolera') });
     }
     return out;
   }
@@ -317,7 +326,7 @@ export class Story {
   /** Presagio pendiente: espera a que no haya peligro ni otra escena. */
   private due = ''; private dueT = 6;
   /** Cuánto se ha fijado en vosotros la Calamidad, de 0 a 1. */
-  get gaze(): number { return Math.min(1, (this.has('friends2') ? 0.25 : 0) + ['fase3', 'claro_fin'].filter(this.has).length * 0.1 + ['valle_fin', 'pantano_fin', 'slimes_fin', 'espinoso_fin', 'fragua_fin'].filter(this.has).length * 0.11); }
+  get gaze(): number { return Math.min(1, (this.has('friends2') ? 0.25 : 0) + ['fase3', 'claro_fin'].filter(this.has).length * 0.1 + ['valle_fin', 'pantano_fin', 'slimes_fin', 'espinoso_fin', 'fragua_fin', 'paramo_fin'].filter(this.has).length * 0.11); }
   /** Parte de las criaturas que la mirada ha alcanzado ya. */
   get dread(): number { return Math.min(C.possessed.max, this.count('arena:') * C.possessed.perArena); }
   /** La Maga y el Artificiero se unen: a partir de aquí, relevo. */
@@ -694,12 +703,69 @@ export class Story {
     yield this.wolf('¡Ahora sí vas a pagar por lo que hiciste!'); for (let i = 0; i < 3; i++) { this.g.emit('text', { x: n.x, y: n.y + 2.4, z: n.z }, { text: '¿…?', color: '#ffb35a' }); yield this.wait(0.55); } this.shot = null; this.partner = n; yield this.wolf('¿Dónde…? ¿Eso de ahí, bajo las piedras, es él?');
     yield this.smith('Ya no se levantará. Nos ha costado, pero ya no se levantará.'); yield this.wolf('Tres días siguiéndolo por estas cuevas. Quemó la aldea de mi clan antes de esconderse aquí.'); yield this.mage('No era él del todo. Lo había mirado el Ojo.'); yield this.wolf('Eso me dijeron. No ayuda tanto como la gente cree.');
     yield this.wolf('¿Ese es el amuleto de los enanos? Lo buscaba para llegar hasta la bestia. Acabé bajando por la chimenea, a garra limpia.'); yield this.wolf('En vuestras manos estará bien. Mejor que en las mías, probablemente.'); yield this.hero('Ya no hará daño a nadie más. ¿Vienes con nosotros? Hay muchos como él ahí fuera. Y uno que los mira a todos.');
-    yield this.wolf('De acuerdo. El Lobo-Dragón va con vosotros… pero la próxima bestia la abato yo.'); this.wolfHere = false; this.flag('lobo_une'); g.emit('swap', p.center, { kind: 'lobodragon' }); this.say('banner', 'El Lobo-Dragón se une|Elige tu equipo de tres en cualquier mesa'); yield this.wait(0.8); this.tip('lobodragon'); this.finishForge();
+    yield this.wolf('De acuerdo. El Lobo-Dragón va con vosotros… pero la próxima bestia la abato yo.'); this.wolfHere = false; this.flag('lobo_une'); g.emit('swap', p.center, { kind: 'lobodragon' }); this.say('banner', 'El Lobo-Dragón se une|Elige tu equipo de tres en cualquier mesa'); yield this.wait(0.8); this.tip('lobodragon'); this.finishForge(); yield* this.crackOpens();
   }
   /** Segundos desde que cayó del techo (para dibujar la caída). */ wolfT = 0;
   private finishForge(): void {
     if (!(this.has('lobo_une') && this.has('fragua_viva') && this.has('crias_fin')) || !this.flag('fragua_fin')) return;
     this.say('banner', 'Fragua enana: encendida|Ya sois ocho. De noche, el volcán vuelve a dar luz y no miedo.'); this.due = 'Desde lo alto, el Ojo busca en el volcán algo que mirar. Solo encuentra ventanas encendidas.'; this.save();
+  }
+  // --- Páramo rocoso ---
+  /** El derrumbe del Gran Lagarto ha partido la montaña por el sur. */
+  private *crackOpens(): Scene {
+    const g = this.g, o = g.props.get('breach', 'grieta'); if (!o || o.on) { this.flag('gate:grieta'); return; } this.partner = null; g.emit('quake', g.player.pos, { r: 6 }); yield this.wait(0.7);
+    const p = o.pos; this.shot = { pos: { x: p.x + 13, y: p.y + 4.6, z: p.z - 5 }, look: { x: p.x, y: p.y + 3.4, z: p.z }, cut: true }; yield this.wait(0.8); g.props.open(o, g); this.flag('gate:grieta'); g.emit('break', { ...p, y: p.y + 3 }, { r: 5, kind: 'rubble' }); g.emit('quake', p, { r: 5 }); yield this.wait(1.7); this.shot = null;
+    yield this.wolf('¿Oléis eso?'); yield this.mage('Sal. Aquí dentro no hay sal.'); yield this.smith('El lagarto ha partido la montaña de lado a lado. Hay una grieta en la galería de abajo, y al otro lado hace viento.'); this.say('toast', 'Una grieta se ha abierto en la Galería inferior');
+  }
+  private *saltCarter(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has, g = this.g;
+    if (h('rueda') && !h('rueda_puesta')) {
+      yield say('Mi rueda. Tiene dientes marcados. No voy a preguntar.'); this.partner = null; const c = g.level.buildings.find((b) => b.type === 'saltcart')!; this.shot = { pos: { x: c.x + 8, y: c.y + 3.4, z: c.z + 6 }, look: { x: c.x, y: c.y + 1.2, z: c.z }, cut: true }; yield this.wait(0.7); this.flag('rueda_puesta'); g.emit('cart', { x: c.x, y: c.y + 0.6, z: c.z }, { kind: 'cae' }); yield this.wait(1.2); this.shot = null; this.partner = n;
+      yield say('Ahí. Cuatro ruedas. No os hacéis idea de lo que se echa de menos la cuarta.'); this.data.coins += 90; this.say('banner', 'La salinera abre la tienda|90 monedas, y pociones en mitad del páramo'); yield this.wait(0.5); yield say(h('amulet_arena') ? 'Y el camino, libre. Sois lo mejor que me ha pasado desde que descubrí que la sal no caduca.' : 'Lo de la duna que ronca sigue en pie. En pie no: enterrado. Ya me entendéis.'); this.finishMoor(); return;
+    }
+    if (h('costa_vista')) { yield say('¿Habéis visto el puerto?'); yield this.hero('Había niebla. Y una luz verde que iba y venía.'); yield say('Entonces siguen ahí. Se hundieron hace un mes, en mitad de una fiesta. A la mañana siguiente volvieron a terminarla.'); yield say('No es que hagan daño a nadie. Es que no se van. Y el puerto, con ellos dentro, tampoco vuelve.'); return; }
+    if (h('q_rueda')) { yield say(h('rueda_puesta') ? 'La caravana rueda. El camino, no. La duna sigue ahí, y sigue roncando.' : 'La rueda está en lo alto de la tarima de los trolls. La vi brillar desde aquí. La pulo todos los domingos.'); yield say(h('amulet_arena') ? 'Con esa piedra podéis decirle a la arena que se quite. A mí nunca me ha hecho caso.' : 'Y si bajáis a por el Escorpión: cuando se entierre, no os quedéis quietos. Nota los pasos. Y nota, sobre todo, cuando se acaban.'); return; }
+    yield say('Alto. Sois… personas. Casi todos. Perdonad, llevo nueve días hablando con la sal.'); yield say('Soy Salmuera. Bajo al puerto, cargo sal, la subo a los enanos. Treinta años, y nunca se me había quedado el carro en tres ruedas.'); yield this.hero('¿Y la cuarta?');
+    yield say('Arriba, en la meseta. Se la llevaron los trolls. Con un troll nunca se sabe si está comiendo o celebrando.'); yield this.mage('¿Y por qué no volvéis al puerto?'); yield say('Porque el camino lo tapó una duna. Una duna que se mueve. Y que ronca.'); yield this.smith('Las dunas no roncan.');
+    yield say('Esta sí. Debajo hay un Escorpión como una casa. Nada por la arena como si todavía fuera agua.'); yield say('Duerme encima de una piedra que brilla. Dicen que esa piedra manda sobre la arena. Digo yo que por eso manda él.');
+    this.flag('q_rueda'); yield this.ask(n.name, 'Traedme la rueda y abro la tienda. Traedme el camino y os invito a marisco.', ['Las dos cosas', 'Veremos'], n.voice!, n.id); yield say(this.choice === 0 ? 'Así me gusta. Con hambre.' : '«Veremos». Eso dijo el último. Era muy prudente. Se lo llevó un águila.');
+  }
+  private *stoneReader(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has, q = this.count('caracola:'), k = Object.keys(SHELLS).length;
+    if (h('caracolas_fin')) { yield say('Estoy escribiendo lo del mar. Voy por la primera frase. Es muy buena: «Se fue».'); yield say('Si lo que huye sigue vivo, lo que se fue puede volver. Apuntadlo. Eso lo he leído en una piedra, y las piedras no mienten: les da pereza.'); return; }
+    if (q >= k) {
+      yield say('Las cinco. Contadme. Despacio, que apunto.'); yield this.mage('Había barcos y ballenas. Alguien vio en el cielo una luna que no era la luna.'); yield this.hero('Y el mar contuvo la respiración. Y se marchó.'); yield say('Lo miró una vez, y se fue.');
+      yield say('Yo creía que venía a estudiar cómo se muere un mar. Y resulta que no se murió: salió corriendo.'); yield say('Hasta algo tan grande tuvo miedo. Tranquiliza un poco, ¿verdad? No es que nosotros seamos pequeños.'); this.flag('caracolas_fin'); this.data.coins += 60; this.treasure('heart', 'caracolas'); yield this.wait(0.5); yield say('Tomad. Estaba dentro de la más vieja. Late. No me parecía bien ponerle una etiqueta.'); this.finishMoor(); return;
+    }
+    if (h('q_caracolas')) { yield say(q ? `${q} de ${k}. No me lo contéis a trozos: cuando estén todas.` : 'Las caracolas buenas pesan más de lo que deberían. Es el agua.'); yield say(h('gate:costa') ? 'La de la cala tiene que ser la mejor. Es la que se quedó más cerca.' : 'Una está al otro lado de la muralla, en la costa. Las demás, a este.'); return; }
+    yield say('No piséis eso. Ni eso. Eso sí: es una piedra normal.'); yield say('Soy Caliza. Leo piedras. Todo esto era el fondo de un mar. Ese barco no llegó aquí por tierra.'); yield this.mage('¿Se secó?');
+    yield say('Un mar que se seca deja barro y peces tristes. Aquí no hay ni uno. No se secó. Se fue. De golpe, como quien ve algo y echa a correr.'); yield this.hero('¿Qué vio?'); yield say('…Mirad para arriba y adivinad.');
+    yield say('Hay caracolas que todavía lo guardan. Cinco, si no me fallan las cuentas. Acercáoslas a la oreja y contadme qué dicen.'); this.flag('q_caracolas');
+  }
+  /** Lo que guarda cada caracola, por orden de escucha. */
+  private static SEA = ['«…olas. Y, debajo, alguien tararea una canción de puerto y se equivoca siempre en la misma nota…»', '«…olas. Una ballena pequeña llama. Una ballena muy grande contesta…»', '«…muchas voces en una cubierta. “¿Eso es la luna?”. Y otra, más bajito: “La luna está allí”…»', '«…nada. El mar entero, de punta a punta, contiene la respiración…»', '«…un ruido larguísimo hacia el sur. No es una ola que viene. Es una que se marcha…»'];
+  private *listen(o: Prop): Scene { this.partner = null; this.g.player.yaw = yawOf(o.pos.x - this.g.player.pos.x, o.pos.z - this.g.player.pos.z); this.g.emit('shell', { ...o.pos, y: o.pos.y + 0.6 }); yield this.wait(0.9); const n = this.count('caracola:'); yield this.narr(Story.SEA[n]); o.set(true); this.flag('caracola:' + o.def.id); this.g.emit('pickup', { ...o.pos, y: o.pos.y + 0.6 }, { kind: 'page' }); const k = Object.keys(SHELLS).length; this.say('toast', `Caracola fósil (${n + 1}/${k})${n + 1 >= k ? ' · Cuéntaselo a Caliza' : ''}`); }
+  private *skittles(n: NpcDef): Scene {
+    const say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has;
+    if (h('bolos_fin')) { if (h('gate:tumba') && this.flag('grum_abuelo')) { yield say('¿Tú ver al abuelo? ¿Flores bien?'); yield this.hero('Las flores están bien.'); yield say('Grum poner flores cada luna. No decir a otros. Otros decir que troll no llorar.'); yield say('Troll llorar muchísimo. Troll llorar piedras.'); return; } yield say('Canto querer otra. Canto siempre querer otra.'); return; }
+    if (h('bolos_10')) { yield say('¡DIEZ! ¡DIEZ! ¡Grum contar dos veces!'); yield say('Toma. Cosa que brilla. Grum encontrar en barriga de… da igual. Grum lavar.'); this.flag('bolos_fin'); this.data.taken['gem:grum'] = true; this.g.emit('pickup', this.g.player.center, { kind: 'gem' }); yield this.wait(0.7); this.say('banner', 'Gema estelar|Estaba limpísima. Paga una mejora entera'); yield say('Volver cuando tú querer. Aquí huesos siempre de pie. Casi siempre.'); return; }
+    if (h('q_bolos')) { yield say('Tú pegar a Canto. Canto hacer bola. Huesos caer. Dos tiradas. Grum volver a poner huesos.'); return; }
+    yield say('¡No correr! Grum no comer gente. Grum comer cactus. Y una vez, silla.'); yield this.smith('¿Una silla entera?'); yield say('Silla muy seca.'); yield say('Otros trolls pegar. Grum jugar. Otros reírse de Grum. Huesos no reírse. Huesos caerse. Es mejor.');
+    yield say('Este Canto. Amigo. Tú dar golpe a Canto, Canto hacer bola y rodar. A Canto gustar. Tirar diez huesos en dos golpes y Grum dar cosa que brilla.'); this.flag('q_bolos');
+  }
+  /** Fin de una tirada en la bolera. */
+  bowled(fallen: number, throws: number): void { if (fallen < 10 || this.has('bolos_10')) return; if (this.has('q_bolos')) { this.flag('bolos_10'); this.say('toast', throws === 1 ? 'Los diez de un golpe. Díselo a Grum' : 'Los diez en dos tiradas. Díselo a Grum'); this.checkQuests(); this.save(); } }
+  private *takeWheel(o: Prop): Scene { o.set(true); this.flag('rueda'); this.flag('q_rueda'); this.g.emit('relic', { ...o.pos, y: o.pos.y + 1.2 }); yield this.wait(0.9); this.say('banner', 'La rueda de Salmuera|Los trolls la usaban de mesa. Hay restos de cactus'); }
+  /** Primera vez que se ve el mar. */
+  private *seaScene(): Scene {
+    const g = this.g, m = g.level.props.find((p) => p.id === 'mirador-mar')!; this.partner = null; this.flag('costa_vista'); this.shot = { pos: { x: m.x + 9, y: m.y + 4.4, z: m.z + 5 }, look: { x: m.x - 30, y: m.y - 5, z: m.z + 14 }, cut: true }; yield this.wait(1.6);
+    yield this.hero('El mar.'); yield this.mage('Me lo imaginaba más azul.'); yield this.smith('Eso es niebla. Y lo que asoma, barcos. Con las velas puestas y ni una gota de viento.'); g.emit('bell', { x: m.x - 60, y: 6, z: m.z + 40 }, { a: 1 }); yield this.wait(1.1); g.emit('bell', { x: m.x - 60, y: 6, z: m.z + 40 }, { a: 1 }); yield this.wait(1.2);
+    if (this.has('lobo_une')) yield this.wolf('Huele a muerto. A muerto contento.'); g.emit('quake', { x: m.x - 60, y: 0, z: m.z + 30 }, { r: 2 }); yield this.wait(0.8); yield this.mage('¿Truenos?'); yield this.smith('No. Pólvora. Mojada, además. Quien dispare ahí abajo no tiene ni idea, o tiene todo el tiempo del mundo.'); yield this.hero('Alguien sigue peleando en ese puerto. O sigue de fiesta.');
+    this.shot = null; this.say('banner', 'El mar|Puerto Salitre, bajo la niebla. Todavía no se puede pasar'); this.finishMoor();
+  }
+  private finishMoor(): void {
+    if (!(this.has('amulet_arena') && this.has('rueda_puesta') && this.has('costa_vista') && this.has('caracolas_fin')) || !this.flag('paramo_fin')) return;
+    this.say('banner', 'Páramo rocoso: despierto|La caravana de la sal vuelve a rodar. El mar sigue ahí abajo, y no se mueve.'); this.due = 'El Ojo mira el mar. Hace mucho, bastó con eso para que huyera. Esta vez, el mar se queda.'; this.save();
   }
   // --- Asentamiento slime ---
   private metal = (text: string) => this.line('Slime Metálico', text, 'metalslime', 'metal');
@@ -804,6 +870,7 @@ export class Story {
       if (id === 'tierra') { yield this.hero('Pesa. Como si el suelo tirase de mí.'); yield this.mage('El Alquimista habló de huecos bajo el bosque. Si caes con esa fuerza encima, puede que el suelo no aguante.'); }
       if (id === 'espinas') { yield this.hero('Pincha.'); yield this.mage('Ponte el escudo y deja que piquen ellos. Es un amuleto muy educado: solo contesta.'); }
       if (id === 'magma') { yield this.hero('Quema. Y, a la vez, enfría.'); yield this.mage('Es una piedra que se acuerda de cuando era lava. Y al revés.'); this.g.emit('howl', this.g.player.center, { kind: 'lejos' }); this.g.emit('quake', this.g.player.pos, { r: 6 }); yield this.wait(1); yield this.narr('Un rugido retumba en las cuevas del oeste. Y una voz responde, desafiante: «¡Sal de ahí!».'); yield this.smith('¿Eso segundo era una persona?'); }
+      if (id === 'arena') { yield this.hero('Pesa como un puñado de playa.'); yield this.mage('Es más vieja que el páramo. Se acuerda de cuando la arena estaba debajo del agua y hacía caso.'); yield this.smith('Salmuera habló de una duna que tapa el desfiladero del sur. Vamos a darle una orden.'); }
       if (id === 'lodo') { yield this.smith('Pringa.'); yield this.mage('Es exactamente lo que hace. Pringar. Pero con intención.'); }
       this.tip(id); return;
     }
@@ -818,7 +885,7 @@ export class Story {
   private talk(n: NpcDef): void {
     const p = this.g.player; this.partner = n; p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); p.faceYaw = null;
     const friend = n.id === 'maga' || n.id === 'artificiero';
-    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'reina' ? this.reina() : n.id === 'juncia' ? this.ferry() : n.id === 'lila' ? this.lilaScene() : n.id === 'esgrimista' ? this.fencerScene() : n.id === 'esgri_linde' ? this.camp(n) : n.id === 'brok' ? this.brok() : n.id === 'runa' ? this.keeperOfLizards(n) : n.id === 'picapedrero' ? this.railman(n) : n.id === 'esgri_cima' ? this.porch(n) : n.id === 'espina' ? this.rosebush(n) : n.id === 'guardiana' ? this.keeper(n) : n.id === 'profesor' ? this.professor(n) : n.id === 'sabia' ? this.dean(n) : n.id === 'gelatinito' ? this.racerKid(n) : n.id === 'metal' ? this.rescue() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
+    this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'elvira' ? this.bellringer() : n.id === 'reina' ? this.reina() : n.id === 'juncia' ? this.ferry() : n.id === 'lila' ? this.lilaScene() : n.id === 'esgrimista' ? this.fencerScene() : n.id === 'esgri_linde' ? this.camp(n) : n.id === 'brok' ? this.brok() : n.id === 'runa' ? this.keeperOfLizards(n) : n.id === 'picapedrero' ? this.railman(n) : n.id === 'salmuera' ? this.saltCarter(n) : n.id === 'caliza' ? this.stoneReader(n) : n.id === 'grum' ? this.skittles(n) : n.id === 'esgri_cima' ? this.porch(n) : n.id === 'espina' ? this.rosebush(n) : n.id === 'guardiana' ? this.keeper(n) : n.id === 'profesor' ? this.professor(n) : n.id === 'sabia' ? this.dean(n) : n.id === 'gelatinito' ? this.racerKid(n) : n.id === 'metal' ? this.rescue() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
   }
   private updateNear(): void {
     const g = this.g, p = g.player; this.near = null;
@@ -829,9 +896,10 @@ export class Story {
     for (const o of g.props.list) {
       const d = o.def;
       if (d.kind === 'chest' && !o.on) offer(o.pos, 2.1, { label: 'Abrir', name: 'Cofre', act: () => this.openChest(o) });
-      else if (d.kind === 'inspect' && (d.id === 'taller' && this.has('gate:taller-puerta') || d.id === 'paso-zarzas' && this.has('gate:bosque') || d.id === 'paso-west' && this.has('gate:fragua') )) continue;
+      else if (d.kind === 'inspect' && (d.id === 'taller' && this.has('gate:taller-puerta') || d.id === 'paso-zarzas' && this.has('gate:bosque') || d.id === 'paso-west' && this.has('gate:fragua'))) continue;
       else if (d.kind === 'inspect') offer(o.pos, d.r ?? 2.5, { label: 'Examinar', name: d.name!, act: () => { if (d.id === 'atril') this.flag('q_coro'); this.play(d.id === 'taller' ? this.workshop() : this.inspect(d.text!)); } });
       else if (d.kind === 'magicDoor') offer(o.pos, 2.3, { label: 'Viajar', name: 'Puerta mágica', act: () => { g.emit('door', o.pos); this.request = 'map'; } });
+      else if (d.kind === 'shop' && d.needs && !this.has(d.needs)) continue;
       else if (d.kind === 'shop') offer(o.pos, d.r ?? 2.4, { label: 'Comprar', name: 'Tienda', act: () => { this.request = 'shop'; } });
       else if (d.kind === 'rubble' && !o.on) offer(o.pos, d.r! + 1.6, { label: 'Examinar', name: 'Derrumbe', act: () => this.play(this.inspect(TEXTS.rubble)) });
       else if (d.kind === 'web' && !o.on) offer(o.pos, d.r! + 1.6, { label: 'Examinar', name: 'Telaraña gruesa', act: () => this.play(this.inspect(TEXTS.nest)) });
@@ -857,6 +925,12 @@ export class Story {
       else if (d.kind === 'minedoor' && !o.on && p.pos.z < o.pos.z) offer({ ...o.pos, z: o.pos.z - 1.5 }, 4, { label: 'Levantar la tranca', name: 'Portón de la mina', act: () => { g.props.open(o, g); this.flag('gate:mina'); this.flag('q_mina'); g.emit('door', o.pos, { kind: 'raices' }); this.say('toast', 'Por dentro solo estaba atrancado'); this.save(); this.checkQuests(); } });
       else if (d.kind === 'minedoor' && !o.on) offer({ ...o.pos, z: o.pos.z + 1.5 }, 4, { label: 'Examinar', name: 'Portón de la mina', act: () => this.play(this.inspect(TEXTS.minedoor)) });
       else if (d.kind === 'plug' && !o.on) offer(o.pos, d.r! + 2.4, { label: 'Examinar', name: 'Tapón de magma', act: () => this.play(this.inspect(TEXTS.plug)) });
+      else if (d.kind === 'breach' && !o.on) offer(o.pos, d.r! + 2, { label: 'Examinar', name: 'Pared cuarteada', act: () => this.play(this.inspect(TEXTS.breach)) });
+      else if (d.kind === 'bonegate' && !o.on && p.pos.x < o.pos.x) offer({ ...o.pos, x: o.pos.x - 1.8 }, 5, { label: 'Quitar la tranca', name: 'Portón de huesos', act: () => { g.props.open(o, g); this.flag('gate:huesos'); g.emit('door', o.pos, { kind: 'raices' }); this.say('toast', 'Paso abierto: del Páramo a la Fragua sin bajarse de la montura'); this.save(); this.checkQuests(); } });
+      else if (d.kind === 'bonegate' && !o.on) offer({ ...o.pos, x: o.pos.x + 1.8 }, 5, { label: 'Examinar', name: 'Portón de huesos', act: () => this.play(this.inspect(TEXTS.bonegate)) });
+      else if (d.kind === 'boulder' && !o.on) offer(o.pos, d.r! + 1.9, { label: 'Examinar', name: 'Peñasco encajado', act: () => this.play(this.inspect(TEXTS.boulder)) });
+      else if (d.kind === 'drift' && !o.on) offer(o.pos, d.r! + 2.2, { label: 'Examinar', name: 'Duna obstinada', act: () => this.play(this.inspect(TEXTS.drift)) });
+      else if (d.kind === 'shell' && !o.on) offer(o.pos, 2.2, { label: 'Escuchar', name: 'Caracola fósil', act: () => this.play(this.listen(o)) });
       else if (d.kind === 'clawwall' && !this.has('lobo_une')) offer(o.pos, 2.2, { label: 'Examinar', name: 'Pared arañada', act: () => this.play(this.inspect(TEXTS.clawwall)) });
       else if (d.kind === 'cria' && !o.on) offer(o.pos, 2.3, { label: 'Tender la mano', name: HATCH[d.id].name, act: () => this.play(this.hatchling(o)) });
       else if (d.kind === 'cart' || d.kind === 'cartstop') offer(o.pos, 3.4, { label: 'Subir', name: 'Vagoneta', act: () => this.board(d.kind === 'cart' ? 1 : -1) });
@@ -868,7 +942,7 @@ export class Story {
     }
   }
   /** El Mecha Goblin despierta en cuanto alguien pisa su taller. */
-  private wake2(): void { const p = this.g.player; if (this.has('gate:lagarto') && !this.has('arena:lagarto') && !this.has('lagarto_listo') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'lagarto')!; if (dist2(p.pos, a) > a.r + 1) this.flag('lagarto_listo'); } if (this.has('gate:cima') && !this.has('arena:bruja') && !this.has('bruja_lista') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'bruja')!; if (dist2(p.pos, a) > a.r + 2) this.flag('bruja_lista'); } if (this.scene || this.has('arena:mecha') || this.has('mecha_listo') || !this.has('gate:taller') || p.dead || !p.onGround) return; const a = this.g.level.arenas.find((k) => k.id === 'mecha')!; if (dist2(p.pos, a) < a.r - 3 && Math.abs(p.pos.y - a.y) < 4) this.play(this.bossScene()); }
+  private wake2(): void { const p = this.g.player; if (!this.scene && !p.dead && p.onGround && p.pos.x < -196 && p.pos.z < -194) { if (this.flag('paramo_visto')) { this.flag('gate:grieta'); this.checkQuests(); this.save(); } if (!this.has('costa_vista') && this.has('gate:costa') && Math.hypot(p.pos.x - MP.look[0], p.pos.z - MP.look[1]) < 8 && p.pos.y > 27 && !this.g.inDanger()) { this.play(this.seaScene()); return; } } if (this.has('gate:lagarto') && !this.has('arena:lagarto') && !this.has('lagarto_listo') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'lagarto')!; if (dist2(p.pos, a) > a.r + 1) this.flag('lagarto_listo'); } if (this.has('gate:cima') && !this.has('arena:bruja') && !this.has('bruja_lista') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'bruja')!; if (dist2(p.pos, a) > a.r + 2) this.flag('bruja_lista'); } if (this.scene || this.has('arena:mecha') || this.has('mecha_listo') || !this.has('gate:taller') || p.dead || !p.onGround) return; const a = this.g.level.arenas.find((k) => k.id === 'mecha')!; if (dist2(p.pos, a) < a.r - 3 && Math.abs(p.pos.y - a.y) < 4) this.play(this.bossScene()); }
   /** Tecla de usar. Devuelve true si aquí se ha hecho algo. */
   use(): boolean { if (!this.near || this.near.table) return false; this.near.act(); return true; }
 
@@ -894,7 +968,7 @@ export class Story {
     for (const o of g.props.list) {
       const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem' && k !== 'relic' && k !== 'piece' && k !== 'page' && k !== 'memory')) continue;
       if (dist3(p.center, { ...o.pos, y: o.pos.y + 0.9 }) > (k === 'amulet' || k === 'relic' ? 1.7 : 1.35)) continue;
-      if (k === 'relic') { if (this.has(o.def.needs ?? 'intro')) { this.play(o.def.id === 'pertiga' ? this.takePole(o) : this.takeBell(o)); return; } continue; }
+      if (k === 'relic') { if (this.has(o.def.needs ?? 'intro')) { this.play(o.def.id === 'pertiga' ? this.takePole(o) : o.def.id === 'rueda' ? this.takeWheel(o) : this.takeBell(o)); return; } continue; }
       if (k === 'piece') { if (!o.def.needs || this.has(o.def.needs)) this.takePiece(o); continue; }
       if (k === 'page') { if (!o.def.needs || this.has(o.def.needs)) { this.play(this.takePage(o)); return; } continue; }
       if (k === 'memory') { this.play(this.keepsake(o)); return; }
@@ -908,7 +982,7 @@ export class Story {
       this.save(); if (this.scene) return;
     }
   }
-  private *readScore(id: string): Scene { const s = id === 'valle' ? TEXTS.scoreValley : id === 'claro' ? TEXTS.scoreGlade : id === 'pantano' ? TEXTS.scoreBog : id === 'slimes' ? TEXTS.scoreSlimes : id === 'espinas' ? TEXTS.scoreThorn : id === 'volcan' ? TEXTS.scoreForge : TEXTS.score; yield this.narr(`Partitura: «${s[0]}».`); yield this.narr(s[1]); }
+  private *readScore(id: string): Scene { const s = id === 'valle' ? TEXTS.scoreValley : id === 'claro' ? TEXTS.scoreGlade : id === 'pantano' ? TEXTS.scoreBog : id === 'slimes' ? TEXTS.scoreSlimes : id === 'espinas' ? TEXTS.scoreThorn : id === 'volcan' ? TEXTS.scoreForge : id === 'paramo' ? TEXTS.scoreMoor : TEXTS.score; yield this.narr(`Partitura: «${s[0]}».`); yield this.narr(s[1]); }
   wake(c: Prop): void {
     c.set(true); this.flag('crystal_' + c.def.id); this.g.emit('crystal', { ...c.pos, y: c.pos.y + 1 }); const n = this.count('crystal_');
     this.g.player.mana = this.g.player.maxMana;
@@ -952,7 +1026,7 @@ export class Story {
     const m = C.shop[what] - this.data.coins; return m > 0 ? `Te faltan ${m} monedas` : null;
   }
   gateOpened(p: Prop): void {
-    this.flag('gate:' + p.def.id); this.say('toast', ({ rubble: 'El derrumbe salta por los aires', web: 'La telaraña arde', rust: 'El ácido se come la reja', veil: 'El velo se deshace a tu paso', crack: 'La Slime Rosa se cuela y ensancha el hueco desde dentro', volt: 'El Slime Metálico saluda a la puerta, y la puerta se abre', thornlock: 'La ropera entra hasta la cazoleta. Dentro, algo hace clic', plug: 'El magma cruje, se vuelve piedra y se cae a trozos' } as Record<string, string>)[p.def.kind] ?? 'El suelo se hunde'); if (p.def.id === 'fragua') this.say('banner', 'El camino de la fragua está abierto|Al oeste, los enanos han dejado de picar'); this.finishValley(); this.save(); this.checkQuests();
+    this.flag('gate:' + p.def.id); this.say('toast', ({ rubble: 'El derrumbe salta por los aires', web: 'La telaraña arde', rust: 'El ácido se come la reja', veil: 'El velo se deshace a tu paso', crack: 'La Slime Rosa se cuela y ensancha el hueco desde dentro', volt: 'El Slime Metálico saluda a la puerta, y la puerta se abre', thornlock: 'La ropera entra hasta la cazoleta. Dentro, algo hace clic', plug: 'El magma cruje, se vuelve piedra y se cae a trozos', boulder: '¡Pleno! El peñasco salta en pedazos', drift: 'La duna se levanta, da media vuelta y se va' } as Record<string, string>)[p.def.kind] ?? 'El suelo se hunde'); if (p.def.id === 'fragua') this.say('banner', 'El camino de la fragua está abierto|Al oeste, los enanos han dejado de picar'); this.finishValley(); this.save(); this.checkQuests();
     if (p.def.kind === 'slab' && this.count('gate:hondo') >= 2 && this.flag('fase3')) { this.checkQuests(); this.say('banner', 'Brisaclara y su bosque, sin secretos|O casi. El Ojo sigue abierto.'); this.due = 'Algo ha crujido bajo la tierra, y algo lo ha oído desde arriba.'; this.save(); }
   }
   arenaWon(d: ArenaDef): void { this.unlock('arena:' + d.id, `${d.name}: superada`); this.g.player.reviveAll(0.5); this.checkQuests(); this.finishBog(); if (d.id === 'mecha') { this.play(this.rescue()); return; } if (d.id === 'lagarto') { this.play(this.wolfScene()); return; } if (d.id === 'bruja' && !this.has('esgrimista_une')) this.flag('esgrimista_une'); if (d.id === 'duelo') { const p = this.g.player; p.hp = Math.max(p.hp, p.maxHp * 0.5); this.play(this.duelWon()); } }

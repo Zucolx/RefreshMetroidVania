@@ -13,7 +13,7 @@ export type EventType =
   | 'paint' | 'croak'
   | 'zap' | 'hoop' | 'bubble'
   | 'seed' | 'lantern' | 'racer'
-  | 'cart' | 'geyser' | 'basalt'
+  | 'cart' | 'geyser' | 'basalt' | 'clonk' | 'bowl' | 'sandburst' | 'furrow' | 'shell'
   | 'mate' | 'idle'
   | 'skin' | 'charm' | 'puddle' | 'relic' | 'toll'
   | 'toast' | 'banner' | 'tip' | 'quest' | 'omen';

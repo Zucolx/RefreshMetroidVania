@@ -16,6 +16,7 @@ import type { EventType, GameEvent } from './events.ts';
 import type { Progress } from './progress.ts';
 import { Props } from './props.ts';
 import { Seeds } from './seeds.ts';
+import { Bowling } from './bowling.ts';
 import { Choir } from './choir.ts';
 import type { Floe, PaintWave } from './paint.ts';
 import type { Orb } from './tesla.ts';
@@ -38,7 +39,7 @@ export class Game {
   /** Charcos de ácido y vapores. */
   zones: Zone[] = [];
   events: GameEvent[] = [];
-  props: Props; arenas: Arenas; seeds: Seeds; choir: Choir;
+  props: Props; arenas: Arenas; seeds: Seeds; choir: Choir; /** Bolera de Grum. */ bowling = new Bowling();
   /** Ondas de pintura en marcha y placas de hielo sobre el agua. */
   paints: PaintWave[] = []; floes: Floe[] = []; /** Esferas Tesla. */ orbs: Orb[] = [];
   /** Solo en el mundo abierto; el campo de pruebas no tiene historia. */
@@ -101,7 +102,7 @@ export class Game {
     if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.idle.update(dt, this, emptyFrame()); this.props.update(dt, this); this.seeds.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
     if ((f.pressed.attack || f.pressed.magic || f.pressed.burst || f.pressed.special) && !this.player.kit.riding) this.engage();
     this.player.update(dt, this, f, camYaw); this.idle.update(dt, this, f);
-    this.props.update(dt, this); this.seeds.update(dt, this); this.choir.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
+    this.props.update(dt, this); this.seeds.update(dt, this); this.choir.update(dt, this); if (this.level.regions.length) this.bowling.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
     const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
     for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);
     for (const p of this.projectiles) if (!p.dead) p.update(dt, this);

@@ -127,7 +127,7 @@ test('Monturas: la ayuda bordea el agua honda en vez de meterse en ella', () => 
 });
 
 test('Probar un bioma: cada prueba empieza en suelo firme, con el equipo hecho y su misión a la vista', () => {
-  const first: Record<string, string> = { pantano: 'puente', rosa: 'taller', claro: 'claro', valle: 'valle', slimes: 'porton', metal: 'vuelta', espinoso: 'raices', esgrimista: 'rosas', fragua: 'mina', lobodragon: 'yunque' };
+  const first: Record<string, string> = { pantano: 'puente', rosa: 'taller', claro: 'claro', valle: 'valle', slimes: 'porton', metal: 'vuelta', espinoso: 'raices', esgrimista: 'rosas', fragua: 'mina', lobodragon: 'yunque', paramo: 'rueda' };
   for (const t of TRIALS) {
     const d = trialProgress(t); assert.deepEqual(readProgress(JSON.stringify(d)), d, `${t.id}: se guarda y se lee igual`); const w = new Trip(d); for (const c of t.team) assert.ok(w.s.roster.includes(c as CharId), `${t.id}: ${c}`); assert.equal(w.p.who, t.team[0]);
     w.put({ x: t.at[0], y: level.height(t.at[0], t.at[1]), z: t.at[1] }); w.run(1); assert.ok(w.p.onGround && Math.hypot(w.p.pos.x - t.at[0], w.p.pos.z - t.at[1]) < 0.6, `${t.id}: de pie en su sitio`); assert.equal(w.s.tracked()?.id, first[t.id], `${t.id}: misión ${w.s.tracked()?.id}`);

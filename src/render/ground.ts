@@ -7,6 +7,7 @@ import { BOG, BP, mudAt } from '../data/bog.ts';
 import { GP, LAMPS } from '../data/glade.ts';
 import { TP } from '../data/thorn.ts';
 import { FP, LAIR, SHRINE, VC } from '../data/forge.ts';
+import { dune, MP, NEST, riftX, seaAt } from '../data/moor.ts';
 import { SP, slickAt, trackAt, TRACK_W } from '../data/slimes.ts';
 import { PLACES } from '../data/world.ts';
 import type { Level, Paint, Region } from '../sim/level.ts';
@@ -26,8 +27,9 @@ const N = { grass: rgb('#3f7f86'), grassHi: rgb('#5fa58e'), violet: rgb('#5d5a9a
 const J = { grass: rgb('#86cfa0'), hi: rgb('#b9e2a4'), rose: rgb('#8fd8c0'), sky: rgb('#d3e88f'), dirt: rgb('#ecd3bd'), stone: rgb('#cfd0e6'), iron: rgb('#77737c'), junk: rgb('#a08f78'), slick: rgb('#ffd02e'), slickHi: rgb('#fff09a'), rim: rgb('#ef9f1e'), quartz: rgb('#f2cfe6') };
 const T = { grass: rgb('#5c7a58'), hi: rgb('#8a9a66'), plum: rgb('#6f5a78'), dirt: rgb('#a88a88'), stone: rgb('#b4a6ae'), petal: rgb('#e08aa4'), moss: rgb('#3f6a55'), den: rgb('#6a5a58'), denHi: rgb('#8c7a70'), warm: rgb('#a8bc6a'), rose: rgb('#f0a8b8'), cream: rgb('#dcc8b4') };
 const F = { grass: rgb('#9a9058'), hi: rgb('#b8a868'), ash: rgb('#75696c'), ashHi: rgb('#92857f'), char: rgb('#4e4246'), dirt: rgb('#ab8d78'), slab: rgb('#93867f'), core: rgb('#4d3a3c'), coreHi: rgb('#74564e'), hot: rgb('#d85a26'), black: rgb('#2c2432'), glass: rgb('#5a4c74') };
+const M = { earth: rgb('#c49465'), hi: rgb('#dcb27c'), red: rgb('#b0704a'), sand: rgb('#e9bf7e'), sandHi: rgb('#fbdca0'), dry: rgb('#b3a45e'), dirt: rgb('#ecd0a0'), slab: rgb('#b09880'), salt: rgb('#f6eee0'), bed: rgb('#d6a870'), coast: rgb('#a8a070'), cave: rgb('#c89a62') };
 /** Roca de las paredes, si no es la gris de siempre: tono hondo y tono claro (lineales). */
-const ROCKS: Record<string, [RGB, RGB]> = { fragua: [[0.092, 0.074, 0.084], [0.225, 0.172, 0.172]] };
+const ROCKS: Record<string, [RGB, RGB]> = { fragua: [[0.092, 0.074, 0.084], [0.225, 0.172, 0.172]], paramo: [[0.33, 0.13, 0.065], [0.60, 0.31, 0.15]] };
 /** Color del suelo de cada región. */
 const SHADES: Record<string, Shade> = {
   brisaclara: (x, z, p, _h, n, n2) => {
@@ -78,6 +80,15 @@ const SHADES: Record<string, Shade> = {
     // Junto al paso aún manda Brisaclara.
     const w = smooth(clamp((-z - 194) / 38, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
   },
+  // Páramo: tierra ocre con manchas rojas y costras de sal, dunas doradas y, tras la muralla, prado seco y playa.
+  paramo: (x, z, p, h, n, n2) => {
+    const near = (q: readonly number[], r: number, w: number) => smooth(clamp((r - Math.hypot(x - q[0], z - q[1])) / w, 0, 1)), f = noise(x / 3 + 90, z / 3), g = noise(x / 14 + 77, z / 14 + 21), south = smooth(clamp((-484 - x) / 12, 0, 1));
+    let c = mixc(mixc(M.earth, M.hi, clamp(n * 1.4 - 0.25, 0, 1)), M.red, smooth(clamp(n2 * 2.1 - 0.85, 0, 1)) * 0.7); c = mixc(c, M.coast, south * 0.7); c = mixc(c, M.dry, p.grass * smooth(clamp(n * 1.8 - 0.1, 0, 1)) * 0.85);
+    c = mixc(c, M.salt, smooth(clamp((g - 0.62) * 6, 0, 1)) * smooth(clamp(f * 2.2 - 0.7, 0, 1)) * 0.6 * (1 - p.forest)); c = mixc(c, mixc(M.sand, M.sandHi, clamp(dune(x, z) * 0.9 + (n - 0.5) * 0.3, 0, 1)), p.forest); if (Math.abs(x - riftX(z)) < 17 && h < 14) c = mixc(c, M.bed, 0.6);
+    c = mixc(c, M.cave, near([NEST.x, NEST.z], NEST.r + 2, 3) * 0.6); c = mixc(c, M.dirt, p.path * 0.85); c = mixc(c, M.slab, p.stone * 0.85); c = mixc(c, M.salt, near(MP.stop, 9, 6) * smooth(clamp(f * 1.8 - 0.5, 0, 1)) * 0.6); if (seaAt(x, z) > -5) c = mixc(c, M.sandHi, smooth(clamp((2.6 - h) / 1.6, 0, 1)));
+    // Junto a la grieta aún manda el volcán.
+    const w = smooth(clamp((-x - 204) / 30, 0, 1)); return w < 1 ? mixc(mixc(F.ash, F.ashHi, n), c, w) : c;
+  },
   // Noche del Claro: hierba azulada, manchas de musgo que brilla y charcos de luz bajo las flores de luna.
   claro: (x, z, p, h, n, n2) => {
     let c = mixc(mixc(N.grass, N.grassHi, clamp(n * 1.3 - 0.2, 0, 1)), N.violet, smooth(clamp(n2 * 2 - 0.8, 0, 1)) * 0.75); c = mixc(c, N.glow, p.forest * 0.34 * n);
@@ -101,7 +112,7 @@ export class Ground {
     this.region = r;
     const n = l.cells + 1, h = new Uint16Array(n * n); for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) h[z * n + x] = THREE.DataUtils.toHalfFloat(r.node(x, z));
     this.height = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.HalfFloatType); this.height.magFilter = this.height.minFilter = THREE.LinearFilter; this.height.needsUpdate = true;
-    this.U = { uMap: { value: null }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() }, uV: { value: r.id === 'fragua' ? 1 : 0 }, uRkA: { value: new THREE.Vector3(...(ROCKS[r.id]?.[0] ?? [0.36, 0.35, 0.40])) }, uRkB: { value: new THREE.Vector3(...(ROCKS[r.id]?.[1] ?? [0.56, 0.53, 0.52])) } };
+    this.U = { uMap: { value: null }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() }, uV: { value: r.id === 'fragua' ? 1 : r.id === 'paramo' ? 2 : 0 }, uRkA: { value: new THREE.Vector3(...(ROCKS[r.id]?.[0] ?? [0.36, 0.35, 0.40])) }, uRkB: { value: new THREE.Vector3(...(ROCKS[r.id]?.[1] ?? [0.56, 0.53, 0.52])) } };
   }
   *build(l: Level): Generator<void> {
     this.map = yield* this.bake(l); this.U.uMap.value = this.map; yield* this.terrain(l);
@@ -123,7 +134,7 @@ export class Ground {
     yield;
     // Sombra suave al pie de árboles y edificios: asienta todo a lo lejos.
     const shade = (x: number, z: number, r: number, a: number, bare: number) => { const ci = (x - X0) / px, cj = (z - Z0) / px, R = Math.ceil(r / px); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = Math.hypot(i, j) * px / r; if (q >= 1) continue; const a1 = Math.floor(ci + i), b1 = Math.floor(cj + j); if (a1 < 0 || b1 < 0 || a1 >= MAP || b1 >= MAP) continue; const k = (b1 * MAP + a1) * 4, m = 1 - a * smooth(1 - q); d[k] *= m; d[k + 1] *= m; d[k + 2] *= m * 0.4 + 0.6 * Math.sqrt(m); if (q < bare) d[k + 3] = 0; } };
-    const buildings = l.buildings.filter(near); for (const b of buildings) if (b.type === 'dwarfhouse' || b.type === 'hatchery') shade(b.x, b.z, 6.4, 0.36, 0.7); else if (b.type === 'dwarfforge' || b.type === 'clawtower') shade(b.x, b.z, 7, 0.4, 0.7); else if (b.type === 'obsidian') shade(b.x, b.z, 2.6, 0.35, 0.4); else if (b.type === 'ruinhouse') shade(b.x, b.z, 6.5, 0.32, 0.6); else if (b.type === 'belfry' || b.type === 'elfhouse') shade(b.x, b.z, 6 * (b.s ?? 1), 0.35, 0.7); else if (b.type === 'rosebush') shade(b.x, b.z, 1.9, 0.3, 0.4); else if (b.type === 'hedge') shade(b.x, b.z, 2.6, 0.3, 0.5); else if (b.type === 'stems') shade(b.x, b.z, 15, 0.4, 0.4); else if (b.type === 'tent' || b.type === 'hay' || b.type === 'cart') shade(b.x, b.z, 2.8, 0.25, 0.6);
+    const buildings = l.buildings.filter(near); for (const b of buildings) if (b.type === 'dwarfhouse' || b.type === 'hatchery') shade(b.x, b.z, 6.4, 0.36, 0.7); else if (b.type === 'dwarfforge' || b.type === 'clawtower') shade(b.x, b.z, 7, 0.4, 0.7); else if (b.type === 'obsidian') shade(b.x, b.z, 2.6, 0.35, 0.4); else if (b.type === 'monolith') shade(b.x, b.z, b.r! * 2.1, 0.4, 0.5); else if (b.type === 'shipwreck') shade(b.x, b.z, 13, 0.34, 0.7); else if (b.type === 'whale') shade(b.x, b.z, 9, 0.2, 0.5); else if (b.type === 'trollhut' || b.type === 'saltcart') shade(b.x, b.z, 4.6, 0.36, 0.7); else if (b.type === 'needle') shade(b.x, b.z, 12, 0.45, 0.7); else if (b.type === 'trollpot') shade(b.x, b.z, 3.4, 0.4, 0.8); else if (b.type === 'ruinhouse') shade(b.x, b.z, 6.5, 0.32, 0.6); else if (b.type === 'belfry' || b.type === 'elfhouse') shade(b.x, b.z, 6 * (b.s ?? 1), 0.35, 0.7); else if (b.type === 'rosebush') shade(b.x, b.z, 1.9, 0.3, 0.4); else if (b.type === 'hedge') shade(b.x, b.z, 2.6, 0.3, 0.5); else if (b.type === 'stems') shade(b.x, b.z, 15, 0.4, 0.4); else if (b.type === 'tent' || b.type === 'hay' || b.type === 'cart') shade(b.x, b.z, 2.8, 0.25, 0.6);
     for (const t of l.trees) if (near(t)) shade(t.x - 0.8, t.z + 0.9, 3.3 * t.s, 0.3, 0.12);
     for (const b of buildings) if (b.type === 'cottage' || b.type === 'tavern' || b.type === 'mill') shade(b.x, b.z, b.type === 'tavern' ? 10 : b.type === 'mill' ? 5 : 6, 0.35, b.type === 'mill' ? 0.7 : 0.72);
     for (const b of buildings) if (b.type === 'tavern') for (const q of [-4.6, -1.5, 1.5, 4.6]) shade(b.x + Math.sin(b.yaw) * 7.1 + Math.cos(b.yaw) * q, b.z + Math.cos(b.yaw) * 7.1 - Math.sin(b.yaw) * q, 3.5, 0.05, 0.95);
@@ -151,7 +162,11 @@ export class Ground {
         vec3 rk = mix(uRkA, uRkB, smoothstep(0.35, 0.62, bed)); rk = mix(rk, gm.rgb * 0.75, 0.22 + 0.2 * gn(vWorldP.xz * 0.5));
         float rock = smoothstep(0.26, 0.36, sl + (gn(vWorldP.xz * 0.9 + vWorldP.y) - 0.5) * 0.14); gc = mix(gc, rk, rock);
         // Volcán: coladas negras por la falda con grietas al rojo y, dentro, el resplandor que sube del lago.
-        if (uV > 0.5) { vec2 dv = vWorldP.xz - vec2(0.0, -430.0); float vr = length(dv), va = atan(dv.x, dv.y) + (gn(vec2(vr * 0.05, 7.0)) - 0.5) * 0.35; float out1 = smoothstep(84.0, 92.0, vr) * smoothstep(158.0, 132.0, vr) * smoothstep(14.0, 22.0, vWorldP.y);
+        if (uV > 1.5) {
+          // Páramo: estratos de arenisca en las paredes y ondas de viento en la arena.
+          float yb = vWorldP.y + gn(vWorldP.xz * 0.06) * 3.4, s1 = gn(vec2(yb * 0.42, 1.0)), s2 = gn(vec2(yb * 1.9, 7.0)), s3 = gn(vec2((vWorldP.x + vWorldP.z) * 0.22, yb * 0.3)); vec3 st = mix(uRkA, uRkB, smoothstep(0.34, 0.6, s1)); st = mix(st, vec3(0.74, 0.50, 0.29), smoothstep(0.60, 0.70, s2) * 0.75); st = mix(st, vec3(0.20, 0.072, 0.045), smoothstep(0.34, 0.24, s2) * 0.6); st *= 0.82 + 0.34 * s3; gc = mix(gc, st, rock);
+          float sand1 = smoothstep(0.66, 0.78, gm.r) * smoothstep(0.62, 0.40, gm.b) * (1.0 - rock) * far1; float rp = sin((vWorldP.x * 0.62 + vWorldP.z * 0.95 + gn(vWorldP.xz * 0.22) * 3.2) * 4.6); gc *= 1.0 + sand1 * rp * 0.075;
+        } else if (uV > 0.5) { vec2 dv = vWorldP.xz - vec2(0.0, -430.0); float vr = length(dv), va = atan(dv.x, dv.y) + (gn(vec2(vr * 0.05, 7.0)) - 0.5) * 0.35; float out1 = smoothstep(84.0, 92.0, vr) * smoothstep(158.0, 132.0, vr) * smoothstep(14.0, 22.0, vWorldP.y);
           float fl = smoothstep(0.50, 0.60, gn(vec2(va * 4.2 + 3.0, vr * 0.012)) * 0.75 + gn(vec2(va * 11.0, vr * 0.05)) * 0.25) * out1; gc = mix(gc, vec3(0.030, 0.022, 0.026) * (0.7 + 0.9 * gn(vWorldP.xz * 0.9)), fl * 0.88);
           float vn = smoothstep(0.055, 0.0, abs(gn(vec2(va * 30.0 + gn(vec2(vr * 0.16, 3.0)) * 1.6, vr * 0.028)) - 0.5)) + smoothstep(0.03, 0.0, abs(gn(vec2(va * 44.0, vr * 0.07 + 9.0)) - 0.5)) * 0.5; vGlow = fl * vn * smoothstep(0.35, 0.6, gn(vWorldP.xz * 0.11 + 5.0)) * 0.9;
           float in1 = smoothstep(84.0, 76.0, vr), up = smoothstep(30.0, 0.0, vWorldP.y - 5.0); vGlow += in1 * up * up * (0.10 + 0.10 * rock); }

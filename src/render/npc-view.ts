@@ -11,6 +11,7 @@ import { detail } from './detail.ts';
 import { halo } from './props-view.ts';
 import { elfEars, rapier } from './glade-view.ts';
 import { GelView } from './slime-props.ts';
+import { GrumView } from './moor-props.ts';
 import { Chain } from './springs.ts';
 import { StaticKit } from './static-kit.ts';
 import { toon, withOutline } from './toon.ts';
@@ -42,6 +43,8 @@ const IDLE: Record<string, Partial<Pose>> = {
   runa: { Lx: 0.04, Ly: -0.24, Lz: 0.2, Rx: -0.04, Ry: -0.24, Rz: 0.2, Le: 0.9, Re: 0.9, sPitch: 0.05, nPitch: 0.04, hRoll: 0.03, lx: 0.13, rx: -0.13 },
   tolva: { Rx: -0.06, Ry: -0.14, Rz: 0.18, Re: 0.7, bx: -0.1, by: 0.66, bz: -0.74, Lx: 0.14, Ly: -0.34, Lz: 0.02, Le: 1, lx: 0.15, rx: -0.14, hYaw: -0.15 },
   cocinero: { Lx: 0.1, Ly: -0.28, Lz: 0.22, Rx: -0.11, Ry: -0.12, Rz: 0.22, Re: 0.8, sPitch: -0.06, lx: 0.15, rx: -0.15, bx: 0.1, by: 0.95, bz: 0.2 },
+  salmuera: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.08, Ry: -0.2, Rz: 0.2, Re: 0.7, lx: 0.14, rx: -0.13, sPitch: -0.02, hRoll: 0.03, bx: 0.1, by: 0.9, bz: 0.3 },
+  caliza: { Lx: 0.03, Ly: -0.16, Lz: 0.2, Le: 0.7, Rx: -0.17, Ry: -0.27, Rz: 0.2, Re: 0.7, sPitch: 0.1, nPitch: 0.06, hy: -0.02, bx: -0.45, by: 0.62, bz: 0.62 },
   lenadora: { Rx: -0.05, Ry: -0.17, Rz: 0.2, Re: 0.6, bx: -0.12, by: 0.62, bz: -0.78, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
 };
 /** Lo que llevan en la mano. */
@@ -54,6 +57,8 @@ export function held(id: string): THREE.Object3D | null {
   else if (id === 'dura') { k.cyl(0.024, 0.028, 0.8, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.36, 0.17, 0.17, '#8f98a8', [0, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [0.13, 0.52, 0]); k.box(0.05, 0.19, 0.19, '#c9a227', [-0.13, 0.52, 0]); }
   else if (id === 'brok') { k.cyl(0.028, 0.034, 1.03, '#6b4630', [0, 0.2, 0], undefined, 8); k.box(0.46, 0.22, 0.22, '#5c6474', [0, 0.71, 0], undefined, { top: '#9aa0b0' }); for (const x of [-0.16, 0.16]) k.box(0.05, 0.25, 0.25, '#c9a227', [x, 0.71, 0]); }
   else if (id === 'tolva') { k.cyl(0.024, 0.028, 0.95, '#8a6243', [0, 0.18, 0], undefined, 8); k.add(new THREE.TorusGeometry(0.42, 0.035, 6, 12, 1.5).rotateZ(PIC), '#8f98a8', [0, 0.24, 0]); }
+  else if (id === 'salmuera') { k.cyl(0.02, 0.024, 1.1, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.26, 0.3, 0.03, '#a8b0bc', [0, 0.78, 0.02], [0.2, 0, 0]); k.box(0.2, 0.05, 0.16, '#f6f2ea', [0, 0.72, 0.09], [0.2, 0, 0]); }
+  else if (id === 'caliza') { k.cyl(0.016, 0.018, 0.3, '#8a6243', [0, 0, 0], undefined, 7); k.add(new THREE.TorusGeometry(0.13, 0.018, 7, 20), '#c5a059', [0, 0.3, 0]); k.cyl(0.12, 0.12, 0.012, '#cfeef4', [0, 0.3, 0], [Math.PI / 2, 0, 0], 18); }
   else if (id === 'cocinero') { k.cyl(0.018, 0.02, 0.62, '#8a6243', [0, 0.18, 0], undefined, 7); k.ball(0.08, '#b98c5e', [0, 0.52, 0.02], [1, 0.9, 0.5], 10); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
   else if (id === 'juncia') { k.cyl(0.02, 0.022, 0.9, '#7a5a3a', [0, 0.1, 0], undefined, 7); k.add(new THREE.CylinderGeometry(0.05, 0.035, 0.09, 8), '#5a4a3a', [0.03, 0.58, 0], [0, 0, -0.5]); }
@@ -101,9 +106,9 @@ class NpcView {
   }
 }
 export class NpcsView {
-  private list: (NpcView | GelView)[];
-  constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => (d.look.startsWith('gel:') ? new GelView(d) : new NpcView(d))); for (const n of this.list) scene.add(n.m.group); }
-  private frame = 0; private owed = new Map<NpcView | GelView, number>();
+  private list: (NpcView | GelView | GrumView)[];
+  constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => (d.look === 'grum' ? new GrumView(d) : d.look.startsWith('gel:') ? new GelView(d) : new NpcView(d))); for (const n of this.list) scene.add(n.m.group); }
+  private frame = 0; private owed = new Map<NpcView | GelView | GrumView, number>();
   update(dt: number, g: Game, sight?: (p: { x: number; y: number; z: number }, r: number, d: number) => boolean): void { this.frame++; for (const [i, n] of this.list.entries()) { const here = !g.story || g.story.present(n.d), d = here ? Math.hypot(n.d.x - g.player.pos.x, n.d.z - g.player.pos.z) : 999; const see = d < 60 && (!sight || sight(n.m.group.position, 2, d)); n.m.group.visible = see; if (!see) continue; detail(n.m.group, d);
     const every = d > 40 ? 4 : d > 22 ? 2 : 1, o = (this.owed.get(n) ?? 0) + dt; if ((this.frame + i) % every) { this.owed.set(n, o); continue; } this.owed.set(n, 0); n.update(o, g); } }
 }
