@@ -646,6 +646,8 @@ const AMBIENCES = {
   slimeland: { bed: [900, 0.6, 0.012], spots: [['bubble', 0.8, 2.5], ['chime', 3, 7]] },
   wasteland: { bed: [520, 1.1, 0.04], spots: [['howlWind', 4, 9], ['eagleCry', 6, 14], ['rattle', 5, 12]] },
   coast: { bed: [650, 0.4, 0.03], spots: [['wave', 3, 6], ['gull', 3, 8]] },
+  // Bajo el agua: un rumor grave y burbujas.
+  deep: { bed: [150, 0.9, 0.1], spots: [['bubble', 0.7, 2.6], ['bubble', 2, 6], ['chime', 6, 14]] },
   coastGloom: { bed: [500, 0.5, 0.035], spots: [['wave', 3, 6], ['shipBell', 9, 18], ['howlWind', 8, 14]] },
   pirate: { bed: [420, 0.5, 0.04], spots: [['wave', 2.5, 5], ['creak', 2, 6], ['shipBell', 12, 22]] },
   sunnyShip: { bed: [600, 0.4, 0.035], spots: [['wave', 2.5, 5], ['gull', 3, 8], ['creak', 4, 9], ['shipBell', 14, 26]] },

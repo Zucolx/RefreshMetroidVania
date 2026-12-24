@@ -39,7 +39,7 @@ export const HOUSES: [number, number, number, string, string][] = [
 
 /** Caminos (x, z, altura). */
 const GRADED: P3[][] = [
-  [[-566, -384, 9], [-580, -384, 8], [-606, -384, 7.2], [-632, -384, 6.4], [-650, -384, 6], [-672, -384, 5], [-686, -384, 4.4], [-702, -384, 3.4], [-718, -384, 2.6]],
+  [[-566, -384, 9], [-580, -384, 8], [-606, -384, 7.2], [-632, -384, 6.4], [-650, -384, 6], [-672, -384, 5], [-686, -388.8, 4.4], [-702, -384, 3.4], [-718, -384, 2.6]],
   [[-718, -454, 2.6], [-718, -384, 2.6], [-718, -322, 2.6], [-704, -309, 2.8], [-701, -298, 3]],
   [[-658, -384, 5.7], [-659, -418, 4.8], [-660, -444, 3.4], [-662, -470, 1.8], [-664, -500, 1.5]],
   [[-664, -500, 1.5], [-688, -508, 3.6], [-716, -516, 7], [-748, -522, 11.6], [-782, -522, 16.4], [-804, -515, 19.2], [-815, -512, 20]],
@@ -58,7 +58,7 @@ const WEST: P3[] = [[-668, -494, 3], [-700, -508, 6], [-736, -517, 11], [-780, -
 export const siphonAt = (x: number, z: number): { d: number; y: number } => along(SIPHON.path, x, z);
 export const tideAt = (x: number, z: number): number => Math.abs(x - CX) <= HALF + 0.01 && Math.abs(z - CZ) <= HALF + 0.01 ? TIDE : -99;
 /** Mar abierto (0…1): hacia el borde del mundo, donde el agua de la bahía deja paso al mar de fuera. */
-export const openSea = (x: number, z: number): number => smooth(clamp((Math.max(-934 - x, Math.abs(z - CZ) - 164) + 2) / 26, 0, 1));
+export const openSea = (x: number, z: number): number => smooth(clamp((Math.max(-934 - x, Math.abs(z - CZ) - 164) + 16) / 40, 0, 1));
 
 function own(x: number, z: number): number {
   const n = noise(x / 8, z / 8) - 0.5, m = noise(x / 3.6 + 7, z / 3.6) - 0.5, dz = z - CZ;
@@ -99,7 +99,7 @@ export function harborRegion(o: Parts, moor: { height: (x: number, z: number) =>
   // Al norte (+x) manda el borde del Páramo.
   const { node, height } = bakeHeights(CX, CZ, (x, z) => { const k = smooth(clamp((CX + HALF - x) / 20, 0, 1)); return k >= 1 ? own(x, z) : lerp(moor.height(CX + HALF, z), own(x, z), k); });
   const paint = (x: number, z: number): Paint => {
-    const n = noise(x / 5, z / 5), y = height(x, z), path = smooth(clamp((2.5 + (n - 0.5) * 1.8 - pathDist(x, z)) / 1.2, 0, 1)), town = Math.max(rect(x, z, -719, CZ, 9, 140, 1.5), disc(x, z, PX, PZ, 13 + n, 1.6), disc(x, z, FX, FZ, 13, 1.5) * 0.7, disc(x, z, LX, LZ, 7.4, 1.4) * 0.8, rect(x, z, -664, CZ, 44, 5, 1.6));
+    const n = noise(x / 5, z / 5), y = height(x, z), path = smooth(clamp((2.5 + (n - 0.5) * 1.8 - pathDist(x, z)) / 1.2, 0, 1)), town = Math.max(rect(x, z, -719, CZ, 9, 140, 1.5), disc(x, z, PX, PZ, 13 + n, 1.6), rect(x, z, MX, MZ, 16.5, 25, 1.5), rect(x, z, AX, AZ - 1, 17, 17, 1.6), disc(x, z, FX, FZ, 13.4, 1.4), disc(x, z, LX, LZ, 7.4, 1.4) * 0.8, rect(x, z, -664, CZ, 44, 5, 1.6));
     const sand = clamp(Math.max(smooth(clamp((1.9 + n * 1.2 - y) / 1.1, 0, 1)), disc(x, z, SX, SZ, 33, 8), disc(x, z, BX, BZ, 18, 8), disc(x, z, IX, IZ, 9, 6)), 0, 1);
     return { path: path * (1 - town) * (1 - sand * 0.7), stone: town, forest: sand * (1 - town), grass: clamp((1 - path * 1.2) * (1 - town) * (1 - sand) * (0.45 + smooth(clamp((noise(x / 13 + 71, z / 13) - 0.36) * 3, 0, 1)) * 0.55), 0, 1) };
   };
@@ -144,7 +144,7 @@ export function harborRegion(o: Parts, moor: { height: (x: number, z: number) =>
   for (const [i, r] of RIGS.entries()) { const b = build('rig', r.x, r.z, 0, { h: COFA }); post(r.x, b.y - 1, r.z, 0.55, COFA + 6, true, 'wood'); for (const [y, s] of YARDS) plank(r.x + s * (i ? -2.2 : 2.2), b.y + y, r.z, 3.6, 2.4); solids.push({ x: r.x, y: b.y + COFA - 0.2, z: r.z, w: 4.6, h: 0.4, d: 4.6, kind: 'wood' }); }
   { const a = RIGS[0], b = RIGS[1], y0 = height(a.x, a.z) + COFA, y1 = height(b.x, b.z) + COFA, L = b.z - a.z - 4.6, n = 9; build('rigbridge', a.x, (a.z + b.z) / 2, 0, { y: (y0 + y1) / 2, len: L }); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; solids.push({ x: a.x, y: lerp(y0, y1, t) - Math.sin(t * PI) * 0.7 - 0.14, z: a.z + 2.3 + L * t, w: 2.2, h: 0.24, d: L / n + 0.15, pitch: Math.cos(t * PI) * 0.7 * PI / L, kind: 'wood' }); } props.push({ kind: 'score', id: 'puerto', x: a.x, y: (y0 + y1) / 2 - 0.55, z: (a.z + b.z) / 2 }); props.push({ kind: 'relic', id: 'catalejo', x: b.x, y: y1, z: b.z + 0.7 }); }
   foe('pirata', YX + 4, YZ - 10, { camp: 'h4', unless: free }); foe('pirata', YX + 2, YZ + 9, { camp: 'h4', unless: free }); foe('canonero', YX + 8, YZ + 1, { camp: 'h4', unless: free }); chest('jarcias', YX + 11, YZ - 12, 2.2, { gives: 'heart', coins: 60, lock: 'camp:h4' });
-  { const b = build('dockforge', -700, -270, PI); wall(b, 0, -1, -1.4, 6.4, 5.4, 3.2); const p = local(b, 1.6, 0, 1.8); prop('anvil', 'puerto', p.x, p.z, { needs: free, yaw: b.yaw }); post(p.x, height(p.x, p.z), p.z, 0.6, 1, true); const q = local(b, -0.6, 0, 2.6); npc('ancla', 'Vieja Ancla', 'ancla', q.x, q.z, b.yaw, 'villager'); }
+  { const b = build('dockforge', -680, -298, -PI / 2); wall(b, 0, -1, -1.4, 6.4, 5.4, 3.2); const p = local(b, 1.6, 0, 1.8); prop('anvil', 'puerto', p.x, p.z, { needs: free, yaw: b.yaw }); post(p.x, height(p.x, p.z), p.z, 0.6, 1, true); const q = local(b, -0.6, 0, 2.6); npc('ancla', 'Vieja Ancla', 'ancla', q.x, q.z, b.yaw, 'villager'); }
 
   // --- Salinas: espejos de agua y montones blancos ---
   for (const [i, [x, z]] of ([[-650, -486], [-650, -500], [-650, -514], [-678, -486], [-678, -500], [-678, -514]] as P2[]).entries()) build('saltpan', x, z, 0, { w: 15, d: 11, s: i });

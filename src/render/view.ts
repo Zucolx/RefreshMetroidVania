@@ -31,10 +31,12 @@ import { PaintView } from './paint-view.ts';
 import { ThornFx } from './thorn-view.ts';
 import { ForgeFx } from './forge-props.ts';
 import { MoorFx } from './moor-props.ts';
+import { HarborFx } from './harbor-props.ts';
 import { moorSamples } from './moor-buildings.ts';
 import { lavaSamples } from './forge-buildings.ts';
 import { foliage, leafDepth, leafMaterial } from './trees.ts';
 import { FOG, WorldView, type WorldLike } from './world.ts';
+import { surface } from '../sim/level.ts';
 
 const SHAKE: Partial<Record<GameEvent['type'], number>> = { blast: 0.14, quake: 0.2, break: 0.24, rocket: 0.12, arena: 0.16, crystal: 0.12, bounce: 0.05, slam: 0.07, parry: 0.1, hurt: 0.16, crash: 0.24, explosion: 0.24, shockwave: 0.22, hazard: 0.14, charged: 0.07, kill: 0.06 };
 
@@ -45,7 +47,7 @@ export class GameView {
   readonly cam = new FollowCamera();
   readonly fx: Effects;
   readonly world: WorldLike;
-  readonly player: PlayerView; private crew: Crew; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private aura = new Aura(); private paint: PaintView; private thorn: ThornFx; private forge: ForgeFx; private moor: MoorFx; private compass: CompassView;
+  readonly player: PlayerView; private crew: Crew; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private aura = new Aura(); private paint: PaintView; private thorn: ThornFx; private forge: ForgeFx; private moor: MoorFx; private harbor: HarborFx; private compass: CompassView;
   /** Ángulo de la toma de portada (null durante la partida). */
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
@@ -70,7 +72,7 @@ export class GameView {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(FOG);
     this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level, g.player.pos) : new WorldView(this.scene, g.level);
-    this.player = new PlayerView(this.scene); this.crew = new Crew(this.player); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene); this.paint = new PaintView(this.scene); this.thorn = new ThornFx(this.scene); this.forge = new ForgeFx(this.scene, g.level); this.moor = new MoorFx(this.scene);
+    this.player = new PlayerView(this.scene); this.crew = new Crew(this.player); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene); this.paint = new PaintView(this.scene); this.thorn = new ThornFx(this.scene); this.forge = new ForgeFx(this.scene, g.level); this.moor = new MoorFx(this.scene); this.harbor = new HarborFx(this.scene);
     this.fx = new Effects(this.scene, this.player.bolts);
     spark.bolts = this.player.bolts; MechaView.spark = (a, b) => this.player.bolts.add(a, b, { life: 0.12, w: 0.05 }); MechaView.puff = (x, y, z) => this.fx.puff(x, y, z); this.reticle = this.makeReticle(); this.scene.add(this.reticle);
     this.snap(g);
@@ -98,7 +100,7 @@ export class GameView {
   }
   private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround || p.swim !== null, target: g.lock ? g.lock.center : null, ...this.attention(g), rail: !!p.cart, free: this.mouse, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
   /** La cámara no se mete bajo el agua: la superficie la frena como si fuera suelo. */
-  private overWater(g: Game, o: { x: number; y: number; z: number }, x: number, y: number, z: number): number { if (y > -0.01) return 99; const w = g.level.water(o.x, o.z) + 0.3; if (w < -90) return 99; const d = Math.max(0.6, (o.y - w) / -y); return o.y < w - 1.2 || g.level.height(o.x + x * d, o.z + z * d) > w ? 99 : d; }
+  private overWater(g: Game, o: { x: number; y: number; z: number }, x: number, y: number, z: number): number { if (y > -0.01 || g.player.diving) return 99; const w = g.level.water(o.x, o.z) + 0.3; if (w < -90) return 99; const d = Math.max(0.6, (o.y - w) / -y); return o.y < w - 1.2 || g.level.height(o.x + x * d, o.z + z * d) > w ? 99 : d; }
   snap(g: Game): void { this.cam.snap(this.subject(g)); this.player.teleported(); g.snapCamera = false; }
 
   applyQuality(): void {
@@ -113,7 +115,7 @@ export class GameView {
 
   events(list: GameEvent[], g?: Game): void {
     for (const e of list) {
-      this.fx.on(e);
+      this.fx.on(e); this.harbor.on(e);
       if (e.type === 'swing' && g) this.forge.on(e, g);
       if (e.type === 'spikes') this.thorn.spike(e.x, e.y, e.z, e.r ?? 1.6, e.kind === 'seca');
       const s = SHAKE[e.type]; if (s) this.cam.shake(s);
@@ -161,11 +163,13 @@ export class GameView {
         const d = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z); let v = this.enemies.get(e); if (open && d > 72) { if (v) { if (d > 88) this.drop(e, v); else v.group.visible = false; } continue; } v ??= this.take(e); v.group.visible = true; detail(v.group, d); v.group.visible = v.group.visible && this.inSight(e.pos, 3 * e.scale, d);
         // Lejos o fuera de la imagen se anima a saltos: no se nota y cuesta la mitad o menos.
         const every = !v.group.visible ? 4 : d > 45 ? 3 : d > 26 ? 2 : 1; v.owed += simDt; v.owedSim += frozen * C.general.speed; if ((this.frame + e.id) % every === 0) { const vis = v.group.visible; v.update(v.owed, v.owedSim, g); v.group.visible = v.group.visible && vis; v.owed = v.owedSim = 0; } }
-      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.compass.update(simDt, this.t, g); this.paint.update(simDt, g); this.thorn.update(simDt, g); this.forge.update(simDt, g); this.moor.update(simDt, g);
+      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.compass.update(simDt, this.t, g); this.paint.update(simDt, g); this.thorn.update(simDt, g); this.forge.update(simDt, g); this.moor.update(simDt, g); this.harbor.update(simDt, g, (this.world as Partial<OpenWorld>).dive != null);
     }
     // Más campo de visión a gran velocidad
     const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.riding ? 11 : 0) - (g.player.kit.sighting !== null ? 8 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.stage.frame ? 14 : 0);
     this.camera.fov = cine?.cut && g.story?.stage.frame ? fov : damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    // Quien bucea se lleva la cámara debajo: la superficie hace de techo. Al salir, vuelve a hacer de suelo.
+    { const p = g.player, w = surface(g.level, this.cam.pos.x, this.cam.pos.z), under = p.diving && !cine; this.dip = damp(this.dip, under ? 1 : 0, under ? 7 : 11, dt); if (w > -90 && this.dip > 0.01 && this.cam.pos.y > w - 0.5) { const k = this.dip > 0.98 ? 1 : this.dip; this.cam.pos.y += (w - 0.5 - this.cam.pos.y) * k; } const W = this.world as Partial<OpenWorld>; if ('dive' in W) W.dive = w > -90 && this.cam.pos.y < w - 0.02 ? w : null; }
     this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z);
 
     // Fijado: marca grande que gira. Enfoque automático: la misma, pequeña y discreta.
@@ -175,7 +179,7 @@ export class GameView {
     this.reticle.visible = !!aim && !cine;
     if (aim) { const c = aim.center; this.reticle.position.set(c.x, c.y, c.z); this.reticle.quaternion.copy(this.camera.quaternion); this.reticle.rotateZ(this.t * 1.2); for (const m of this.marks) m.opacity = 0.5 + 0.5 * this.soft; this.reticle.scale.setScalar((0.55 + 0.45 * this.soft) * (0.9 + Math.sin(this.t * 6) * 0.05) * Math.max(0.8, this.camera.position.distanceTo(this.reticle.position) / 9)); }
     this.hitboxes(g);
-    this.world.update(this.t, this.intro ? this.camera.position : this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.world.before?.(this.renderer, this.quality); this.shadows();
+    this.world.update(this.t, this.intro ? this.camera.position : this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); if ((this.world as Partial<OpenWorld>).dive != null) this.renderer.setClearColor((this.scene.fog as THREE.Fog).color); this.world.before?.(this.renderer, this.quality); this.shadows();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -220,7 +224,7 @@ export class GameView {
    */
   async warm(g: Game): Promise<void> {
     this.applyQuality(); const extra = new THREE.Group(), p = g.player.pos, models = STOCK.map(([k]) => [k, this.spare(g, k)] as const);
-    for (const [, v] of models) extra.add(v.group); extra.add(this.fx.samples(), this.paint.samples(), this.thorn.samples(), this.forge.samples(), this.moor.samples(), moorSamples(), lavaSamples(g.level), gelSamples(), halos([{ x: 0, y: 1, z: 0, r: 1, c: '#ffffff' }]));
+    for (const [, v] of models) extra.add(v.group); extra.add(this.fx.samples(), this.paint.samples(), this.thorn.samples(), this.forge.samples(), this.moor.samples(), this.harbor.samples(), moorSamples(), (this.world as Partial<OpenWorld>).sea?.samples() ?? new THREE.Group(), lavaSamples(g.level), gelSamples(), halos([{ x: 0, y: 1, z: 0, r: 1, c: '#ffffff' }]));
     // La sombra de una copa suelta (los árboles gigantes) usa su propio sombreador.
     { const m = new THREE.Mesh(foliage([{ x: 0, y: 1, z: 0, r: 1 }], 3, 1, '#ffffff', '#ffffff'), leafMaterial()); m.customDepthMaterial = leafDepth(); m.castShadow = true; extra.add(m); } for (const [, v] of models.slice(0, 3)) this.aura.warm(v.group); extra.position.set(p.x, p.y, p.z + 4); this.scene.add(extra);
     const was: [THREE.Object3D, boolean, boolean][] = []; this.scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
@@ -260,7 +264,7 @@ export class GameView {
     this.boxes.forEach((b, i) => { const a = list[i]; b.visible = !!a; if (a) { b.position.set(a.pos.x, a.pos.y + a.height / 2, a.pos.z); b.scale.set(a.radius, a.height, a.radius); } });
   }
 
-  private frame = 0;
+  private frame = 0; /** Cuánto manda ya el agua sobre la cámara (0…1). */ private dip = 0;
   /** ¿Puede verse una bola de radio r? (con margen para las sombras cercanas) */
   private inSight(p: V3, r: number, d: number): boolean {
     if (d < 9) return true; const c = this.camera.position, e = this.camera.matrixWorld.elements, x = p.x - c.x, y = p.y + 1 - c.y, z = p.z - c.z, f = -(x * e[8] + y * e[9] + z * e[10]); if (f < -r) return false;
@@ -273,5 +277,5 @@ export class GameView {
   }
 }
 /** Modelos listos de cada tipo ('*': versión enorme). */
-const STOCK: [string, number][] = [['armadillo', 4], ['troll', 3], ['eagle', 3], ['scorpion*', 1], ['lizard', 3], ['golem', 3], ['hyena', 3], ['fatlizard*', 1], ['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1], ['moth', 3], ['moth*', 1], ['fencer*', 1], ['goblin', 4], ['greenSlime', 4], ['greenSlime*', 1], ['bug', 3], ['scrapbot', 3], ['scrapbot*', 1], ['sparkgob', 2], ['mecha*', 1], ['bramble', 6], ['vinetreant', 3], ['palegob', 4], ['witch', 1], ['cage', 1], ['fencer', 1]];
+const STOCK: [string, number][] = [['pirata', 5], ['pirata*', 1], ['canonero', 3], ['pirana', 6], ['tiburon*', 1], ['armadillo', 4], ['troll', 3], ['eagle', 3], ['scorpion*', 1], ['lizard', 3], ['golem', 3], ['hyena', 3], ['fatlizard*', 1], ['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1], ['moth', 3], ['moth*', 1], ['fencer*', 1], ['goblin', 4], ['greenSlime', 4], ['greenSlime*', 1], ['bug', 3], ['scrapbot', 3], ['scrapbot*', 1], ['sparkgob', 2], ['mecha*', 1], ['bramble', 6], ['vinetreant', 3], ['palegob', 4], ['witch', 1], ['cage', 1], ['fencer', 1]];
 const P = new THREE.Vector3(), ACCENT = new THREE.Color('#ff2f78');

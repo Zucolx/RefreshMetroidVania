@@ -197,10 +197,10 @@ export class Player extends Actor {
   canDive(g: Game): boolean { return this.tread !== null && this.tread - g.level.height(this.pos.x, this.pos.z) > C.tides.depth && (g.physics.ground(this.pos.x, this.tread + 0.2, this.pos.z, C.tides.depth)?.y ?? -99) < this.tread - C.tides.depth; }
   submerge(g: Game): void {
     this.kit.cancel(g); this.kit.stopRide(); this.endSprint(); this.highT = null; this.magicT = null; this.gliding = false; this.dashT = 0; this.focusUsed = true; this.diving = true; this.onGround = false; const w = this.tread ?? this.pos.y; this.tread = null; this.pos.y = w - 1; this.vel = { x: this.vel.x * 0.6, y: -7, z: this.vel.z * 0.6 }; this.stroke = 0; this.volley = 0; this.diveDash = null;
-    g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: 0.7 }); g.emit('dive', this.center, { kind: 'entra' }); g.story?.tip('bucear2');
+    g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: 0.7, kind: 'mar' }); g.emit('dive', this.center, { kind: 'entra' }); g.story?.tip('bucear2');
   }
   /** Sale a la superficie y se queda de pie sobre ella. */
-  private emerge(g: Game, w: number, hop: boolean): void { this.diving = false; this.divePitch = 0; this.dashT = 0; this.diveDash = null; this.pos.y = w; this.tread = w; this.onGround = !hop; this.vel.y = hop ? C.player.jumpVel * 0.62 : 0; this.jumping = false; this.refreshAir(); g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: 0.6 }); g.emit('dive', this.center, { kind: 'sale' }); }
+  private emerge(g: Game, w: number, hop: boolean): void { this.diving = false; this.divePitch = 0; this.dashT = 0; this.diveDash = null; this.pos.y = w; this.tread = w; this.onGround = !hop; this.vel.y = hop ? C.player.jumpVel * 0.62 : 0; this.jumping = false; this.refreshAir(); g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: 0.6, kind: 'mar' }); g.emit('dive', this.center, { kind: 'sale' }); }
   private diveKeys(dt: number, g: Game, f: InputFrame, moving: boolean): void {
     const D = C.dive; this.volley = Math.max(0, this.volley - dt); if (f.pressed.item) this.useItem(g);
     if (f.pressed.dash && this.dashCd <= 0) { const up = (f.held.jump ? 1 : 0) - (f.held.focus ? 1 : 0), d = moving || up ? { x: this.move.x, y: up || this.lookUp(g, f), z: this.move.z } : { x: Math.sin(this.yaw), y: 0, z: Math.cos(this.yaw) }, l = Math.hypot(d.x, d.y, d.z) || 1; this.diveDash = { x: d.x / l, y: d.y / l, z: d.z / l }; this.dashT = C.dash.duration * 1.25; this.dashCd = C.dash.cooldown + this.dashT; if (d.x || d.z) this.yaw = yawOf(d.x, d.z); g.emit('dash', this.center); g.emit('dive', this.center, { kind: 'brazada' }); }
@@ -223,7 +223,7 @@ export class Player extends Actor {
   private stand(dt: number, g: Game): void {
     if (!this.tides || this.diving) { this.tread = null; return; } const w = surface(g.level, this.pos.x, this.pos.z), was = this.tread;
     if (w < -90 || this.pos.y > w + 0.03 || this.vel.y > 0.5 || this.pos.y < w - 2.4) { if (w > -90 && this.pos.y < w - 2.4 && this.pos.y > w - 30 && g.level.height(this.pos.x, this.pos.z) < w - 2) { this.tread = w; this.submerge(g); this.pos.y = Math.min(this.pos.y, w - 1); return; } this.tread = null; return; }
-    const hit = -this.vel.y; this.pos.y += clamp(w - this.pos.y, 0, was === null ? 9 : Math.max(0.02, 8 * dt)); this.vel.y = 0; this.onGround = true; this.tread = w; if (was === null && hit > 5) g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: clamp(hit / 30, 0.2, 0.9) }); g.story?.tip('mareas2');
+    const hit = -this.vel.y; this.pos.y += clamp(w - this.pos.y, 0, was === null ? 9 : Math.max(0.02, 8 * dt)); this.vel.y = 0; this.onGround = true; this.tread = w; if (was === null && hit > 5) g.emit('splash', { x: this.pos.x, y: w, z: this.pos.z }, { a: clamp(hit / 30, 0.2, 0.9), kind: 'mar' }); g.story?.tip('mareas2');
     this.wake -= dt * (this.speed > 1 ? 1 : 0.25); if (this.wake <= 0) { const ride = !!this.kit.riding; this.wake = ride ? 0.05 : this.sprinting ? 0.2 : 0.34; g.emit(ride ? 'spray' : 'swim', { x: this.pos.x, y: w, z: this.pos.z }, { a: this.speed > 1 ? 1 : 0, color: '#e8fbff' }); }
   }
   /** Lo lanzan por los aires (el bocado del tiburón devuelve a quien se cae). */

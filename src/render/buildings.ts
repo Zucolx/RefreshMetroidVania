@@ -14,6 +14,7 @@ import { bushes, thornBuilding, type Bush } from './thorn-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { forgeBuilding, forgeLive } from './forge-buildings.ts';
 import { moorBuilding, moorLive, spire } from './moor-buildings.ts';
+import { harborBuilding, harborLive } from './harbor-buildings.ts';
 import { toon } from './toon.ts';
 import { foliage, leafDepth, leafMaterial, type Blob } from './trees.ts';
 
@@ -171,7 +172,7 @@ export class Buildings {
     for (const b of l.buildings) {
       yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
-      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live) || thornBuilding(k, G, b, l, lit, leafy) || forgeBuilding(k, G, b, l, g, lit, this.forge) || moorBuilding(k, G, b, l, g, lit, this.moor)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
+      if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live) || thornBuilding(k, G, b, l, lit, leafy) || forgeBuilding(k, G, b, l, g, lit, this.forge) || moorBuilding(k, G, b, l, g, lit, this.moor) || harborBuilding(k, G, b, l, g, lit, this.harbor)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;
         case 'block': { k.at(b.x, b.y, b.z, b.yaw); const w = b.w!, h = b.h!, d = b.d!, wood = b.color === 'wood'; k.box(w, h, d, wood ? '#9a6e48' : '#9a96a0', [0, h / 2, 0], undefined, { top: wood ? '#b98c5e' : '#b8b4ba' }); if (wood) for (let x = -w / 2 + 0.5; x < w / 2; x += 0.6) k.box(0.05, 0.03, d + 0.02, '#6b4a35', [x, h, 0]); else { k.box(w + 0.16, 0.18, d + 0.16, '#a9a5ae', [0, h - 0.09, 0], undefined, { top: '#c2bfc4' }); k.box(w + 0.12, 0.3, d + 0.12, '#85818c', [0, 0.05, 0]); } break; }
@@ -226,8 +227,9 @@ export class Buildings {
     for (const [i, q] of live.wires) { const o = new THREE.Mesh(mergeGeometries(q), wire()); this.wires[i] = o.material; g.add(o); }
     if (leafy.length) { g.add(bushes(leafy)); yield; }
     if (lit.length) g.add(halos(lit));
+    if (this.harbor.kits) { const H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = false; g.add(H.shut, H.free, H.night); H.kits = null; }
   }
-  /** Canal y horno de la Fragua enana. */ readonly forge = forgeLive(); /** Rueda de la caravana del Páramo. */ readonly moor = moorLive();
+  /** Canal y horno de la Fragua enana. */ readonly forge = forgeLive(); /** Rueda de la caravana del Páramo. */ readonly moor = moorLive(); /** Tablones, banderines y farolillos del puerto. */ readonly harbor = harborLive();
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;
   /** Tendidos de las bobinas: 1 mientras llevan corriente. */ readonly wires: THREE.ShaderMaterial[] = [];
   update(t: number): void { this.turn += Math.min(0.1, t - this.lastT) * 0.45 * this.wind; this.lastT = t; for (const s of this.sails) s.rotation.z = 0.4 - this.turn; this.water.forEach((w, i) => { (w.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(t * 9 + i * 2) * 0.2; }); }

@@ -188,12 +188,21 @@ export class PlayerView {
       rate = 13;
     }
 
+    if (p.diving) {
+      // Buceando: brazada de rana y patada de delfín; el cuerpo se tiende hacia donde va. Con las burbujas, manos al frente.
+      const q = p.stroke, v = Math.hypot(sp, p.vel.y), robe = (LOOKS[me] as Look).robe ? 0.6 : 1, go = smooth(clamp((v - 0.8) / 2.6, 0, 1)); armsUp: {
+        if (v > 1) { const c = (Math.sin(q) + 1) / 2, w = Math.sin(q * 2.1), pull = c * c; set({ hy: 0, hx: 0, hRoll: 0, hYaw: 0, sYaw: 0, sRoll: 0, sPitch: 0.06 - w * 0.14, hPitch: w * 0.1, nPitch: -0.62, nYaw: 0, lx: 0.07, ly: 0.05, lz: -0.05 + w * 0.2 * robe, lp: 1.1, rx: -0.07, ry: 0.05, rz: -0.07 + w * 0.18 * robe, rp: 1.1, Lx: 0.06 + pull * 0.34, Ly: lerp(0.44, -0.12, pull), Lz: 0.16 - pull * 0.02, Le: 0.8, Rx: -0.06 - pull * 0.34, Ry: lerp(0.44, -0.12, pull), Rz: 0.16 - pull * 0.02, Re: 0.8 }); pitch = lerp(0.3, 1.38, go) - p.divePitch * 0.95; roll = this.bank * 0.8; break armsUp; }
+        const a = Math.sin(q * 0.8), b = Math.cos(q * 0.8); set({ hy: 0, hYaw: 0, sYaw: 0, sPitch: 0.16, nPitch: -0.14, lx: 0.11, ly: 0.14 + a * 0.08 * robe, lz: 0.08 + b * 0.16 * robe, lp: 0.7, rx: -0.11, ry: 0.14 - a * 0.08 * robe, rz: 0.08 - b * 0.16 * robe, rp: 0.7, Lx: 0.36, Ly: -0.06 + b * 0.09, Lz: 0.14 + a * 0.1, Le: 0.8, Rx: -0.36, Ry: -0.06 + b * 0.09, Rz: 0.14 - a * 0.1, Re: 0.8 }); pitch = 0.28; roll = 0;
+      }
+      if (p.castT > 0) { set({ Lx: 0.05, Ly: v > 1 ? 0.3 : 0.02, Lz: v > 1 ? 0.36 : 0.44, Rx: -0.05, Ry: v > 1 ? 0.3 : 0.02, Rz: v > 1 ? 0.36 : 0.44 }); mood = 'fierce'; } if (p.dashT > 0) { set({ Lx: 0.05, Ly: 0.47, Lz: 0.05, Rx: -0.05, Ry: 0.47, Rz: 0.05, nPitch: -0.3, sPitch: 0 }); roll = t * 13 % (Math.PI * 2); mood = 'fierce'; } rate = 12;
+    }
+
     // --- Acciones comunes ---
     if (p.highT !== null) {
       const c = clamp(p.highT / 1.3, 0, 1), sh = Math.sin(t * 60) * 0.004 * c;
       set({ hy: -0.12 - 0.27 * smooth(c), hx: sh, sPitch: 0.3 + 0.3 * c, nPitch: -0.35, lx: 0.15, rx: -0.15, lz: 0.1, rz: -0.1, Lx: 0.2, Ly: -0.3, Lz: -0.26, Rx: -0.2, Ry: -0.3, Rz: -0.26, bx: -0.45, by: 0.25, bz: 0.85, Le: 0.6, Re: 0.6 }); rate = 16;
     }
-    if (p.dashT > 0 && p.swim === null) {
+    if (p.dashT > 0 && p.swim === null && !p.diving) {
       set({ hy: -0.1, sPitch: 0.35, nPitch: -0.55, lx: 0.08, ly: 0.12, lz: 0.34, lp: 0.1, rx: -0.08, ry: 0.16, rz: -0.62, rp: 1.1, ...DASH, ...(me === 'maga' || me === 'rosa' ? DASH_POLE : {}) });
       if ((LOOKS[me] as Look).robe) { T.rz *= 0.66; T.ry *= 0.7; } // con túnica, la pierna de atrás no se estira tanto
       pitch = 0.45; rate = 45;
@@ -344,10 +353,10 @@ export class PlayerView {
     // Voltereta alrededor del centro del cuerpo
     let somersault = 0;
     if (this.flipT < 1) { this.flipT = Math.min(1, this.flipT + simDt / 0.42); somersault = smooth(this.flipT) * Math.PI * 2 * this.flipDir; }
-    if (p.onGround || p.swim !== null) this.flipT = 1;
+    const wet = p.swim !== null || p.diving; if (p.onGround || wet) this.flipT = 1;
     this.shadowBlend = damp(this.shadowBlend, pitch, p.dead ? 60 : 14, dt);
     // A nado gira por la cintura: el cuerpo queda tendido a flor de agua.
-    this.afloat = damp(this.afloat, p.swim !== null ? 1 : 0, p.swim !== null ? 14 : 9, dt); this.quad = damp(this.quad, wolf?.prone && !somersault ? 1 : 0, 13, dt); if (wolf?.prone) this.proneH = wolf.prone; const lie = this.quad * 0.93, h = p.dead ? 0.1 : somersault ? 0.95 : Math.max(this.afloat * 0.98, lie);
+    this.afloat = damp(this.afloat, wet ? 1 : 0, wet ? 14 : 9, dt); this.quad = damp(this.quad, wolf?.prone && !somersault ? 1 : 0, 13, dt); if (wolf?.prone) this.proneH = wolf.prone; const lie = this.quad * 0.93, h = p.dead ? 0.1 : somersault ? 0.95 : Math.max(this.afloat * 0.98, lie);
     tilt.rotation.set(this.shadowBlend + somersault, 0, roll, 'YXZ');
     tilt.position.set(0, h + (p.dead ? 0.08 : 0) + (this.proneH - 0.93) * this.quad * (p.dead ? 0 : 1), 0); rig.root.position.y = -h;
     if (somersault) { const c = Math.sin(this.flipT * Math.PI); this.pose.ly = Math.max(this.pose.ly, 0.45 * c); this.pose.ry = Math.max(this.pose.ry, 0.42 * c); }
@@ -377,7 +386,7 @@ export class PlayerView {
     this.trail.update(dt, this.base, this.tip, (trail > 0 && me === 'espadachin') || (art && !!k.atk?.type.startsWith('brush') && k.atk.t / k.atk.dur < 0.75) || (duel && !!k.atk && k.atk.t / k.atk.dur < 0.8), art ? paintC : duel ? '#9fe6ff' : k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
     (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
 
-    const armed = p.swim === null && (act ? act.armed && act.goo < 0.1 : !p.resting); if (act) this.trail.clear();
+    const armed = p.swim === null && !p.diving && (act ? act.armed && act.goo < 0.1 : !p.resting); if (act) this.trail.clear();
     if (duel) { const D = k as Duelist, a = D.stance !== null ? 0.8 : D.thrust ? 1 : k.charging ? clamp((k.charge - 0.2) / 0.6, 0, 1) * (k.charged ? 0.85 + Math.sin(t * 30) * 0.15 : 0.7) : k.atk ? 0.35 : 0; this.gleam.material.opacity = a * 0.8; this.point.material.opacity = a; this.foil.visible = armed; }
     this.sword.group.visible = this.staff.group.visible = this.brush.group.visible = armed; if (art) { this.brush.paint.material.color.set(paintC); const c = (k as Painter).mix !== null || k.charging ? 1 : 0; this.brush.glow.material.color.set(paintC); this.brush.glow.material.opacity = c * (0.6 + Math.sin(t * 12) * 0.15); this.brush.glow.scale.setScalar(1.1 + c * 0.5); this.brush.paint.scale.setScalar(1 + c * 0.35); }
     this.flask.visible = armed && !k.riding && !k.hook && !p.gliding && !(k.atk && k.atk.t / k.atk.dur > 0.32 && k.atk.type !== 'flask2');

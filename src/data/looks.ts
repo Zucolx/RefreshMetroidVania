@@ -112,6 +112,52 @@ export const LOOKS = {
     family: { ...FAMILIES.robusta, height: 0.75, girth: 1.66, head: 1.17, shoulder: 0.205 }, skin: '#ecb890', hair: '#d8d8e0', hairLight: '#ffffff', eyes: '#6a5a4a',
     torso: '#8a8a5a', trim: '#f0e8d4', belt: '#4a3a2a', pants: '#5a4a3a', boots: '#3a2c24', cuff: '#8a8a5a', glove: '#ecb890', hairStyle: 'short', beard: '#d8d8e0', apron: '#f4eee0', hat: { kind: 'baker', color: '#ffffff', band: '#e8e0cc' },
   },
+  // --- Puerto Salitre (colores de RE·IMAGE): los ahogados, de piel azul y ojos que brillan, y los vecinos ---
+  pirata: {
+    face: { jaw: 1.06, chin: 1, long: 1.02, nose: 1.1, noseW: 1.2, eye: { tilt: 0.16, h: 0.86 }, brow: { thick: 1.4, tilt: 0.26, color: '#2a3048' }, mouth: { w: 1.4, curve: 0.0026, smirk: 1 }, lips: 0.05, marks: ['cicatriz'] },
+    family: { ...FAMILIES.media, girth: 1.02 }, skin: '#7fb4e0', hair: '#2a3048', hairLight: '#3e4a6a', eyes: '#c8f0ff',
+    torso: '#d8dce8', trim: '#a83a4a', belt: '#a83a4a', pants: '#2a3048', boots: '#3a2c2a', cuff: '#d8dce8', glove: '#7fb4e0', hairStyle: 'messy', stripes: '#3a4a78', peg: '#8a6a44', hat: { kind: 'tricornio', color: '#1a1c2a', band: '#3a4a78' },
+  },
+  contramaestre: {
+    face: { jaw: 1.12, chin: 0.4, nose: 1.15, noseW: 1.5, eye: { tilt: 0.2, h: 0.76 }, brow: { thick: 1.8, tilt: 0.32, color: '#2a3048' }, mouth: { w: 1.4, curve: -0.001 }, marks: ['cicatriz'] },
+    family: { ...FAMILIES.robusta, girth: 1.34 }, skin: '#6fa4d4', hair: '#2a3048', hairLight: '#3e4a6a', eyes: '#c8f0ff',
+    torso: '#c8ccd8', trim: '#c9a227', belt: '#5a3a6a', pants: '#2a3048', boots: '#2a2226', cuff: '#c9a227', glove: '#6fa4d4', hairStyle: 'messy', stripes: '#7a2c40', beard: '#2a2c3a', patch: '#1a1c2a', vest: '#4a2a3a', peg: '#8a6a44', hat: { kind: 'tricornio', color: '#1a1c2a', band: '#c9a227' },
+  },
+  canonero: {
+    face: { jaw: 1.12, chin: 0, nose: 1.1, noseW: 1.6, eye: { tilt: 0.1, h: 0.8 }, brow: { thick: 1.6, tilt: 0.2, color: '#2a3048' }, mouth: { w: 1.3, curve: -0.001 } },
+    family: { ...FAMILIES.robusta, girth: 1.3, height: 0.98 }, skin: '#7fb4e0', hair: '#2a3048', hairLight: '#3e4a6a', eyes: '#c8f0ff',
+    torso: '#c8ccd8', trim: '#5a3a6a', belt: '#5a3a6a', pants: '#2a3048', boots: '#3a2c2a', cuff: '#7fb4e0', glove: '#7fb4e0', hairStyle: 'short', hat: { kind: 'tricornio', color: '#1a1c2a', band: '#5a3a6a' },
+  },
+  capitan: {
+    face: { jaw: 1.04, chin: 1.2, long: 1.04, nose: 1.25, noseW: 1.1, eye: { tilt: 0.2, h: 0.86 }, brow: { thick: 1.6, tilt: 0.3, color: '#2a2c3a' }, mouth: { w: 1.4, curve: 0.0024, smirk: 1.6 }, lips: 0.05, marks: ['cicatriz'] },
+    family: { ...FAMILIES.alta, girth: 1.12, shoulder: 0.19 }, skin: '#7fb4e0', hair: '#2a2c3a', hairLight: '#44485e', eyes: '#c8f0ff',
+    torso: '#3a2a5a', trim: '#c9a227', belt: '#c9a227', pants: '#2a3048', boots: '#241c22', cuff: '#c9a227', glove: '#7fb4e0', hairStyle: 'long', beard: '#2a2c3a', jabot: '#e8e0c8', peg: '#8a6a44', hat: { kind: 'tricornio', color: '#1a1c2a', band: '#c9a227' },
+  },
+  vigia: {
+    face: { jaw: 1.02, chin: 0.8, nose: 1.05, noseW: 1.2, eye: { tilt: 0, h: 0.94 }, brow: { thick: 1.2, tilt: -0.12, arch: 0.005 }, mouth: { curve: -0.0012 }, lips: 0.1, marks: ['pecas'] },
+    family: { ...FAMILIES.media, girth: 1.02 }, skin: '#d8a078', hair: '#2a2a3a', hairLight: '#40405a', eyes: '#3a7a9a',
+    torso: '#3a5a7a', trim: '#f4ecd8', belt: '#4a3a2a', pants: '#5a5a5e', boots: '#3a2e28', cuff: '#3a5a7a', glove: '#d8a078', hairStyle: 'short', scarf: '#c8553f', hat: { kind: 'gorra', color: '#f4ecd8', band: '#2f4a66' },
+  },
+  marea: {
+    face: { jaw: 0.95, chin: 0.4, long: 1.02, nose: 0.98, eye: { tilt: 0.04, h: 0.9 }, brow: { thick: 0.75, tilt: 0.02, arch: 0.007, color: '#a8a8b8' }, mouth: { curve: 0.0014 }, lips: 0.4, marks: ['arrugas'] },
+    family: { ...FAMILIES.alta, height: 0.96, girth: 1.02 }, skin: '#e2b088', hair: '#d8d8e0', hairLight: '#ffffff', eyes: '#2a7a8a', old: true, lashes: true,
+    torso: '#3a7aa8', trim: '#f4ecd8', belt: '#c5a059', pants: '#2f4a66', boots: '#4a3a34', cuff: '#f4ecd8', glove: '#e2b088', hairStyle: 'long', robe: 0.85, scarf: '#f0c8a0',
+  },
+  bruno: {
+    face: { jaw: 1.08, chin: 0, long: 0.98, nose: 1.4, noseW: 1.6, eye: { tilt: -0.02, h: 0.74 }, brow: { thick: 1.7, tilt: 0.02, color: '#e8e4dc' }, mouth: { w: 1.1 }, marks: ['arrugas', 'colorete'] },
+    family: { ...FAMILIES.robusta, height: 0.94, girth: 1.26 }, skin: '#c8865e', hair: '#e8e4dc', hairLight: '#ffffff', eyes: '#4a7a8a', old: true,
+    torso: '#8a6a4a', trim: '#e8dcc0', belt: '#4a3626', pants: '#4a5a62', boots: '#e8a83a', cuff: '#8a6a4a', glove: '#c8865e', hairStyle: 'short', beard: '#f0ece4', apron: '#e8a83a', hat: { kind: 'paja', color: '#d8b878', band: '#3a7aa8' },
+  },
+  lia: {
+    face: { jaw: 0.97, chin: 0.2, long: 0.93, nose: 0.62, noseW: 0.9, lips: 0.25, eye: { tilt: 0.04, h: 1.18, w: 1.12 }, brow: { thick: 0.85, tilt: -0.02, arch: 0.009 }, mouth: { w: 1.05, curve: 0.003, smirk: 0.6 }, marks: ['colorete', 'pecas'] },
+    family: { ...FAMILIES.menuda, height: 0.7, girth: 0.94, head: 1.16 }, skin: '#e8b088', hair: '#8a4a2a', hairLight: '#b06a40', eyes: '#3a8a6a', lashes: true,
+    torso: '#fffaf0', trim: '#c84a3a', belt: '#c84a3a', pants: '#3a5a7a', boots: '#5a4030', cuff: '#fffaf0', glove: '#e8b088', hairStyle: 'tail', stripes: '#c84a3a', hat: { kind: 'panuelo', color: '#c84a3a', band: '#fffaf0' },
+  },
+  ancla: {
+    face: { jaw: 1.04, chin: 0.4, long: 1, nose: 1.15, noseW: 1.3, lips: 0.25, eye: { tilt: 0.04, h: 0.76 }, brow: { thick: 1.1, tilt: 0.12, color: '#d8d8d8' }, mouth: { w: 1.1, smirk: 1.2 }, marks: ['arrugas', 'cicatriz'] },
+    family: { ...FAMILIES.robusta, height: 0.96, girth: 1.18 }, skin: '#b87a56', hair: '#ececec', hairLight: '#ffffff', eyes: '#5a7a8a', old: true,
+    torso: '#4a5a6a', trim: '#c5a059', belt: '#3a2a20', pants: '#3f444c', boots: '#2f2826', cuff: '#b87a56', glove: '#5a4434', hairStyle: 'long', apron: '#6a4a34', patch: '#241c1c', hat: { kind: 'panuelo', color: '#4a5a6a', band: '#c5a059' },
+  },
   // --- Bosque espinoso y Pueblo de las Rosas (colores de RE·IMAGE) ---
   bruja: {
     face: { jaw: 0.96, chin: 2.3, long: 1.06, nose: 2.1, noseW: 1.05, ear: 1.3, lips: 0.12, eye: { tilt: 0.26, h: 0.78, w: 1.1 }, brow: { thick: 1.1, tilt: 0.36, arch: 0.006, color: '#6a5a80' }, mouth: { w: 1.35, curve: 0.0036 }, marks: ['arrugas'] },
@@ -184,5 +230,5 @@ export const LOOKS = {
 /** Altura de los ojos de un vecino, en metros sobre sus pies (los slimes son una gota; las hadas flotan). */
 export function stature(look: string): number {
   if (look.startsWith('gel:')) return look === 'gel:sabia' ? 0.9 : look === 'gel:gelatinito' ? 0.52 : 0.7;
-  if (look === 'grum') return 1.95; const l = (LOOKS as Record<string, Look>)[look]; if (!l) return 1.5; return (l.family.leg * 0.81 + 0.785) * l.family.height * 0.985 + (l.wings ? 0.34 : 0);
+  if (look === 'grum') return 1.95; if (look === 'loro') return 1.7; const l = (LOOKS as Record<string, Look>)[look]; if (!l) return 1.5; return (l.family.leg * 0.81 + 0.785) * l.family.height * 0.985 + (l.wings ? 0.34 : 0);
 }

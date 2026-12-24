@@ -12,6 +12,7 @@ import { halo } from './props-view.ts';
 import { elfEars, rapier } from './glade-view.ts';
 import { GelView } from './slime-props.ts';
 import { GrumView } from './moor-props.ts';
+import { ParrotView } from './harbor-view.ts';
 import { Chain } from './springs.ts';
 import { StaticKit } from './static-kit.ts';
 import { toon, withOutline } from './toon.ts';
@@ -45,6 +46,11 @@ const IDLE: Record<string, Partial<Pose>> = {
   cocinero: { Lx: 0.1, Ly: -0.28, Lz: 0.22, Rx: -0.11, Ry: -0.12, Rz: 0.22, Re: 0.8, sPitch: -0.06, lx: 0.15, rx: -0.15, bx: 0.1, by: 0.95, bz: 0.2 },
   salmuera: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.08, Ry: -0.2, Rz: 0.2, Re: 0.7, lx: 0.14, rx: -0.13, sPitch: -0.02, hRoll: 0.03, bx: 0.1, by: 0.9, bz: 0.3 },
   caliza: { Lx: 0.03, Ly: -0.16, Lz: 0.2, Le: 0.7, Rx: -0.17, Ry: -0.27, Rz: 0.2, Re: 0.7, sPitch: 0.1, nPitch: 0.06, hy: -0.02, bx: -0.45, by: 0.62, bz: 0.62 },
+  vigia: { Rx: -0.2, Ry: -0.2, Rz: 0.2, Re: 0.6, bx: 0, by: -1, bz: 0.05, Lx: 0.12, Ly: -0.36, Lz: 0.06, Le: 0.9, lx: 0.12, rx: -0.12, nPitch: -0.04 },
+  marea: { Rx: -0.2, Ry: -0.16, Rz: 0.18, Re: 0.7, bx: 0, by: 1, bz: 0, Lx: 0.03, Ly: -0.24, Lz: 0.2, Le: 0.8, sPitch: -0.02, nPitch: 0.03 },
+  bruno: { Rx: -0.17, Ry: -0.24, Rz: 0.18, Re: 0.6, bx: -0.12, by: 0.96, bz: 0.2, Lx: 0.13, Ly: -0.34, Lz: 0.04, Le: 1, sPitch: 0.06, lx: 0.15, rx: -0.15 },
+  lia: { Lx: 0.14, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.14, Ry: -0.36, Rz: 0.02, Re: 1, lx: 0.14, rx: -0.14, sPitch: -0.05, hRoll: 0.03 },
+  ancla: { Rx: -0.06, Ry: -0.16, Rz: 0.2, Re: 0.8, bx: 0.3, by: 0.75, bz: 0.55, Lx: 0.04, Ly: -0.24, Lz: 0.22, Le: 0.8, sPitch: 0.1, lx: 0.15, rx: -0.15 },
   lenadora: { Rx: -0.05, Ry: -0.17, Rz: 0.2, Re: 0.6, bx: -0.12, by: 0.62, bz: -0.78, Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, hYaw: -0.2, lx: 0.13, lz: 0.1 },
 };
 /** Lo que llevan en la mano. */
@@ -62,6 +68,11 @@ export function held(id: string): THREE.Object3D | null {
   else if (id === 'cocinero') { k.cyl(0.018, 0.02, 0.62, '#8a6243', [0, 0.18, 0], undefined, 7); k.ball(0.08, '#b98c5e', [0, 0.52, 0.02], [1, 0.9, 0.5], 10); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
   else if (id === 'juncia') { k.cyl(0.02, 0.022, 0.9, '#7a5a3a', [0, 0.1, 0], undefined, 7); k.add(new THREE.CylinderGeometry(0.05, 0.035, 0.09, 8), '#5a4a3a', [0.03, 0.58, 0], [0, 0, -0.5]); }
+  // Puerto: farol del vigía, bastón de la alcaldesa, arpón de Bruno y el martillo de la Vieja Ancla
+  else if (id === 'vigia') { k.add(new THREE.TorusGeometry(0.05, 0.008, 5, 12), '#3a3e46', [0, 0.04, 0]); k.add(new THREE.ConeGeometry(0.075, 0.06, 8), '#3a3e46', [0, 0.1, 0], [Math.PI, 0, 0]); k.cyl(0.05, 0.05, 0.13, '#ffe0a0', [0, 0.2, 0], undefined, 9); for (let i = 0; i < 4; i++) k.box(0.01, 0.15, 0.01, '#3a3e46', [Math.sin(i * 1.571 + 0.78) * 0.058, 0.2, Math.cos(i * 1.571 + 0.78) * 0.058]); k.cyl(0.07, 0.07, 0.025, '#3a3e46', [0, 0.28, 0], undefined, 9); }
+  else if (id === 'marea') { k.cyl(0.016, 0.022, 1.35, '#7a5a3a', [0, -0.12, 0], undefined, 8); for (let i = 0; i < 14; i++) { const u = i / 14, a = u * 9; k.ball(0.045 * (1 - u) + 0.012, i % 3 ? '#f4ecd8' : '#e8b898', [Math.sin(a) * 0.05 * (1 - u), 0.58 + u * 0.13, Math.cos(a) * 0.05 * (1 - u)], [1, 1, 1], 7); } k.add(new THREE.TorusGeometry(0.024, 0.008, 5, 10), '#c5a059', [0, 0.54, 0], [Math.PI / 2, 0, 0]); }
+  else if (id === 'bruno') { k.cyl(0.018, 0.02, 1.7, '#8a6243', [0, 0.1, 0], undefined, 8); for (const x of [-0.06, 0, 0.06]) { k.cyl(0.007, 0.009, 0.24, '#a8b0bc', [x, 1.08, 0], undefined, 5); k.add(new THREE.ConeGeometry(0.018, 0.06, 5), '#d8dee8', [x, 1.22, 0]); } k.box(0.15, 0.02, 0.02, '#a8b0bc', [0, 0.96, 0]); }
+  else if (id === 'ancla') { k.cyl(0.018, 0.022, 0.46, '#8a6243', [0, 0.08, 0], undefined, 8); k.box(0.2, 0.09, 0.09, '#6e747e', [0, 0.32, 0], undefined, { top: '#a8aeb8' }); }
   // El jardinero, su rastrillo; Cardo, una espada de palo
   else if (id === 'jardinero') { k.cyl(0.02, 0.024, 1.7, '#8a6243', [0, 0.05, 0], undefined, 8); k.box(0.42, 0.04, 0.05, '#7f8aa0', [0, 0.92, 0]); for (let i = 0; i < 6; i++) k.cyl(0.01, 0.014, 0.13, '#7f8aa0', [-0.19 + i * 0.076, 0.92, 0.07], [Math.PI / 2, 0, 0], 5); }
   else if (id === 'cardo') { k.box(0.045, 0.62, 0.02, '#c8a070', [0, 0.38, 0]); k.box(0.2, 0.035, 0.035, '#a87a4a', [0, 0.08, 0]); k.cyl(0.016, 0.016, 0.16, '#8a5a34', [0, 0, 0], undefined, 6); }
@@ -106,9 +117,9 @@ class NpcView {
   }
 }
 export class NpcsView {
-  private list: (NpcView | GelView | GrumView)[];
-  constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => (d.look === 'grum' ? new GrumView(d) : d.look.startsWith('gel:') ? new GelView(d) : new NpcView(d))); for (const n of this.list) scene.add(n.m.group); }
-  private frame = 0; private owed = new Map<NpcView | GelView | GrumView, number>();
+  private list: (NpcView | GelView | GrumView | ParrotView)[];
+  constructor(scene: THREE.Scene, g: Game) { this.list = g.level.npcs.map((d) => (d.look === 'grum' ? new GrumView(d) : d.look === 'loro' ? new ParrotView(d) : d.look.startsWith('gel:') ? new GelView(d) : new NpcView(d))); for (const n of this.list) scene.add(n.m.group); }
+  private frame = 0; private owed = new Map<NpcView | GelView | GrumView | ParrotView, number>();
   update(dt: number, g: Game, sight?: (p: { x: number; y: number; z: number }, r: number, d: number) => boolean): void { this.frame++; for (const [i, n] of this.list.entries()) { const here = !g.story || g.story.present(n.d), d = here ? Math.hypot(n.d.x - g.player.pos.x, n.d.z - g.player.pos.z) : 999; const see = d < 60 && (!sight || sight(n.m.group.position, 2, d)); n.m.group.visible = see; if (!see) continue; detail(n.m.group, d);
     const every = d > 40 ? 4 : d > 22 ? 2 : 1, o = (this.owed.get(n) ?? 0) + dt; if ((this.frame + i) % every) { this.owed.set(n, o); continue; } this.owed.set(n, 0); n.update(o, g); } }
 }

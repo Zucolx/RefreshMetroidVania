@@ -3,7 +3,7 @@
 // madriguera, Nido del Escorpión y la costa, con el mar a lo lejos.
 import * as THREE from 'three';
 import { clamp, lerp } from '../core/math.ts';
-import { BURROW, burrowAt, CLIFF, LANE, MP, NEST, SPANS } from '../data/moor.ts';
+import { BURROW, burrowAt, CLIFF, LANE, NEST, SPANS } from '../data/moor.ts';
 import { hash, noise } from '../data/terrain.ts';
 import type { Building, Level } from '../sim/level.ts';
 import type { Lit } from './glade-buildings.ts';
@@ -39,29 +39,8 @@ export const moorLive = (): MoorLive => ({ wheel: null });
 function wheel(k: StaticKit, p: V, r = 0.78, lean = 0): void { k.sub(() => { k.add(new THREE.TorusGeometry(r, 0.09, 7, 22), TIMBER, [0, 0, 0], [0, PI / 2, 0]); k.add(new THREE.TorusGeometry(r + 0.06, 0.045, 6, 22), IRON, [0, 0, 0], [0, PI / 2, 0]); k.cyl(0.16, 0.16, 0.26, DARKWOOD, [0, 0, 0], [0, 0, PI / 2], 9); for (let i = 0; i < 4; i++) k.box(0.07, r * 2, 0.08, '#a07a54', [0, 0, 0], [i * PI / 4, 0, 0]); }, p, [0, 0, lean]); }
 export function wheelModel(): THREE.Mesh { const k = new StaticKit(); wheel(k, [0, 0, 0]); const m = new THREE.Mesh(k.build(), toon({ vertexColors: true, rim: 0.4 })); m.castShadow = true; return m; }
 
-// --- El mar, más allá del mundo ---
-const seas: THREE.ShaderMaterial[] = []; export const seaTime = (t: number): void => { for (const m of seas) m.uniforms.t.value = t; };
-/** Entra por debajo del agua de la cala y la releva poco a poco (de x = −542 a −573): así no hay costura en el borde de la tierra. */
-export function seaMaterial(): THREE.ShaderMaterial {
-  const m = new THREE.ShaderMaterial({ fog: true, transparent: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 } }, vertexShader: '#include <fog_pars_vertex>\nvarying vec3 w; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); w = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-    fragmentShader: `#include <fog_pars_fragment>
-      varying vec3 w; uniform float t; ${noiseGLSL('n')}
-      void main(){ vec3 v = normalize(cameraPosition - w); float d = distance(cameraPosition, w), fr = pow(1.0 - max(v.y, 0.0), 4.0); vec2 p = w.xz * vec2(0.16, 0.09); float r = n(p + vec2(t * 0.10, t * 0.05)) * 0.6 + n(p * 2.7 - vec2(t * 0.16, 0.0)) * 0.4; vec3 c = mix(vec3(0.06, 0.30, 0.40), vec3(0.12, 0.44, 0.50), smoothstep(0.35, 0.65, r)); c = mix(c, vec3(0.62, 0.76, 0.78), fr * 0.7);
-        c += vec3(0.55) * smoothstep(0.014, 0.0, abs(r - 0.56)) * smoothstep(260.0, 40.0, d); vec3 h = normalize(v + normalize(vec3(0.43, 0.8, -0.5))); c += vec3(1.0, 0.95, 0.82) * smoothstep(0.62, 0.72, n(w.xz * vec2(0.9, 0.5) + t * 0.3)) * pow(max(h.y, 0.0), 18.0) * 0.5; float a = smoothstep(540.0, 568.0, -w.x); if (a < 0.004) discard; gl_FragColor = vec4(c, a);
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }` }); seas.push(m); return m;
-}
-let mistTex: THREE.CanvasTexture | null = null;
-/** Banco de niebla: borrones alargados que se funden por los bordes. */
-function mistTexture(): THREE.CanvasTexture { if (mistTex) return mistTex; const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d')!; for (let i = 0; i < 26; i++) { const px = 40 + hash(i, 1) * 176, py = 26 + hash(i, 2) * 18, r = 16 + hash(i, 3) * 20, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,0.32)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 64); } return (mistTex = new THREE.CanvasTexture(c)); }
-/** Barcos fantasma, siempre en el mismo sitio, con las velas puestas. */
-function ghosts(): THREE.Group {
-  const g = new THREE.Group(), k = new StaticKit(), C = '#5c7078', S = '#8fa4a6'; for (const [x, z, s, yaw] of [[-690, -455, 1.5, 0.5], [-742, -398, 1.15, -0.4], [-716, -330, 1, 1.1], [-800, -486, 1.3, 0.2]] as const) { k.at(x, 0, z, yaw, s); const hull: V[][] = Array.from({ length: 7 }, (_, i) => { const u = i / 6, W = 4.6 * Math.sqrt(Math.max(0.02, 1 - (u * 2 - 1) ** 4)), z0 = (u - 0.5) * 32, y = 3.6 + (u * 2 - 1) ** 2 * 3; return [[-W, y, z0], [-W * 0.7, -0.5, z0], [W * 0.7, -0.5, z0], [W, y, z0]]; }); both(k, hull, C); k.box(8, 0.4, 30, C, [0, 3.4, 0]); k.box(8, 4, 6, C, [0, 6.4, -12.6]); for (const [q, h] of [[-8, 21], [1, 26], [9, 20]] as const) { k.cyl(0.2, 0.34, h, C, [0, 3 + h / 2, q], undefined, 6); for (const [y, w] of [[0.42, 13], [0.72, 9.6]] as const) { k.cyl(0.13, 0.13, w, C, [0, 3 + h * (y + 0.12), q], [0, 0, PI / 2], 5); const rows: V[][] = Array.from({ length: 5 }, (_, i) => { const v = i / 4; return Array.from({ length: 7 }, (_, j): V => { const u2 = j / 6 - 0.5; return [u2 * w * 0.94 * (0.9 + v * 0.1), 3 + h * (y + 0.12) - v * h * 0.25 - (i === 4 ? hash(j, q) * 2 : 0), q + 0.3 + Math.sin(v * PI) * 1.3 * (1 - (u2 * 2) ** 2)]; }); }); both(k, rows, S); } } k.cyl(0.12, 0.2, 9, C, [0, 7.4, 18.6], [1.15, 0, 0], 5); }
-  const m = new THREE.Mesh(k.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); g.add(m); return g;
-}
 /** Muestras para compilar por adelantado los sombreadores del Páramo. */
-export function moorSamples(): THREE.Object3D { const g = new THREE.Group(), q = new THREE.PlaneGeometry(1, 1); q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); const m = seaMaterial(); seas.pop(); g.add(new THREE.Mesh(q, m), new THREE.Mesh(q, new THREE.MeshLambertMaterial({ vertexColors: true })), new THREE.Mesh(q, fallMaterial()), new THREE.Mesh(q, shaftMaterial())); return g; }
+export function moorSamples(): THREE.Object3D { const g = new THREE.Group(), q = new THREE.PlaneGeometry(1, 1); q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); g.add(new THREE.Mesh(q, new THREE.MeshLambertMaterial({ vertexColors: true })), new THREE.Mesh(q, fallMaterial()), new THREE.Mesh(q, shaftMaterial())); return g; }
 const falls: THREE.ShaderMaterial[] = [];
 /** Hilo de arena que cae. */
 function fallMaterial(): THREE.ShaderMaterial { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, uNoise: { value: noiseTexture() } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec2 u; uniform float t; ${noiseGLSL('n')}
@@ -151,8 +130,7 @@ export function moorBuilding(k: StaticKit, G: StaticKit, b: Building, l: Level, 
       // Dos pilas de sillares, un arco y el farol apagado; detrás, el mar y su niebla
       for (const q of [-1, 1]) for (let i = 0; i < 8; i++) k.box(3 + (i % 2) * 0.12, 1, 3 + (i % 2) * 0.12, i % 2 ? '#857a6c' : '#766c60', [q * 5, -0.8 - i, 0], undefined, { jitter: 0.08 }); for (const q of [-1, 1]) { for (let i = 0; i < 9; i++) k.box(2.7 - i * 0.05, 1, 2.7 - i * 0.05, i % 2 ? '#a89c8c' : '#978b7c', [q * 5, i + 0.2, 0], [0, (hash(i, q + 3) - 0.5) * 0.08, 0], { top: '#d8d0c0', jitter: 0.08 }); for (let i = 0; i < 9; i++) k.ball(0.2, '#e6e0d4', [q * 5 + (hash(i, 5) - 0.5) * 2.7, 0.3 + hash(i, 6) * 1.6, 1.38], [1, 1, 0.5], 7); } for (let i = 0; i < 11; i++) { const a = PI * (i + 0.5) / 11; k.box(1.5, 1.5, 2.3, i % 2 ? '#a89c8c' : '#8f8374', [Math.cos(a) * 5.1, 9 + Math.sin(a) * 3.1, 0], [0, 0, a - PI / 2], { top: '#d8d0c0' }); } k.box(1.8, 2, 2.6, '#b8ac9a', [0, 12.5, 0]); k.add(new THREE.TorusGeometry(0.6, 0.12, 7, 18), IRON, [0, 12.6, 1.36]); k.box(0.12, 1.6, 0.12, IRON, [0, 12.4, 1.36]); k.box(0.9, 0.12, 0.12, IRON, [0, 12.9, 1.36]);
       k.cyl(0.04, 0.04, 2.2, IRON, [0, 10.6, 0], undefined, 5); k.cyl(0.5, 0.34, 0.9, IRON, [0, 9.1, 0], undefined, 8); k.cyl(0.05, 0.62, 0.4, IRON, [0, 9.75, 0], undefined, 8); k.cyl(0.36, 0.26, 0.7, '#5a6a6a', [0, 9.1, 0], undefined, 8); for (const q of [-1, 1]) k.add(new THREE.TubeGeometry(curve([[q * 3.8, 7, 1.3], [q * 5.6, 3.6, 1.8], [q * 7, 0.4, 2.6]]), 14, 0.09, 5), '#6e6a64');
-      const sea = new THREE.Mesh(new THREE.PlaneGeometry(940, 1500, 1, 1).rotateX(-PI / 2), seaMaterial()); sea.position.set(-541 - 470, -0.03, MP.arch[1]); sea.renderOrder = 0; { const f = new THREE.PlaneGeometry(90, 420, 1, 1).rotateX(-PI / 2), q = new THREE.Color('#6d8a70'); f.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).map((_, i) => [q.r, q.g, q.b][i % 3]), 3)); const m = new THREE.Mesh(f, new THREE.MeshLambertMaterial({ vertexColors: true })); m.position.set(-620.5, -7.02, MP.arch[1]); g.add(m); } // el fondo sigue bajo el mar de fuera
-      const gh = ghosts(), fog = new THREE.SpriteMaterial({ map: mistTexture(), color: '#e4eeee', transparent: true, opacity: 0.72, depthWrite: false }); g.add(sea, gh); for (let i = 0; i < 16; i++) { const m = new THREE.Sprite(fog); m.position.set(-640 - hash(i, 51) * 170, 3 + hash(i, 52) * 5, MP.arch[1] - 190 + i * 25 + hash(i, 53) * 20); m.scale.set(120 + hash(i, 54) * 70, 22 + hash(i, 55) * 14, 1); m.renderOrder = 2; g.add(m); } for (let i = 0; i < 5; i++) { const m = new THREE.Sprite(fog); m.position.set(MP.arch[0] - 5 - i * 2.4, 6.6 + hash(i, 56) * 3, MP.arch[1] + (hash(i, 57) - 0.5) * 7); m.scale.set(26, 15, 1); m.renderOrder = 2; g.add(m); } lit.push({ x: -690, y: 30, z: -455, r: 26, c: '#6aff9a' }); return true;
+return true;
     }
   }
   return false;

@@ -9,6 +9,7 @@ import { choirFrog, jelly } from './bog-view.ts';
 import { slimeProps } from './slime-props.ts';
 import { thornProps } from './thorn-props.ts';
 import { forgeProps } from './forge-props.ts';
+import { harborProps } from './harbor-props.ts';
 import { moorProps, wheelProp } from './moor-props.ts';
 
 const PI = Math.PI, GOLD = '#c5a059';
@@ -196,11 +197,13 @@ function extraProps(): typeof make {
 /** Modelo suelto de un objeto (editor). */
 export const propModel = (p: Prop): View | null => make[p.def.kind]?.(p) ?? null;
 /** Objetos del Asentamiento que se ven desde lejos. */
-const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat', 'minedoor', 'plug', 'clawwall', 'cart', 'cartstop', 'geyser', 'breach', 'bonegate', 'boulder', 'drift', 'pins', 'ball']);
+const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat', 'minedoor', 'plug', 'clawwall', 'cart', 'cartstop', 'geyser', 'breach', 'bonegate', 'boulder', 'drift', 'pins', 'ball', 'customs', 'fogbank']);
+/** Desde qué distancia se dibuja lo que hace de referencia. */
+const FAR: Partial<Record<Prop['def']['kind'], number>> = { lantern: 260, coil: 230, hoops: 230, bubble: 230, beacon: 420, fogbank: 260 };
 export class PropsView {
   private views = new Map<Prop, View>(); private coins = new Map<Coin, THREE.Mesh>(); private scene: THREE.Scene;
   private coinGeo = [0.17, 0.25].map((r) => { const k = new StaticKit(); k.cyl(r, r, 0.05, '#dfe5ee', [0, 0, 0], [PI / 2, 0, 0], 16); k.cyl(r * 0.72, r * 0.72, 0.07, '#b9c2d0', [0, 0, 0], [PI / 2, 0, 0], 14); return k.build(); }); private coinMat = toon({ vertexColors: true, rim: 1 });
-  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; Object.assign(make, slimeProps(), thornProps(), forgeProps(), moorProps()); for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
+  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; Object.assign(make, slimeProps(), thornProps(), forgeProps(), moorProps()); Object.assign(make, harborProps({ ...make })); for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
   private lamps = [0, 1].map(() => new THREE.PointLight('#ffffff', 0, 14, 1.4)); private glows: { o: Glow; v: View }[] = [];
   private light(c: { x: number; y: number; z: number }): void {
     const near = this.glows.filter((k) => k.v.g.visible && k.o.intensity > 0.2).map((k) => ({ ...k, d: Math.hypot(k.v.g.position.x - c.x, k.v.g.position.z - c.z) })).filter((k) => k.d < 45).sort((a, b) => a.d - b.d);
@@ -208,7 +211,7 @@ export class PropsView {
   }
   update(dt: number, t: number, g: Game): void {
     const c = g.player.pos;
-    for (const [p, v] of this.views) { const d = Math.max(Math.abs(p.pos.x - c.x), Math.abs(p.pos.z - c.z)), big = p.def.kind === 'crystal' || p.def.kind === 'anchor' || p.def.kind === 'rubble' || p.def.kind === 'web' || p.def.kind === 'slab' || p.def.kind === 'portcullis' || p.def.kind === 'townbell' || p.def.kind === 'relic' || p.def.kind === 'wind' || p.def.kind === 'ingredient' || p.def.kind === 'amulet' || p.def.kind === 'seed' || p.def.kind === 'mist' || p.def.kind === 'fount' || p.def.kind === 'racer' || p.def.kind === 'mudbridge' || p.def.kind === 'piece' || p.def.kind === 'croaker' || p.def.kind === 'pond' || BIG.has(p.def.kind); if (d > (p.def.kind === 'lantern' ? 260 : p.def.kind === 'coil' || p.def.kind === 'hoops' || p.def.kind === 'bubble' ? 230 : big ? 130 : 70)) { v.g.visible = false; continue; } v.g.visible = true; v.g.position.set(p.pos.x, p.pos.y, p.pos.z); v.update(dt, t, p, g); }
+    for (const [p, v] of this.views) { const d = Math.max(Math.abs(p.pos.x - c.x), Math.abs(p.pos.z - c.z)), big = p.def.kind === 'crystal' || p.def.kind === 'anchor' || p.def.kind === 'rubble' || p.def.kind === 'web' || p.def.kind === 'slab' || p.def.kind === 'portcullis' || p.def.kind === 'townbell' || p.def.kind === 'relic' || p.def.kind === 'wind' || p.def.kind === 'ingredient' || p.def.kind === 'amulet' || p.def.kind === 'seed' || p.def.kind === 'mist' || p.def.kind === 'fount' || p.def.kind === 'racer' || p.def.kind === 'mudbridge' || p.def.kind === 'piece' || p.def.kind === 'croaker' || p.def.kind === 'pond' || BIG.has(p.def.kind); if (d > (FAR[p.def.kind] ?? (big ? 130 : 70))) { v.g.visible = false; continue; } v.g.visible = true; v.g.position.set(p.pos.x, p.pos.y, p.pos.z); v.update(dt, t, p, g); }
     this.light(c);
     for (const [k, m] of this.coins) if (k.dead) { this.scene.remove(m); this.coins.delete(k); }
     for (const k of g.props.coins) { let m = this.coins.get(k); if (!m) { m = new THREE.Mesh(this.coinGeo[k.value >= 5 ? 1 : 0], this.coinMat); m.castShadow = true; this.scene.add(m); this.coins.set(k, m); } m.position.set(k.pos.x, k.pos.y, k.pos.z); m.rotation.y = k.t * 7; m.visible = k.t < 16 || Math.sin(k.t * 20) > 0; }

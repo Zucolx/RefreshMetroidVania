@@ -1,4 +1,5 @@
 // Interfaz en DOM: portada, HUD, ventana de juego, panel de ajustes y táctil.
+import { BUOYS } from '../data/harbor.ts';
 import './style.css';
 import { ACTIONS, ACTION_IDS, bind, controls, keyName, padName, resetControls, SCHEMES, setScheme, tokenName, type Action, type SchemeId } from '../core/controls.ts';
 import type { Input } from '../core/input.ts';
@@ -188,6 +189,7 @@ export class UI {
     return p;
   }
 
+  /** 0 en seco, 1 de pie sobre agua honda, 2 buceando: cambia lo que dicen las teclas. */ private wet = 0; private focusKey: HTMLElement | null = null; private jumpKey: HTMLElement | null = null;
   // --- Táctil ---
   private buildTouch(): HTMLElement {
     const t = el('div', 'touch hide', '', this.root), st = el('div', 'stick', '<i></i>', t), knob = st.firstChild as HTMLElement;
@@ -195,7 +197,7 @@ export class UI {
     const end = () => { this.input.touchStick = { x: 0, y: 0 }; knob.style.transform = ''; };
     st.onpointerdown = (e) => { st.setPointerCapture(e.pointerId); move(e); }; st.onpointermove = (e) => { if (st.hasPointerCapture(e.pointerId)) move(e); }; st.onpointerup = st.onpointercancel = end;
     const B: [Action, string, number, number, string][] = [['jump', 'Saltar', 18, 18, 'big'], ['attack', 'Atacar', 104, 22, 'big'], ['dash', 'Dash', 26, 106, ''], ['magic', 'Magia', 100, 110, ''], ['special', 'Escudo', 172, 90, ''], ['focus', 'Enfoque', 194, 20, ''], ['item', 'Usar', 170, 160, ''], ['swap', 'Relevo', 96, 176, ''], ['compass', 'Brújula', 24, 184, 'mini']];
-    for (const [a, l, r, b, c] of B) { const k = el('button', c, l, t); k.style.right = `max(${r}px, calc(env(safe-area-inset-right) + ${r}px))`; k.style.bottom = b + 'px'; const set = (v: boolean) => { this.input.setTouch(a, v); k.classList.toggle('on', v); }; if (a === 'special') this.specialKey = k; if (a === 'swap') this.swapKey = k; if (a === 'compass') this.compassKey = k; k.onpointerdown = (e) => { k.setPointerCapture(e.pointerId); set(true); e.preventDefault(); }; k.onpointerup = k.onpointercancel = () => set(false); }
+    for (const [a, l, r, b, c] of B) { const k = el('button', c, l, t); k.style.right = `max(${r}px, calc(env(safe-area-inset-right) + ${r}px))`; k.style.bottom = b + 'px'; const set = (v: boolean) => { this.input.setTouch(a, v); k.classList.toggle('on', v); }; if (a === 'special') this.specialKey = k; if (a === 'swap') this.swapKey = k; if (a === 'compass') this.compassKey = k; if (a === 'focus') this.focusKey = k; if (a === 'jump') this.jumpKey = k; /* Sobre agua honda, un toque en Enfoque ya es bucear: con un pulgar no se pulsan dos botones. */ k.onpointerdown = (e) => { k.setPointerCapture(e.pointerId); set(true); if (a === 'focus' && this.wet === 1) { setTimeout(() => this.input.setTouch('jump', true), 50); setTimeout(() => this.input.setTouch('jump', false), 140); } e.preventDefault(); }; k.onpointerup = k.onpointercancel = () => set(false); }
     const sys = el('button', 'sys', '❚❚', t); sys.style.right = '14px'; sys.style.top = '14px'; sys.setAttribute('aria-label', 'Pausa'); sys.onclick = () => this.openMenu(this.g.story ? 'mapa' : 'tecnicas');
     return t;
   }
@@ -235,9 +237,10 @@ export class UI {
   update(dt: number, v: GameView): void {
     const g = this.g, p = g.player, D = this.input.device;
     this.party.update(v, !!g.story?.busy || !!p.resting); if (this.specialKey) this.specialKey.textContent = CHARS[p.who].special; this.swapKey?.classList.toggle('hide', p.team.length < 2); this.compassKey?.classList.toggle('hide', !g.story?.has('brujula'));
-    if (D !== this.device || this.who !== p.who + p.team.length) { this.who = p.who + p.team.length; this.device = D; this.tipKey = ''; this.story?.redraw();
+    this.wet = p.diving ? 2 : p.tread !== null && p.canDive(g) ? 1 : 0; if (this.focusKey && this.jumpKey) { const a = this.wet === 2 ? 'Bajar' : this.wet ? 'Bucear' : 'Enfoque', b = this.wet === 2 ? 'Subir' : 'Saltar'; if (this.focusKey.textContent !== a) this.focusKey.textContent = a; if (this.jumpKey.textContent !== b) this.jumpKey.textContent = b; }
+    if (D !== this.device || this.who !== p.who + p.team.length + this.wet) { this.who = p.who + p.team.length + this.wet; this.device = D; this.tipKey = ''; this.story?.redraw();
       const list: Action[] = ['attack', 'jump', 'dash', 'special', 'magic', 'burst', 'item', 'focus']; if (p.team.length > 1) list.push('swap');
-      const L: Partial<Record<Action, string>> = { jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', burst: 'Explosión', special: CHARS[p.who].special, focus: 'Enfoque', swap: 'Relevo' }, bound = (a: Action) => D === 'touch' || controls[D === 'gamepad' ? 'pad' : 'keys'][a].length > 0;
+      const L: Partial<Record<Action, string>> = { jump: 'Saltar', attack: 'Atacar', dash: 'Dash', item: 'Usar / poción', magic: 'Magia', burst: 'Explosión', special: CHARS[p.who].special, focus: this.wet ? 'Enfoque + saltar: bucear' : 'Enfoque', swap: 'Relevo', ...(this.wet === 2 ? { jump: 'Subir', focus: 'Bajar', attack: 'Burbujas', dash: 'Brazada' } : {}) }, bound = (a: Action) => D === 'touch' || controls[D === 'gamepad' ? 'pad' : 'keys'][a].length > 0;
       this.keys.innerHTML = list.filter((a) => a !== 'burst' || (D !== 'touch' && bound(a))).map((a) => a === 'swap' && D === 'keyboard' && bound('char1') ? `<div class="trio">${this.keysIn('{char1}{char2}{char3}')}</div><span>Relevo</span>` : `${this.keysIn(`{${a}}`)}<span>${L[a]}</span>`).join('') + `${this.keysIn('{lab}')}<span>Ajustes</span>`; }
     const w = `${(p.hp / p.maxHp) * 100}%`; this.set('hp', this.hp[1], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('hpl', this.hp[0], 'width', `calc((100% - 4px) * ${p.hp / p.maxHp})`); this.set('mp', this.mp, 'width', `calc((100% - 4px) * ${(p.mana / p.maxMana).toFixed(3)})`); void w;
     const ht = `${Math.ceil(p.hp)} / ${p.maxHp}`; if (this.hpText.textContent !== ht) this.hpText.textContent = ht;
@@ -269,7 +272,7 @@ export class UI {
     // Vuelta al circuito en marcha
     { const w = g.player.who === 'lobodragon' ? (g.player.kit as WolfDragon) : null; this.heat.classList.toggle('hide', !w); if (w) { const s = `${Math.round(w.heat)}%`, i = this.heat.firstElementChild as HTMLElement; if (i.style.width !== s) i.style.width = s; this.heat.classList.toggle('on', w.furious); } }
     const cart = g.player.cart; if (cart) { const d = cart.gapAhead(), T = d !== null && d < 13 && !cart.air ? '¡Salta!' : cart.reach() >= 0 ? '¡Golpea!' : 'Vagoneta', N = `${cart.lamps.size} de ${LAMPS.length} faroles`, a = this.lap.children[0], c = this.lap.children[1]; if (a.textContent !== T) a.textContent = T; if (c.textContent !== N) c.textContent = N; this.lap.classList.toggle('poco', T !== 'Vagoneta'); }
-    const lap = g.props.lap; this.lap.classList.toggle('hide', !lap && !cart || !!g.story?.busy); if (lap) { const T = `${lap.left.toFixed(1).replace('.', ',')} s`, N = `${lap.i} de ${lap.n} aros`; const a = this.lap.children[0], c = this.lap.children[1]; if (a.textContent !== T) a.textContent = T; if (c.textContent !== N) c.textContent = N; this.lap.classList.toggle('poco', lap.left < 6); }
+    const lap = g.props.lap; this.lap.classList.toggle('hide', !lap && !cart || !!g.story?.busy); if (lap) { const T = `${lap.left.toFixed(1).replace('.', ',')} s`, N = `${lap.i} de ${lap.n} ${lap.n === BUOYS.length ? 'boyas' : 'aros'}`; const a = this.lap.children[0], c = this.lap.children[1]; if (a.textContent !== T) a.textContent = T; if (c.textContent !== N) c.textContent = N; this.lap.classList.toggle('poco', lap.left < 6); }
     // Avisos en el borde: alguien fuera de la imagen está a punto de golpearte.
     let n = 0; if (!g.story?.busy && !p.dead) for (const e of g.threats) {
       if (n >= 4 || e.dead || !g.isAttacking(e)) continue; const c = e.center, q = v.project(c.x, c.y, c.z); if (q && q.x > 30 && q.x < innerWidth - 30 && q.y > 20 && q.y < innerHeight - 20) continue;
