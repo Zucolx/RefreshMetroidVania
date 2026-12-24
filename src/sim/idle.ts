@@ -31,7 +31,7 @@ export class Idle {
     if (touch || !p.onGround || p.speed > 0.3 || p.dead || p.meditating || p.swim !== null || p.cart || p.hurtT > 0 || p.entryT > 0 || p.potionCd > 0.5 || k.atk || k.charging || k.guarding || k.riding || k.hook || k.sighting !== null || g.lock || g.aimT > 0 || g.seeds.carry || g.combatT > 0 || g.arenas.active || g.story?.busy || g.inDanger()) { this.stop(); this.calm = 0; return; }
     const was = this.calm; this.calm += dt; const n = this.kinds(g, p.who), T = (this.calm - R.delay) % (R.time + R.gap); if (this.calm < R.delay) return;
     if (T < R.time) {
-      if (!this.solo) { const kind = (this.seed[p.who] ?? 0) % n; this.seed[p.who] = kind + 1; this.solo = { who: p.who, pos: p.pos, yaw: p.yaw, act: 'show', kind, t: 0, k: 1 }; g.emit('idle', { x: p.pos.x, y: p.pos.y + 2.2, z: p.pos.z }, { kind: 'nombre', text: IDLE_NAMES[p.who][kind] }); if (kind === DUO && DUO_WITH[p.who]) this.mate = this.partner(g, p.pos, p.yaw, DUO_WITH[p.who]!); }
+      if (!this.solo) { const kind = (this.seed[p.who] ?? 0) % n; this.seed[p.who] = kind + 1; this.solo = { who: p.who, pos: p.pos, yaw: p.yaw, act: 'show', kind, t: 0, k: 1 }; g.emit('idle', { x: p.pos.x, y: p.pos.y + 1.98, z: p.pos.z }, { kind: 'nombre', text: IDLE_NAMES[p.who][kind] }); if (kind === DUO && DUO_WITH[p.who]) this.mate = this.partner(g, p.pos, p.yaw, DUO_WITH[p.who]!); }
       const e = this.solo, t0 = e.t; e.t = T; e.pos = p.pos; e.yaw = p.yaw; if (this.mate) this.mate.t = T; this.beat(g, e, was < R.delay ? 0 : t0, T);
     } else this.stop();
   }
@@ -60,7 +60,7 @@ export class Idle {
     if (this.show) {
       const { i } = this.show, s = S[i], T = (this.show.t += dt), e = s.e, rise = R.rise, up = Math.min(1, T / rise), down = Math.max(0, Math.min(1, (T - rise - R.time) / rise)), k = (up * up * (3 - 2 * up)) * (1 - down * down * (3 - 2 * down)), mate = S.find((q) => q.hidden);
       for (const a of ['x', 'y', 'z'] as const) e.pos[a] = s.seat[a] + (s.spot[a] - s.seat[a]) * k;
-      if (T < rise) { e.act = 'walk'; e.t = T; e.yaw = s.face; } else if (T < rise + R.time) { const t0 = e.act === 'show' ? e.t : 0; if (e.act !== 'show') { g.emit('idle', { ...e.pos, y: e.pos.y + 2.2 }, { kind: 'nombre', text: IDLE_NAMES[e.who][e.kind] }); if (e.kind === DUO && mate) this.mate = this.partner(g, e.pos, e.yaw, mate.e.who); } e.act = 'show'; e.t = T - rise; if (this.mate) this.mate.t = e.t; this.beat(g, e, t0, e.t); }
+      if (T < rise) { e.act = 'walk'; e.t = T; e.yaw = s.face; } else if (T < rise + R.time) { const t0 = e.act === 'show' ? e.t : 0; if (e.act !== 'show') { g.emit('idle', { ...e.pos, y: e.pos.y + 2.05 }, { kind: 'nombre', text: IDLE_NAMES[e.who][e.kind] }); if (e.kind === DUO && mate) this.mate = this.partner(g, e.pos, e.yaw, mate.e.who); } e.act = 'show'; e.t = T - rise; if (this.mate) this.mate.t = e.t; this.beat(g, e, t0, e.t); }
       else { this.mate = null; if (mate) mate.hidden = false; if (e.act === 'show') this.applaud(g, i, mate ? S.indexOf(mate) : -1); e.act = 'walk'; e.t = T; if (down >= 1) { e.act = 'sit'; e.yaw = yawOf(t.x - s.seat.x, t.z - s.seat.z); e.t = 1; this.show = null; this.wait = 0; } }
       return;
     }

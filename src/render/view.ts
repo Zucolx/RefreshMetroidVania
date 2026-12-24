@@ -200,7 +200,7 @@ export class GameView {
       const duo = g.idle.mate, x = duo ? (e.spot.x + duo.pos.x) / 2 : e.spot.x, z = duo ? (e.spot.z + duo.pos.z) / 2 : e.spot.z; const L = { x: x + (t.x - x) * 0.12, y: e.spot.y + 1.02, z: z + (t.z - z) * 0.12 };
       // De los lados posibles, el que deja más sitio
       let best = -9, a = e.face; for (const q of [0.42, -0.42, 0.8, -0.8, 0.1]) { const y = e.face + q, dx = Math.sin(y), dz = Math.cos(y), h = g.physics.cast(L, dx * 0.95, 0.32, dz * 0.95, 4.8, true), v = Math.min(4.5, h?.dist ?? 4.5) / 4.5 - Math.abs(q) * 0.25 + (this.seatCam === w.i * 10 + q ? 0.2 : 0); if (v > best) { best = v; a = y; this.nextCam = w.i * 10 + q; } } this.seatCam = this.nextCam;
-      return { ...this.clear(g, L, a, 4.5, 0.34, !this.wasCine), soft: 2.2 };
+      return { ...this.clear(g, L, a, innerWidth < innerHeight ? 6 : 4.5, 0.34, !this.wasCine), soft: 2.2 };
     }
     // De pie: si nadie toca la cámara, da la vuelta despacio para verle la cara
     const s0 = g.idle.solo; if (!s0) this.still0 = true; else if (this.touched) this.still0 = false; if (s0 && this.still0 && C.camera.idle && s0.t > 0.15) { const m = g.idle.mate, x = m ? (p.pos.x + m.pos.x) / 2 : p.pos.x, z = m ? (p.pos.z + m.pos.z) / 2 : p.pos.z; return { ...this.clear(g, { x, y: p.pos.y + 1.0, z }, p.yaw + 0.5, m ? 4.1 : 2.95, 0.2, false), soft: 1.9 }; }
