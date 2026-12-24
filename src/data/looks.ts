@@ -100,7 +100,7 @@ export const LOOKS = {
   jardinero: {
     face: { jaw: 1.02, chin: 0.8, nose: 1.1, noseW: 1.25, ear: 1.7, eye: { tilt: 0.02, h: 0.92 }, brow: { thick: 1, tilt: 0, arch: 0.006 }, mouth: { w: 1.1, curve: 0.0026 }, lips: 0.12, marks: ['colorete'] },
     family: { ...FAMILIES.media, girth: 1.1 }, skin: '#e8bf98', hair: '#7a5a2a', hairLight: '#a07c40', eyes: '#4a9a5a',
-    torso: '#5a8a4a', trim: '#e8d8b0', belt: '#6a4a2a', pants: '#6a5038', boots: '#4a3526', cuff: '#5a8a4a', glove: '#c8a070', hairStyle: 'messy', apron: '#b8895a', hat: { kind: 'baker', color: '#d8bc7a', band: '#c8a860' },
+    torso: '#5a8a4a', trim: '#e8d8b0', belt: '#6a4a2a', pants: '#6a5038', boots: '#4a3526', cuff: '#5a8a4a', glove: '#c8a070', hairStyle: 'messy', apron: '#b8895a', hat: { kind: 'paja', color: '#e0c684', band: '#8f1638' },
   },
   cardo: {
     face: { jaw: 0.97, chin: 0.2, long: 0.92, nose: 0.6, noseW: 0.9, ear: 1.8, lips: 0.2, eye: { tilt: 0.04, h: 1.18, w: 1.12 }, brow: { thick: 0.75, tilt: -0.04, arch: 0.009 }, mouth: { w: 0.9, curve: 0.003 }, marks: ['colorete'] },

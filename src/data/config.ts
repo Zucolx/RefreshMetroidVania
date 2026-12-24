@@ -145,7 +145,7 @@ export const CONFIG = {
   vinetreant: { hp: 110, speed: 1.5, reveal: 8.5, range: 12, reach: 10.5, speedOut: 46, damage: 14, windup: 0.72, cooldown: 2.4 },
   palegob: { hp: 40, range: 18, leash: 30, walk: 4, run: 8.4, keep: 10, flee: 6, aim: 0.42, cooldown: 1.6, damage: 9, speedOut: 18 },
   /** La bruja: cifras de RE·IMAGE en metros, con más vida porque aquí peleáis tres. */
-  witch: { hp: 2300, height: 5.6, chain: 2.5, cageHits: 3, fallTime: 3.4, fallMult: 1.5, seedDamage: 8, maxBrambles: 5, fireSpeed: 14, fireDamage: 14, potionDamage: 16, potionRadius: 3, poisonDamage: 6, poisonRadius: 2.2, poisonTime: 5, thornDamage: 14, thornRadius: 1.8, thornWarn: 0.75, swoopSpeed: 20, swoopDamage: 16, allyThrust: 32, allyBlock: 1.4 },
+  witch: { hp: 2500, height: 5.6, chain: 2.5, cageHits: 3, fallTime: 3.2, fallMult: 1.5, seedDamage: 8, maxBrambles: 5, fireSpeed: 14, fireDamage: 19, potionDamage: 22, potionRadius: 3, poisonDamage: 9, poisonRadius: 2.2, poisonTime: 5, thornDamage: 20, thornRadius: 1.8, thornWarn: 0.75, swoopSpeed: 20, swoopDamage: 24, allyThrust: 32, allyBlock: 1.4 },
   ember: { radius: 4.2, damage: 22, rest: 7 },
   thorns: { damage: 18, time: 3, radius: 1.9, dps: 14, cooldown: 0.6 },
   coil: { hits: 4, cycle: 4.4, live: 2.4, shock: 9 },

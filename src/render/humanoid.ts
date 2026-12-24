@@ -13,7 +13,7 @@ export interface Look {
   cape?: string; capeIn?: string; scarf?: string; hood?: string;
   hairStyle: 'spiky' | 'hood' | 'short' | 'long' | 'bun' | 'messy' | 'tail';
   /** Prendas opcionales. `robe`: túnica hasta los pies (0…1). */
-  hat?: { kind: 'witch' | 'baker' | 'guard'; color: string; band: string }; robe?: number; /** Alas de hada de este color. */ wings?: string; /** Peto con tirantes y manchas de pintura, manga corta y pies de slime. */ overalls?: boolean; /** Camiseta con un rayo, vaqueros y la huella de una mano en el chaleco: también es de materia blanda. */ tee?: boolean; bald?: boolean; beard?: string; apron?: string; goggles?: string; vest?: string; strap?: string; old?: boolean; lashes?: boolean; face?: Face;
+  hat?: { kind: 'witch' | 'baker' | 'guard' | 'paja'; color: string; band: string }; robe?: number; /** Alas de hada de este color. */ wings?: string; /** Peto con tirantes y manchas de pintura, manga corta y pies de slime. */ overalls?: boolean; /** Camiseta con un rayo, vaqueros y la huella de una mano en el chaleco: también es de materia blanda. */ tee?: boolean; bald?: boolean; beard?: string; apron?: string; goggles?: string; vest?: string; strap?: string; old?: boolean; lashes?: boolean; face?: Face;
 }
 
 export interface HumanoidModel { group: THREE.Group; tilt: THREE.Group; rig: Rig; look: Look; materials: THREE.MeshToonMaterial[]; blink(v: number): void; expression(e: Mood): void }
@@ -133,6 +133,9 @@ export function buildHumanoid(look: Look, lite = false): HumanoidModel {
     const hy = hc + 0.085; b.add(new THREE.CylinderGeometry(0.27, 0.285, 0.018, 28), look.hat.color, H, { at: [0, hy, -0.01], rot: [-0.13, 0, 0.04], deform: (v) => { v.y -= Math.cos(Math.atan2(v.x, v.z) * 2) * 0.022 * Math.hypot(v.x, v.z) / 0.28; } });
     b.strand([0, hy - 0.01, -0.012], [0.01, hy + 0.21, -0.03], [-0.05, hy + 0.37, -0.2], [0.152, 0.085, 0.006], look.hat.color, H, { seg: 16, steps: 10 });
     b.tube([{ y: hy + 0.045, rx: 0.146, rz: 0.146, z: -0.016, w: H }, { y: hy + 0.008, rx: 0.156, rz: 0.156, z: -0.013, w: H }], look.hat.band, { capTop: false, capBottom: false, seg: 18 }); b.add(new THREE.OctahedronGeometry(0.03), look.hat.band, H, { at: [0, hy + 0.05, 0.145] });
+  } else if (look.hat?.kind === 'paja') {
+    // De paja: ala ancha y algo caída, copa baja y cinta
+    const hy = hc + 0.092; b.add(new THREE.CylinderGeometry(0.29, 0.315, 0.016, 30, 3), look.hat.color, H, { at: [0, hy, -0.012], rot: [-0.09, 0, 0.03], deform: (v) => { const q = Math.hypot(v.x, v.z); v.y -= q * q * 0.5 + Math.cos(Math.atan2(v.x, v.z) * 5) * 0.006 * q / 0.3; } }); b.tube([{ y: hy + 0.115, rx: 0.1, rz: 0.1, z: -0.02, w: H }, { y: hy + 0.09, rx: 0.138, rz: 0.138, z: -0.018, w: H }, { y: hy - 0.012, rx: 0.152, rz: 0.152, z: -0.013, w: H }], look.hat.color, { capBottom: false, seg: 20 }); b.tube([{ y: hy + 0.04, rx: 0.151, rz: 0.151, z: -0.015, w: H }, { y: hy + 0.004, rx: 0.156, rz: 0.156, z: -0.013, w: H }], look.hat.band, { capTop: false, capBottom: false, seg: 20 });
   } else if (look.hat?.kind === 'baker') {
     const hy = hc + 0.1; b.tube([{ y: hy + 0.075, rx: 0.14, rz: 0.14, z: -0.01, w: H }, { y: hy - 0.01, rx: 0.147, rz: 0.147, z: -0.01, w: H }], look.hat.band, { capTop: false, capBottom: false, seg: 18 });
     for (let i = 0; i < 6; i++) { const a = i * 1.047; b.add(new THREE.SphereGeometry(0.085, 10, 8), look.hat.color, H, { at: [Math.sin(a) * 0.085, hy + 0.12, Math.cos(a) * 0.085 - 0.012] }); } b.add(new THREE.SphereGeometry(0.11, 12, 9), look.hat.color, H, { at: [0, hy + 0.14, -0.012] });

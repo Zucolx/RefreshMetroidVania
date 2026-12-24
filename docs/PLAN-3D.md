@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano** y el **Asentamiento slime**, que esperan tu prueba.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime** y el **Bosque espinoso** con el Pueblo de las Rosas, que esperan tu prueba.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -258,7 +258,8 @@ Cada fase acaba en algo jugable.
 | Claro de las hadas | Ninguno todavía (se conoce al Esgrimista) | Hecho; falta tu prueba |
 | Pantano | Slime Rosa | Hecho; falta tu prueba |
 | Asentamiento slime | Slime Metálico | Hecho; falta tu prueba |
-| Bosque espinoso, Pueblo de las Rosas, Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
+| Bosque espinoso y Pueblo de las Rosas | Esgrimista | Hecho; falta tu prueba |
+| Fragua, Páramo, Puerto Salitre y Barco pirata | Por repartir | Pendiente |
 
 Decisiones tomadas en el Valle:
 
@@ -305,6 +306,20 @@ Decisiones tomadas en el Asentamiento:
 - **El Slime Metálico** trae todo su repertorio y una habilidad de exploración nueva: las puertas galvánicas. Hay una en cada tierra anterior.
 - **Burbujas, circuito, biblioteca y vecinos con encargos** son nuevos. En RE·IMAGE el Asentamiento era un pueblo de paso con cinco vecinos, que conservan su aspecto y sus frases.
 - El baile en pareja de los dos slimes queda para más adelante.
+
+Decisiones tomadas en el Bosque espinoso:
+
+- **El Pueblo de las Rosas va dentro de la misma región.** En el original es el epílogo tras vencer a la bruja; aquí está detrás de un muro de zarzas que se seca cuando ella cae.
+- **La guarida de la bruja también**, aunque el plan la ponía en la fase 5: sin ella, ni el bosque ni el Esgrimista tenían final.
+- **El Esgrimista se une aquí** y es el séptimo. Trae la estocada apuntada, la guardia que devuelve golpes y proyectiles y, de montura, la escoba de la bruja.
+- **Las rosas de brasa** convierten las zarzas en mechas: el fuego pasa de una a otra hasta el corazón que hay que quemar. Son tres y se hacen en cualquier orden.
+- **La bruja** conserva todo lo del original: vuela con la jaula colgando, tres golpes a la jaula o una parada en plena pasada la tiran, y el final con las lianas, la bola de fuego y la estocada.
+- **El Gran Tallo y el Rosal ancestral** son nuevos: se sube andando por ellos y la rosa gigante se ve desde medio bosque. En su corola está el amuleto de espinas.
+- **Lino** es nuevo. Cuatro recuerdos cuentan por qué la bruja plantó el bosque, y cambian lo que se dice al final.
+- **Cerraduras de espino:** una en cada tierra anterior, para volver con el Esgrimista.
+- **El amanecer del bosque:** al caer la bruja, la penumbra se aclara poco a poco.
+
+**Dónde encaja el Lobo-Dragón.** Se une en el Volcán, que es de la fase 5: persigue a la bestia que quemó la aldea de su clan. El Volcán está pegado a la Fragua, así que se puede adelantar construyendo los dos seguidos.
 
 ## 10. Riesgos
 
