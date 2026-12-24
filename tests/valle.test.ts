@@ -101,14 +101,14 @@ test('partidas de la fase 3: siguen valiendo y descubren el Valle aparte', () =>
 test('mapa sin sitios vacíos: siempre hay algo a menos de 60 m en el Valle', () => {
   const pts = [...level.tables, ...level.props.filter((p) => p.kind !== 'anchor'), ...level.npcs, ...level.arenas].filter(IN_VALLEY); let worst = 0; for (let x = 240; x < 530; x += 12) for (let z = -140; z < 140; z += 12) worst = Math.max(worst, Math.min(...pts.map((p) => Math.hypot(p.x - x, p.z - z)))); assert.ok(worst < 60, `hueco de ${worst.toFixed(0)} m`); assert.ok(VP.castle[0] > 500);
 });
-test('fiereza del Valle: ven de lejos, se avisan, cargan y atacan de dos en dos; en otras tierras, como siempre', () => {
+test('fiereza del Valle: ven de lejos, se avisan, cargan y atacan de dos en dos; en otras tierras aprietan algo menos', () => {
   // Un lobo te ve a 22 m y levanta a su compañero, que está más lejos y no te ve.
   const w = new Trip(), b = w.foe('wolf', 34, 3, false); w.run(0.4); assert.equal(b.state, 'idle'); const a = w.foe('wolf', 22, 0, false); w.run(0.4); assert.ok(a.wild && a.state !== 'idle' && b.state !== 'idle', `${a.state}, ${b.state}`);
   // El patrullero deja de pasear y viene.
   const q = new Trip(), z = q.foe('patroller', 10, 0, false); q.put(FIELD); q.run(1.2); assert.equal(z.state, 'charge'); assert.ok(Math.hypot(z.pos.x - q.p.pos.x, z.pos.z - q.p.pos.z) < 6);
-  // Turnos: tres en el Valle, uno fuera.
+  // Turnos: tres en el Valle, dos fuera.
   const t = new Trip(), wolves = [0, 1, 2, 3].map((i) => t.foe('wolf', 5, i * 2)); assert.deepEqual(wolves.map((e) => t.g.takeToken(e)), [true, true, true, false]);
-  const c = new Trip(); c.put({ x: 6, y: 2, z: -76 }); const calm = [0, 2].map((i) => c.g.spawn({ type: 'wolf', x: 6 + i, z: -80 })); assert.ok(calm.every((e) => !e.wild)); assert.deepEqual(calm.map((e) => c.g.takeToken(e)), [true, false]);
+  const c = new Trip(); c.put({ x: 6, y: 2, z: -76 }); const calm = [0, 2].map((i) => c.g.spawn({ type: 'wolf', x: 6 + i, z: -80 })); assert.ok(calm.every((e) => e.fierce.haste < C.valleyFierce.haste)); assert.deepEqual(calm.map((e) => c.g.takeToken(e)), [true, true]);
 });
 test('proyectiles enemigos: llegan antes y caen en el mismo sitio; los tuyos no cambian', () => {
   const land = (speed: number, owner: 'enemy' | 'player') => { const w = new Trip(); w.put(FIELD, -30); C.enemies.shotSpeed = speed; const r = new Projectile({ kind: 'rock', owner, pos: { ...FIELD, y: FIELD.y + 3 }, vel: { x: 0, y: 8, z: 9 }, gravity: 30, radius: 0.3, damage: 1, range: 60 }); w.g.projectiles.push(r); let t = 0; while (!r.dead && t < 4) { w.run(STEP); t += STEP; } return { t, z: r.pos.z - FIELD.z }; };

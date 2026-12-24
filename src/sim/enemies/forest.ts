@@ -1,4 +1,5 @@
 // Enemigos del Bosque mágico, con las reglas de RE·IMAGE llevadas al espacio.
+import { lead } from './mind.ts';
 import { CONFIG as C } from '../../data/config.ts';
 import { approach, clamp, dist2, dist3, yawOf, type V3 } from '../../core/math.ts';
 import type { Game } from '../game.ts';
@@ -83,7 +84,7 @@ export class Spider extends Enemy {
       if (this.timer > 0) return;
       this.state = 'chase'; this.web = S.webCooldown * g.rng.range(0.8, 1.2);
       // La Tejedora lanza un abanico de tres.
-      for (const q of this.spawn.elite ? [-0.35, 0, 0.35] : [0]) { const v = toward(this.center, p.center, 15), k = Math.cos(q), j = Math.sin(q); g.projectiles.push(new Projectile({ kind: 'web', owner: 'enemy', pos: this.center, vel: { x: v.x * k + v.z * j, y: v.y, z: v.z * k - v.x * j }, radius: 0.45, damage: 0, range: 24, source: this })); } g.emit('bite', this.center);
+      for (const q of this.spawn.elite ? [-0.35, 0, 0.35] : [0]) { const v = toward(this.center, lead(g, this.center, 15), 15), k = Math.cos(q), j = Math.sin(q); g.projectiles.push(new Projectile({ kind: 'web', owner: 'enemy', pos: this.center, vel: { x: v.x * k + v.z * j, y: v.y, z: v.z * k - v.x * j }, radius: 0.45, damage: 0, range: 24, source: this })); } g.emit('bite', this.center);
     } else if (p.webT > 0 && this.egg <= 0 && g.enemies.filter((e) => e.type === 'spiderling' && !e.dead).length < C.spiderling.max) {
       this.egg = S.eggCooldown; const t = 0.8, c = this.center, G = 24;
       g.projectiles.push(new Projectile({ kind: 'egg', owner: 'enemy', pos: c, radius: 0.25, damage: 0, range: 40, gravity: G, source: this, vel: { x: (p.pos.x - c.x) / t + g.rng.range(-2, 2), y: (p.pos.y - c.y) / t + G * t / 2, z: (p.pos.z - c.z) / t + g.rng.range(-2, 2) } }));
@@ -181,6 +182,6 @@ export class Fairy extends Enemy {
     p.drainT = 0.4;
     if (p.mana >= 1) { this.angry = Math.max(0, this.angry - dt * 2); if (!C.debug.infiniteMana && !C.debug.godMode) p.mana = Math.max(0, p.mana - F.drain * dt); return; }
     this.angry = Math.min(1, this.angry + dt * 2);
-    if (this.wave <= 0 && this.angry >= 1) { this.wave = F.waveCooldown * g.rng.range(0.8, 1.3); g.projectiles.push(new Projectile({ kind: 'sonic', owner: 'enemy', pos: this.center, vel: toward(this.center, c, 12), radius: 0.4, damage: F.waveDamage, range: 22, ghost: true, source: this })); g.emit('sonic', this.center); }
+    if (this.wave <= 0 && this.angry >= 1) { this.wave = F.waveCooldown * g.rng.range(0.8, 1.3); g.projectiles.push(new Projectile({ kind: 'sonic', owner: 'enemy', pos: this.center, vel: toward(this.center, lead(g, this.center, 12), 12), radius: 0.4, damage: F.waveDamage, range: 22, ghost: true, source: this })); g.emit('sonic', this.center); }
   }
 }

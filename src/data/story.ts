@@ -262,6 +262,7 @@ export const TIPS: Record<string, string> = {
   arena: 'Con el amuleto de arena, {boom} levanta un remolino que gira contigo, atraviesa corazas y barre las dunas que tapan un paso. Comparte pétalo con el de fuego.',
   pirata: 'Los piratas ahogados avisan antes del sablazo: páralos cuando brille el sable. Y si puedes, échalos por la borda: el mar se los queda.',
   borda: '¡Al agua! Los ahogados no saben nadar. Un empujón junto al borde los quita de en medio al momento.',
+  esquivan: 'Los enemigos aprenden: algunos se apartan de tu primer golpe y te rodean. Amaga, corta el paso o espera a que ataquen ellos.',
   ahogados: 'Estos viven aquí abajo: saltan más lejos y ven a quien bucea. {attack} lanza burbujas; {dash} te aparta en cualquier dirección.',
   canonero: 'El cañonero tarda en girar el cañón. Rodéalo: de frente lo tapa el hierro, y por detrás le duele casi el doble.',
   canonero2: '¡Por la espalda! Ahí no hay cañón que lo tape.',

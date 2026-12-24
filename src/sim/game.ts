@@ -162,6 +162,7 @@ export class Game {
     return true;
   }
   releaseToken(e: Enemy): void { this.tokens.delete(e); }
+  /** ¿Tiene el turno? */ holds(e: Enemy): boolean { return this.tokens.has(e); } /** Cuándo esquivó alguien por última vez. */ dodged = -9;
 
   // --- Búsquedas ---
   nearestEnemy(p: V3, range: number, ok: (e: Enemy) => boolean = () => true): Enemy | null {

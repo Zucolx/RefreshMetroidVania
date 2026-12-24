@@ -209,7 +209,7 @@ export class Shooter extends Enemy {
 }
 
 export function createEnemy(g: Game, s: Spawn): Enemy {
-  const e = make(g, s); if (g.level.region(s.x, s.z)?.id === 'valle') e.fierce = C.valleyFierce;
+  const e = make(g, s), land = g.level.region(s.x, s.z)?.id; if (land) e.fierce = land === 'valle' ? C.valleyFierce : land === 'brisaclara' ? C.homeFierce : C.fierce;
   if (s.elite && s.type !== 'fencer' && s.type !== 'mecha' && s.type !== 'witch' && s.type !== 'fatlizard' && s.type !== 'scorpion' && s.type !== 'tiburon') { const E = s.type === 'orc' ? C.orcChief : s.type === 'moth' ? C.moonMoth : s.type === 'greenSlime' ? C.bigSlime : s.type === 'scrapbot' ? C.scrapBoss : s.type === 'pirata' ? C.bosun : C.weaver; e.scale = E.scale; e.hp = e.maxHp = E.hp; e.radius *= E.scale * 0.85; e.height *= E.scale * 0.85; }
   return e;
 }

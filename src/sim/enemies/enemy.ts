@@ -4,6 +4,7 @@ import { Actor } from '../actor.ts';
 import { hazardAt, hazardNear, type Spawn } from '../level.ts';
 import type { Game } from '../game.ts';
 import { Projectile } from '../projectile.ts';
+import { keen, Mind } from './mind.ts';
 
 export interface DamageOpts { source: string; melee?: boolean; lift?: number; stun?: number; fling?: number }
 type Dir = { x: number; z: number };
@@ -61,7 +62,8 @@ export class Enemy extends Actor {
   }
   /** Fiereza de su tierra. */ fierce: Fierce = CALM; get wild(): boolean { return this.fierce !== CALM; }
   /** Te ha visto: avisa a los suyos, que dejan lo que hacían. */
-  protected rally(g: Game): void { const r = this.fierce.pack; if (r > 0) for (const e of g.enemies) if (e !== this && !e.dead && e.wild && !e.concealed && !e.spawn.arena === !this.spawn.arena && dist2(e.pos, this.pos) < r && Math.abs(e.pos.y - this.pos.y) < 8) e.onHurt(g); }
+  /** Cómo decide (común a todos). */ readonly mind = new Mind(); /** Ha empezado a pelear: que lo sepan los suyos. */ shout(g: Game): void { this.rally(g); }
+  protected rally(g: Game): void { const r = this.fierce.pack; if (r > 0) for (const e of g.enemies) if (e !== this && !e.dead && e.wild && !e.concealed && !e.spawn.arena === !this.spawn.arena && dist2(e.pos, this.pos) < r && Math.abs(e.pos.y - this.pos.y) < 8 && !e.boss) { e.mind.called = true; e.onHurt(g); } }
   /** Camuflado: ni se fija ni atrae la puntería. */
   get concealed(): boolean { return false; }
   /** Su cuerpo corta el paso y la vista. */
@@ -92,7 +94,7 @@ export class Enemy extends Actor {
     else if (this.stun > 0 || C.enemies.frozen) {
       this.stun = Math.max(0, this.stun - dt);
       if (this.onGround) this.brake(dt, 30);
-    } else if (this.charmT > 0) this.befriend(dt, g); else { this.think(dt, g); if (this.possessed) this.haunt(dt, g); }
+    } else if (this.charmT > 0) this.befriend(dt, g); else { const k = this.mind.before(this, dt, g); if (k > 0) this.think(dt * k, g); this.mind.drift = this.mind.tilt = null; this.mind.pace = 1; if (this.possessed) this.haunt(dt, g); }
     if (this.flying) { this.pos.x += this.vel.x * dt; this.pos.y += this.vel.y * dt; this.pos.z += this.vel.z * dt; return; }
     this.vel.y = Math.max(-C.physics.maxFall, this.vel.y - C.physics.gravity * dt);
     if (this.flung > 0) this.updateFlung(dt, g);
@@ -162,7 +164,7 @@ export class Enemy extends Actor {
     this.vel.x += dir.x * k; this.vel.z += dir.z * k;
     if (o.lift && !this.flying) { this.vel.y = o.lift; this.onGround = false; }
     g.emit('hit', this.center, { a: dmg, kind: o.source });
-    this.onHurt(g);
+    this.onHurt(g); this.mind.hurt(this, g);
     if (this.hp <= 0) this.die(g);
   }
 
@@ -175,10 +177,11 @@ export class Enemy extends Actor {
   // --- Ayudas de movimiento ---
   brake(dt: number, rate: number): void { this.steer(0, 0, rate, dt); }
   steer(vx: number, vz: number, rate: number, dt: number): void {
+    const D = this.mind.drift; vx *= this.mind.pace; vz *= this.mind.pace; if (D) { vx += D.x; vz += D.z; }
     const dx = vx - this.vel.x, dz = vz - this.vel.z, l = Math.hypot(dx, dz) || 1, s = approach(0, l, rate * dt) / l;
     this.vel.x += dx * s; this.vel.z += dz * s;
   }
-  face(x: number, z: number, rate: number, dt: number): void { this.yaw = turnTo(this.yaw, yawOf(x - this.pos.x, z - this.pos.z), rate * dt); }
+  face(x: number, z: number, rate: number, dt: number): void { const T = this.mind.tilt; if (T) { x += T.x; z += T.z; } this.yaw = turnTo(this.yaw, yawOf(x - this.pos.x, z - this.pos.z), rate * dt); }
   get forward(): Dir { return { x: Math.sin(this.yaw), z: Math.cos(this.yaw) }; }
   /** ¿Se puede avanzar? 'wall', 'ledge' (borde o peligro) o null. */
   blocked(g: Game, x: number, z: number, maxDrop = 2.2): 'wall' | 'ledge' | null {
@@ -192,6 +195,7 @@ export class Enemy extends Actor {
     return g.physics.ground(px, this.pos.y + 1, pz, maxDrop + 1) ? null : 'ledge';
   }
   seesPlayer(g: Game, range: number): boolean {
+    range *= keen(this);
     return !g.player.dead && (!g.player.diving || this.aquatic) && dist2(this.pos, g.player.pos) < range && Math.abs(g.player.pos.y - this.pos.y) < 9 &&
       g.physics.sees({ x: this.pos.x, y: this.pos.y + this.height * 0.8, z: this.pos.z }, g.player.center);
   }
