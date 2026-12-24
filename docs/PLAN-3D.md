@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas la **Fragua enana** con su **Volcán** y el **Páramo rocoso**, que esperan tu prueba.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas la **Fragua enana** con su **Volcán**, el **Páramo rocoso** y **Puerto Salitre**, que espera tu prueba. Queda el Barco pirata.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -260,8 +260,9 @@ Cada fase acaba en algo jugable.
 | Asentamiento slime | Slime Metálico | Hecho; falta tu prueba |
 | Bosque espinoso y Pueblo de las Rosas | Esgrimista | Hecho; falta tu prueba |
 | Fragua enana y Volcán | Lobo-Dragón | Hecho; falta tu prueba |
-| Páramo rocoso | Nadie se une; amuleto de arena | Hecho; falta tu prueba |
-| Puerto Salitre y Barco pirata | Por repartir | Pendiente |
+| Páramo rocoso | Nadie se une; amuleto de arena | Hecho y probado |
+| Puerto Salitre | Nadie se une; amuleto de las mareas | Hecho; falta tu prueba |
+| Barco pirata | Sunny | Pendiente |
 
 Decisiones tomadas en el Valle:
 
@@ -337,8 +338,16 @@ Decisiones tomadas en el Páramo rocoso:
 - **El armadillo se lanza.** En el original solo rebotaba; aquí un golpe lo convierte en bolo. Es la mecánica propia de esta tierra.
 - **El Escorpión** mantiene su ciclo (pinza, aguijón que se atasca, pinza, bajo la arena) y su veneno a media vida. Encadena más pinzas y, furioso, emerge dos veces.
 - **Se entra por la grieta** que abre el Gran Lagarto al caer. El paso exterior se abre desde dentro y sirve para ir montado.
-- **Puerto Salitre** se ve desde el mirador, bajo la niebla. La niebla del Arco de Salitre cierra el paso hasta que exista.
 - **Nadie se une aquí**, como en el original. Vecinos nuevos: Salmuera, Caliza y Grum.
+
+Decisiones tomadas en Puerto Salitre:
+
+- **El Puerto y el Barco son tierras distintas.** Aquí el galeón se ve anclado y no se sube. Las pistas del capitán (catalejo, sombrero y garfio), el loro y el diario, que en el original estaban a bordo, se han traído al pueblo.
+- **El pueblo tiene tres caras:** tomado, con niebla y tablones; libre, con banderines y faro encendido; y la noche del banquete, que acaba con los cañonazos que anuncian el Barco.
+- **El faro abre al jefe.** Su haz deshace la niebla que empuja fuera del viejo muelle.
+- **El Pirata domatiburones** conserva su ciclo (salto con anclas, pirañas, fusil y embestida) y su final. Nuevo: los norayes lo aturden.
+- **Las mareas sirven en todo el mundo.** Por eso hay cofres hundidos en siete tierras anteriores.
+- **Nadie se une aquí.** Vecinos: Vigía Ancla, la alcaldesa Marea, Bruno, Lía, la Vieja Ancla y el loro.
 
 ## 10. Riesgos
 
