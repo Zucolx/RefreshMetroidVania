@@ -14,6 +14,7 @@ export type EventType =
   | 'zap' | 'hoop' | 'bubble'
   | 'seed' | 'lantern' | 'racer'
   | 'cart' | 'geyser' | 'basalt'
+  | 'mate' | 'idle'
   | 'skin' | 'charm' | 'puddle' | 'relic' | 'toll'
   | 'toast' | 'banner' | 'tip' | 'quest' | 'omen';
 export interface GameEvent { type: EventType; x: number; y: number; z: number; a?: number; r?: number; text?: string; color?: string; kind?: string; /** Otro extremo (rayos). */ to?: { x: number; y: number; z: number } }

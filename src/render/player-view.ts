@@ -23,6 +23,8 @@ import type { Metal } from '../sim/kits/metal.ts';
 import type { WolfDragon } from '../sim/kits/wolfdragon.ts';
 import { dressWolf, wolfPose, type WolfParts } from './wolf-view.ts';
 import { Bolts, MetalView } from './metal-view.ts';
+import { actPose, type Act } from './idle-pose.ts';
+import { IdleProps } from './idle-props.ts';
 
 const RAINBOW = ['#ff4a4a', '#ff9a3a', '#ffe23a', '#5ae86a', '#4aa8ff', '#a86aff'];
 const SPARKS = ['#7fd8ff', '#c08bff', '#ffffff'];
@@ -54,7 +56,7 @@ const ahead = (turn: number, r: number, y: number, tip: number): Partial<Pose> =
 const FENCE: Partial<Pose> = { hy: -0.1, hYaw: 0.75, sYaw: 0.2, nYaw: -0.9, sPitch: 0.04, lx: 0.1, lz: -0.26, lt: 0.9, rx: -0.02, rz: 0.28, rt: -0.7, ...ahead(0.95, 0.33, -0.1, 0.2), Re: 0.5, Lx: 0.16, Ly: 0.12, Lz: -0.3, Le: 1 };
 interface Body { model: HumanoidModel; pose: Pose; chains: Chain[] }
 /** Postura de reposo de quien no lleva espada. */
-const STAND: Record<CharId, Partial<Pose>> = {
+export const STAND: Record<CharId, Partial<Pose>> = {
   espadachin: {}, maga: { Rx: -0.2, Ry: -0.2, Rz: 0.2, Re: 0.5, bx: 0, by: 1, bz: 0.12, Lx: 0.07, Ly: -0.42, Lz: 0.09, Le: 0.5, hYaw: -0.1, sYaw: 0.05 },
   artificiero: { Lx: 0.13, Ly: -0.35, Lz: 0.03, Le: 1, Rx: -0.11, Ry: -0.44, Rz: 0.06, Re: 0.6, lx: 0.15, rx: -0.16, sPitch: 0.01 },
   rosa: { sPitch: 0.03, nPitch: -0.02, Lx: 0.12, Ly: -0.42, Lz: 0.06, Le: 0.6, Rx: -0.1, Ry: -0.2, Rz: 0.2, Re: 0.6, bx: 0.1, by: 1, bz: -0.25, hRoll: 0.05 },
@@ -100,10 +102,20 @@ export class PlayerView {
     this.shield.visible = false; this.thrown.visible = false;
     this.model.rig.root.add(this.shield);
     scene.add(this.thrown); for (const u of Object.values(this.under)) { u.g.visible = false; scene.add(u.g); }
-    this.trail = new Trail(scene); this.liquid = new MetalView(scene, this.bolts); scene.add(this.bolts.mesh);
+    this.stage = scene; this.trail = new Trail(scene); this.liquid = new MetalView(scene, this.bolts); scene.add(this.bolts.mesh);
   }
 
   flip(dir: number): void { this.flipT = 0; this.flipDir = dir; }
+
+  // --- Para dibujar también al resto del equipo (`crew.ts`) ---
+  private rests: Partial<Record<CharId, IdleProps>> = {}; private stage!: THREE.Scene; private gaze = 0;
+  body(id: CharId): Body { return this.bodies[id]; }
+  private weapon(id: CharId): THREE.Object3D | null { return id === 'espadachin' ? this.sword.group : id === 'maga' ? this.staff.group : id === 'rosa' ? this.brush.group : id === 'alquimista' ? this.flask : id === 'esgrimista' ? this.foil : null; }
+  /** Lo que saca cada uno al descansar. */
+  props(id: CharId): IdleProps { return (this.rests[id] ??= new IdleProps(this.stage, id, this.bodies[id].model, this.bolts, this.weapon(id))); }
+  arm(id: CharId, on: boolean): void { const w = this.weapon(id); if (w) w.visible = on; }
+  /** Cola, mandíbula y camiseta del Lobo-Dragón cuando no es el protagonista. */
+  dress(id: CharId, dt: number, t: number, o: { gape: number; torn: boolean; sewn: number }): void { if (id !== 'lobodragon') return; this.beast.update(dt, t, { glow: 0, fury: 0, wings: 0, flap: 5, speed: 0, turn: 0, up: 0, gape: o.gape, prone: 0 }); this.props(id).shirt(o.torn, o.sewn); }
 
   update(dt: number, g: Game, simDt: number): void {
     const p = g.player; if (p.who !== this.who) { const old = this.bodies[this.who]; old.model.group.visible = false; Object.assign(this.bodies[p.who].pose, old.pose); this.who = p.who; this.trail.clear(); this.flipT = 1; for (const c of this.chains) c.reset(); }
@@ -284,11 +296,11 @@ export class PlayerView {
       // A horcajadas en la escoba, con la ropera en ristre
       const w = Math.sin(t * 2.6) * 0.02; set({ hy: -0.05 + w, hx: 0, hYaw: 0, hRoll: 0, sYaw: 0.15, sRoll: 0, nYaw: -0.12, sPitch: 0.42, nPitch: -0.45, lx: 0.17, ly: 0.3, lz: -0.12, lt: 0.35, lp: 0.9, rx: -0.17, ry: 0.36, rz: 0.04, rt: -0.35, rp: 0.7, Lx: 0.02, Ly: -0.3, Lz: 0.36, Le: 0.5, Rx: -0.17, Ry: -0.2, Rz: 0.32, Re: 0.6, bx: -0.12, by: 0.62, bz: 1 }); roll = this.bank * 1.8; pitch = 0.1; rate = 16;
     }
-    if (p.resting) {
-      const br = Math.sin(t * 1.5) * 0.008, eat = Math.max(0, Math.sin(t * 0.9)) ** 6;
-      set({ hy: -0.44 + br, hYaw: 0, sYaw: 0, nYaw: Math.sin(t * 0.4) * 0.2, sPitch: 0.12, nPitch: 0.04 + eat * 0.1, lx: 0.13, lz: 0.4, ly: 0, lt: 0.2, lp: 0, rx: -0.13, rz: 0.34, ry: 0, rt: -0.2, rp: 0, Lx: 0.02 - eat * 0.06, Ly: -0.26 + eat * 0.3, Lz: 0.34 - eat * 0.12, Le: 0.7, Rx: -0.02, Ry: -0.3, Rz: 0.3, bx: 0.4, by: -0.8, bz: -0.2 });
-      mood = eat > 0.5 ? 'calm' : 'normal'; rate = 9;
-    }
+    // Descansando: su animación de reposo, o sentado a la mesa con los demás
+    const rest = g.idle.of(me); let act: Act | null = null, body: { x: number; y: number; z: number } = p.pos, facing = p.yaw;
+    if (rest) { act = actPose(me, rest, t, set); rate = act.rate; mood = act.mood; spin = act.spin; pitch = roll = 0; body = rest.pos; facing = rest.yaw; }
+    // En una conversación gesticula si habla, y si no mira a quien lo hace
+    { const K = g.story?.busy ? g.story.stage.talker : null, mine = K?.char === me, d = g.story?.dialog; if (K && mine && d && d.shown < d.text.length) { const n = Math.sin(t * 5), w = Math.sin(t * 2.3); set({ nPitch: n * 0.05, Lx: 0.06 + w * 0.05, Ly: -0.2 + n * 0.04, Lz: 0.27, Le: 0.6, sYaw: T.sYaw + w * 0.08 }); if (rate > 10) rate = 10; } this.gaze = damp(this.gaze, K && !mine ? clamp(wrap(Math.atan2(K.x - p.pos.x, K.z - p.pos.z) - p.yaw), -1, 1) : 0, 5, dt); T.nYaw += this.gaze; }
     if (p.meditating) {
       const br = Math.sin(t * 1.4) * 0.008;
       set({ hy: -0.72 + br, hYaw: 0, sYaw: 0, nYaw: 0, sPitch: 0.03, nPitch: 0.16, lx: -0.1, ly: 0.03, lz: 0.26, lt: 1.4, lp: 0.2, rx: 0.1, ry: 0.0, rz: 0.32, rt: -1.4, rp: 0.2, Lx: 0.1, Ly: -0.4, Lz: 0.25, Rx: -0.1, Ry: -0.4, Rz: 0.25, bx: 0.95, by: -0.1, bz: 0.2 });
@@ -301,7 +313,7 @@ export class PlayerView {
     }
 
     // Entrada heroica: el Espadachín cae del cielo, la Maga gira en el viento y el Artificiero sale del humo.
-    let drop = 0, hidden = false, gooed = 0;
+    let drop = 0, hidden = !!act && act.goo > 0.85, gooed = 0;
     if (p.entryT > 0) {
       const e = p.entryT, k1 = clamp((e - 0.3) / 0.25, 0, 1);
       if (me === 'espadachin') { drop = 8 * k1 ** 1.4; if (k1 > 0) set({ hy: -0.16, sPitch: 0.2, lx: 0.08, lz: 0.2, ly: 0.13, lt: -0.7, rx: -0.08, rz: -0.2, ry: 0.13, rt: -1.2, lp: 0, rp: 0, Lx: 0.36, Ly: 0.1, Lz: 0, Rx: -0.36, Ry: 0.1, Rz: 0 }); else set({ hy: -0.34, sPitch: 0.5, nPitch: -0.4 }); }
@@ -313,7 +325,7 @@ export class PlayerView {
       rate = 40;
     }
 
-    if (mood === 'normal' && !p.resting && (k.atk || k.riding && me === 'metal' || k.charging || k.guarding || k.sighting !== null || g.aimT > 0 || g.lock)) mood = 'fierce';
+    if (mood === 'normal' && !act && (k.atk || k.riding && me === 'metal' || k.charging || k.guarding || k.sighting !== null || g.aimT > 0 || g.lock)) mood = 'fierce';
     // Suavizado hacia la postura pedida
     const f = 1 - Math.exp(-rate * dt);
     for (const key of KEYS) this.pose[key] += (T[key] - this.pose[key]) * f;
@@ -321,14 +333,14 @@ export class PlayerView {
     // Pies sobre el terreno
     const ground = { l: 0, r: 0 };
     if (p.onGround && !k.riding && !p.dead && !p.cart && sp < 7) {
-      const at = (x: number, z: number) => { const h = g.physics.ground(p.pos.x + x * cos + z * sin, p.pos.y + 0.5, p.pos.z - x * sin + z * cos, 1); return h ? clamp(h.y - p.pos.y, -0.35, 0.35) : 0; };
-      ground.l = at(this.pose.lx, this.pose.lz); ground.r = at(this.pose.rx, this.pose.rz);
+      const at = (x: number, z: number) => { const s0 = Math.sin(facing), c0 = Math.cos(facing), h = g.physics.ground(body.x + x * c0 + z * s0, body.y + 0.5, body.z - x * s0 + z * c0, 1); return h ? clamp(h.y - body.y, -0.35, 0.35) : 0; };
+      if (!act || rest!.act !== 'show') ground.l = at(this.pose.lx, this.pose.lz); if (!act || rest!.act !== 'show') ground.r = at(this.pose.rx, this.pose.rz);
       this.pose.hy = Math.min(this.pose.hy, this.pose.hy + Math.min(0, ground.l, ground.r) * f);
     }
 
     const { group, tilt, rig } = this.model;
-    group.position.set(p.pos.x, p.pos.y + drop, p.pos.z);
-    group.rotation.y = p.yaw + spin; { const c = me === 'metal' ? (k as Metal).cling : me === 'lobodragon' ? (k as WolfDragon).climb : null; if (c) group.rotation.y = Math.atan2(-c.x, -c.z); }
+    group.position.set(body.x, body.y + drop, body.z); { const q = act?.goo ?? 0; tilt.scale.set(1 + q * 0.4, 1 - q * 0.8, 1 + q * 0.4); }
+    group.rotation.y = facing + spin; { const c = me === 'metal' ? (k as Metal).cling : me === 'lobodragon' ? (k as WolfDragon).climb : null; if (c) group.rotation.y = Math.atan2(-c.x, -c.z); }
     // Voltereta alrededor del centro del cuerpo
     let somersault = 0;
     if (this.flipT < 1) { this.flipT = Math.min(1, this.flipT + simDt / 0.42); somersault = smooth(this.flipT) * Math.PI * 2 * this.flipDir; }
@@ -365,10 +377,12 @@ export class PlayerView {
     this.trail.update(dt, this.base, this.tip, (trail > 0 && me === 'espadachin') || (art && !!k.atk?.type.startsWith('brush') && k.atk.t / k.atk.dur < 0.75) || (duel && !!k.atk && k.atk.t / k.atk.dur < 0.8), art ? paintC : duel ? '#9fe6ff' : k.atk?.type === 'charged' ? '#9fc4ff' : k.atk?.type === 'spin' ? '#ffe2a0' : '#eaf2ff');
     (this.sword.glow.material as THREE.MeshBasicMaterial).opacity = glow;
 
-    if (duel) { const D = k as Duelist, a = D.stance !== null ? 0.8 : D.thrust ? 1 : k.charging ? clamp((k.charge - 0.2) / 0.6, 0, 1) * (k.charged ? 0.85 + Math.sin(t * 30) * 0.15 : 0.7) : k.atk ? 0.35 : 0; this.gleam.material.opacity = a * 0.8; this.point.material.opacity = a; this.foil.visible = !p.resting && p.swim === null; }
-    this.sword.group.visible = this.staff.group.visible = this.brush.group.visible = !p.resting && p.swim === null; if (art) { this.brush.paint.material.color.set(paintC); const c = (k as Painter).mix !== null || k.charging ? 1 : 0; this.brush.glow.material.color.set(paintC); this.brush.glow.material.opacity = c * (0.6 + Math.sin(t * 12) * 0.15); this.brush.glow.scale.setScalar(1.1 + c * 0.5); this.brush.paint.scale.setScalar(1 + c * 0.35); }
-    this.flask.visible = !p.resting && p.swim === null && !k.riding && !k.hook && !p.gliding && !(k.atk && k.atk.t / k.atk.dur > 0.32 && k.atk.type !== 'flask2');
-    if (me === 'lobodragon') { const w = k as WolfDragon; this.beast.update(dt, t, { glow: w.glow, fury: w.furious ? 1 : 0, wings: p.gliding ? 1 : 0, flap: 5, speed: sp, turn, up: p.onGround ? 0 : p.vel.y, gape: p.hurtT > 0 || p.entryT > 0 && p.entryT < 0.3 ? 0.9 : wolf?.gape ?? 0, prone: this.quad }); }
+    const armed = p.swim === null && (act ? act.armed && act.goo < 0.1 : !p.resting); if (act) this.trail.clear();
+    if (duel) { const D = k as Duelist, a = D.stance !== null ? 0.8 : D.thrust ? 1 : k.charging ? clamp((k.charge - 0.2) / 0.6, 0, 1) * (k.charged ? 0.85 + Math.sin(t * 30) * 0.15 : 0.7) : k.atk ? 0.35 : 0; this.gleam.material.opacity = a * 0.8; this.point.material.opacity = a; this.foil.visible = armed; }
+    this.sword.group.visible = this.staff.group.visible = this.brush.group.visible = armed; if (art) { this.brush.paint.material.color.set(paintC); const c = (k as Painter).mix !== null || k.charging ? 1 : 0; this.brush.glow.material.color.set(paintC); this.brush.glow.material.opacity = c * (0.6 + Math.sin(t * 12) * 0.15); this.brush.glow.scale.setScalar(1.1 + c * 0.5); this.brush.paint.scale.setScalar(1 + c * 0.35); }
+    this.flask.visible = armed && !k.riding && !k.hook && !p.gliding && !(k.atk && k.atk.t / k.atk.dur > 0.32 && k.atk.type !== 'flask2');
+    if (me === 'lobodragon') { const w = k as WolfDragon; this.beast.update(dt, t, { glow: w.glow, fury: w.furious ? 1 : 0, wings: p.gliding ? 1 : 0, flap: 5, speed: sp, turn, up: p.onGround ? 0 : p.vel.y, gape: p.hurtT > 0 || p.entryT > 0 && p.entryT < 0.3 ? 0.9 : Math.max(act?.gape ?? 0, wolf?.gape ?? 0), prone: this.quad }); this.props(me).shirt(g.idle.torn, act && rest!.act === 'show' && rest!.kind === 1 ? Math.floor((rest!.t - 0.7) * 1.4) : 0); }
+    if (act || this.rests[me]) this.props(me).update(dt, t, rest, act);
     // Pieles del Alquimista
     const skin = me === 'alquimista' ? k.skin?.kind ?? '' : '', glow3 = skin === 'piedra' ? [0.3, 0.3, 0.35] : skin === 'etereo' ? [0.1, 0.5 + Math.sin(t * 7) * 0.12, 0.48 + Math.sin(t * 7) * 0.12] : [0, 0, 0];
     if (skin !== this.skin) { this.skin = skin; for (const m of this.model.materials) m.color.set(skin === 'piedra' ? '#77777f' : skin === 'etereo' ? '#a8dede' : '#ffffff'); }
@@ -378,7 +392,7 @@ export class PlayerView {
     if (me === 'maga') { const c = k.charging ? clamp((k.charge - 0.3) / 0.9, 0, 1) : k.atk ? 0.5 : 0; this.staff.gem.scale.setScalar(1 + c * 0.9 + (k.charged ? Math.sin(t * 26) * 0.15 : 0)); this.staff.glow.scale.setScalar(0.9 + c * 1.8); (this.staff.gem.material as THREE.MeshBasicMaterial).color.set(k.charged ? '#e0c8ff' : k.atk ? SPARKS[k.atk.type === 'cast2' ? 1 : k.atk.type === 'cast3' ? 2 : 0] : '#9fe8ff'); }
     // Parpadeo y destellos
     this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3;
-    this.model.blink(this.blinkT < 0 ? 1 : 0); this.model.expression(mood);
+    this.model.blink(act?.shut || this.blinkT < 0 ? 1 : 0); this.model.expression(mood);
     const hurt = p.hurtT > 0.15 ? 0.6 : 0;
     for (const m of this.model.materials) m.emissive.setRGB(glow3[0] + hurt, glow3[1] + hurt * 0.2, glow3[2] + hurt * 0.2);
     this.group.visible = !(p.mercyT > 0 && !p.dead && p.hurtT <= 0 && k.flip <= 0 && Math.sin(t * 45) > 0.55) && this.opacity > 0.4 && !hidden && whole;

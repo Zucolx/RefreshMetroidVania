@@ -7,6 +7,7 @@ import { hazardAt, hazardNear, surface, type Table } from './level.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { Projectile } from './projectile.ts';
 import { CHARS, type AmuletId, type CharId } from '../data/characters.ts';
+import { SEAT_R, SEATS } from '../data/idles.ts';
 import { Alchemist } from './kits/alchemist.ts';
 import { Artificer } from './kits/artificer.ts';
 import type { Kit, KitInput } from './kits/kit.ts';
@@ -321,7 +322,7 @@ export class Player extends Actor {
     g.emit('rest', this.center, { text: t.name, kind: g.story ? 'mesa' : undefined });
     if (!g.story) return;
     // Se sienta en el taburete más cercano, mirando a la mesa.
-    const seats = [0.6, 2.7].map((a) => ({ x: t.x + Math.sin(a + t.yaw) * 1.15, z: t.z + Math.cos(a + t.yaw) * 1.15 })), s = seats.sort((a, b) => dist2(a, this.pos) - dist2(b, this.pos))[0];
+    const seats = SEATS.map((a) => ({ x: t.x + Math.sin(a + t.yaw) * SEAT_R, z: t.z + Math.cos(a + t.yaw) * SEAT_R })), s = seats.sort((a, b) => dist2(a, this.pos) - dist2(b, this.pos))[0];
     this.halt(g); this.resting = t; this.restT = 0; this.pos = { x: s.x, y: g.physics.ground(s.x, this.pos.y + 1, s.z, 4)?.y ?? this.pos.y, z: s.z }; this.yaw = yawOf(t.x - s.x, t.z - s.z);
     g.story.rested(t);
   }

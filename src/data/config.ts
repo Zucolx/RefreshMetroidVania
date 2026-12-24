@@ -183,6 +183,7 @@ export const CONFIG = {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
     sensitivity: 1, invertY: false, shake: 1,
+    /** Al quedarse quieto un rato, la cámara da la vuelta para ver la animación de descanso. */ idle: true,
     // Combate: más lejos y desde más arriba, para ver a los que rodean
     combatDistance: 9.6, combatPitch: 0.46, combatSpread: 3.4, combatFollow: 2.4, combatIn: 2.6, combatOut: 0.9,
     hookFollow: 1.8,

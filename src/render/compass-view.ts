@@ -16,7 +16,7 @@ export class CompassView {
     this.g.add(body, this.needle, this.gem, halo('#ffe2a0', 0.6, 0.35)); this.g.visible = false; scene.add(this.g); this.ray = column(0.7, 7, '#ffe2a0', 8); this.glow = halo('#ffe2a0', 3, 0.5); this.glow.position.y = 0.8; this.spark.add(this.ray, this.glow); this.spark.visible = false; scene.add(this.spark);
   }
   update(dt: number, t: number, g: Game): void {
-    const c = g.compass, p = g.player, on = !!c.target && !p.dead && !p.kit.riding && g.aimT <= 0 && !g.story?.busy && !p.resting; this.k = damp(this.k, on ? 1 : 0, 9, dt); this.g.visible = this.k > 0.03;
+    const c = g.compass, p = g.player, on = !!c.target && !p.dead && !p.kit.riding && g.aimT <= 0 && !g.story?.busy && !p.resting && !g.idle.solo; this.k = damp(this.k, on ? 1 : 0, 9, dt); this.g.visible = this.k > 0.03;
     if (c.target) {
       const o = c.target.pos, s = Math.sin(p.yaw), q = Math.cos(p.yaw); this.g.position.set(p.pos.x + q * 0.52 + s * 0.2, p.pos.y + 1.28 + Math.sin(t * 2.1) * 0.035, p.pos.z - s * 0.52 + q * 0.2); this.g.scale.setScalar(this.k * 1.05); this.g.rotation.set(0.42 * q, 0, -0.42 * s);
       const w = Math.atan2(o.x - p.pos.x, o.z - p.pos.z); this.a += Math.atan2(Math.sin(w - this.a), Math.cos(w - this.a)) * Math.min(1, dt * 9); this.needle.rotation.y = this.a + Math.sin(t * 13) * 0.05 * (0.3 + c.heat); const C = FIND_COLORS[c.find]; (this.gem.material as THREE.MeshBasicMaterial).color.set(C); this.gem.scale.setScalar(1 + c.heat * (0.6 + Math.sin(t * (6 + c.heat * 14)) * 0.4));

@@ -124,6 +124,24 @@ export class Effects {
       case 'splash': this.ring(e.x, e.y + 1.04, e.z, 1.4 + 1.2 * (e.a ?? 1), '#d8f6ff', 0.5); this.burst({ ...e, y: e.y + 1.04 }, Math.round(30 * (e.a ?? 1)), ['#ffffff', '#a8e6f2', '#6cc4dc'], { speed: 5, up: 7, size: 0.18, g: 20, life: 0.7 }); break;
       case 'door': if (e.kind === 'raices') this.burst({ ...e, y: e.y + 2 }, 40, ['#7a5a68', '#a8d06a', '#7ffff0'], { speed: 7, up: 3, size: 0.2, g: 9, life: 1.1, spread: 1.4 }); break;
       case 'buy': this.burst(e, 14, ['#ffe2a0', '#ffffff'], { speed: 3, up: 2, size: 0.1, shape: 1, life: 0.6 }); break;
+      case 'mate': this.burst(e, 9, [CHAR[e.kind ?? ''] ?? '#ffffff', '#ffffff'], { speed: 3, size: 0.09, shape: 1, life: 0.4, spread: 0.35 }); break;
+      // Descanso: lo que salta, brilla o burbujea en cada animación
+      case 'idle': switch (e.kind) {
+        case 'piedra': this.burst(e, 5, ['#ffe9a8', '#ffb347', '#ffffff'], { speed: 2.6, up: 1.4, size: 0.05, g: 9, life: 0.35, shape: 1, spread: 0.03 }); break;
+        case 'mota': this.burst(e, 1, ['#e0c8ff', '#ffffff'], { speed: 0.4, up: 0.7, size: 0.06, life: 1, shape: 1, spread: 0.16, drag: 1 }); break;
+        case 'mecha': this.burst(e, 3, ['#ffd27a', '#ff6a2a', '#fff3c0'], { speed: 2, up: 1.6, size: 0.06, g: 7, life: 0.35, shape: 1, spread: 0.02 }); break;
+        case 'uf': for (let i = 0; i < 5; i++) this.add(e.x, e.y, e.z, { vx: rnd(-0.3, 0.3), vy: rnd(0.5, 1), vz: rnd(-0.3, 0.3), size: rnd(0.08, 0.14), life: rnd(0.6, 1), grow: 1, drag: 1, color: '#b8b8c0' }); break;
+        case 'burbuja': this.burst(e, 1, ['#7aff8a', '#c08bff', '#ffd27a'][e.a ?? 0], { speed: 0.3, up: 1, size: 0.07, life: 0.8, spread: 0.04, drag: 0.8 }); break;
+        case 'eureka': this.ring(e.x, e.y - 0.2, e.z, 0.9, '#c08bff', 0.5); this.burst(e, 18, ['#c08bff', '#c8ffb0', '#ffffff'], { speed: 2.4, up: 2.4, size: 0.12, life: 0.8, spread: 0.08 }); break;
+        case 'brocha': this.burst(e, 1, ['#ff5a7a', '#4ad0ff', '#ffd23a', '#7aff8a'][Math.floor(rnd(0, 4))], { speed: 0.9, up: 0.6, size: 0.05, g: 6, life: 0.5, spread: 0.05 }); break;
+        case 'obra': this.burst(e, 24, ['#ff4a4a', '#ff9a3a', '#ffe23a', '#5ae86a', '#4aa8ff', '#a86aff'], { speed: 3, up: 2, size: 0.09, shape: 1, g: 3, life: 0.9 }); break;
+        case 'derrite': { const c = e.a ? ['#b4c0d2', '#f2f8ff', '#7f8ca6'] : ['#ff8ac0', '#ffc4de', '#ff5a9a']; this.ring(e.x, e.y - 0.55, e.z, 1.2, c[1], 0.4); this.burst(e, 14, c, { speed: 3, up: 2.4, size: 0.13, g: 12, life: 0.5, spread: 0.25 }); break; }
+        case 'idea': this.spark(e.x, e.y + 0.2, e.z, 1.1, '#fff7b0', 0.25); this.burst(e, 12, ['#ffe23a', '#fff7b0'], { speed: 3.4, size: 0.08, shape: 1, life: 0.4 }); break;
+        case 'filo': this.spark(e.x, e.y, e.z, 0.5, '#dff4ff', 0.18); break;
+        case 'rasga': this.spark(e.x, e.y, e.z, 1, '#ffb35a', 0.18); this.burst(e, 20, ['#1f1a22', '#2c2530', '#ff7a3a'], { speed: 5, up: 3, size: 0.11, g: 12, life: 0.9, spread: 0.12 }); break;
+        case 'aullido': this.ring(e.x, e.y, e.z, 1.8, '#ffb35a', 0.6); this.ring(e.x, e.y, e.z, 1, '#fff0d0', 0.45); break;
+        case 'nueva': this.burst(e, 10, ['#ffffff', '#ffe9c8'], { speed: 1.6, up: 1, size: 0.09, shape: 1, life: 0.5, spread: 0.2 }); break;
+      } break;
       case 'swap': this.burst(e, 16, [CHAR[e.kind ?? ''] ?? '#ffffff', '#ffffff'], { speed: 6, size: 0.14, shape: 1, life: 0.45 }); this.ring(e.x, e.y - 0.8, e.z, 2, CHAR[e.kind ?? ''] ?? '#ffe2a0', 0.4); break;
       case 'quake': this.ring(e.x, e.y, e.z, e.r ?? 6, '#c9a35a', 0.55); this.ring(e.x, e.y, e.z, (e.r ?? 6) * 0.6, '#ffffff', 0.35); dust(26, 12, 0.32); this.burst({ ...e, y: e.y + 0.3 }, 20, ['#a08860', '#7a6a50', '#d8c8a0'], { speed: 8, up: 7, size: 0.18, g: 24, life: 0.8 }); break;
       case 'spark': this.spark(e.x, e.y, e.z, 0.7, ['#7fd8ff', '#c08bff', '#ffe23a'][e.a ?? 0], 0.12); this.burst(e, 5, ['#d8c8ff', '#ffffff'], { speed: 4, size: 0.09, shape: 1, life: 0.25 }); break;

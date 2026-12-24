@@ -17,6 +17,7 @@ import type { ArenaDef, NpcDef, Table } from './level.ts';
 import { AMULET_IDS, AMULETS, type AmuletId, type CharId } from '../data/characters.ts';
 import { bonusHp, FOG, gemsLeft, maxMana, type Progress } from './progress.ts';
 import type { Prop } from './props.ts';
+import { Stage } from './stage.ts';
 
 type Step = (dt: number, f: InputFrame) => boolean;
 type Scene = Generator<Step, void, void>;
@@ -24,7 +25,7 @@ export interface Dialog { who: string; text: string; voice: string; npc: string 
 export interface Quest { id: string; title: string; text: string; at: V3 | null; done: boolean }
 export interface Near { label: string; name: string; pos: V3; table?: Table; act(): void }
 /** Toma de cámara impuesta por una escena. */
-export interface Shot { pos: V3; look: V3; cut: boolean }
+export interface Shot { pos: V3; look: V3; cut: boolean; /** Si contesta alguien del equipo, se le mira a él. */ reply?: boolean }
 const TEXT_SPEED = 42;
 
 /** Centro de un objeto por su id. */
@@ -36,6 +37,7 @@ export class Story {
   /** Narración: ficha, segundos de texto y segundos de toma. */
   intro: { i: number; t: number; s: number } | null = null;
   shot: Shot | null = null;
+  /** Quién está en la conversación y desde dónde se le mira. */ readonly stage = new Stage();
   near: Near | null = null;
   /** Vecino con el que se habla (la cámara lo encuadra). */
   partner: NpcDef | null = null;
@@ -225,7 +227,7 @@ export class Story {
   }
   update(dt: number, f: InputFrame): void {
     this.data.time += dt;
-    if (this.wolfHere) this.wolfT += dt; if (this.scene) { if (this.step!(dt, f)) this.next(); return; }
+    if (this.wolfHere) this.wolfT += dt; if (this.scene) { if (this.step!(dt, f)) this.next(); this.stage.update(dt, this.g, this); return; } this.stage.update(dt, this.g, this);
     if (this.due && this.dueT > 0) { this.dueT -= dt; if (this.dueT <= 0 && !this.g.inDanger() && !this.g.player.dead && this.g.player.onGround) { const t = this.due; this.due = ''; this.play(this.stare(t)); return; } if (this.dueT <= 0) this.dueT = 0.5; } else this.dueT = 6;
     this.updateNear(); this.pick(); this.wake2();
     this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.5; this.reveal(this.g.player.pos, 24); }
@@ -406,7 +408,7 @@ export class Story {
   private fencer = (text: string) => this.line('Esgrimista', text, 'fencer', 'esgrimista');
   /** Lila se asoma por el velo y deja pasar al equipo. */
   private *mistScene(o: Prop): Scene {
-    yield this.narr('El velo tiembla. Algo muy pequeño se asoma por un pliegue de la luz.');
+    this.stage.voice = { x: o.pos.x, y: o.pos.y + 0.7, z: o.pos.z }; yield this.narr('El velo tiembla. Algo muy pequeño se asoma por un pliegue de la luz.');
     yield this.lila('¡Shhh! Respiráis muy fuerte. Nos van a oír.');
     yield this.smith('¿Quién nos va a oír?');
     yield this.lila('Las polillas. Se beben la luz. Han vaciado tres faroles en tres noches, y cuando se apague la fuente ya no habrá claro que esconder.');
@@ -547,7 +549,7 @@ export class Story {
   private *workshop(): Scene {
     if (!this.has('rosa_une')) { yield this.narr(TEXTS.passages.work); return; }
     if (this.has('metal_habla')) { yield* this.openGate(); return; }
-    yield this.pink('Hay una rendija abajo. No quepo entera, pero quepo una oreja. …¿Plata? Soy yo.'); yield this.line('Voz tras el portón', 'Voz conocida. Probabilidad de alucinación por falta de carga: sesenta y uno por ciento.', 'metalslime', null); yield this.pink('Cuéntame uno.');
+    { const o = this.g.props.get('workdoor', 'taller-puerta'); if (o) this.stage.voice = { ...o.pos }; } yield this.pink('Hay una rendija abajo. No quepo entera, pero quepo una oreja. …¿Plata? Soy yo.'); yield this.line('Voz tras el portón', 'Voz conocida. Probabilidad de alucinación por falta de carga: sesenta y uno por ciento.', 'metalslime', null); yield this.pink('Cuéntame uno.');
     yield this.line('Voz tras el portón', '…¿Qué le dice una pila a otra? Contigo todo me sale positivo.', 'metalslime', null); yield this.pink('Es malísimo.'); yield this.line('Voz tras el portón', 'Probabilidad de alucinación: cero.', 'metalslime', null);
     yield this.line('Voz tras el portón', 'El portón se abre desde dentro, y dentro hay una máquina que aprende. Hoy no. Traed más manos. Yo puedo aguantar: me quedan doscientos chistes.', 'metalslime', null); yield this.pink('Aguanta. Y no gastes el del pato. Ese es bueno.');
     this.flag('metal_habla'); this.finishBog();
@@ -593,7 +595,7 @@ export class Story {
   witchHere(w: Witch): boolean { if (this.scene) return false; this.play(this.witchIntro(w)); return true; }
   private *witchIntro(w: Witch): Scene {
     const g = this.g, p = g.player.pos, c = w.pos, first = this.flag('bruja_vista'), a = yawOf(p.x - c.x, p.z - c.z), dx = Math.sin(a), dz = Math.cos(a); w.yaw = a; for (let i = 0; i < 40; i++) w.hang(0.05);
-    this.shot = { pos: { x: c.x + dx * 6.4 + dz * 2.6, y: c.y - 0.6, z: c.z + dz * 6.4 - dx * 2.6 }, look: { x: c.x, y: c.y + 0.4, z: c.z }, cut: true }; g.emit('howl', w.center, { kind: 'bruja' }); yield this.wait(0.9);
+    this.stage.voice = { ...c }; this.shot = { pos: { x: c.x + dx * 6.4 + dz * 2.6, y: c.y - 0.6, z: c.z + dz * 6.4 - dx * 2.6 }, look: { x: c.x, y: c.y + 0.4, z: c.z }, cut: true, reply: true }; g.emit('howl', w.center, { kind: 'bruja' }); yield this.wait(0.9);
     if (first) {
       yield this.witchy('Visitas en mi rosaleda. Y el elfo otra vez. ¿No te cansas de perder?'); yield this.fencer('Devolvedme a mi hermano.'); yield this.witchy('¿Este? Chilla toda la noche y se me come las cintas. Venid a quitármelo, si podéis con mis espinas.'); yield this.fencer('Yo os cubro. Vosotros, a la jaula.'); yield this.hero('Acabemos con esto.');
     } else yield this.witchy('¿Otra vez? Acababa de barrer.');
@@ -610,7 +612,7 @@ export class Story {
     let puff = 0; yield G(2.2, (k) => { F.ball = 0.3 + k * 2.3; if (k > puff) { puff += 0.18; g.emit('ember', { x: w.pos.x, y: w.pos.y + 3.4, z: w.pos.z }, { a: 2 }); g.emit('fire', w.center); } });
     const f = new FencerAlly(g, { type: 'fencer', x: h.x - sz * 13, z: h.z + sx * 13, y: h.y, arena: w.spawn.arena, summoned: true, elite: true }), o = { ...f.pos }; f.witch = w; f.flying = true; f.state = 'load'; f.yaw = yawOf(h.x - o.x, h.z - o.z); g.enemies.push(f); yield this.fencer('¡Ni una chispa más!'); f.state = 'lunge'; g.emit('dash', f.center, { kind: 'enemy' });
     yield G(0.26, (k) => { f.pos.x = o.x + (w.pos.x - o.x) * k * 0.93; f.pos.z = o.z + (w.pos.z - o.z) * k * 0.93; f.pos.y = o.y + (w.pos.y - o.y) * k; }); F.ball = 0; g.emit('phantom', w.center, { r: 3.4 }); g.emit('blast', { ...w.pos, y: w.pos.y + 3 }, { r: 5, kind: 'fuego' }); g.emit('text', w.center, { text: '¡Estocada!', color: '#7ad8ff' }); yield this.wait(0.5);
-    F.fallen = true; w.state = 'fallen'; F.cage = { x: h.x + sz * 2.6, y: h.y, z: h.z - sx * 2.6 }; f.state = 'recover'; const wy = w.pos.y, fy = f.pos.y; yield G(0.55, (k) => { w.pos.y = wy + (h.y - wy) * k * k; f.pos.y = fy + (h.y - fy) * k * k; }); g.emit('slam', w.pos, { r: 2.6, kind: 'suelo' }); f.state = 'chase'; f.flying = false; this.shot = { pos: { x: h.x + sx * 5.4 + sz * 2, y: h.y + 1.7, z: h.z + sz * 5.4 - sx * 2 }, look: { x: h.x, y: h.y + 0.9, z: h.z }, cut: true }; yield this.wait(0.8);
+    F.fallen = true; w.state = 'fallen'; F.cage = { x: h.x + sz * 2.6, y: h.y, z: h.z - sx * 2.6 }; f.state = 'recover'; const wy = w.pos.y, fy = f.pos.y; yield G(0.55, (k) => { w.pos.y = wy + (h.y - wy) * k * k; f.pos.y = fy + (h.y - fy) * k * k; }); g.emit('slam', w.pos, { r: 2.6, kind: 'suelo' }); f.state = 'chase'; f.flying = false; this.shot = { pos: { x: h.x + sx * 5.4 + sz * 2, y: h.y + 1.7, z: h.z + sz * 5.4 - sx * 2 }, look: { x: h.x, y: h.y + 0.9, z: h.z }, cut: true, reply: true }; this.stage.voice = { ...h }; yield this.wait(0.8);
     if (knows) { yield this.hero('Rosaura.'); yield this.witchy('…Hacía cuarenta años que nadie me llamaba así.'); yield this.hero('Hemos llevado el caballito a su sitio. Y la cinta, y la peonza, y la carta.'); yield this.witchy('Los dejé donde él jugaba. Para que los encontrara al volver.'); yield this.witchy('Regadlas. Por las mañanas. A él le gustaban abiertas.'); } else { yield this.witchy('No… mis… rosas…'); }
     g.emit('burn', w.center, { r: 1.4 }); yield G(1.9, (k) => { F.burn = k; }); F.gone = true; g.emit('pop', w.center, { r: 1.6, kind: 'petalos' }); const hat = g.props.get('hat', 'bruja'); if (hat) hat.set(true); yield this.wait(0.7);
     yield G(0.5, (k) => { this.bound = 1 - k; }); g.emit('spikes', p.pos, { r: 1.6, kind: 'seca' }); yield this.narr('Las zarzas del bosque se marchitan de golpe. Hasta el muro que cerraba el camino al Pueblo de las Rosas.'); const door = g.props.get('thorndoor', 'rosas')!; g.props.open(door, g); this.flag('gate:rosas');
@@ -722,7 +724,7 @@ export class Story {
   }
   /** El jefe despierta al pisar el taller. */
   private *bossScene(): Scene {
-    const g = this.g, m = g.props.get('mecha', 'taller')!.pos, first = this.flag('mecha_visto'); this.shot = { pos: { x: m.x + 5, y: m.y + 2.6, z: m.z - 9.5 }, look: { x: m.x, y: m.y + 2.4, z: m.z }, cut: true }; yield this.wait(0.7);
+    const g = this.g, m = g.props.get('mecha', 'taller')!.pos, first = this.flag('mecha_visto'); this.stage.voice = { ...m }; this.shot = { pos: { x: m.x + 5, y: m.y + 2.6, z: m.z - 9.5 }, look: { x: m.x, y: m.y + 2.4, z: m.z }, cut: true, reply: true }; yield this.wait(0.7);
     if (first) {
       yield this.boss('¿Quién anda ahí? Fuera de mi taller. Este mecha funciona como nunca desde que le puse esa pila plateada.'); yield this.pink('Esa «pila» es mi compañero. Suéltalo. Ahora.'); yield this.line('Slime Metálico', 'Probabilidad de que lo suelte por las buenas: cero. Me alegro mucho de verte.', 'metalslime', null); yield this.boss('Venid a quitármelo. ¡Arranca!');
     } else yield this.boss('¿Otra vez? ¡Con lo bien que me estaba quedando el pulido!');

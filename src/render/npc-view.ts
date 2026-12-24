@@ -84,9 +84,11 @@ class NpcView {
     if (L.wings || ELVES.has(d.look)) r.bones.head.add(elfEars(L.skin, d.look === 'reina' ? L.trim : undefined));
   }
   update(dt: number, g: Game): void {
-    const t = (this.t += dt), p = g.player.pos, d = Math.hypot(p.x - this.d.x, p.z - this.d.z), s = g.story, D = s?.dialog, talking = !!D && D.npc === this.d.id && D.shown < D.text.length, inTalk = s?.partner?.id === this.d.id || (!!s?.partner && (this.d.id === 'maga' || this.d.id === 'artificiero') && (s.partner.id === 'maga' || s.partner.id === 'artificiero'));
+    const t = (this.t += dt), p = g.player.pos, d = Math.hypot(p.x - this.d.x, p.z - this.d.z), s = g.story, D = s?.dialog, talking = !!D && D.shown < D.text.length && (D.npc === this.d.id || D.npc === 'esgrimista' && this.d.look === 'esgrimista'), inTalk = s?.partner?.id === this.d.id || (!!s?.partner && (this.d.id === 'maga' || this.d.id === 'artificiero') && (s.partner.id === 'maga' || s.partner.id === 'artificiero'));
     const to = yawOf(p.x - this.d.x, p.z - this.d.z); this.yaw = dampAngle(this.yaw, inTalk ? to : this.d.yaw, 5, dt);
-    this.look += ((d < 7 ? clamp(wrap(to - this.yaw), -1.1, 1.1) : 0) - this.look) * Math.min(1, dt * 5);
+    // Escucha a quien habla, no siempre al protagonista
+    const K = inTalk || s?.busy && d < 7 ? s!.stage.talker : null, eye = K && !talking && Math.hypot(K.x - this.d.x, K.z - this.d.z) > 0.6 ? yawOf(K.x - this.d.x, K.z - this.d.z) : to;
+    this.look += ((d < 7 ? clamp(wrap(eye - this.yaw), -1.1, 1.1) : 0) - this.look) * Math.min(1, dt * 5);
     const T: Pose = { ...REST, ...IDLE[this.d.look] }, br = Math.sin(t * 1.8); T.hy += br * 0.006; T.sPitch += br * 0.012; T.nYaw += this.look; T.Ly += br * 0.005; T.nRoll = Math.sin(t * 0.5) * 0.03;
     if (talking) { const q = Math.sin(t * 5), w = Math.sin(t * 2.3); T.nPitch += q * 0.05; T.Lx = 0.06 + w * 0.05; T.Ly = -0.2 + q * 0.04; T.Lz = 0.27; T.Le = 0.6; T.sYaw += w * 0.08; }
     if (this.d.id === 'alquimista' && !inTalk) { T.Rx = 0.02 + Math.sin(t * 2) * 0.08; T.Rz = 0.26 + Math.cos(t * 2) * 0.05; T.nPitch = 0.3; }

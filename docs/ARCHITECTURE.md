@@ -88,6 +88,13 @@ El progreso son marcas (`flags`) y tesoros recogidos (`taken`) en un JSON propio
 - La máquina parada del taller es un objeto (`mecha`), no el enemigo: mientras existe el enemigo, el objeto se oculta. Los dos comparten las piezas de `render/mecha-model.ts`.
 - **Burbujas** (`bubblesOf`), **circuito** (`hoops`, tiempo en `LAP`) y **bobinas** (`coilLive`) viven en `sim/props.ts`. Si cambias `TRACK`, `tests/slimes.test.ts` da la vuelta montado y a pie y dice cuánto se tarda.
 
+## Conversaciones y descanso
+
+- **Puesta en escena** (`sim/stage.ts`): `Story.stage` decide quién está de pie en un diálogo y desde dónde se le mira. Si habla un compañero, `place()` lo coloca junto al protagonista. `compose()` prueba varios encuadres y descarta los que tapa una pared, otro personaje o un sombrero (`HATS`), y los que cruzarían la línea entre los dos bandos. De un bando a otro se corta; dentro del mismo, la cámara se desliza.
+- Una escena manda con `shot`. Con `reply: true`, si contesta alguien del equipo se le mira a él. Para una voz sin cuerpo (tras una puerta), di de dónde sale con `stage.voice`.
+- **Descanso** (`sim/idle.ts`, nombres y canciones en `data/idles.ts`): `solo` es la animación de pie; `seats` y `show`, la mesa. `beat()` emite lo que suena y chispea. Las posturas están en `render/idle-pose.ts` y lo que saca cada uno, en `render/idle-props.ts`.
+- `render/crew.ts` dibuja al resto del equipo, sentado, actuando o conversando, con los mismos cuerpos que usa el protagonista.
+
 ## La Calamidad
 
 - `render/calamity.ts` es el modelo completo, con las medidas y los colores de `calamity-art.js` de RE·IMAGE: ojo en círculo perfecto, dos ruedas con ojos, alas de fuego rotas, corona, tentáculos, círculos con runas y líquido negro. `Mien` lo gobierna (tono, forma de la pupila según la fase, párpados, alas, grietas), listo para el combate final. **Nunca parpadea.**

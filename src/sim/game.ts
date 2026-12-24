@@ -7,6 +7,7 @@ import { addToPhysics, buildTestLevel, type Level, type Spawn, type Table } from
 import { Player } from './player.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { hash } from '../data/terrain.ts';
+import { Idle } from './idle.ts';
 import { createEnemy } from './enemies/types.ts';
 import type { Blast, Projectile } from './projectile.ts';
 import { Zone } from './zone.ts';
@@ -49,7 +50,7 @@ export class Game {
   /** Enemigos que participan en la pelea (para la cámara y los avisos). */
   threats: Enemy[] = [];
   /** > 0: hay combate. Aguanta un poco al terminar para que la cámara no dé tirones. */
-  combatT = 0; private focusT = 0;
+  combatT = 0; private focusT = 0; /** Descanso: animaciones de reposo y el equipo a la mesa. */ readonly idle = new Idle();
   /** Mira de la cámara (la pone quien dibuja): sirve para apuntar el gancho a mano. */
   sight: { from: V3; dir: V3 } | null = null;
   /** Modo apuntado: tiempo que le queda, y a quién se tiene al lado y desde cuándo. */
@@ -97,9 +98,9 @@ export class Game {
     dt *= C.general.speed;
     this.time += dt;
     // En una escena el mundo sigue, pero nadie pelea.
-    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.props.update(dt, this); this.seeds.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
+    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.idle.update(dt, this, emptyFrame()); this.props.update(dt, this); this.seeds.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
     if ((f.pressed.attack || f.pressed.magic || f.pressed.burst || f.pressed.special) && !this.player.kit.riding) this.engage();
-    this.player.update(dt, this, f, camYaw);
+    this.player.update(dt, this, f, camYaw); this.idle.update(dt, this, f);
     this.props.update(dt, this); this.seeds.update(dt, this); this.choir.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
     const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
     for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);

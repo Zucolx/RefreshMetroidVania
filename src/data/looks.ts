@@ -170,3 +170,9 @@ export const LOOKS = {
     torso: '#4a8a5a', trim: '#e8d8b0', belt: '#5a3a24', pants: '#5a4a3a', boots: '#4a3526', cuff: '#5a3a24', glove: '#7a5a3a', hairStyle: 'long', vest: '#7a5236',
   },
 } satisfies Record<string, Look>;
+
+/** Altura de los ojos de un vecino, en metros sobre sus pies (los slimes son una gota; las hadas flotan). */
+export function stature(look: string): number {
+  if (look.startsWith('gel:')) return look === 'gel:sabia' ? 0.9 : look === 'gel:gelatinito' ? 0.52 : 0.7;
+  const l = (LOOKS as Record<string, Look>)[look]; if (!l) return 1.5; return (l.family.leg * 0.81 + 0.785) * l.family.height * 0.985 + (l.wings ? 0.34 : 0);
+}

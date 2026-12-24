@@ -39,7 +39,7 @@ export class UI {
   private hud: HTMLElement; private hp: HTMLElement[]; private hpText: HTMLElement; private mp: HTMLElement; private mpBar: HTMLElement; private pots: HTMLElement;
   private keys: HTMLElement; private zone: HTMLElement; private tip: HTMLElement; private toastEl: HTMLElement; private fps: HTMLElement; private dbg: HTMLElement; private vig: HTMLElement; private fade: HTMLElement; private info: HTMLElement;
   private heat: HTMLElement; private boss: HTMLElement; private bossW = ''; private shout: HTMLElement; private lap: HTMLElement;
-  private floats: HTMLElement; private nums: { e: HTMLElement; x: number; y: number; z: number; t: number; dx: number }[] = []; private bars = new Map<Enemy, { e: HTMLElement; i: HTMLElement }>();
+  private floats: HTMLElement; private nums: { e: HTMLElement; x: number; y: number; z: number; t: number; dx: number; life: number }[] = []; private bars = new Map<Enemy, { e: HTMLElement; i: HTMLElement }>();
   private title: HTMLElement; private modal: HTMLElement; private section!: HTMLElement; private tabs = new Map<Tab, HTMLElement>(); private tab: Tab = 'tecnicas';
   private panel: HTMLElement; private touch: HTMLElement;
   private specialKey: HTMLElement | null = null; private swapKey: HTMLElement | null = null; private compassKey: HTMLElement | null = null; private who = '';
@@ -155,6 +155,7 @@ export class UI {
       el('h4', '', 'Cámara', s);
       const c = el('div', 'row two', '<span>Sensibilidad</span>', s), i = el('input', '', '', c); i.type = 'range'; i.min = '0.2'; i.max = '3'; i.step = '0.1'; i.value = String(C.camera.sensitivity); i.setAttribute('aria-label', 'Sensibilidad de cámara'); i.oninput = () => { C.camera.sensitivity = +i.value; };
       this.choice(s, 'Eje vertical invertido', [['No', false], ['Sí', true]], C.camera.invertY, (v) => { C.camera.invertY = v; });
+      if (this.g.story) this.choice(s, 'Mirar al personaje al descansar', [['No', false], ['Sí', true]], C.camera.idle, (v) => { C.camera.idle = v; });
     }
   }
   private choice<const T extends string | boolean>(s: HTMLElement, label: string, opts: readonly (readonly [string, T])[], v: T, on: (v: T) => void): void {
@@ -223,10 +224,12 @@ export class UI {
       else if (e.type === 'banner' || e.type === 'tip' || e.type === 'quest') continue;
       else if (e.type === 'rest') { if (!e.kind) this.toast(`${e.text}: descanso y punto de regreso`); }
       else if (e.type === 'noMana') { this.mpBar.classList.remove('low'); void this.mpBar.offsetWidth; this.mpBar.classList.add('low'); }
+      else if (e.type === 'idle') { if (e.text) this.num(e, e.text, e.kind === 'nombre' ? 'num rot' : 'num txt', e.kind === 'nombre' ? 2.6 : 1.4, e.kind === 'nombre' ? '' : '#ffe9a8'); }
+      else if (e.text && this.g.idle.of(this.g.player.who)) this.num({ ...e, y: e.y + 0.1 }, e.text, 'num txt', 1.3, e.color);
       else if (e.text) this.num({ ...e, y: e.y + 0.7 }, e.text, 'num txt');
     }
   }
-  private num(p: { x: number; y: number; z: number }, text: string, cls: string): void { if (this.nums.length > 26) this.nums.shift()!.e.remove(); const e = el('div', cls, '', this.floats); e.textContent = text; e.style.transform = 'translate(-999px,0)'; this.nums.push({ e, x: p.x, y: p.y + 0.5, z: p.z, t: 0, dx: (Math.random() - 0.5) * 46 }); }
+  private num(p: { x: number; y: number; z: number }, text: string, cls: string, life = 0.85, color = ''): void { if (this.nums.length > 26) this.nums.shift()!.e.remove(); const e = el('div', cls, '', this.floats); e.textContent = text; e.style.color = color; e.style.transform = 'translate(-999px,0)'; const calm = life > 0.9; this.nums.push({ e, x: p.x, y: p.y + (calm ? 0 : 0.5), z: p.z, t: 0, dx: calm ? 0 : (Math.random() - 0.5) * 46, life }); }
   private set(k: string, e: HTMLElement, prop: 'width' | 'opacity', v: string): void { if (this.cache[k] !== v) { this.cache[k] = v; e.style[prop] = v; } }
 
   update(dt: number, v: GameView): void {
@@ -249,7 +252,7 @@ export class UI {
     if (this.zoneT > 0 && (this.zoneT -= dt) <= 0) this.zone.classList.remove('on'); if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.toastEl.classList.remove('on');
 
     // Números y barras de vida
-    this.nums = this.nums.filter((n) => { n.t += dt; const q = v.project(n.x, n.y + n.t * 1.1, n.z), a = n.t / 0.85; if (a >= 1) { n.e.remove(); return false; } const k = n.t < 0.1 ? 0.6 + n.t * 7 : 1.3 - Math.min(0.3, (n.t - 0.1) * 2); n.e.style.transform = q ? `translate(${q.x + n.dx * Math.min(1, n.t * 4)}px, ${q.y}px) translate(-50%, -50%) scale(${k.toFixed(2)})` : 'translate(-999px,0)'; n.e.style.opacity = String(a > 0.65 ? (1 - a) / 0.35 : 1); return true; });
+    this.nums = this.nums.filter((n) => { n.t += dt; const q = v.project(n.x, n.y + n.t * (n.life > 0.9 ? 0.16 : 1.1), n.z), a = n.t / n.life; if (a >= 1) { n.e.remove(); return false; } const k = n.t < 0.1 ? 0.6 + n.t * 7 : 1.3 - Math.min(0.3, (n.t - 0.1) * 2); n.e.style.transform = q ? `translate(${q.x + n.dx * Math.min(1, n.t * 4)}px, ${q.y}px) translate(-50%, -50%) scale(${k.toFixed(2)})` : 'translate(-999px,0)'; n.e.style.opacity = String(a > 0.65 ? (1 - a) / 0.35 : 1); return true; });
     for (const [e, b] of this.bars) if (e.dead || !g.enemies.includes(e) || (e.showHp <= 0 && g.lock !== e)) { b.e.remove(); this.bars.delete(e); }
     for (const e of g.enemies) {
       if (e.showHp <= 0 && g.lock !== e || e.boss) continue;

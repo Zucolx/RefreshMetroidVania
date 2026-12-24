@@ -1,10 +1,9 @@
 // Une la simulación con la pantalla: crea la escena y la pone al día.
 import * as THREE from 'three';
 import { FollowCamera } from '../core/camera.ts';
-import { damp, yawOf, type V3 } from '../core/math.ts';
+import { damp, wrap, yawOf, type V3 } from '../core/math.ts';
 import { IntroStage } from './intro-stage.ts';
 import { CONFIG as C } from '../data/config.ts';
-import { CHARS } from '../data/characters.ts';
 import type { GameEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import type { Artificer } from '../sim/kits/artificer.ts';
@@ -14,6 +13,8 @@ import type { EnemyType } from '../sim/level.ts';
 import { Effects } from './effects.ts';
 import { halos } from './glade-buildings.ts';
 import { enemyView, type EnemyView } from './enemy-view.ts';
+import { Crew } from './crew.ts';
+import { seated } from './tables.ts';
 import { PlayerView } from './player-view.ts';
 import { NpcsView } from './npc-view.ts';
 import { OpenWorld } from './open-world.ts';
@@ -42,7 +43,7 @@ export class GameView {
   readonly cam = new FollowCamera();
   readonly fx: Effects;
   readonly world: WorldLike;
-  readonly player: PlayerView; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private aura = new Aura(); private paint: PaintView; private thorn: ThornFx; private forge: ForgeFx; private compass: CompassView;
+  readonly player: PlayerView; private crew: Crew; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private aura = new Aura(); private paint: PaintView; private thorn: ThornFx; private forge: ForgeFx; private compass: CompassView;
   /** Ángulo de la toma de portada (null durante la partida). */
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
@@ -67,7 +68,7 @@ export class GameView {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(FOG);
     this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level, g.player.pos) : new WorldView(this.scene, g.level);
-    this.player = new PlayerView(this.scene); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene); this.paint = new PaintView(this.scene); this.thorn = new ThornFx(this.scene); this.forge = new ForgeFx(this.scene, g.level);
+    this.player = new PlayerView(this.scene); this.crew = new Crew(this.player); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene); this.paint = new PaintView(this.scene); this.thorn = new ThornFx(this.scene); this.forge = new ForgeFx(this.scene, g.level);
     this.fx = new Effects(this.scene, this.player.bolts);
     spark.bolts = this.player.bolts; MechaView.spark = (a, b) => this.player.bolts.add(a, b, { life: 0.12, w: 0.05 }); MechaView.puff = (x, y, z) => this.fx.puff(x, y, z); this.reticle = this.makeReticle(); this.scene.add(this.reticle);
     this.snap(g);
@@ -129,11 +130,15 @@ export class GameView {
     const w = innerWidth, h = innerHeight; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setSize(w, h, false); }
     this.t += dt; this.frame++; this.lastDt = dt;
     if (g.snapCamera && this.titleShot === null) this.snap(g);
-    const cine = this.titleShot === null ? this.cine(g) : null;
+    seated.x = g.player.resting?.x ?? 1e9; seated.z = g.player.resting?.z ?? 0; this.touched = !!(look.x || look.y || zoom); const cine = this.titleShot === null ? this.cine(g) : null;
     if (cine) {
-      const k = cine.cut || !this.wasCine ? 1 : 1 - Math.exp(-3.2 * dt), P = this.cam.pos, L = this.cam.look; for (const a of ['x', 'y', 'z'] as const) { P[a] += (cine.pos[a] - P[a]) * k; L[a] += (cine.look[a] - L[a]) * k; }
-    } else if (this.wasCine) this.cam.snap(this.subject(g));
-    this.wasCine = !!cine;
+      const P = this.cam.pos, L = this.cam.look;
+      if (cine.soft && !cine.cut) {
+        // Da la vuelta alrededor de lo que mira: nunca lo atraviesa
+        const k = 1 - Math.exp(-cine.soft * dt), O = (p: V3, l: V3) => [Math.atan2(p.x - l.x, p.z - l.z), Math.hypot(p.x - l.x, p.z - l.z), p.y - l.y] as const, [a0, d0, h0] = O(P, L), [a1, d1, h1] = O(cine.pos, cine.look), a = a0 + wrap(a1 - a0) * k, d = d0 + (d1 - d0) * k; for (const c of ['x', 'y', 'z'] as const) L[c] += (cine.look[c] - L[c]) * k; P.x = L.x + Math.sin(a) * d; P.z = L.z + Math.cos(a) * d; P.y = L.y + h0 + (h1 - h0) * k;
+      } else { const k = cine.cut || !this.wasCine ? 1 : 1 - Math.exp(-3.2 * dt); for (const a of ['x', 'y', 'z'] as const) { P[a] += (cine.pos[a] - P[a]) * k; L[a] += (cine.look[a] - L[a]) * k; } }
+    } else if (this.wasCine && !this.wasSoft) this.cam.snap(this.subject(g));
+    this.wasCine = !!cine; this.wasSoft = !!cine?.soft && !g.player.resting;
     if (cine) { /* la escena manda */ } else if (this.titleShot !== null) {
       const a = this.titleShot, p = g.player.pos, D = 3.5, sx = -Math.cos(a) * -0.95, sz = Math.sin(a) * -0.95;
       this.cam.look = { x: p.x + sx, y: p.y + 1.12, z: p.z + sz };
@@ -146,7 +151,7 @@ export class GameView {
     if (cine) this.player.opacity = 1;
     const frozen = g.hitstop > 0 ? 0 : simDt;
     if (simDt > 0) {
-      this.player.update(frozen, g, frozen * C.general.speed);
+      this.player.update(frozen, g, frozen * C.general.speed); this.crew.update(frozen, this.t, g);
       const alive = new Set(g.enemies), open = g.level.style === 'mundo'; for (const [e, v] of this.enemies) if (!alive.has(e)) this.drop(e, v);
       this.stock(g);
       for (const e of g.enemies) {
@@ -157,8 +162,8 @@ export class GameView {
       this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.compass.update(simDt, this.t, g); this.paint.update(simDt, g); this.thorn.update(simDt, g); this.forge.update(simDt, g);
     }
     // Más campo de visión a gran velocidad
-    const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.riding ? 11 : 0) - (g.player.kit.sighting !== null ? 8 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.partner ? 14 : 0);
-    this.camera.fov = damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.riding ? 11 : 0) - (g.player.kit.sighting !== null ? 8 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.stage.frame ? 14 : 0);
+    this.camera.fov = cine?.cut && g.story?.stage.frame ? fov : damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z);
 
     // Fijado: marca grande que gira. Enfoque automático: la misma, pequeña y discreta.
@@ -182,19 +187,24 @@ export class GameView {
     this.world.update(this.t, this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.renderer.shadowMap.autoUpdate = true; this.renderer.render(this.scene, this.camera);
   }
 
-  private wasCine = false; private side = 1; private intro: IntroStage | null = null; private lastDt = 0;
+  private wasCine = false; private wasSoft = false; private still0 = true; private seatCam = -1; private nextCam = -1; private touched = false; private intro: IntroStage | null = null; private lastDt = 0;
   /** Encuadre de diálogos, mesas y escenas; null: cámara normal. */
-  private cine(g: Game): { pos: V3; look: V3; cut: boolean } | null {
+  private cine(g: Game): { pos: V3; look: V3; cut: boolean; soft?: number } | null {
     const s = g.story, p = g.player; if (!s) return null;
     if (s.intro) { this.intro ??= new IntroStage(g, this.scene); return this.intro.show(s.intro, g, this.world as OpenWorld, this.lastDt); }
     if (this.intro) { this.intro.end(this.scene, this.world as OpenWorld); this.intro = null; }
-    if (s.shot) return s.shot;
-    if (p.resting) { const t = p.resting, a = t.yaw + 0.7 + Math.sin(this.t * 0.12) * 0.5; return this.clear(g, { x: t.x, y: t.y + 0.95, z: t.z }, a, 3.9, 0.5, !this.wasCine); }
-    const n = s.partner; if (!n || !s.dialog) return n && this.wasCine ? { pos: this.cam.pos, look: this.cam.look, cut: false } : null;
-    // Plano y contraplano suaves: de tres cuartos, con los dos en cuadro.
-    if (!this.wasCine) this.side = Math.sin(this.cam.yaw - Math.atan2(n.x - p.pos.x, n.z - p.pos.z)) > 0 ? -1 : 1;
-    const a = Math.atan2(n.x - p.pos.x, n.z - p.pos.z), id = s.dialog.npc, near = id && id !== n.id ? g.level.npcs.find((k) => k.id === id && Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < 14) : null, hero = id === 'heroe' || !near && !!id && id !== n.id && (id in CHARS || id === 'lobo'), who = hero ? null : near ?? n, f = who ?? { ...p.pos }, o = who ? p.pos : n, look = { x: f.x * 0.72 + o.x * 0.28, y: f.y + (n.look.startsWith('gel:') ? (who ? 0.5 : 0.95) : 1.18), z: f.z * 0.72 + o.z * 0.28 };
-    return this.clear(g, look, (who ? a + Math.PI : a) + this.side * 0.62, 2.9, 0.28, !this.wasCine);
+    if (s.shot && !s.stage.frame) return s.shot; s.stage.camYaw = this.cam.yaw; s.stage.narrow = innerWidth < innerHeight; if (s.stage.frame) return s.stage.frame;
+    if (p.resting) {
+      // A la mesa: vueltas lentas; cuando alguien se levanta a actuar, se le mira por encima de la mesa
+      const t = p.resting, w = g.idle.show, e = w && g.idle.seats[w.i]; if (!e) return { ...this.clear(g, { x: t.x, y: t.y + 0.9, z: t.z }, t.yaw + 1.65 + Math.sin(this.t * 0.12) * 0.45, 4.3, 0.5, !this.wasCine), soft: 1.8 };
+      const duo = g.idle.mate, x = duo ? (e.spot.x + duo.pos.x) / 2 : e.spot.x, z = duo ? (e.spot.z + duo.pos.z) / 2 : e.spot.z; const L = { x: x + (t.x - x) * 0.12, y: e.spot.y + 1.02, z: z + (t.z - z) * 0.12 };
+      // De los lados posibles, el que deja más sitio
+      let best = -9, a = e.face; for (const q of [0.42, -0.42, 0.8, -0.8, 0.1]) { const y = e.face + q, dx = Math.sin(y), dz = Math.cos(y), h = g.physics.cast(L, dx * 0.95, 0.32, dz * 0.95, 4.8, true), v = Math.min(4.5, h?.dist ?? 4.5) / 4.5 - Math.abs(q) * 0.25 + (this.seatCam === w.i * 10 + q ? 0.2 : 0); if (v > best) { best = v; a = y; this.nextCam = w.i * 10 + q; } } this.seatCam = this.nextCam;
+      return { ...this.clear(g, L, a, 4.5, 0.34, !this.wasCine), soft: 2.2 };
+    }
+    // De pie: si nadie toca la cámara, da la vuelta despacio para verle la cara
+    const s0 = g.idle.solo; if (!s0) this.still0 = true; else if (this.touched) this.still0 = false; if (s0 && this.still0 && C.camera.idle && s0.t > 0.15) { const m = g.idle.mate, x = m ? (p.pos.x + m.pos.x) / 2 : p.pos.x, z = m ? (p.pos.z + m.pos.z) / 2 : p.pos.z; return { ...this.clear(g, { x, y: p.pos.y + 1.0, z }, p.yaw + 0.5, m ? 4.1 : 2.95, 0.2, false), soft: 1.9 }; }
+    return null;
   }
   private clear(g: Game, look: V3, yaw: number, d: number, up: number, cut: boolean): { pos: V3; look: V3; cut: boolean } {
     const x = Math.sin(yaw), z = Math.cos(yaw), l = Math.hypot(1, up), h = g.physics.cast(look, x / l, up / l, z / l, d + 0.3, true), r = h ? Math.max(0.9, h.dist - 0.3) : d;

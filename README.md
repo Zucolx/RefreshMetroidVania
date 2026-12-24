@@ -111,7 +111,8 @@ Viajan tres. Cuando se une alguien más, siéntate en una mesa y pulsa la tecla 
 - **Enemigos del Asentamiento:** el Chatarrín marca dónde va a caer; si lo esquivas, queda panza arriba y recibe casi el doble. La mochila del goblin chispero estalla un segundo después de vencerlo: aléjate o mándalo contra los suyos.
 - **Enemigos del Bosque espinoso:** la zarza corta el paso y pincha; se quita a golpes o con fuego. Hay rosales que respiran: lanzan una liana recta que se esquiva de lado o se corta de un tajo. El goblin pálido dispara de lejos y huye si te acercas.
 - **Enemigos de la Fragua y el Volcán:** el lagarto se acerca a saltitos y escupe una llamarada; un tajo cuando se le hincha la garganta le hace tragársela, y a veces se atraganta él solo. El gólem de lava es lento, quema de cerca y estalla dos segundos después de caer, salvo que el agua lo vuelva piedra. La hiena de fuego ronda, se ríe y embiste en línea recta.
-- **Mesas:** al sentarte recuperas vida y maná, se guarda la partida, se descubre el mapa y puedes viajar allí desde el menú.
+- **Mesas:** al sentarte recuperas vida y maná, se guarda la partida, se descubre el mapa y puedes viajar allí desde el menú. Se sienta el equipo entero: comen, beben y, si te quedas mirando, se levantan por turnos a actuar mientras los demás aplauden.
+- **Descansar:** quédate quieto unos segundos lejos del peligro y cada personaje se entretiene a su manera. Hay dos animaciones por cabeza (afilar la espada, tocar la ocarina, leer, hacer malabares, pintar un cuadro, coser la camiseta…) y un baile si viajan los dos slimes. La cámara da la vuelta para verlo; se puede quitar en *Opciones*.
 
 La partida se guarda sola al descansar, al terminar una escena y al recoger tesoros. Si el juego va lento, primero baja un poco la resolución y la recupera cuando puede; solo si no basta, baja la calidad (se puede desactivar en *Opciones*).
 
