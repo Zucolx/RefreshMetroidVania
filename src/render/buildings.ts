@@ -15,7 +15,7 @@ import { valleyBuilding } from './valley-buildings.ts';
 import { forgeBuilding, forgeLive } from './forge-buildings.ts';
 import { moorBuilding, moorLive, spire } from './moor-buildings.ts';
 import { harborBuilding, harborLive } from './harbor-buildings.ts';
-import { toon } from './toon.ts';
+import { seeThrough, toon } from './toon.ts';
 import { foliage, leafDepth, leafMaterial, type Blob } from './trees.ts';
 
 const TIMBER = '#6b4a35', STONE = '#a7a3a6', DARK = '#4b3a34', GOLD = '#c5a059', WINE = '#7a1c33';
@@ -227,7 +227,7 @@ export class Buildings {
     for (const [i, q] of live.wires) { const o = new THREE.Mesh(mergeGeometries(q), wire()); this.wires[i] = o.material; g.add(o); }
     if (leafy.length) { g.add(bushes(leafy)); yield; }
     if (lit.length) g.add(halos(lit));
-    if (this.harbor.kits) { const H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm], [K.grim, H.grim, mat], [K.heart, H.heart, mat], [K.heartGlow, H.heart, gm], [K.lid, H.lid, mat]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = H.heart.visible = H.lid.visible = false; g.add(H.shut, H.free, H.night, H.grim, H.heart, H.lid); H.kits = null; }
+    if (this.harbor.kits) { const poleMat = toon({ vertexColors: true, rim: 0.12, key: 'palo', patch: (s) => seeThrough(s, '#include <color_fragment>') }), H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm], [K.grim, H.grim, mat], [K.heart, H.heart, mat], [K.heartGlow, H.heart, gm], [K.lid, H.lid, mat], [K.poles, g, poleMat]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = H.heart.visible = H.lid.visible = false; g.add(H.shut, H.free, H.night, H.grim, H.heart, H.lid); H.kits = null; }
   }
   /** Canal y horno de la Fragua enana. */ readonly forge = forgeLive(); /** Rueda de la caravana del Páramo. */ readonly moor = moorLive(); /** Tablones, banderines y farolillos del puerto. */ readonly harbor = harborLive();
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;

@@ -119,7 +119,7 @@ export const CONFIG = {
   sunny: {
     damage1: 11, damage3: 17, duration1: 0.27, duration2: 0.27, duration3: 0.36, comboWindow: 0.4, range: 2.75,
     chargeDelay: 0.25, chargeTime: 0.35, crossDamage: 22, crossTime: 0.4, crossRange: 3.6, crossLunge: 11,
-    shotDamage: 9, shotSpeed: 44, shotRange: 23, shotTime: 0.3, recoil: 17,
+    shotDamage: 8, shotSpeed: 44, shotRange: 23, shotTime: 0.3, recoil: 17,
     cannonTime: 0.95, cannonDamage: 44, cannonRadius: 3.2, cannonSpeed: 30, cannonGravity: 13, cannonRange: 24, cannonRecoil: 13,
     swapTime: 0.26, swapCooldown: 0.4, parrotDamage: 14, parrotSpeed: 23, parrotTargets: 3, parrotRange: 20,
     waveSpeed: 24, waveTurn: 2.7, waveDamage: 16,

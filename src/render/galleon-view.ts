@@ -16,7 +16,7 @@ const rail = (z: number): number => (z <= -14.005 ? F.poop + 1.1 : z < 18 ? F.de
 const ZS = [HULL.stern - 0.9, -22, -18, -14.01, -14, -11, PORT.z0, PORT.z1, -1, 3, 7, 11, 14.5, 18, 19.2, 21.5, 24, 26.5, 28.6, HULL.bow];
 
 export function drawGalleon(k: StaticKit, G: StaticKit, L: NonNullable<HarborLive['kits']>, glow: Glow): void {
-  hull(k, G, glow); decks(k); below(k, G, glow); bulkhead(k); above(k, G, glow); rig(k); sails(L); raft(k);
+  hull(k, G, glow); decks(k); below(k, G, glow, L.poles); bulkhead(k); above(k, G, glow); rig(k, L.poles); sails(L); raft(k);
   // Escotilla que cierran durante el duelo
   const [x0, x1, z0, z1] = WELLS.deck, c: V = [(x0 + x1) / 2, F.deck - 0.02, (z0 + z1) / 2]; for (let i = 0; i < 12; i++) L.lid.box(0.16, 0.2, z1 - z0 + 0.3, PLANK2, [x0 + 0.16 + i * (x1 - x0 - 0.3) / 11, c[1], c[2]]); for (let i = 0; i < 22; i++) L.lid.box(x1 - x0 + 0.2, 0.14, 0.14, PLANK, [c[0], c[1] + 0.06, z0 + 0.2 + i * (z1 - z0 - 0.4) / 21]);
 }
@@ -25,7 +25,7 @@ function hull(k: StaticKit, G: StaticKit, glow: Glow): void {
   const ys = (z: number): number[] => [-9, -7.6, -5.6, -3, -0.6, 1.2, 3, 5.2, F.guns, F.guns + 3.1, F.deck + 0.05, rail(z)], C = ['#3f5a54', '#476660', '#4f6e66', '#486862', '#8a5a44', OAK2, OAK, OAK2, OAK, DARK, '#8a3a34'];
   for (const s of [-1, 1]) for (let i = 0; i < ZS.length - 1; i++) {
     const a = ZS[i], c = ZS[i + 1], A = ys(a), B = ys(c); if (c - a < 0.1) { k.box(0.9, F.poop - F.deck, 0.3, OAK2, [s * 8.1, (F.poop + F.deck) / 2 + 1.1, -14]); continue; }
-    for (let j = 0; j < A.length - 1; j++) { const hole = s > 0 && a === PORT.z0 && j === 8; if (hole) continue; const q: V[][] = [[[s * beam(a, A[j]), A[j], a], [s * beam(a, A[j + 1]), A[j + 1], a]], [[s * beam(c, B[j]), B[j], c], [s * beam(c, B[j + 1]), B[j + 1], c]]]; k.add(sheet(q, s > 0), C[j], [0, 0, 0], undefined, { jitter: 0.05 }); if (j > 5) { const t = 0.92, n = q.map((r) => r.map(([x, y, z]): V => [x - s * Math.min(t, Math.abs(x)), y, z])); k.add(sheet(n, s < 0), j === 9 ? '#8a6a50' : '#9a7a5c', [0, 0, 0], undefined, { jitter: 0.05 }); } }
+    for (let j = 0; j < A.length - 1; j++) { const hole = s > 0 && a === PORT.z0 && j === 8; if (hole) continue; const q: V[][] = [[[s * beam(a, A[j]), A[j], a], [s * beam(a, A[j + 1]), A[j + 1], a]], [[s * beam(c, B[j]), B[j], c], [s * beam(c, B[j + 1]), B[j + 1], c]]]; k.add(sheet(q, s > 0), C[j], [0, 0, 0], undefined, { jitter: 0.05 }); if (j > 4) { const t = 0.92, n = q.map((r) => r.map(([x, y, z]): V => [x - s * Math.min(t, Math.abs(x)), y, z])); k.add(sheet(n, s < 0), j === 9 ? '#8a6a50' : '#9a7a5c', [0, 0, 0], undefined, { jitter: 0.05 }); } }
   }
   // Cintones dorados y regala
   for (const s of [-1, 1]) { for (const [y, r, c] of [[3, 0.17, OAK2], [F.guns - 0.1, 0.2, GOLD], [F.deck - 0.3, 0.24, GOLD]] as const) for (let i = 0; i < ZS.length - 1; i++) { const a = ZS[i], b = ZS[i + 1]; if (b - a < 0.1) continue; const p: V = [s * beam(a, y), y, a], q: V = [s * beam(b, y), y, b]; bar(k, p, q, r, c); } for (let i = 0; i < ZS.length - 1; i++) { const a = ZS[i], b = ZS[i + 1]; if (b - a < 0.1) continue; bar(k, [s * (beam(a, 12) - 0.45), rail(a), a], [s * (beam(b, 12) - 0.45), rail(b), b], 0.5, '#8a6a50', 0.16); } }
@@ -49,7 +49,8 @@ const endAt = (x: number): number => { for (let z = HULL.bow - 0.8; z > HULL.wai
 function stairs(k: StaticKit, x: number, w: number, z0: number, y0: number, z1: number, y1: number): void { const n = Math.round(Math.abs(y1 - y0) / 0.36), s = Math.sign(z1 - z0); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; k.box(w - 0.24, 0.11, Math.abs(z1 - z0) / n + 0.14, i % 2 ? PLANK : PLANK2, [x, lerp(y0, y1, t) + 0.02, lerp(z0, z1, t)]); } for (const e of [-1, 1]) bar(k, [x + e * w / 2, y0 - 0.1, z0], [x + e * w / 2, y1 - 0.1, z1], 0.16, DARK, 0.46); void s; }
 
 function decks(k: StaticKit): void {
-  boards(k, -HULL.w, HULL.w, HULL.stern, 24, F.hold, '#8a6e54', '#7c624a', true);
+  k.box(15.9, 0.1, 44, DARK, [0, F.hold - 0.3, -4]); k.box(10.6, 0.1, 6, DARK, [0, F.hold - 0.3, 21]); // el fondo, bajo las juntas
+  boards(k, -8.1, 8.1, HULL.stern, 24, F.hold, '#8a6e54', '#7c624a', true);
   for (const [y, w, [x0, x1, z0, z1], a, b] of [[F.guns, HULL.w, WELLS.hold, PLANK2, '#94724e'], [F.deck, 8.4, WELLS.deck, '#cfae84', '#c09c72']] as const) { const inner = x0 > 0 ? x0 : x1, L = x0 > 0 ? [-w, inner, inner, w] : [inner, w, -w, inner]; boards(k, L[0], L[1], HULL.stern, 28.6, y, a, b, true); boards(k, L[2], L[3], HULL.stern, z0, y, a, b); boards(k, L[2], L[3], z1, 28.6, y, a, b, true); for (const q of [z0, z1]) k.box(x1 - x0, 0.44, 0.16, DARK, [(x0 + x1) / 2, y - 0.2, q]); k.box(0.16, 0.44, z1 - z0, DARK, [inner, y - 0.2, (z0 + z1) / 2]); }
   // Baos y cuadernas
   for (const y of [F.guns, F.deck]) for (let z = -24; z < 24; z += 3.4) { const [x0, x1, z0, z1] = y === F.guns ? WELLS.hold : WELLS.deck, w = beam(z, y) - 0.9, cut = z > z0 - 0.2 && z < z1 + 0.2; const a = cut && x0 < 0 ? x1 : -w, b = cut && x0 > 0 ? x0 : w; k.box(b - a, 0.3, 0.34, DARK, [(a + b) / 2, y - 0.52, z]); } for (const s of [-1, 1]) for (let z = -24; z < 24; z += 3.4) for (const [y0, y1] of [[F.hold, F.guns - 0.4], [F.guns, F.deck - 0.4]]) { if (s > 0 && y0 === F.guns && z > PORT.z0 - 0.4 && z < PORT.z1 + 0.4) continue; k.box(0.3, y1 - y0, 0.34, DARK, [s * (beam(z, y0) - 1.05), (y0 + y1) / 2, z]); }
@@ -61,9 +62,9 @@ function decks(k: StaticKit): void {
 /** Cañón de costado, de pie en su cureña. */
 export function cannon(k: StaticKit, p: V, yaw: number, s = 1): void { k.sub(() => { for (const e of [-1, 1]) { k.box(0.16, 0.62, 1.7, '#8a3a34', [e * 0.42, 0.56, -0.15]); for (const z of [-0.8, 0.5]) k.cyl(0.24, 0.24, 0.16, DARK, [e * 0.56, 0.24, z], [0, 0, PI / 2], 11); } k.box(0.8, 0.16, 1.3, '#7a302c', [0, 0.36, -0.2]); k.cyl(0.24, 0.36, 2.3, IRON, [0, 0.98, 0.5], [PI / 2, 0, 0], 14, { top: IRONHI }); k.ball(0.36, IRON, [0, 0.98, -0.66], [1, 1, 0.8], 12); k.ball(0.13, IRON, [0, 0.98, -1.04], [1, 1, 1], 8); for (const z of [-0.2, 0.6, 1.5]) k.cyl(0.35 - z * 0.045, 0.35 - z * 0.045, 0.12, z > 1.4 ? IRONHI : GOLD, [0, 0.98, z], [PI / 2, 0, 0], 14); k.cyl(0.17, 0.17, 0.05, '#15161a', [0, 0.98, 1.65], [PI / 2, 0, 0], 12); }, p, [0, yaw, 0]); void s; }
 
-function below(k: StaticKit, G: StaticKit, glow: Glow): void {
+function below(k: StaticKit, G: StaticKit, glow: Glow, P: StaticKit): void {
   const lamp = (x: number, y: number, z: number, c = '#ffb85a', r = 5) => { k.cyl(0.015, 0.015, 0.5, IRON, [x, y + 0.5, z], undefined, 4); lantern(k, G, [x, y, z], 1.15, c); glow(x, y, z, r, c); };
-  for (const [s, z] of GUNS) cannon(k, [s * 6.5, F.guns, z], s * PI / 2); for (const [x, z] of [[-1.6, -18], [1.8, -8.4], [-1.4, 3], [0.6, 12], [2.6, 20]] as const) lamp(x, F.guns + 3.15, z); for (const [x, z] of [[1.8, -20], [-2.4, -8], [2.2, 1], [-1.6, 13]] as const) lamp(x, F.hold + 3.1, z, '#ffa04a', 5.4);
+  for (const [s, z] of GUNS) cannon(k, [s * 6.5, F.guns, z], s * PI / 2); for (const [x, z] of [[-4.4, -18], [4.6, -9], [-4.4, 3.2], [-3.8, 12.6], [4, 20]] as const) lamp(x, F.guns + 3.15, z); for (const [x, z] of [[4.6, -19], [-4.2, -5.6], [4.8, 0.4], [-4.4, 12]] as const) lamp(x, F.hold + 3.1, z, '#ffa04a', 5.4);
   // Bodega: carga, hamacas, y lo que dejó el mar
   for (const [x, z, w, d, h] of [[-5.6, -21, 3.4, 5, 1.7], [-6, -9, 2.6, 3, 1.5], [5.6, -14, 3, 4, 1.7], [-6, 6, 2.6, 4, 1.6]] as const) { const nx = Math.max(1, Math.round(w / 1.25)), nz = Math.max(1, Math.round(d / 1.25)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const q = hash(i * 7 + j, Math.round(z)), X = x - w / 2 + (i + 0.5) * w / nx, Z = z - d / 2 + (j + 0.5) * d / nz; if (q < 0.45) crate(k, X, F.hold, Z, 1.12, (q - 0.2) * 0.5); else for (const [a, b] of [[0, 0]]) barrel(k, X + a, F.hold, Z + b, 1.32); if (h > 1.55 && q > 0.2 && q < 0.8) crate(k, X, F.hold + (q < 0.45 ? 1.12 : 1.32), Z, 0.72, q * 2); } }
   crate(k, -1.5, F.hold, 19.5, 1.25, 0.1); crate(k, 0, F.hold, 19.4, 1.28, -0.05, '#8a3a34'); crate(k, 1.5, F.hold, 19.6, 1.2, 0.2); barrel(k, 2.4, F.hold, 20.6, 1.2); for (let i = 0; i < 4; i++) k.box(0.5, 0.08, 0.03, BONE, [0, F.hold + 0.5 + i * 0.001, 18.74], [0, 0, i * PI / 4]);
@@ -71,7 +72,7 @@ function below(k: StaticKit, G: StaticKit, glow: Glow): void {
   for (let i = 0; i < 26; i++) { const z = -24 + hash(i, 12) * 44, x = (hash(i, 13) - 0.5) * 11; if (i % 3) k.ball(0.1 + hash(i, 14) * 0.12, '#e8c04a', [x, F.hold + 0.04, z], [1, 0.25, 1], 7); else k.ball(0.18, BONE, [x, F.hold + 0.14, z], [1, 0.9, 1.1], 8); } net(k, [-7, F.hold + 3.2, -15], 5, 2.4, PI / 2);
   // Cubierta de cañones: balas, mesa del rancho y cartuchos
   for (const [x, z] of [[-3.7, -22.8], [3.6, -16.6], [-4.2, 8.3], [3.4, 17.6]] as const) for (let i = 0; i < 10; i++) { const y = i < 6 ? 0 : i < 9 ? 1 : 2, q = i < 6 ? i : i < 9 ? i - 6 : 0; k.ball(0.17, '#2e3038', [x + (q % 3) * 0.34 + y * 0.17, F.guns + 0.17 + y * 0.28, z + Math.floor(q / 3) * 0.32 + y * 0.12], [1, 1, 1], 10, { top: '#5a5e6a' }); }
-  for (const [x, z] of [[2.6, 20.8], [1.6, 21.6], [-1.4, -24.6]] as const) barrel(k, x, F.guns, z, 1.15); crate(k, 0.2, F.guns, -24.4, 1, 0.3); crate(k, -2.6, F.guns, -24.8, 0.9, 0.8); coil(k, 3.4, F.guns, -2.6, 0.5); coil(k, -3, F.guns, 18.8, 0.55); for (const x of [-1.6, 1.4]) { k.cyl(0.26, 0.26, F.deck - F.guns - 0.4, DARK, [x * 1.6, (F.deck + F.guns - 0.4) / 2, x < 0 ? -10 : 9.4], undefined, 9); }
+  for (const [x, z] of [[2.6, 20.8], [1.6, 21.6], [-1.4, -24.6]] as const) barrel(k, x, F.guns, z, 1.15); crate(k, 0.2, F.guns, -24.4, 1, 0.3); crate(k, -2.6, F.guns, -24.8, 0.9, 0.8); coil(k, 3.4, F.guns, -2.6, 0.5); coil(k, -3, F.guns, 18.8, 0.55); for (const x of [-1.6, 1.4]) { P.cyl(0.26, 0.26, F.deck - F.guns - 0.4, DARK, [x * 1.6, (F.deck + F.guns - 0.4) / 2, x < 0 ? -10 : 9.4], undefined, 9); }
 }
 
 /** Mamparo de proa, entre la bodega y el pañol del ancla. */
@@ -92,9 +93,9 @@ function above(k: StaticKit, G: StaticKit, glow: Glow): void {
   k.cyl(0.08, 0.08, 2, OAK2, [-1.1, F.fore + 1, 20.4], undefined, 7); k.cyl(0.08, 0.08, 2, OAK2, [1.1, F.fore + 1, 20.4], undefined, 7); k.box(2.8, 0.2, 0.3, OAK2, [0, F.fore + 2.05, 20.4]); k.add(new THREE.LatheGeometry([[0, 0.5], [0.14, 0.48], [0.2, 0.3], [0.26, 0.1], [0.38, 0], [0.36, 0]].map(([r, h]) => new THREE.Vector2(r, h)), 14), GOLD, [0, F.fore + 1.35, 20.4]);
 }
 
-function rig(k: StaticKit): void {
+function rig(k: StaticKit, P: StaticKit): void {
   for (const [i, [z, top]] of MASTS.entries()) {
-    const y0 = i === 2 ? F.poop : F.deck; k.cyl(0.4, 0.62, top - F.hold, '#7c5c44', [0, (top + F.hold) / 2, z], undefined, 11); k.cyl(0.18, 0.34, 8, '#7c5c44', [0, top + 4, z], undefined, 9); for (let y = y0 + 2; y < top - 1; y += 3.4) k.cyl(0.58, 0.58, 0.26, ROPE, [0, y, z], undefined, 11);
+    const y0 = i === 2 ? F.poop : F.deck; P.cyl(0.4, 0.62, top - F.hold, '#7c5c44', [0, (top + F.hold) / 2, z], undefined, 11); k.cyl(0.18, 0.34, 8, '#7c5c44', [0, top + 4, z], undefined, 9); for (let y = y0 + 2; y < top - 1; y += 3.4) P.cyl(0.58, 0.58, 0.26, ROPE, [0, y, z], undefined, 11);
     // Cofa: cesta redonda
     k.cyl(2.3, 1.5, 0.5, OAK, [0, top - 0.25, z], undefined, 14, { top: PLANK }); for (let q = 0; q < 14; q++) { const a = q / 14 * PI * 2; if (Math.abs(Math.sin(a)) < 0.3 && (i === 0 && Math.cos(a) > 0 || i === 1 && Math.cos(a) < 0)) continue; k.box(0.12, 0.8, 0.12, OAK2, [Math.sin(a) * 2.2, top + 0.4, z + Math.cos(a) * 2.2]); } k.box(4.4, 0.12, 4.4, PLANK, [0, top - 0.06, z]);
     // Obenques con flechastes

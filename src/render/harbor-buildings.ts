@@ -14,7 +14,7 @@ import { toon } from './toon.ts';
 const PI = Math.PI, TIMBER = '#96745a', PLANK = '#b08c66', PLANK2 = '#9c7a56', DARKWOOD = '#5c4636', ROPE = '#d2b884', IRON = '#4e545e', IRONHI = '#7c8490', LIME = '#f4ead6', LIMEHI = '#fffaf0', STONE = '#d6cebc', STONE2 = '#bcb29e', STONE3 = '#a89e8c', GOLD = '#c5a059', SALT = '#f7f4ee', BONE = '#efe4cc';
 type V = [number, number, number];
 /** Piezas que aparecen o desaparecen: pueblo tomado, pueblo libre y noche de fiesta. */
-export interface HarborLive { shut: THREE.Group; free: THREE.Group; night: THREE.Group; kits: { shut: StaticKit; free: StaticKit; freeGlow: StaticKit; night: StaticKit; nightGlow: StaticKit; grim: StaticKit; heart: StaticKit; heartGlow: StaticKit; lid: StaticKit } | null; /** El galeón, de los ahogados o de Sunny, y la escotilla que cierra durante la pelea. */ grim: THREE.Group; heart: THREE.Group; lid: THREE.Group; mill: THREE.Object3D | null; /** Resplandor de los farolillos. */ lamps: Lit[] }
+export interface HarborLive { shut: THREE.Group; free: THREE.Group; night: THREE.Group; kits: { shut: StaticKit; free: StaticKit; freeGlow: StaticKit; night: StaticKit; nightGlow: StaticKit; grim: StaticKit; heart: StaticKit; heartGlow: StaticKit; lid: StaticKit; /** Palos y puntales: se vuelven de trama si tapan al personaje. */ poles: StaticKit } | null; /** El galeón, de los ahogados o de Sunny, y la escotilla que cierra durante la pelea. */ grim: THREE.Group; heart: THREE.Group; lid: THREE.Group; mill: THREE.Object3D | null; /** Resplandor de los farolillos. */ lamps: Lit[] }
 export const harborLive = (): HarborLive => ({ shut: new THREE.Group(), free: new THREE.Group(), night: new THREE.Group(), grim: new THREE.Group(), heart: new THREE.Group(), lid: new THREE.Group(), kits: null, mill: null, lamps: [] });
 
 const curve = (p: V[]) => new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q)));
@@ -81,7 +81,7 @@ export function sail(k: StaticKit, x: number, y: number, z: number, w: number, h
 
 /** Dibuja una construcción del puerto. Devuelve false si no es suya. */
 export function harborBuilding(k: StaticKit, G: StaticKit, b: Building, l: Level, g: THREE.Group, lit: Lit[], live: HarborLive): boolean {
-  const s = b.s ?? 1, hs = Math.abs(Math.round(b.x * 3 + b.z * 7)); k.at(b.x, b.y, b.z, b.yaw, s); G.at(b.x, b.y, b.z, b.yaw, s); live.kits ??= { shut: new StaticKit(), free: new StaticKit(), freeGlow: new StaticKit(), night: new StaticKit(), nightGlow: new StaticKit(), grim: new StaticKit(), heart: new StaticKit(), heartGlow: new StaticKit(), lid: new StaticKit() }; const L = live.kits; for (const q of Object.values(L)) q.at(b.x, b.y, b.z, b.yaw, s);
+  const s = b.s ?? 1, hs = Math.abs(Math.round(b.x * 3 + b.z * 7)); k.at(b.x, b.y, b.z, b.yaw, s); G.at(b.x, b.y, b.z, b.yaw, s); live.kits ??= { shut: new StaticKit(), free: new StaticKit(), freeGlow: new StaticKit(), night: new StaticKit(), nightGlow: new StaticKit(), grim: new StaticKit(), heart: new StaticKit(), heartGlow: new StaticKit(), lid: new StaticKit(), poles: new StaticKit() }; const L = live.kits; for (const q of Object.values(L)) q.at(b.x, b.y, b.z, b.yaw, s);
   const world = (x: number, y: number, z: number): V => { const c = Math.cos(b.yaw), w = Math.sin(b.yaw); return [b.x + (x * c + z * w) * s, b.y + y * s, b.z + (z * c - x * w) * s]; }, glow = (x: number, y: number, z: number, r: number, c: string) => { const [X, Y, Z] = world(x, y, z); lit.push({ x: X, y: Y, z: Z, r: r * s, c }); };
   switch (b.type) {
     case 'seagate': {

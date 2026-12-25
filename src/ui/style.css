@@ -92,6 +92,8 @@ input[type=range] { accent-color: var(--pri); width: 100%; height: 22px; } .seg 
   .dlg { bottom: 12px; min-height: 96px; padding: 20px 22px 14px; } .dlg p { font-size: 16px; } .dlg .who { font-size: 14px; top: -15px; padding: 4px 14px; } .opts { margin-top: 8px; } .opts .btn { font-size: 14px; padding: 7px 14px; } .banner { padding: 10px 12vw; } .banner h2 { font-size: 21px; } .banner p { font-size: 14px; } .hint { left: auto; right: 12px; top: 64px; bottom: auto; transform: none; width: 260px; } .intro { padding-bottom: 5vh; } .intro p { font-size: 17px; }
   .win section.wide { grid-template-columns: minmax(0, 1fr) 150px; padding: 10px; gap: 10px; } .map { max-width: calc(96vh - 76px); } .mapside .btn { padding: 6px 8px; font-size: 12px; min-width: 0; } .mapside p, .mapside small { font-size: 12px; }
 }
+/* Apaisado y con botones: entre la palanca y los botones, para no taparlos. */
+@media (max-height: 520px) and (orientation: landscape) { .hint { left: 50%; right: auto; top: auto; bottom: 8px; transform: translateX(-50%); width: min(330px, 40vw); font-size: 12.5px; line-height: 1.35; padding: 7px 12px; } }
 @media (prefers-reduced-motion: reduce) { .map .goal, .dlg .next.on, .coins.pop b { animation: none; } .banner, .hint { transition: none; } }
 
 /* --- Equipo --- */

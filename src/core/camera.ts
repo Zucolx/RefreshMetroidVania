@@ -36,7 +36,7 @@ export class FollowCamera {
   private pivot: V3 = { x: 0, y: 0, z: 0 };
   private zoom = 1;
   private dist = C.camera.distance;
-  private clip = C.camera.distance;
+  private clip = C.camera.distance; /** Cuánto se respeta el encuadre de grupo: baja con la cámara encajonada. */ private tight = 1;
   private manual = 0;
   private recentering = 0; private goal: number | null = null;
   /** Cuánto pesa el encuadre de combate (0…1). */
@@ -99,7 +99,7 @@ export class FollowCamera {
       // De cerca, más de lado y desde más arriba: el personaje no tapa al enemigo.
       const near = clamp(1 - (d - 1.5) / 5, 0, 1);
       if (this.manual <= 0 && d > 0.8) this.yaw = dampAngle(this.yaw, yawOf(dx, dz) + (this.side || 0.2 + near * 0.4), K.lockFollow, dt);
-      const k = Math.min(0.35, 3.5 / Math.max(d, 1));
+      const k = Math.min(0.35, 3.5 / Math.max(d, 1)) * this.tight;
       px += dx * k; pz += dz * k; py += clamp(s.target.y - py, -2, 4) * 0.35;
       dist += Math.min(d, 18) * 0.12;
       pitch += near * 0.08; ox *= 0.4; oz *= 0.4;
@@ -127,7 +127,8 @@ export class FollowCamera {
     // Con el ratón, la inclinación que elijas dura; en combate la cámara vuelve a subir.
     if (this.manual <= 0) this.pitch = damp(this.pitch, pitch, s.free && !fighting && !s.interest ? 0.5 : 2.5, dt);
     for (const [k, v] of [['x', ox], ['y', oy], ['z', oz]] as const) this.off[k] = damp(this.off[k], v, 3, dt);
-    px += this.off.x; py += this.off.y; pz += this.off.z;
+    // Con poco sitio detrás, el encuadre de grupo cede: lo primero es no perder al personaje.
+    { const t = clamp((this.clip - 1.6) / 3.6, 0, 1); this.tight = damp(this.tight, t, t < this.tight ? 9 : 2, dt); } const w = this.tight; px += this.off.x * w; py += this.off.y * w; pz += this.off.z * w;
     this.pitch = clamp(this.pitch, -0.45, 1.35);
     this.yaw = wrap(this.yaw);
 
@@ -172,7 +173,7 @@ export class FollowCamera {
     this.pos = { x: p.x + dx * d, y: p.y + dy * d, z: p.z + dz * d };
     // Subida a una pared mira un poco más allá del personaje: si no, solo se vería suelo.
     // El personaje nunca baja de 21° por debajo del centro: de cerca, el encuadre de combate cede.
-    const s0 = Math.sin(this.yaw), c0 = Math.cos(this.yaw), ahead = this.off.x * s0 + this.off.z * c0, v = dy * d, h = d * cp, low = Math.atan2(v, h - ahead) - 0.37, most = low > 0.04 ? v / Math.tan(low) - h : 99;
+    const s0 = Math.sin(this.yaw), c0 = Math.cos(this.yaw), ahead = (this.off.x * s0 + this.off.z * c0) * this.tight, v = dy * d, h = d * cp, low = Math.atan2(v, h - ahead) - 0.37, most = low > 0.04 ? v / Math.tan(low) - h : 99;
     const far = Math.max(-Math.max(0, ahead) - 0.5, Math.min(this.lift * 4.6, most)); this.look = { x: p.x + s0 * far, y: p.y, z: p.z + c0 * far };
     if (this.shakeT > 0) {
       this.shakeT -= dt;

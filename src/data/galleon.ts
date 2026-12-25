@@ -73,10 +73,10 @@ export function galleon(o: Parts, height: (x: number, z: number) => number, GX: 
 
   // --- Bodega: toneles, hamacas y los que no se enteraron de que la fiesta acabó ---
   for (const [x, z, w, d, h] of [[-5.6, -21, 3.4, 5, 1.7], [-6, -9, 2.6, 3, 1.5], [5.6, -14, 3, 4, 1.7], [-6, 6, 2.6, 4, 1.6], [0, 19.5, 5, 2.4, 1.3]] as const) box(x - w / 2, x + w / 2, F.hold, F.hold + h, z - d / 2, z + d / 2);
-  pirate(-2, F.hold, -4, 'b1'); pirate(2.6, F.hold, -9, 'b1'); pirate(-1.6, F.hold, 9, 'b1'); pirate(1, F.hold, -17, 'b1', true); put('relic', 'mecha', 0, F.hold + 1.3, 19.4, { needs: 'camp:b1' }); loot('bodega', 4.6, F.hold, -23.6, -0.6, { gives: 'heart', coins: 110, lock: 'camp:b1' });
+  pirate(-2, F.hold, -4, 'b1'); pirate(2.6, F.hold, -9, 'b1'); pirate(-1.6, F.hold, 9, 'b1'); pirate(1, F.hold, -17, 'b1', true); put('relic', 'mecha', 0, F.hold + 0.6, 18.1, { needs: 'camp:b1' }); loot('bodega', 4.6, F.hold, -23.6, -0.6, { gives: 'heart', coins: 110, lock: 'camp:b1' });
   // --- Cubierta de cañones: cuatro muertos de guardia y una pieza aún cargada, mirando a la reja ---
   gunner(2.4, F.guns, 15.4, 'b2'); gunner(-1, F.guns, -22, 'b2'); pirate(-3, F.guns, 6, 'b2'); pirate(1.6, F.guns, -14, 'b2'); pirate(-5, F.guns, 1, 'b2');
-  put('shipgun', 'reja', -5.8, F.guns, -19.4, { r: 2.6 }); { const p = local(b, -5.8, 0, -19.4); post(p.x, F.guns, p.z, 0.8, 1.4, true, 'wood'); } loot('canones', -4.4, F.guns, 20.6, 2.7, { gives: 'heart', coins: 80, lock: 'camp:b2' });
+  put('shipgun', 'reja', -5.8, F.guns, -19.4, { r: 3.3 }); { const p = local(b, -5.8, 0, -19.4); post(p.x, F.guns, p.z, 0.8, 1.4, true, 'wood'); } loot('canones', -4.4, F.guns, 20.6, 2.7, { gives: 'heart', coins: 80, lock: 'camp:b2' });
   { const p = local(b, 4.4, F.guns, -21.6); tables.push({ name: 'Rancho del galeón', ...p, yaw: b.yaw + 0.7 }); }
   // --- Camarote, timón y lo que se lee por ahí ---
   box(-7.4, -3.4, F.deck, F.deck + 0.9, -25.6, -22.6); box(1, 4.4, F.deck, F.deck + 1, -20.8, -19); loot('camarote', 5.8, F.deck, -24, -0.8, { gives: 'heart', coins: 150 }); put('inspect', 'mapa-sunny', 2.7, F.deck + 1, -18.6, { name: 'Mapa a medio pintar', r: 2.2, text: 'Un mapa del mar entero, copiado a mano. Las rutas del capitán están tachadas. Encima, con otra tinta: «Aquí, delfines. Aquí, dicen que no hay nada: ¡IR!».' });
