@@ -116,6 +116,12 @@ export const CONFIG = {
     entryDamage: 18, entryRadius: 5,
   },
   /** Sunny (cifras de RE·IMAGE en metros). */
+  clockmaker: {
+    damage1: 8, damage3: 13, duration1: 0.28, duration3: 0.4, comboWindow: 0.42, range: 2.75, /** Parte del golpe que se repite, y cuándo. */ echo: 0.5, echoDelay: 0.3,
+    chargeDelay: 0.28, chargeTime: 0.5, strike: 20, bubbleRadius: 4.4, bubbleTime: 3.6, bubbleReach: 9, /** Velocidad de los disparos enemigos dentro de la burbuja. */ bubbleShots: 0.25,
+    needle: 14, needleBounce: 19, markTime: 5, markCooldown: 5, rewindInvuln: 0.6,
+    gearSpeed: 23, gearTurn: 2.4, gearDamage: 14, stasisLife: 2.6, stasis: 1.4, enterSlow: 2.4,
+  },
   sunny: {
     damage1: 11, damage3: 17, duration1: 0.27, duration2: 0.27, duration3: 0.36, comboWindow: 0.4, range: 2.75,
     chargeDelay: 0.25, chargeTime: 0.35, crossDamage: 22, crossTime: 0.4, crossRange: 3.6, crossLunge: 11,
@@ -212,7 +218,13 @@ export const CONFIG = {
   dive: { speed: 6.6, fast: 9.6, accel: 22, dash: 19, turn: 9, volley: 0.34, bubble: 12 },
   /** La capitana Sunny como jefa. `roll`: probabilidad de esquivar un golpe; `openMult`: daño que recibe sin aire. */
   sunnyBoss: { hp: 2100, speed: 8.6, slash: 14, cross: 17, crossReach: 3.2, counter: 16, warn: 0.42, thrustWarn: 0.6, thrustTime: 0.36, thrustSpeed: 27, thrust: 21, shot: 9, shotSpeed: 19, cannon: 20, cannonSpeed: 16, cannonWarn: 0.95, bird: 11, birdSpeed: 14, birdEvery: 9, roll: 0.5, rollShots: 0.4, rollEvery: 1.8, tired: 2.1, openMult: 1.7, overboard: 8 },
-  drops: { sunny: [0, 0], weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90], armadillo: [4, 7], troll: [10, 16], eagle: [4, 7], scorpion: [80, 95], pirata: [4, 7], canonero: [7, 11], pirana: [2, 3], tiburon: [90, 110] } as Record<string, [number, number]>,
+  // Castillo del vampiro
+  bat: { hp: 34, range: 11, swoopTime: 0.95, restTime: 1.5, screechDamage: 10, screechSpeed: 13, contactDamage: 9 },
+  /** `sight`: media apertura de tu mirada (radianes); `form`: segundos que tarda en tomar forma a tu espalda; `escape`: cuánto te supera si huyes corriendo; `anger`: probabilidad de que embista al mirarlo. */
+  ghost: { hp: 62, range: 12, lose: 24, sight: 1.25, form: 0.9, speed: 0.8, escape: 1.12, anger: 0.4, contact: 13, charge: 15, chargeDamage: 19 },
+  armor: { hp: 190, speed: 3.7, range: 9.5, reach: 2.7, windup: 0.44, thrust: 18, slam: 26, slamRadius: 3, slamEvery: 4.2, charge: 0.55, air: 0.66, counter: 0.3, counterEvery: 2.6, riposte: 0.36, counterDamage: 14 },
+  conde: { hp: 2500, speed: 5.4, warn: 0.56, reach: 4.1, slash: 17, thrustWarn: 0.6, thrustSpeed: 25, thrust: 23, air: 0.6, slam: 21, slamRadius: 3.6, counter: 18, moon: 13, handsTime: 7.5, handsEvery: 20, long: 1.25, short: 0.72, handWidth: 0.5, hand: 15, tired: 2.8, openMult: 1.6, echo: 0.85 },
+  drops: { bat: [3, 5], ghost: [5, 9], armor: [9, 15], conde: [100, 120], sunny: [0, 0], weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90], armadillo: [4, 7], troll: [10, 16], eagle: [4, 7], scorpion: [80, 95], pirata: [4, 7], canonero: [7, 11], pirana: [2, 3], tiburon: [90, 110] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -286,6 +298,12 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   ] },
   { group: 'Lobo-Dragón', items: [
     ['wolfdragon.claw1', 'Zarpazo: daño', 1, 40, 1], ['wolfdragon.time', 'Zarpazo: ritmo (s)', 0.12, 0.6, 0.01], ['wolfdragon.heat', 'Calor por golpe', 1, 60, 1], ['wolfdragon.furyTime', 'Furia ígnea (s)', 1, 20, 0.5], ['wolfdragon.flameDps', 'Lanzallamas: daño por segundo', 1, 100, 1], ['wolfdragon.pounceSpeed', 'Zarpada: velocidad', 8, 45, 1], ['wolfdragon.runSpeed', 'Carrera a cuatro patas', 10, 45, 1],
+  ] },
+  { group: 'Relojero', items: [
+    ['clockmaker.damage1', 'Llave: daño', 1, 40, 1], ['clockmaker.duration1', 'Llave: ritmo (s)', 0.12, 0.6, 0.01], ['clockmaker.echo', 'Eco: parte del golpe', 0, 2, 0.05], ['clockmaker.echoDelay', 'Eco: retraso (s)', 0.05, 1.5, 0.05], ['clockmaker.bubbleRadius', 'Burbuja: radio', 1.5, 9, 0.1], ['clockmaker.bubbleTime', 'Burbuja: duración (s)', 0.5, 9, 0.1], ['clockmaker.markTime', 'Marca: segundos para volver', 1, 12, 0.5], ['clockmaker.gearSpeed', 'Engranaje: velocidad', 10, 45, 1],
+  ] },
+  { group: 'Castillo del vampiro', items: [
+    ['bat.hp', 'Murciélago: vida', 5, 200, 1], ['ghost.hp', 'Fantasma: vida', 5, 300, 1], ['ghost.anger', 'Fantasma: se enfada al mirarlo', 0, 1, 0.05], ['armor.hp', 'Armadura: vida', 20, 600, 5], ['armor.counter', 'Armadura: devuelve el golpe', 0, 1, 0.05], ['conde.hp', 'Conde: vida', 300, 6000, 50], ['conde.slash', 'Conde: daño del tajo', 1, 60, 1], ['conde.long', 'Conde: velocidad de las agujas', 0.3, 3, 0.05],
   ] },
   { group: 'Sunny', items: [
     ['sunny.damage1', 'Espada: daño', 1, 40, 1], ['sunny.duration1', 'Espada: ritmo (s)', 0.12, 0.6, 0.01], ['sunny.shotDamage', 'Carabina: daño', 1, 40, 1], ['sunny.shotTime', 'Carabina: ritmo (s)', 0.1, 0.8, 0.02], ['sunny.cannonDamage', 'Cañón de mano: daño', 5, 120, 1], ['sunny.cannonTime', 'Cañón de mano: carga (s)', 0.2, 2, 0.05], ['sunny.parrotDamage', 'Loro: daño', 1, 40, 1], ['sunny.waveSpeed', 'Ola: velocidad', 10, 45, 1],

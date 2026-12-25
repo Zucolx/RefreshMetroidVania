@@ -11,6 +11,7 @@ export const IDLE_NAMES: Record<CharId, string[]> = {
   artificiero: ['Ajusta una bomba (con cuidado)…', 'Hace girar la cadena'], alquimista: ['Mezcla pociones…', 'Hace malabares con frascos'],
   rosa: ['Pinta un cuadro…', 'Canta con voz de xilófono…', '¡Baila con el Slime Metálico!'], metal: ['Juega con electricidad…', 'Se vuelve slime para pensar…', '¡Baila con la Slime Rosa!'],
   esgrimista: ['Saluda con la espada', 'Revisa el filo de la hoja'], lobodragon: ['Se desgarra la camiseta…', 'Cose la camiseta rota…'], sunny: ['Otea el horizonte con el catalejo…', 'Silba a su loro ♪'],
+  relojero: ['Consulta su reloj de bolsillo…', 'Ajusta un engranaje…'],
 };
 /** [segundo, nota, duración] de la ocarina, en grados de la escala pentatónica. */
 export const OCARINA: [number, number, number][] = [[0.5, 2, 0.35], [0.9, 4, 0.35], [1.3, 5, 0.7], [2.1, 4, 0.35], [2.5, 2, 0.35], [2.9, 0, 0.8], [3.8, 1, 0.3], [4.15, 2, 0.3], [4.5, 4, 0.45], [5, 2, 0.8]];

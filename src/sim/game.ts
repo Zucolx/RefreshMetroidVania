@@ -16,6 +16,8 @@ import type { EventType, GameEvent } from './events.ts';
 import type { Progress } from './progress.ts';
 import { Props } from './props.ts';
 import { Seeds } from './seeds.ts';
+import { Lifts } from './lifts.ts';
+import type { Clockmaker } from './kits/clockmaker.ts';
 import { Bowling } from './bowling.ts';
 import { Choir } from './choir.ts';
 import type { Floe, PaintWave } from './paint.ts';
@@ -39,7 +41,7 @@ export class Game {
   /** Charcos de ácido y vapores. */
   zones: Zone[] = [];
   events: GameEvent[] = [];
-  props: Props; arenas: Arenas; seeds: Seeds; choir: Choir; /** Bolera de Grum. */ bowling = new Bowling();
+  props: Props; lifts: Lifts; arenas: Arenas; seeds: Seeds; choir: Choir; /** Bolera de Grum. */ bowling = new Bowling();
   /** Ondas de pintura en marcha y placas de hielo sobre el agua. */
   paints: PaintWave[] = []; floes: Floe[] = []; /** Esferas Tesla. */ orbs: Orb[] = [];
   /** Solo en el mundo abierto; el campo de pruebas no tiene historia. */
@@ -72,10 +74,10 @@ export class Game {
     this.props = new Props(this.level.props); this.arenas = new Arenas(this.level.arenas); this.seeds = new Seeds(this); this.choir = new Choir(this.props.of('croaker'));
     this.rng = new Rng(o.seed ?? 7);
     addToPhysics(this.level, this.physics);
-    const s = this.level.start;
+    this.lifts = new Lifts(this.level.lifts, this); const s = this.level.start;
     this.player = new Player(this, { x: s.x, y: this.level.height(s.x, s.z) + 0.05, z: s.z }, s.yaw);
     if (o.progress) this.story = new Story(this, o.progress);
-    this.props.close(this);
+    this.props.close(this); this.lifts.load(this);
     if (o.enemies !== false) for (const sp of this.level.spawns) if (!(sp.unless && this.story?.has(sp.unless)) && (!sp.camp || !this.story?.has('camp:' + sp.camp))) this.wild(sp);
   }
 
@@ -99,13 +101,13 @@ export class Game {
     dt *= C.general.speed;
     this.time += dt;
     // En una escena el mundo sigue, pero nadie pelea.
-    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.player.update(dt, this, emptyFrame(), camYaw); this.idle.update(dt, this, emptyFrame()); this.props.update(dt, this); this.seeds.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
+    if (this.story) { const was = this.story.busy; this.story.update(dt, f); if (was || this.story.busy) { this.lifts.update(dt, this); this.player.update(dt, this, emptyFrame(), camYaw); this.idle.update(dt, this, emptyFrame()); this.props.update(dt, this); this.seeds.update(dt, this); this.lock = this.focus = null; this.threats = []; this.combatT = this.aimT = this.besideT = 0; return; } }
     if ((f.pressed.attack || f.pressed.magic || f.pressed.burst || f.pressed.special) && !this.player.kit.riding) this.engage();
-    this.player.update(dt, this, f, camYaw); this.idle.update(dt, this, f);
+    this.lifts.update(dt, this); this.player.update(dt, this, f, camYaw); this.idle.update(dt, this, f);
     this.props.update(dt, this); this.seeds.update(dt, this); this.choir.update(dt, this); if (this.level.regions.length) this.bowling.update(dt, this); this.arenas.update(dt, this); if (f.pressed.compass) this.story?.toggleCompass(); this.compass.update(dt, this);
     const far = this.level.style === 'mundo' ? C.world.sleep : Infinity;
     for (const e of this.enemies) if (dist2(e.pos, this.player.pos) < far) e.update(dt, this);
-    for (const p of this.projectiles) if (!p.dead) p.update(dt, this);
+    const watch = this.player.kits.relojero as Clockmaker; for (const p of this.projectiles) if (!p.dead) p.update(p.owner === 'enemy' && watch.holds(p.pos) ? dt * C.clockmaker.bubbleShots : dt, this);
     this.projectiles = this.projectiles.filter((p) => !p.dead);
     for (const z of this.zones) z.update(dt, this); if (this.zones.some((z) => z.dead)) this.zones = this.zones.filter((z) => !z.dead);
     for (const w of this.paints) w.update(dt, this); if (this.paints.some((w) => w.dead)) this.paints = this.paints.filter((w) => !w.dead); for (const f of this.floes) f.update(dt); if (this.floes.some((f) => f.dead)) this.floes = this.floes.filter((f) => !f.dead);

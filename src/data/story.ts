@@ -9,6 +9,7 @@ export const TEXTS = {
     work: 'Un portón de hierro con cara de goblin. Los tubos vibran. Detrás, una voz metálica carraspea y dice: «Va otro. ¿Qué hace un electrón cuando llega tarde? …Descargarse con el primero que pasa».',
   } as Record<string, string>,
   passageNames: { west: 'Camino de la fragua', north: 'Camino del valle', exit: 'Senda del claro', thorn: 'Camino del Bosque espinoso', swamp: 'Camino del pantano', work: 'Portón del taller' } as Record<string, string>,
+  tictac: 'Una puerta de ruedas dentadas que giran a toda velocidad. No hay cerradura ni palanca: solo prisa. Haría falta alguien capaz de pararle el reloj.',
   castle: 'Las puertas del castillo son de hierro negro y no tienen cerradura. Dentro suena un reloj, muy despacio. No parece que hoy vaya a abrirte nadie.',
   rust: 'Una reja comida por el óxido. No hay llave que gire ahí dentro. Un buen ácido, en cambio…',
   veil: 'Un velo frío hecho de rostros que no terminan de formarse. La mano pasa; el resto del cuerpo, no. Habría que dejar de ser sólido.',
@@ -36,6 +37,7 @@ export const TEXTS = {
   pond: 'El agua no refleja las raíces: refleja un claro con flores que ya no está. Juncia dice que este estanque recuerda la forma de las cosas.',
   scoreGlade: ['Nana de la primera hada', 'Se canta bajito y sin letra. Al dorso, con tinta que brilla: «Mientras alguien la recuerde, el Ojo no sabrá dónde estamos».'],
   mist: 'Un velo de luz tibia cierra la senda del claro. Dentro se oyen risas muy pequeñas, como si alguien os estuviera mirando.',
+  scoreCastle: ['Vals de la cripta', 'El Conde selló su castillo cuando el Ojo se abrió por primera vez. Lo que quedó dentro aprendió a esperar. Al dorso: «Tres por cuatro. Contad despacio, que hay tiempo».'],
   scoreValley: ['Toque de anochecer', 'Tres campanadas y un silencio. Al dorso, con otra letra: «El conde ha pedido que dejemos de tocar. Dice que el reloj del castillo se atrasa cuando nos oye».'],
   scoreForge: ['Martillo y yunque', 'Compás de dos por cuatro, sin melodía: solo golpes. Al dorso, con carbón: «Si la montaña no sigue el ritmo, golpea más despacio. Es muy mayor».'],
   minedoor: 'Un portón de roble y hierro, con el dintel tallado a martillo: «Pasa, pero limpia las botas». Está atrancado por orden de Maese Brok.',
@@ -152,6 +154,7 @@ export const PAGES_TEXT: Record<string, string> = {
 
 /** Tesoros tras una puerta de habilidad: [puerta, pista de la brújula]. */
 export const SEALED: Record<string, [string, string]> = {
+  armeria: ['castillo', 'Dentro del castillo'], nicho: ['castillo', 'Dentro del castillo'], biblioteca: ['castillo', 'Dentro del castillo'], almenas: ['castillo', 'En las almenas del castillo'], torreon: ['castillo', 'En las almenas del castillo'], castillo: ['castillo', 'Dentro del castillo'], sepulcro: ['sepulcro', 'En la cripta, tras una telaraña gruesa'], estudio: ['comedor', 'Bajo un suelo agrietado del castillo'], maquinas: ['maquinas', 'Tras un mecanismo que no para nunca'],
   bodega: ['porta', 'Dentro del galeón'], canones: ['porta', 'Dentro del galeón'], camarote: ['camarote', 'En el camarote del galeón'],
   forja: ['cantera', 'Tras el derrumbe de la cantera'], nido: ['nido', 'Tras la telaraña gruesa'], hondo1: ['hondo1', 'Bajo un suelo agrietado'], hondo2: ['hondo2', 'Bajo un suelo agrietado'], hondo: ['hondo2', 'Bajo un suelo agrietado'],
   'vault-bodega': ['bodega', 'Tras una reja oxidada'], 'vault-celda': ['celda', 'Tras una reja oxidada'], cripta: ['cripta', 'Tras un velo de ánimas'], valle: ['cripta', 'Tras un velo de ánimas'], sima: ['sima', 'Bajo un suelo agrietado'],
@@ -279,6 +282,13 @@ export const TIPS: Record<string, string> = {
   regata: 'Pasa por todas las boyas antes de que se acabe el tiempo y vuelve a la primera. Montado y por encima del mar.',
   crias: 'Acércate despacio a una cría de lagarto y pulsa {item} para que se suba a tu mochila.',
   yunque: 'Las monedas de plata mejoran a cada compañero en el yunque de Dura.',
+  relojes: 'Todos los relojes del castillo marcan las cinco. Ponlos en hora con {item}: cada uno devuelve el tiempo a su ala. Donde aún está parado, lo que cuelga en el aire se puede pisar.',
+  murcielago: 'El murciélago pasa por encima sin tocarte y chilla desde abajo del arco. Golpéalo al pasar, o apártate de donde estabas.',
+  fantasma: 'El fantasma solo toma forma a tu espalda. Míralo y vuelve a ser niebla… o se enfada y embiste. El acero lo atraviesa: usa {magic}, la explosión o el fuego.',
+  armadura: 'La armadura a veces para tu golpe y lo devuelve con una media luna. Si oyes «¡Contra!», apártate a un lado. Su estocada se puede parar cuando brilla.',
+  agujas: 'El Conde ha clavado su espada en el centro: dos agujas de luz barren la sala. Salta por encima cuando lleguen. Al acabar se queda sin cuerda.',
+  relojero: 'Relojero: cada golpe de su llave se repite un instante después. {special} deja una marca; vuelve a pulsarla y regresas a ella. Mantén {attack} y suelta para abrir una burbuja de tiempo lento.',
+  burbujaT: 'Dentro de la burbuja, los enemigos y sus disparos van despacio. También detiene los mecanismos que no dejan pasar.',
   hablar: 'Acércate a alguien y pulsa {item} para hablar. Las mesas sirven para descansar y guardar.',
   mapa: 'Pulsa {menu} para ver el mapa. Desde él puedes viajar a cualquier mesa en la que te hayas sentado.',
   bosque: 'En combate el enfoque apunta solo. Toca {focus} para fijar a un enemigo concreto. Los arbustos con bayas amarillas están vivos.',

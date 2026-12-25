@@ -40,9 +40,9 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug', 'breach', 'bonegate', 'boulder', 'drift', 'customs', 'shipdoor']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug', 'breach', 'bonegate', 'boulder', 'drift', 'customs', 'shipdoor', 'keepdoor', 'tictac']);
 /** Lo que solo abre la historia. */
-const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor', 'breach', 'bonegate', 'boulder', 'customs', 'shipdoor']);
+const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor', 'breach', 'bonegate', 'boulder', 'customs', 'shipdoor', 'keepdoor']);
 /** ¿Chisporrotea ahora la bobina? Mientras lo hace, tocarla quema. */
 export const coilLive = (o: Prop): boolean => !o.on && o.t % C.coil.cycle < C.coil.live;
 /** Altura de cada burbuja de una columna, sobre su base. */
@@ -76,6 +76,8 @@ export class Props {
       else p.since = 0;
     }
   }
+  /** La burbuja de tiempo detiene un mecanismo, y ya no vuelve a arrancar. */
+  halt(o: Prop, g: Game): void { this.open(o, g); g.emit('tick', { ...o.pos, y: o.pos.y + 1.5 }, { kind: 'para', r: 2 }); g.story?.gateOpened(o); }
   /** Un armadillo lanzado parte los peñascos. */
   smash(g: Game, at: V3, r: number): boolean { const p = this.list.find((k) => k.def.kind === 'boulder' && !k.on && dist2(k.pos, at) < r + k.def.r! * 0.8 && Math.abs(at.y - k.pos.y) < k.def.h!); if (!p) return false; this.open(p, g); g.emit('break', { ...p.pos, y: p.pos.y + 1.4 }, { r: p.def.r, kind: 'boulder' }); g.emit('quake', p.pos, { r: 4 }); g.hitstop = Math.max(g.hitstop, 0.12); g.story?.gateOpened(p); return true; }
   /** ¿Hay un derrumbe sin abrir pegado a este punto? */

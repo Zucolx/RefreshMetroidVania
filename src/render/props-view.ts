@@ -10,6 +10,7 @@ import { slimeProps } from './slime-props.ts';
 import { thornProps } from './thorn-props.ts';
 import { forgeProps } from './forge-props.ts';
 import { harborProps } from './harbor-props.ts';
+import { castleProps } from './castle-props.ts';
 import { moorProps, wheelProp } from './moor-props.ts';
 
 const PI = Math.PI, GOLD = '#c5a059';
@@ -197,16 +198,16 @@ function extraProps(): typeof make {
 /** Modelo suelto de un objeto (editor). */
 export const propModel = (p: Prop): View | null => make[p.def.kind]?.(p) ?? null;
 /** Objetos del Asentamiento que se ven desde lejos. */
-const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat', 'minedoor', 'plug', 'clawwall', 'cart', 'cartstop', 'geyser', 'breach', 'bonegate', 'boulder', 'drift', 'pins', 'ball', 'customs', 'fogbank', 'shipdoor', 'shipgun', 'helm']);
+const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat', 'minedoor', 'plug', 'clawwall', 'cart', 'cartstop', 'geyser', 'breach', 'bonegate', 'boulder', 'drift', 'pins', 'ball', 'customs', 'fogbank', 'shipdoor', 'shipgun', 'helm', 'keepdoor', 'clock', 'tictac']);
 /** Desde qué distancia se dibuja lo que hace de referencia. */
 const FAR: Partial<Record<Prop['def']['kind'], number>> = { lantern: 260, coil: 230, hoops: 230, bubble: 230, beacon: 420, fogbank: 260 };
 export class PropsView {
   private views = new Map<Prop, View>(); private coins = new Map<Coin, THREE.Mesh>(); private scene: THREE.Scene;
   private coinGeo = [0.17, 0.25].map((r) => { const k = new StaticKit(); k.cyl(r, r, 0.05, '#dfe5ee', [0, 0, 0], [PI / 2, 0, 0], 16); k.cyl(r * 0.72, r * 0.72, 0.07, '#b9c2d0', [0, 0, 0], [PI / 2, 0, 0], 14); return k.build(); }); private coinMat = toon({ vertexColors: true, rim: 1 });
-  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; Object.assign(make, slimeProps(), thornProps(), forgeProps(), moorProps()); Object.assign(make, harborProps({ ...make })); for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
+  constructor(scene: THREE.Scene, g: Game) { this.scene = scene; Object.assign(make, slimeProps(), thornProps(), forgeProps(), moorProps()); Object.assign(make, harborProps({ ...make }), castleProps()); for (const p of g.props.list) { const f = make[p.def.kind]; if (!f) continue; const v = f(p); v.g.position.set(p.pos.x, p.pos.y, p.pos.z); scene.add(v.g); this.views.set(p, v); v.g.traverse((o) => { if (o instanceof Glow) this.glows.push({ o, v }); }); } scene.add(...this.lamps); }
   private lamps = [0, 1].map(() => new THREE.PointLight('#ffffff', 0, 14, 1.4)); private glows: { o: Glow; v: View }[] = [];
-  private light(c: { x: number; y: number; z: number }): void {
-    const near = this.glows.filter((k) => k.v.g.visible && k.o.intensity > 0.2).map((k) => ({ ...k, d: Math.hypot(k.v.g.position.x - c.x, k.v.g.position.z - c.z) })).filter((k) => k.d < 45).sort((a, b) => a.d - b.d);
+  private light(c: { x: number; y: number; z: number }): void { // en un edificio de varias plantas cuenta también la altura
+    const near = this.glows.filter((k) => k.v.g.visible && k.o.intensity > 0.2).map((k) => ({ ...k, d: Math.hypot(k.v.g.position.x - c.x, k.v.g.position.z - c.z, Math.max(0, Math.abs(k.v.g.position.y - c.y) - 5) * 1.6) })).filter((k) => k.d < 45).sort((a, b) => a.d - b.d);
     this.lamps.forEach((l, i) => { const k = near[i]; if (!k) { l.intensity = 0; return; } k.o.getWorldPosition(l.position); l.color.copy(k.o.color); l.distance = k.o.distance; l.decay = k.o.decay; l.intensity = k.o.intensity * Math.min(1, (45 - k.d) / 10); });
   }
   update(dt: number, t: number, g: Game): void {

@@ -2,22 +2,22 @@
 // fortaleza orca y, al fondo, el castillo del vampiro. Al norte de Brisaclara.
 import { clamp, lerp, smooth } from '../core/math.ts';
 import { disc, rect, type Hazard, type Paint, type Region, type TreeKind, type Zone } from '../sim/level.ts';
-import { TEXTS } from './story.ts';
+import { APPROACH, castle, hill, KEEP } from './castle.ts';
 import { bakeHeights, distTo, fbm, HALF, hash, noise, placer, ridge, roomy, segDist, SIZE, type P2, type Parts } from './terrain.ts';
 
 const CX = 384;
 export const VP = {
-  pass: [200, -108], village: [318, -42], crypt: [334, -118], field: [290, 84], tower: [236, 126], fort: [500, -34], castle: [522, 110], pond: [352, 146], pit: [352, 98], hill: [252, 2], stones: [498, -124], grove: [488, 122], shrine: [240, -14],
+  pass: [200, -108], village: [318, -42], crypt: [334, -118], field: [290, 84], tower: [236, 126], fort: [500, -34], castle: [KEEP.x, KEEP.z], pond: [352, 146], pit: [352, 98], hill: [252, 2], stones: [498, -124], grove: [474, 126], shrine: [240, -14],
 } satisfies Record<string, P2>;
 const [AX, AZ] = VP.village, [KX, KZ] = VP.crypt, [FX, FZ] = VP.field, [TX, TZ] = VP.tower, [OX, OZ] = VP.fort, [DX, DZ] = VP.castle, [PX, PZ] = VP.pond, [SX, SZ] = VP.pit, [HX, HZ] = VP.hill, [MX, MZ] = VP.stones, [GX, GZ] = VP.grove, [EX, EZ] = VP.shrine;
 /** Eje del barranco (corre de este a oeste) y sus niveles. */
 export const gorge = (z: number) => 422 + 9 * Math.sin(z * 0.028) + 4 * Math.sin(z * 0.07);
 const FLOOR = -6.65, STREAM = -7.15, POND = 4.6, DECK = 25;
-const RAMPS: [P2, P2, number, number][] = [[[394, 34], [420, 84], 9, FLOOR], [[428, 130], [468, 92], FLOOR, 17.5]];
+const RAMPS: [P2, P2, number, number][] = [[[394, 34], [420, 84], 9, FLOOR], [[428, 130], [468, 92], FLOOR, 17.5], [[499, 39.5], [531, 78], 18, KEEP.y - 0.35]];
 export const ROADS: P2[][] = [
   [[180, -108], [206, -107], [232, -102], [262, -84], [290, -62], [AX, AZ], [346, -34], [376, -28], [400, -26]], [[424, -26], [446, -28], [470, -33], [490, -34]],
   [[AX, AZ], [327, -66], [334, -84]], [[376, -28], [384, 0], [392, 26], [394, 34]], [[420, 84], [428, 106], [428, 130]], [[468, 92], [476, 56], [476, 16], [468, -14], [470, -33]],
-  [[AX, AZ], [306, -14], [298, 30], [FX, 66]], [[FX, 66], [268, 100], [246, 118]], [[476, 30], [494, 40], [510, 58], [520, 78], [522, 92]], [[298, 30], [322, 60], [340, 84]],
+  [[AX, AZ], [306, -14], [298, 30], [FX, 66]], [[FX, 66], [268, 100], [246, 118]], APPROACH, [[298, 30], [322, 60], [340, 84]],
 ];
 const pathDist = distTo(ROADS);
 
@@ -25,9 +25,8 @@ function own(x: number, z: number): number {
   const base = 9 + 9 * smooth(clamp((x - 434) / 40, 0, 1));
   let h = base + (fbm(x / 50 + 3, z / 50) - 0.5) * 13 + (noise(x / 9, z / 9) - 0.5) * 0.9;
   h = lerp(h, base, smooth(clamp(1.3 - pathDist(x, z) / 13, 0, 1)) * 0.88);
-  h = lerp(h, 36, disc(x, z, DX, DZ, 25, 27));
   const e = Math.max(Math.abs(x - CX), Math.abs(z)) + (noise(x / 18, z / 18) - 0.5) * 12, pass = x < 250 ? clamp((13 - Math.abs(z + 108)) / 7, 0, 1) : 0;
-  h += ridge(x, z, e) * (1 - smooth(pass));
+  h += ridge(x, z, e) * (1 - smooth(pass)); h = hill(x, z, h, (a, b, w, d, q) => rect(x, z, a, b, w, d, q));
   h = lerp(h, 9, disc(x, z, AX, AZ, 34, 14)); h = lerp(h, 10.5, disc(x, z, KX, KZ, 24, 12)); h = lerp(h, 8, disc(x, z, FX, FZ, 27, 16));
   h = lerp(h, DECK, disc(x, z, HX, HZ, 8, 27)); h = lerp(h, 17, disc(x, z, TX, TZ, 9, 22));
   h = lerp(h, 21, disc(x, z, OX, OZ, 34, 14));
@@ -61,7 +60,7 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
   const edge = (x: number) => smooth(clamp((x - (CX - HALF)) / 22, 0, 1));
   const { node, height } = bakeHeights(CX, 0, (x, z) => { const w = edge(x); return w < 1 ? lerp(home.terrain(x, z), own(x, z), w) : own(x, z); });
   const paint = (x: number, z: number): Paint => {
-    const n = noise(x / 5, z / 5), path = smooth(clamp((2.6 + (n - 0.5) * 1.8 - pathDist(x, z)) / 1.1, 0, 1)), stone = Math.max(disc(x, z, AX, AZ, 9 + n * 2, 1.5), rect(x, z, KX, KZ - 0.5, 31, 23, 1.5), disc(x, z, DX, DZ, 24, 3) * 0.8);
+    const n = noise(x / 5, z / 5), path = smooth(clamp((2.6 + (n - 0.5) * 1.8 - pathDist(x, z)) / 1.1, 0, 1)), stone = Math.max(disc(x, z, AX, AZ, 9 + n * 2, 1.5), rect(x, z, KX, KZ - 0.5, 31, 23, 1.5), rect(x, z, DX, DZ - 6, 56, 50, 3));
     const bare = Math.max(disc(x, z, OX, OZ, 30, 4) * (0.72 + n * 0.3), smooth(clamp((13 - Math.abs(x - gorge(z))) / 2, 0, 1)) * 0.8, disc(x, z, SX, SZ, 7.5, 1.2), disc(x, z, KX, KZ, 18, 6) * 0.5), wheat = disc(x, z, FX, FZ, 25 + (noise(x / 11, z / 11) - 0.5) * 12, 4) * (1 - path);
     return { path: Math.max(path, bare * 0.8 * (1 - stone)), stone, forest: wheat, grass: clamp((1 - path * 1.2) * (1 - stone) * (1 - bare) * (1 - wheat * 0.75) * (0.62 + n * 0.55), 0, 1) };
   };
@@ -118,8 +117,7 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
   tower('valle', 376, 28, 3.0, 15, { gives: 'heart', coins: 60 }); vault('duelista', 382, -130, 0.6, 'thornlock', { gives: 'mana', coins: 50 }); vault('celda', 526, -24, -2.2, 'rust', { coins: 90 }); vault('grieta', 268, 84, 0.4, 'crack', { gives: 'mana', coins: 40 }); vault('relojero', 304, 46, -0.6, 'volt', { gives: 'heart', coins: 40 });
 
   // ================= Castillo =================
-  const cas = build('castle', DX, DZ, Math.PI, { y: 36 }); wall(cas, 0, -2, 0, 34, 24, 16); for (const s of [-1, 1]) { const p = local(cas, s * 17, 0, 6); post(p.x, 34, p.z, 5, 36, false); } for (const s of [-1, 1]) { const p = local(cas, s * 6, 0, 9); post(p.x, 35, p.z, 2.4, 20, false); }
-  prop('inspect', 'castillo', DX, DZ - 12.5, { text: TEXTS.castle, name: 'Puertas del castillo', r: 4.5 });
+  castle(o, height);
 
   // ================= Trigal, torre, charca y sima =================
   build('scarecrow', 284, 80, 0.4); post(284, height(284, 80), 80, 0.2, 2.4); for (const [x, z] of [[302, 92], [276, 92], [300, 72], [288, 100]] as P2[]) { build('hay', x, z, x); post(x, height(x, z), z, 1.1, 1.5, false); }
@@ -137,7 +135,7 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
   chest('manada', 466, -92, 0.6, { coins: 70, lock: 'camp:v2' });
 
   // --- Mesas ---
-  table('Camino del valle', 238, -106, 0.4); table('Valdecuervo', 321, -52, 2.4); table('Acueducto', 326, HZ, 1.6, DECK); table('Fondo del barranco', 433, 104, 4.4); table('Ante la fortaleza', 456, -18, 1.2); table('Puertas del castillo', 511, 90, 2.6);
+  table('Camino del valle', 238, -106, 0.4); table('Valdecuervo', 321, -52, 2.4); table('Acueducto', 326, HZ, 1.6, DECK); table('Fondo del barranco', 433, 104, 4.4); table('Ante la fortaleza', 456, -18, 1.2); table('Puertas del castillo', 519, 81, 2.6);
 
   // --- Enemigos ---
   foe('wolf', 252, -96); foe('wolf', 262, -74); foe('blackFairy', 306, -36, { unless: 'campana_puesta' }); foe('blackFairy', 336, -48, { unless: 'campana_puesta' }); foe('wolf', 344, -40); foe('orc', 356, -26);
@@ -148,7 +146,7 @@ export function valleyRegion(o: Parts, home: { terrain(x: number, z: number): nu
   foe('orc', gorge(50) + 2, 50); foe('wolf', gorge(20), 20); foe('blackFairy', gorge(-80), -80); foe('patroller', gorge(140), 140); foe('shooter', 392, 60); foe('shooter', 370, 40); foe('patroller', 340, 60); foe('patroller', 324, 120); foe('orc', 508, 50); foe('blackFairy', 498, 70); foe('wolf', 484, 60); foe('orc', 250, 60); foe('patroller', 246, 100); foe('wolf', 226, -40); foe('patroller', 240, -30);
 
   // --- Árboles ---
-  const clear: [number, number, number][] = [[AX, AZ, 36], [KX, KZ, 30], [FX, FZ, 32], [TX, TZ, 13], [OX, OZ, 38], [DX, DZ, 34], [PX, PZ, 16], [SX, SZ, 12], [304, -78, 12], [MX, MZ, 17], [GX, GZ, 7], [EX, EZ, 8]];
+  const clear: [number, number, number][] = [[AX, AZ, 36], [KX, KZ, 30], [FX, FZ, 32], [TX, TZ, 13], [OX, OZ, 38], [DX, DZ, 46], [PX, PZ, 16], [SX, SZ, 12], [304, -78, 12], [MX, MZ, 17], [GX, GZ, 7], [EX, EZ, 8]];
   for (const p of o.props) if (p.x > CX - HALF) clear.push([p.x, p.z, 5]); for (const s of o.spawns) if (s.x > CX - HALF) clear.push([s.x, s.z, 3]); for (const t of o.tables) if (t.x > CX - HALF) clear.push([t.x, t.z, 4]); for (const b of o.buildings) if (b.x > CX - HALF) clear.push([b.x, b.z, b.type === 'aqueduct' ? 3 : 6]);
   const step = 5.8; for (let i = 0; i < SIZE / step; i++) for (let j = 0; j < SIZE / step; j++) {
     const x = CX - HALF + (i + 0.15 + 0.7 * hash(i + 11, j + 503)) * step, z = -HALF + (j + 0.15 + 0.7 * hash(i + 317, j + 9)) * step, e = Math.max(Math.abs(x - CX), Math.abs(z)); if (e > 187 || x < CX - HALF + 6) continue;

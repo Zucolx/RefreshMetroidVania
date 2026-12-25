@@ -61,6 +61,11 @@ export class Physics {
     const col = this.world.createCollider((round ? RAPIER.ColliderDesc.cylinder(h / 2, w / 2) : RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2)).setTranslation(c.x, c.y, c.z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setCollisionGroups(STATIC));
     return () => { this.world.removeCollider(col, false); this.commit(); };
   }
+  /** Pieza móvil: devuelve cómo recolocarla. `y` es la cara que se pisa. Hace falta `commit` después. */
+  mover(d: { w: number; h: number; d: number; pitch?: number; round?: boolean }): (p: V3, yaw: number) => void {
+    const c = this.world.createCollider((d.round ? RAPIER.ColliderDesc.cylinder(d.h / 2, d.w / 2) : RAPIER.ColliderDesc.cuboid(d.w / 2, d.h / 2, d.d / 2)).setCollisionGroups(STATIC)), sp = Math.sin((d.pitch ?? 0) / 2), cp = Math.cos((d.pitch ?? 0) / 2);
+    return (p, yaw) => { const sy = Math.sin(yaw / 2), cy = Math.cos(yaw / 2); c.setTranslation({ x: p.x, y: p.y - d.h / 2, z: p.z }); c.setRotation({ x: cy * sp, y: sy * cp, z: -sy * sp, w: cy * cp }); };
+  }
   /** Deja listo el escenario para las consultas. */
   commit(): void { this.world.step(); }
   remove(c: Capsule): void { this.world.removeCollider(c.collider, false); }

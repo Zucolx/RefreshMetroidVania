@@ -1,7 +1,7 @@
 // Personajes jugables y amuletos: datos comunes a simulación, interfaz y sonido.
 import { CONFIG as C } from './config.ts';
 
-export type CharId = 'espadachin' | 'maga' | 'artificiero' | 'alquimista' | 'rosa' | 'metal' | 'esgrimista' | 'lobodragon' | 'sunny';
+export type CharId = 'espadachin' | 'maga' | 'artificiero' | 'alquimista' | 'rosa' | 'metal' | 'esgrimista' | 'lobodragon' | 'sunny' | 'relojero';
 export const CHARS: Record<CharId, { name: string; color: string; voice: string; hp(): number; regen: number; ranged: boolean; special: string }> = {
   espadachin: { name: 'Espadachín', color: '#c23a4a', voice: 'swordsman', hp: () => C.player.maxHp, regen: 1, ranged: false, special: 'Escudo' },
   maga: { name: 'Maga', color: '#8a5cf0', voice: 'mage', hp: () => 85, regen: 1.3, ranged: true, special: 'Hadas' },
@@ -12,6 +12,7 @@ export const CHARS: Record<CharId, { name: string; color: string; voice: string;
   esgrimista: { name: 'Esgrimista', color: '#4fb8e8', voice: 'fencer', hp: () => 85, regen: 1.1, ranged: false, special: 'Guardia' },
   lobodragon: { name: 'Lobo-Dragón', color: '#d8482a', voice: 'wolfdragon', hp: () => 105, regen: 0.9, ranged: false, special: 'Zarpada' },
   sunny: { name: 'Sunny', color: '#ff9a2a', voice: 'sunny', hp: () => 95, regen: 1, ranged: false, special: 'Arma' },
+  relojero: { name: 'Relojero', color: '#c8962e', voice: 'clockmaker', hp: () => 85, regen: 1, ranged: false, special: 'Marca' },
 };
 export const CHAR_IDS = Object.keys(CHARS) as CharId[];
 

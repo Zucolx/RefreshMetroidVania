@@ -44,6 +44,7 @@ export class FollowCamera {
   /** Lo que ha subido de más porque detrás no cabía (radianes). */
   lift = 0; private blocked = false; /** Hay alguien volando por encima (0…1): entonces no se sube por la pared, se acerca. */ private high = 0;
   /** Acorralado: cuánto se abre a un lado para ver la pelea de perfil (radianes; 0 = por detrás). */ private side = 0; private sideT = 0;
+  /** El pecho del personaje. */ private who: V3 | null = null;
   private shakeT = 0;
   private shakeA = 0;
   private t = 0;
@@ -51,6 +52,7 @@ export class FollowCamera {
   snap(s: CameraSubject): void {
     this.yaw = s.yaw; this.pitch = C.camera.pitch; this.manual = 0; this.lift = this.high = 0; this.blocked = false; this.fight = this.seek = this.side = this.sideT = 0; this.off = { x: 0, y: 0, z: 0 };
     this.pivot = { x: s.pos.x, y: s.pos.y + C.camera.height, z: s.pos.z };
+    this.who = { x: s.pos.x, y: s.pos.y + 1, z: s.pos.z };
     this.dist = this.clip = C.camera.distance * this.zoom;
     this.place(0, () => null);
   }
@@ -61,6 +63,7 @@ export class FollowCamera {
   update(dt: number, s: CameraSubject, look: { x: number; y: number }, zoom: number, cast: CastFn): void {
     const K = C.camera;
     this.t += dt;
+    this.who = { x: s.pos.x, y: s.pos.y + 1, z: s.pos.z };
     if (zoom) this.zoom = clamp(this.zoom * (1 + zoom * 0.1), 0.55, 1.8);
     let dist = K.distance * this.zoom, pitch = K.pitch;
     let px = s.pos.x, py = s.pos.y + K.height, pz = s.pos.z;
@@ -163,6 +166,13 @@ export class FollowCamera {
     this.lift = damp(this.lift, goal, goal > this.lift ? 6 : 2.2, dt);
   }
 
+  /** Último seguro: con la cámara encima (paredes, techos bajos, saltos), la mirada gira lo justo para no perder al personaje. */
+  private leash(q: V3): void {
+    const fx = this.look.x - this.pos.x, fy = this.look.y - this.pos.y, fz = this.look.z - this.pos.z, gx = q.x - this.pos.x, gy = q.y - this.pos.y, gz = q.z - this.pos.z, fh = Math.hypot(fx, fz), gh = Math.hypot(gx, gz), len = Math.hypot(fh, fy) || 1;
+    if (gh < 0.05 && Math.abs(gy) < 0.05) return; const e0 = Math.atan2(fy, fh), y0 = Math.atan2(fx, fz), de = Math.atan2(gy, gh) - e0, dy = gh > 0.3 ? wrap(Math.atan2(gx, gz) - y0) : 0, e = clamp(e0 + (de - clamp(de, -0.36, 0.36)), -1.5, 1.5), y = y0 + (dy - clamp(dy, -0.5, 0.5));
+    if (e !== e0 || y !== y0) this.look = { x: this.pos.x + Math.sin(y) * Math.cos(e) * len, y: this.pos.y + Math.sin(e) * len, z: this.pos.z + Math.cos(y) * Math.cos(e) * len };
+  }
+
   private place(dt: number, cast: CastFn): void {
     const k = this.shoulder * 0.85, p = { x: this.pivot.x - Math.cos(this.yaw) * k, y: this.pivot.y + this.shoulder * 0.25, z: this.pivot.z + Math.sin(this.yaw) * k };
     if (dt > 0) this.climb(dt, p, cast); const pitch = this.pitch + this.lift, cp = Math.cos(pitch), dx = -Math.sin(this.yaw) * cp, dy = Math.sin(pitch), dz = -Math.cos(this.yaw) * cp;
@@ -175,6 +185,7 @@ export class FollowCamera {
     // El personaje nunca baja de 21° por debajo del centro: de cerca, el encuadre de combate cede.
     const s0 = Math.sin(this.yaw), c0 = Math.cos(this.yaw), ahead = (this.off.x * s0 + this.off.z * c0) * this.tight, v = dy * d, h = d * cp, low = Math.atan2(v, h - ahead) - 0.37, most = low > 0.04 ? v / Math.tan(low) - h : 99;
     const far = Math.max(-Math.max(0, ahead) - 0.5, Math.min(this.lift * 4.6, most)); this.look = { x: p.x + s0 * far, y: p.y, z: p.z + c0 * far };
+    if (this.who && this.shoulder < 0.3) this.leash(this.who);
     if (this.shakeT > 0) {
       this.shakeT -= dt;
       const a = this.shakeA * C.camera.shake * Math.max(0, this.shakeT / 0.3);

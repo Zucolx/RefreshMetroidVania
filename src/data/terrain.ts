@@ -1,6 +1,6 @@
 // Herramientas comunes para dibujar terreno y colocar cosas en cualquier región.
 import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
-import type { ArenaDef, Block, Building, Kind, Level, NpcDef, Pillar, PropDef, Spawn, Table, Tree } from '../sim/level.ts';
+import type { ArenaDef, Block, Building, Kind, Level, LiftDef, NpcDef, Pillar, PropDef, Spawn, Table, Tree } from '../sim/level.ts';
 
 /** Lado de una región (m) y casillas de su malla. */
 export const SIZE = 384, CELLS = 256, CELL = SIZE / CELLS, HALF = SIZE / 2;
@@ -39,8 +39,8 @@ export const TREE_GAP = 7;
 export function roomy(trees: Tree[], x: number, z: number, gap = TREE_GAP): boolean { for (const t of trees) if (Math.abs(t.x - x) < gap && Math.abs(t.z - z) < gap && Math.hypot(t.x - x, t.z - z) < gap) return false; return true; }
 
 /** Listas donde cada región deja sus piezas. */
-export interface Parts { blocks: Block[]; pillars: Pillar[]; solids: Block[]; posts: Level['posts']; buildings: Building[]; props: PropDef[]; npcs: NpcDef[]; trees: Tree[]; spawns: Spawn[]; arenas: ArenaDef[]; tables: Table[] }
-export const emptyParts = (): Parts => ({ blocks: [], pillars: [], solids: [], posts: [], buildings: [], props: [], npcs: [], trees: [], spawns: [], arenas: [], tables: [] });
+export interface Parts { blocks: Block[]; pillars: Pillar[]; solids: Block[]; posts: Level['posts']; buildings: Building[]; props: PropDef[]; npcs: NpcDef[]; trees: Tree[]; spawns: Spawn[]; arenas: ArenaDef[]; tables: Table[]; lifts: LiftDef[] }
+export const emptyParts = (): Parts => ({ blocks: [], pillars: [], solids: [], posts: [], buildings: [], props: [], npcs: [], trees: [], spawns: [], arenas: [], tables: [], lifts: [] });
 /** Ayudas para colocar piezas sobre el terreno. */
 export function placer(height: (x: number, z: number) => number, o: Parts) {
   const local = (b: Building, x: number, y: number, z: number): V3 => ({ x: b.x + x * Math.cos(b.yaw) + z * Math.sin(b.yaw), y: b.y + y, z: b.z - x * Math.sin(b.yaw) + z * Math.cos(b.yaw) });

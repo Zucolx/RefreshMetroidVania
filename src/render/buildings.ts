@@ -12,6 +12,7 @@ import { gladeBuilding, halos, type Lit } from './glade-buildings.ts';
 import { jellyPillar, slimeBuilding, type SlimeLive } from './slime-buildings.ts';
 import { bushes, thornBuilding, type Bush } from './thorn-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
+import { castleLive, drawCastle } from './castle-view.ts';
 import { forgeBuilding, forgeLive } from './forge-buildings.ts';
 import { moorBuilding, moorLive, spire } from './moor-buildings.ts';
 import { harborBuilding, harborLive } from './harbor-buildings.ts';
@@ -172,6 +173,7 @@ export class Buildings {
     for (const b of l.buildings) {
       yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
+      if (b.type === 'castle') { yield* drawCastle(k, G, b, this.castle); continue; }
       if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live) || thornBuilding(k, G, b, l, lit, leafy) || forgeBuilding(k, G, b, l, g, lit, this.forge) || moorBuilding(k, G, b, l, g, lit, this.moor) || harborBuilding(k, G, b, l, g, lit, this.harbor)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;
@@ -227,8 +229,15 @@ export class Buildings {
     for (const [i, q] of live.wires) { const o = new THREE.Mesh(mergeGeometries(q), wire()); this.wires[i] = o.material; g.add(o); }
     if (leafy.length) { g.add(bushes(leafy)); yield; }
     if (lit.length) g.add(halos(lit));
-    if (this.harbor.kits) { const poleMat = toon({ vertexColors: true, rim: 0.12, key: 'palo', patch: (s) => seeThrough(s, '#include <color_fragment>') }), H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm], [K.grim, H.grim, mat], [K.heart, H.heart, mat], [K.heartGlow, H.heart, gm], [K.lid, H.lid, mat], [K.poles, g, poleMat]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = H.heart.visible = H.lid.visible = false; g.add(H.shut, H.free, H.night, H.grim, H.heart, H.lid); H.kits = null; }
+    const poleMat = toon({ vertexColors: true, rim: 0.12, key: 'palo', patch: (s) => seeThrough(s, '#include <color_fragment>') });
+    if (this.castle.kits) {
+      const C = this.castle, K = C.kits!, put = (q: StaticKit, to: THREE.Object3D, m: THREE.Material) => { if (q.empty) return; const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); }; put(K.inner, C.inner, mat); yield; put(K.glow, C.inner, gm); put(K.poles, C.inner, poleMat); yield;
+      for (let i = 0; i < C.still.length; i++) { put(K.still[i], C.still[i], mat); put(K.stillGlow[i], C.still[i], gm); put(K.alive[i], C.alive[i], mat); put(K.aliveGlow[i], C.alive[i], gm); for (const [j, to] of [C.still[i], C.alive[i]].entries()) if (K.lits[i * 2 + j].length) to.add(halos(K.lits[i * 2 + j])); C.alive[i].visible = false; C.inner.add(C.still[i], C.alive[i]); yield; }
+      for (const h of C.hands) { const m = (h.userData.spin as THREE.Group).children[0] as THREE.Mesh; m.material = mat; g.add(h); } g.add(C.inner); C.kits = null;
+    }
+    if (this.harbor.kits) { const H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm], [K.grim, H.grim, mat], [K.heart, H.heart, mat], [K.heartGlow, H.heart, gm], [K.lid, H.lid, mat], [K.poles, g, poleMat]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = H.heart.visible = H.lid.visible = false; g.add(H.shut, H.free, H.night, H.grim, H.heart, H.lid); H.kits = null; }
   }
+  /** Las dos caras de cada ala del castillo. */ readonly castle = castleLive();
   /** Canal y horno de la Fragua enana. */ readonly forge = forgeLive(); /** Rueda de la caravana del Páramo. */ readonly moor = moorLive(); /** Tablones, banderines y farolillos del puerto. */ readonly harbor = harborLive();
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;
   /** Tendidos de las bobinas: 1 mientras llevan corriente. */ readonly wires: THREE.ShaderMaterial[] = [];

@@ -1,5 +1,6 @@
 // Vecinos y compañeros: el esqueleto común con poses propias, mirada al jugador
 // y gestos al hablar.
+import { CLOCK_IDLE, clockKey } from './clock-view.ts';
 import { ArrivingSunny } from './sunny-view.ts';
 import * as THREE from 'three';
 import { LOOKS } from '../data/looks.ts';
@@ -40,6 +41,7 @@ const IDLE: Record<string, Partial<Pose>> = {
   espina: { Lx: 0.13, Ly: -0.36, Lz: 0.02, Le: 1, Rx: -0.13, Ry: -0.36, Rz: 0.02, Re: 1, hRoll: 0.05, sRoll: -0.04, lx: 0.14, lt: 0.35, rx: -0.12, rt: -0.3 },
   jardinero: { Rx: -0.14, Ry: -0.16, Rz: 0.2, Re: 0.8, bx: 0.05, by: 1, bz: 0.08, Lx: 0.12, Ly: -0.4, Lz: 0.08, sPitch: 0.05 },
   cardo: { Lx: 0.15, Ly: -0.28, Lz: 0.14, Le: 0.9, Rx: -0.12, Ry: -0.12, Rz: 0.2, Re: 0.7, bx: -0.2, by: 0.8, bz: 0.6, sPitch: -0.03, lx: 0.13, rx: -0.12 },
+  relojero: CLOCK_IDLE,
   sunny: { hx: 0.02, hRoll: 0.05, hYaw: -0.1, sRoll: -0.05, nYaw: 0.08, Lx: 0.14, Ly: -0.34, Lz: 0, Le: 1, Rx: -0.13, Ry: -0.3, Rz: 0.14, Re: 0.5, bx: -0.2, by: 0.7, bz: 0.6, lx: 0.09, lz: 0.02, rx: -0.15, rz: 0.03, rt: -0.45 },
   lampa: { Lx: 0.12, Ly: -0.35, Lz: 0.02, Le: 1, Rx: -0.12, Ry: -0.35, Rz: 0.02, Re: 1, lx: 0.15, rx: -0.15, sPitch: -0.04 },
   lobodragon: { hy: -0.1, sPitch: 0.36, nPitch: -0.34, lx: 0.17, lz: 0.08, lt: 0.35, rx: -0.17, rz: -0.08, rt: -0.4, Lx: 0.17, Ly: -0.4, Lz: 0.12, Le: 0.85, Rx: -0.17, Ry: -0.4, Rz: 0.12, Re: 0.85, bx: 0, by: -0.6, bz: 0.8 },
@@ -58,7 +60,7 @@ const IDLE: Record<string, Partial<Pose>> = {
 };
 /** Lo que llevan en la mano. */
 export function held(id: string): THREE.Object3D | null {
-  if (id === 'esgrimista') return rapier(); if (id === 'sunny') return null;
+  if (id === 'esgrimista') return rapier(); if (id === 'sunny') return null; if (id === 'relojero') return clockKey();
   const k = new StaticKit();
   if (id === 'maga') { k.cyl(0.022, 0.028, 1.75, '#7a5a3a', [0, 0.1, 0], undefined, 8); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.add(new THREE.TorusGeometry(0.1, 0.014, 5, 10, 2), '#c5a059', [Math.sin(a) * 0.02, 1.08, Math.cos(a) * 0.02], [0, a, 0.4]); } }
   else if (id === 'guardia') { k.cyl(0.022, 0.022, 2.3, '#6b4a35', [0, 0.25, 0], undefined, 8); const s = new THREE.Shape(); s.moveTo(0, 0.42); s.lineTo(0.09, 0.08); s.lineTo(0, 0); s.lineTo(-0.09, 0.08); s.closePath(); k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), '#cfd6e2', [0, 1.38, -0.01]); k.box(0.2, 0.05, 0.05, '#c5a059', [0, 1.38, 0]); }

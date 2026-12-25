@@ -32,7 +32,7 @@ export class Editor {
     for (const g of [...new Set(PIECES.map((p) => p.group))]) { el('h2', '', g, pal); const box = el('div', '', '', pal); for (const p of PIECES.filter((q) => q.group === g)) { const b = button(p.name, 'btn', () => this.pick(this.tool === p.k ? null : p.k), box); b.setAttribute('aria-pressed', 'false'); this.palette.set(p.k, b); } }
     this.props = el('aside', 'props', '', root); this.note = el('div', 'note', '', root); this.note.setAttribute('role', 'status'); el('footer', '', HELP, root);
     this.bind(); this.refresh(); (window as unknown as { __editor: Editor }).__editor = this;
-    let last = performance.now(); const loop = (n: number) => { const dt = Math.min(0.1, (n - last) / 1000); last = n; if (!this.manual) this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    let last = performance.now(); const loop = (n: number) => { const dt = Math.min(0.1, Math.max(0, (n - last) / 1000)); last = n; if (!this.manual) this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
   private floor(x: number, z: number, from = 200): number { return this.game.physics.ground(x, from, z, 300)?.y ?? this.game.level.height(x, z); }
   get current(): Extra | null { return this.list.find((e) => e.id === this.selected) ?? null; }

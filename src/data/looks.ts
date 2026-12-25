@@ -163,6 +163,12 @@ export const LOOKS = {
     family: { ...FAMILIES.robusta, height: 0.93, girth: 1.2 }, skin: '#8a5a3e', hair: '#e8e4dc', hairLight: '#ffffff', eyes: '#3a8a7a', old: true, lashes: true,
     torso: '#fffaf0', trim: '#e8a83a', belt: '#d8443a', pants: '#2f4a66', boots: '#4a3428', cuff: '#fffaf0', glove: '#8a5a3e', hairStyle: 'bun', stripes: '#2a6ad0', vest: '#c8553f', hat: { kind: 'gorra', color: '#fffaf0', band: '#d8443a' },
   },
+  /** El Relojero de RE·IMAGE: frac morado, chaleco de latón, bigote cano, monóculo y sombrero de copa con su engranaje. */
+  relojero: {
+    face: { jaw: 0.95, chin: 0.7, long: 1.05, nose: 1.22, noseW: 1.05, lips: 0.08, eye: { tilt: 0.02, h: 0.84 }, brow: { thick: 1.15, tilt: -0.02, arch: 0.006, color: '#c9c4bc' }, mouth: { w: 0.9, curve: 0.0016 }, marks: ['arrugas'] },
+    family: { ...FAMILIES.alta, girth: 0.9 }, skin: '#efcfae', hair: '#d8d4cc', hairLight: '#f0ede8', eyes: '#5a6a8a', old: true,
+    torso: '#4a3658', trim: '#c8962e', belt: '#3a2a44', pants: '#2e2838', boots: '#1a1418', cuff: '#f2f0ea', glove: '#f2f0ea', hairStyle: 'short', dandy: { vest: '#c8962e', tails: '#3a2a44', cravat: '#7a1c33' }, hat: { kind: 'copa', color: '#231c2a', band: '#c8962e' },
+  },
   sunny: {
     face: { jaw: 0.93, chin: 0.5, long: 0.98, nose: 0.72, noseW: 0.95, lips: 0.45, eye: { tilt: 0.1, h: 1.12, w: 1.08 }, brow: { thick: 0.85, tilt: 0.06, arch: 0.007, color: '#b85a1a' }, mouth: { w: 1.15, curve: 0.0032, smirk: 1 }, marks: ['colorete', 'pecas'] },
     family: { ...FAMILIES.media, height: 0.95, shoulder: 0.152, girth: 0.9 }, skin: '#d29a6c', hair: '#ff8a2a', hairLight: '#ffd84a', eyes: '#2a8ac0', lashes: true,

@@ -7,6 +7,7 @@ import { yawOf } from '../src/core/math.ts';
 import type { CharId } from '../src/data/characters.ts';
 import { CONFIG as C, DEFAULTS } from '../src/data/config.ts';
 import { VP } from '../src/data/valley.ts';
+import { wingAt } from '../src/data/castle.ts';
 import { buildWorld } from '../src/data/world.ts';
 import { Game, STEP } from '../src/sim/game.ts';
 import type { EnemyType } from '../src/sim/level.ts';
@@ -45,12 +46,12 @@ test('con el rastrillo bajado no se entra; al levantarlo se cruza andando sin sa
 });
 /** Lo que pide una habilidad en el Valle. */
 const GATED = ['cripta', 'valle', 'vault-celda', 'sima', 'vault-grieta', 'vault-relojero', 'vault-duelista'], AIR = ['vigia', 'valdecuervo'];
-const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && p.kind !== 'anchor').map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.kind === 'relic' || p.kind === 'score' || p.kind === 'chest' || p.kind === 'gem' || p.kind === 'bounce' ? p.id : '·' }))].filter((s) => IN_VALLEY(s.o));
+const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && p.kind !== 'anchor').map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.kind === 'relic' || p.kind === 'score' || p.kind === 'chest' || p.kind === 'gem' || p.kind === 'bounce' ? p.id : '·' }))].filter((s) => IN_VALLEY(s.o) && !wingAt(s.o)); // el castillo por dentro tiene sus propias pruebas
 test('Valle: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
   const w = new Trip(); w.g.props.open(w.prop('portcullis', 'valle'), w.g); const ex = new Explorer(w.g).run({ x: 0, y: 8, z: -150 }), seen = spots(); assert.ok(seen.length > 25);
   for (const { n, o, id } of seen) { if (AIR.includes(id) || n.startsWith('townbell')) continue; if (n.startsWith('bell')) { assert.ok(ex.near(o, 4, 6), n); continue; } const tight = id.startsWith('vault'), sealed = GATED.includes(id) || id.startsWith('garra-'); assert.equal(ex.near(o, tight ? 1.4 : 2.6, tight ? 1 : 2.4), !sealed, `${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN_VALLEY(o)) assert.ok(Math.abs((w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99) - o.y) < 0.35, 'flota: ' + o.name);
-  for (const t of level.tables) if (IN_VALLEY(t) && t.name !== 'Acueducto') { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); assert.ok(Math.max(...h) - Math.min(...h) < 0.6, 'mesa en cuesta: ' + t.name); }
+  for (const t of level.tables) if (IN_VALLEY(t) && !wingAt(t) && t.name !== 'Acueducto') { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); assert.ok(Math.max(...h) - Math.min(...h) < 0.6, 'mesa en cuesta: ' + t.name); }
   assert.ok(![...ex.reached].some((s) => s.y > 44), 'nadie trepa a las cumbres');
 });
 test('Valle: con las puertas abiertas se llega también a cripta, celda y sima', () => {

@@ -1,4 +1,5 @@
 import { SunnyBoss } from './captain.ts';
+import { Armor, Bat, Conde, Ghost } from './castle.ts';
 import { CONFIG as C } from '../../data/config.ts';
 import { dist2, dist3, wrap, yawOf } from '../../core/math.ts';
 import type { Game } from '../game.ts';
@@ -211,12 +212,12 @@ export class Shooter extends Enemy {
 
 export function createEnemy(g: Game, s: Spawn): Enemy {
   const e = make(g, s), land = g.level.region(s.x, s.z)?.id; if (land) e.fierce = land === 'valle' ? C.valleyFierce : land === 'brisaclara' ? C.homeFierce : C.fierce;
-  if (s.elite && s.type !== 'fencer' && s.type !== 'mecha' && s.type !== 'witch' && s.type !== 'fatlizard' && s.type !== 'scorpion' && s.type !== 'tiburon' && s.type !== 'sunny') { const E = s.type === 'orc' ? C.orcChief : s.type === 'moth' ? C.moonMoth : s.type === 'greenSlime' ? C.bigSlime : s.type === 'scrapbot' ? C.scrapBoss : s.type === 'pirata' ? C.bosun : C.weaver; e.scale = E.scale; e.hp = e.maxHp = E.hp; e.radius *= E.scale * 0.85; e.height *= E.scale * 0.85; }
+  if (s.elite && s.type !== 'fencer' && s.type !== 'mecha' && s.type !== 'witch' && s.type !== 'fatlizard' && s.type !== 'scorpion' && s.type !== 'tiburon' && s.type !== 'sunny' && s.type !== 'conde') { const E = s.type === 'orc' ? C.orcChief : s.type === 'moth' ? C.moonMoth : s.type === 'greenSlime' ? C.bigSlime : s.type === 'scrapbot' ? C.scrapBoss : s.type === 'pirata' ? C.bosun : C.weaver; e.scale = E.scale; e.hp = e.maxHp = E.hp; e.radius *= E.scale * 0.85; e.height *= E.scale * 0.85; }
   return e;
 }
 function make(g: Game, s: Spawn): Enemy {
   switch (s.type) {
-    case 'wolf': return new Wolf(g, s); case 'sunny': return new SunnyBoss(g, s); case 'shooter': return new Shooter(g, s); case 'treant': return new Treant(g, s);
+    case 'wolf': return new Wolf(g, s); case 'sunny': return new SunnyBoss(g, s); case 'bat': return new Bat(g, s); case 'ghost': return new Ghost(g, s); case 'armor': return new Armor(g, s); case 'conde': return new Conde(g, s); case 'shooter': return new Shooter(g, s); case 'treant': return new Treant(g, s);
     case 'spider': return s.elite ? new Weaver(g, s) : new Spider(g, s); case 'spiderling': return new Spiderling(g, s); case 'lizard': return new Lizard(g, s); case 'armadillo': return new Armadillo(g, s); case 'troll': return new Troll(g, s); case 'eagle': return new Eagle(g, s); case 'scorpion': return new Scorpion(g, s); case 'pirata': return new Pirata(g, s); case 'canonero': return new Canonero(g, s); case 'pirana': return new Pirana(g, s); case 'tiburon': return new SharkPirate(g, s); case 'golem': return new Golem(g, s); case 'hyena': return new Hyena(g, s); case 'fatlizard': return new FatLizard(g, s); case 'fairy': return new Fairy(g, s); case 'blackFairy': return new BlackFairy(g, s); case 'orc': return s.elite ? new OrcChief(g, s) : new Orc(g, s); case 'moth': return s.elite ? new MoonMoth(g, s) : new Moth(g, s); case 'fencer': return new Fencer(g, s); case 'goblin': return new Goblin(g, s); case 'greenSlime': return s.elite ? new BigSlime(g, s) : new GreenSlime(g, s); case 'bug': return new Bug(g, s); case 'scrapbot': return new ScrapBot(g, s); case 'sparkgob': return new SparkGoblin(g, s); case 'mecha': return new Mecha(g, s); case 'bramble': return new Bramble(g, s); case 'vinetreant': return new VineTreant(g, s); case 'palegob': return new PaleGoblin(g, s); case 'witch': return new Witch(g, s); case 'cage': return new Cage(g, s); case 'frog': return new Frog(g, s);
     default: return new Patroller(g, s);
   }

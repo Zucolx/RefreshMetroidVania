@@ -19,11 +19,11 @@ export interface Extra { who: CharId; pos: V3; yaw: number; act: 'stand' | 'talk
 /** Quien está en escena: pies, altura de los ojos, grosor y hasta dónde llega con el sombrero. */
 interface Body { id: string; x: number; y: number; z: number; h: number; r: number; top: number; party: boolean }
 /** Lo que el sombrero (o el pelo) añade sobre los ojos. */
-const HATS: Record<string, number> = { maga: 0.62, juncia: 0.55, 'gel:guardiana': 1.1, 'gel:sabia': 0.95, reina: 0.4, cocinero: 0.4, lobodragon: 0.4, grum: 0.55 };
+const HATS: Record<string, number> = { maga: 0.62, juncia: 0.55, 'gel:guardiana': 1.1, 'gel:sabia': 0.95, reina: 0.4, relojero: 0.5, cocinero: 0.4, lobodragon: 0.4, grum: 0.55 };
 const hat = (look: string): number => HATS[look] ?? 0.24;
 
 /** Voz de cada personaje jugable y su aspecto cuando aún es un vecino. */
-const CAST: Record<string, CharId> = { heroe: 'espadachin', maga: 'maga', artificiero: 'artificiero', alquimista: 'alquimista', rosa: 'rosa', metal: 'metal', esgrimista: 'esgrimista', lobo: 'lobodragon', sunny: 'sunny' };
+const CAST: Record<string, CharId> = { heroe: 'espadachin', maga: 'maga', artificiero: 'artificiero', alquimista: 'alquimista', rosa: 'rosa', metal: 'metal', esgrimista: 'esgrimista', lobo: 'lobodragon', sunny: 'sunny', relojero: 'relojero' };
 const EYES = 1.5, NEAR = 14, mate = (who: CharId, p: V3): Body => ({ id: who, x: p.x, y: p.y, z: p.z, h: EYES, r: 0.3, top: EYES + hat(who), party: true });
 /** Sitios junto al protagonista: hacia un lado (+: el que no ve la cámara) y hacia delante. */
 const SLOTS = [[0.95, -0.2], [1.8, 0.1], [-0.95, -0.5], [1.05, -1.15], [-1.7, -0.1], [0, -1.2], [2.6, 0.3], [-1.1, -1.4]] as const;

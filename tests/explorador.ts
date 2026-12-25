@@ -16,7 +16,7 @@ export class Explorer {
     const k = i + ',' + j; let l = this.layers.get(k); if (l) return l;
     l = []; const x = i * CELL, z = j * CELL; let y = 95;
     if (!this.within(x, z)) { this.layers.set(k, l); return l; }
-    if (this.g.level.inside(x, z)) for (let n = 0, k = 0; n < 8 && k < 70; k++) {
+    if (this.g.level.inside(x, z)) for (let n = 0, k = 0; n < 14 && k < 90; k++) {
       const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break; if (h.y > y - 0.01) { y -= 1; continue; } n++; // dentro de una roca gruesa: sigue bajando
       // Suelo pisable, con sitio para estar de pie y sin peligro.
       if (h.ny > 0.62 && !this.g.physics.cast({ x, y: h.y + 0.15, z }, 0, 1, 0, 1.6) && !hazardAt(this.g.level, { x, y: h.y, z })) l.push({ x, y: h.y, z });
