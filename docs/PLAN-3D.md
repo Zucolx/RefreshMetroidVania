@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas la **Fragua enana** con su **Volcán**, el **Páramo rocoso** y **Puerto Salitre**, que espera tu prueba. También el **Barco pirata**, con Sunny: con él terminan las tierras de la fase 4.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas la **Fragua enana** con su **Volcán**, el **Páramo rocoso** y **Puerto Salitre**, que espera tu prueba. También el **Barco pirata**, con Sunny: con él terminan las tierras de la fase 4. Fase 5 empezada: hecho el **Castillo del vampiro**, con el Relojero.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -356,6 +356,23 @@ Decisiones tomadas en el Barco pirata:
 - **Sunny pelea con lo mismo que tendrá al unirse.** Se rinde, no muere. Quien cae al mar durante el duelo vuelve con el loro.
 - **El barco cambia con la historia:** de velas grises con calavera a El Corazón del Mar, con velas nuevas, flores y farolillos. El timón lleva a cuatro sitios de la costa.
 - **La noche del banquete dura hasta que Sunny se une**, aunque se descanse.
+
+### Fase 5, mazmorra a mazmorra
+
+| Mazmorra | Compañero | Estado |
+|---|---|---|
+| Castillo del vampiro | Relojero | Hecho; falta tu prueba |
+| Gran Teatro | Por empezar | — |
+| Guarida | Por empezar | — |
+
+Decisiones tomadas en el Castillo:
+
+- **Es un edificio de verdad en su colina.** Se entra andando desde el Valle, sin carga, y por dentro caben nueve estancias en seis alturas.
+- **El tiempo es la mecánica.** Todo se quedó en las cinco. Lo parado se pisa; lo que está en hora vuelve a moverse. Cada reloj cambia la luz de su ala, de azul a cálida.
+- **Lo abre la campana de Elvira:** da continuación a la historia que cerraba el Valle.
+- **El vampiro no es el villano.** El jefe es su armadura vacía, que sigue esperando órdenes.
+- **El Relojero se une al dar cuerda al séptimo reloj.** Sus mecanismos `tictac` sirven para volver a tierras anteriores más adelante.
+- **Se pelea en el salón del trono**, dentro de una esfera de reloj de 21 m dibujada en el suelo.
 
 Inteligencia común de los enemigos (`sim/enemies/mind.ts`):
 
