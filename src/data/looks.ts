@@ -169,6 +169,12 @@ export const LOOKS = {
     family: { ...FAMILIES.alta, girth: 0.9 }, skin: '#efcfae', hair: '#d8d4cc', hairLight: '#f0ede8', eyes: '#5a6a8a', old: true,
     torso: '#4a3658', trim: '#c8962e', belt: '#3a2a44', pants: '#2e2838', boots: '#1a1418', cuff: '#f2f0ea', glove: '#f2f0ea', hairStyle: 'short', dandy: { vest: '#c8962e', tails: '#3a2a44', cravat: '#7a1c33' }, hat: { kind: 'copa', color: '#231c2a', band: '#c8962e' },
   },
+  /** El Conde, sin la armadura: pálido, ojeroso, con el pelo gris de su retrato. Ni colmillos ni capa. */
+  conde: {
+    face: { jaw: 0.93, chin: 0.6, long: 1.08, nose: 1.08, noseW: 0.9, lips: 0.12, eye: { tilt: -0.05, h: 0.88 }, brow: { thick: 0.95, tilt: -0.14, arch: 0.005, color: '#a8a0b0' }, mouth: { w: 0.95, curve: 0.0004 }, marks: ['arrugas', 'ojeras'] },
+    family: { ...FAMILIES.alta, girth: 0.84 }, skin: '#eadcd4', hair: '#b8b0c4', hairLight: '#dcd6e4', eyes: '#7a3a5a',
+    torso: '#2e2838', trim: '#c5a059', belt: '#1e1826', pants: '#241e2e', boots: '#16121c', cuff: '#f2ece0', glove: '#eadcd4', hairStyle: 'short', dandy: { vest: '#7a1c33', tails: '#241e2e', cravat: '#f2ece0', lapel: '#4a3a5e', bare: true },
+  },
   sunny: {
     face: { jaw: 0.93, chin: 0.5, long: 0.98, nose: 0.72, noseW: 0.95, lips: 0.45, eye: { tilt: 0.1, h: 1.12, w: 1.08 }, brow: { thick: 0.85, tilt: 0.06, arch: 0.007, color: '#b85a1a' }, mouth: { w: 1.15, curve: 0.0032, smirk: 1 }, marks: ['colorete', 'pecas'] },
     family: { ...FAMILIES.media, height: 0.95, shoulder: 0.152, girth: 0.9 }, skin: '#d29a6c', hair: '#ff8a2a', hairLight: '#ffd84a', eyes: '#2a8ac0', lashes: true,

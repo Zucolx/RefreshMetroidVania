@@ -53,7 +53,7 @@ export class Enemy extends Actor {
   /** Lo que era antes de ser rana. */
   origin: Spawn['type'] | null = null;
   /** Poseído por la mirada del Ojo: aguanta más y lanza esquirlas. */
-  possessed = false; private shardT = 2;
+  possessed = false; /** Lleva encima la pupila del Ojo. */ get haunted(): boolean { return this.possessed; } private shardT = 2;
   possess(): void { this.possessed = true; this.hp = this.maxHp = Math.round(this.maxHp * C.possessed.hpMult); }
   private haunt(dt: number, g: Game): void {
     const P = C.possessed, p = g.player; this.shardT -= dt; if (this.shardT > 0) return; if (p.dead || this.concealed || g.story?.busy || !this.seesPlayer(g, P.shardRange)) { this.shardT = 0.4; return; }

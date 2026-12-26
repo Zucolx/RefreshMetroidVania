@@ -42,6 +42,7 @@ const IDLE: Record<string, Partial<Pose>> = {
   jardinero: { Rx: -0.14, Ry: -0.16, Rz: 0.2, Re: 0.8, bx: 0.05, by: 1, bz: 0.08, Lx: 0.12, Ly: -0.4, Lz: 0.08, sPitch: 0.05 },
   cardo: { Lx: 0.15, Ly: -0.28, Lz: 0.14, Le: 0.9, Rx: -0.12, Ry: -0.12, Rz: 0.2, Re: 0.7, bx: -0.2, by: 0.8, bz: 0.6, sPitch: -0.03, lx: 0.13, rx: -0.12 },
   relojero: CLOCK_IDLE,
+  conde: { Rx: -0.15, Ry: -0.25, Rz: 0.22, Re: 0.7, bx: -0.15, by: 0.9, bz: 0.4, Lx: 0.15, Ly: -0.44, Lz: 0.01, nPitch: 0.06, sPitch: 0.02, lx: 0.1, rx: -0.1 },
   sunny: { hx: 0.02, hRoll: 0.05, hYaw: -0.1, sRoll: -0.05, nYaw: 0.08, Lx: 0.14, Ly: -0.34, Lz: 0, Le: 1, Rx: -0.13, Ry: -0.3, Rz: 0.14, Re: 0.5, bx: -0.2, by: 0.7, bz: 0.6, lx: 0.09, lz: 0.02, rx: -0.15, rz: 0.03, rt: -0.45 },
   lampa: { Lx: 0.12, Ly: -0.35, Lz: 0.02, Le: 1, Rx: -0.12, Ry: -0.35, Rz: 0.02, Re: 1, lx: 0.15, rx: -0.15, sPitch: -0.04 },
   lobodragon: { hy: -0.1, sPitch: 0.36, nPitch: -0.34, lx: 0.17, lz: 0.08, lt: 0.35, rx: -0.17, rz: -0.08, rt: -0.4, Lx: 0.17, Ly: -0.4, Lz: 0.12, Le: 0.85, Rx: -0.17, Ry: -0.4, Rz: 0.12, Re: 0.85, bx: 0, by: -0.6, bz: 0.8 },
@@ -69,6 +70,7 @@ export function held(id: string): THREE.Object3D | null {
   else if (id === 'brok') { k.cyl(0.028, 0.034, 1.03, '#6b4630', [0, 0.2, 0], undefined, 8); k.box(0.46, 0.22, 0.22, '#5c6474', [0, 0.71, 0], undefined, { top: '#9aa0b0' }); for (const x of [-0.16, 0.16]) k.box(0.05, 0.25, 0.25, '#c9a227', [x, 0.71, 0]); }
   else if (id === 'tolva') { k.cyl(0.024, 0.028, 0.95, '#8a6243', [0, 0.18, 0], undefined, 8); k.add(new THREE.TorusGeometry(0.42, 0.035, 6, 12, 1.5).rotateZ(PIC), '#8f98a8', [0, 0.24, 0]); }
   else if (id === 'salmuera') { k.cyl(0.02, 0.024, 1.1, '#8a6243', [0, 0.12, 0], undefined, 8); k.box(0.26, 0.3, 0.03, '#a8b0bc', [0, 0.78, 0.02], [0.2, 0, 0]); k.box(0.2, 0.05, 0.16, '#f6f2ea', [0, 0.72, 0.09], [0.2, 0, 0]); }
+  else if (id === 'conde') { k.cyl(0.05, 0.05, 0.018, '#c5a059', [0, 0.05, 0.03], [Math.PI / 2, 0, 0], 18); k.cyl(0.041, 0.041, 0.022, '#fff4dc', [0, 0.05, 0.03], [Math.PI / 2, 0, 0], 18); k.add(new THREE.TorusGeometry(0.014, 0.004, 5, 10), '#c5a059', [0, 0.112, 0.03]); k.box(0.004, 0.03, 0.026, '#2a2430', [0, 0.062, 0.03]); k.box(0.02, 0.004, 0.026, '#2a2430', [0.008, 0.05, 0.03]); }
   else if (id === 'caliza') { k.cyl(0.016, 0.018, 0.3, '#8a6243', [0, 0, 0], undefined, 7); k.add(new THREE.TorusGeometry(0.13, 0.018, 7, 20), '#c5a059', [0, 0.3, 0]); k.cyl(0.12, 0.12, 0.012, '#cfeef4', [0, 0.3, 0], [Math.PI / 2, 0, 0], 18); }
   else if (id === 'cocinero') { k.cyl(0.018, 0.02, 0.62, '#8a6243', [0, 0.18, 0], undefined, 7); k.ball(0.08, '#b98c5e', [0, 0.52, 0.02], [1, 0.9, 0.5], 10); }
   else if (id === 'alquimista') { k.cyl(0.02, 0.02, 0.09, '#e8f6ff', [0, 0.12, 0], undefined, 8); k.ball(0.065, '#7aff8a', [0, 0.03, 0], [1, 1, 1], 12, { top: '#c8ffd0' }); k.cyl(0.024, 0.024, 0.03, '#8a5a34', [0, 0.18, 0], undefined, 8); }
@@ -111,7 +113,9 @@ class NpcView {
     const K = inTalk || s?.busy && d < 7 ? s!.stage.talker : null, eye = K && !talking && Math.hypot(K.x - this.d.x, K.z - this.d.z) > 0.6 ? yawOf(K.x - this.d.x, K.z - this.d.z) : to;
     this.look += ((d < 7 ? clamp(wrap(eye - this.yaw), -1.1, 1.1) : 0) - this.look) * Math.min(1, dt * 5);
     const T: Pose = { ...REST, ...IDLE[this.d.look] }, br = Math.sin(t * 1.8); T.hy += br * 0.006; T.sPitch += br * 0.012; T.nYaw += this.look; T.Ly += br * 0.005; T.nRoll = Math.sin(t * 0.5) * 0.03;
-    if (talking) { const q = Math.sin(t * 5), w = Math.sin(t * 2.3); T.nPitch += q * 0.05; T.Lx = 0.06 + w * 0.05; T.Ly = -0.2 + q * 0.04; T.Lz = 0.27; T.Le = 0.6; T.sYaw += w * 0.08; }
+    // El Conde, recién caído de la armadura: una rodilla en el suelo
+    if (this.d.id === 'conde' && s?.condeDown) Object.assign(T, { hy: -0.42, sPitch: 0.42, nPitch: 0.28, lx: 0.12, lz: 0.3, ly: 0.02, rx: -0.12, rz: -0.34, ry: 0.04, Lx: 0.14, Ly: -0.34, Lz: 0.3, Le: 0.6, Rx: -0.14, Ry: -0.52, Rz: 0.26, Re: 0.6 });
+    else if (talking) { const q = Math.sin(t * 5), w = Math.sin(t * 2.3); T.nPitch += q * 0.05; T.Lx = 0.06 + w * 0.05; T.Ly = -0.2 + q * 0.04; T.Lz = 0.27; T.Le = 0.6; T.sYaw += w * 0.08; }
     if (this.d.id === 'alquimista' && !inTalk) { T.Rx = 0.02 + Math.sin(t * 2) * 0.08; T.Rz = 0.26 + Math.cos(t * 2) * 0.05; T.nPitch = 0.3; }
     const f = 1 - Math.exp(-8 * dt); for (const k of KEYS) this.pose[k] += (T[k] - this.pose[k]) * f;
     this.m.group.rotation.y = this.yaw; applyPose(this.m.rig, this.pose); this.m.group.updateMatrixWorld(true); for (const c of this.chains) c.update(dt, t);

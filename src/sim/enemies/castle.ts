@@ -1,6 +1,6 @@
 // Los que se quedaron en el castillo: murciélagos que cuelgan del techo,
 // fantasmas que solo se mueven a tu espalda, armaduras vivientes que devuelven
-// golpes y la armadura del Conde, que lleva un segundo esperando órdenes.
+// golpes y el Conde, poseído por la Calamidad dentro de su propia armadura.
 import { CONFIG as C } from '../../data/config.ts';
 import { RING, fromKeep, wingAt, type Wing } from '../../data/castle.ts';
 import { approach, clamp, dist2, dist3, wrap, yawOf, type V3 } from '../../core/math.ts';
@@ -123,29 +123,35 @@ export class Armor extends Enemy {
 export interface EchoCut { pos: V3; yaw: number; t: number; dur: number; reach: number; damage: number; kind: 'tajo' | 'salto' }
 type Plan = 'combo' | 'thrust' | 'slam' | 'guard' | 'hands';
 const BREAKS = new Set(['bomba', 'canon', 'fuego', 'shockwave', 'quake', 'tierra', 'explosion', 'acido', 'arena', 'bala']);
-/** La armadura del Conde: vacía por dentro. Pelea sobre la esfera de su propio reloj. */
+/** Lo que dice el Conde de verdad cuando la Calamidad lo suelta un momento. */
+const PLEAS = ['¡Ahora! ¡Mientras no mira!', '¿Relojero…? ¿Qué hora es?', 'No soy yo. ¡Pegad más fuerte!', 'Cerré las puertas… para que no saliera…', '¡Romped la armadura, no a mí!'];
+/**
+ * El Conde no es malo: la Calamidad lo posee y mueve su armadura. Pelea sobre la esfera de su propio reloj.
+ * Cada vez que se le para la cuerda, el Ojo afloja y se oye su voz de verdad pidiendo ayuda.
+ */
 export class Conde extends Armor {
-  readonly boss = 'La armadura del Conde';
+  readonly boss = 'El Conde, poseído'; private voice = 0; get haunted(): boolean { return !this.dead; }
   /** Agujas de luz que barren el suelo: ángulo de la larga y de la corta, y segundos que quedan. */ hands: { long: number; short: number; t: number } | null = null; /** Golpes que se repiten solos un instante después. */ echoes: EchoCut[] = []; /** Golpe del combo en curso (0…2) y su avance. */ n = 0; swing = 0;
   private plan: Plan = 'combo'; private last: Plan = 'guard'; private cd = 0.4; private guardCd = 5; private handsCd = 9; private hit = false; private way: Dir = { x: 0, z: 1 }; private bitten = 0; private tolls = 0;
   constructor(g: Game, s: Spawn) { super(g, s); this.type = 'conde'; this.hp = this.maxHp = C.conde.hp; this.knockMult = 0.06; this.radius = 0.8; this.height = 3; this.state = 'wake'; this.timer = 2.2; this.yaw = yawOf(g.player.pos.x - this.pos.x, g.player.pos.z - this.pos.z); }
   private get mid(): V3 { return fromKeep(RING.x, RING.y, RING.z); }
   get note(): { text: string; color: string } | null {
-    switch (this.state) { case 'tired': return { text: 'Se le ha parado la cuerda: golpea', color: '#ffe27a' }; case 'guard': return { text: 'En guardia: rodéala o usa una explosión', color: '#ffd84a' }; case 'hands': return { text: 'Salta por encima de las agujas', color: '#9fd8ff' }; case 'thrustWarn': return { text: '¡Estocada! Apártate a un lado', color: '#ff8a7a' }; case 'mark': return { text: 'Va a caer donde estás', color: '#ff9a5a' }; } return this.rage ? { text: 'Cada golpe se repite un segundo después', color: '#9fd8ff' } : null;
+    switch (this.state) { case 'tired': return { text: 'El Ojo afloja: golpea ahora', color: '#ffe27a' }; case 'guard': return { text: 'En guardia: rodéala o usa una explosión', color: '#ffd84a' }; case 'hands': return { text: 'Salta por encima de las agujas', color: '#9fd8ff' }; case 'thrustWarn': return { text: '¡Estocada! Apártate a un lado', color: '#ff8a7a' }; case 'mark': return { text: 'Va a caer donde estás', color: '#ff9a5a' }; } return this.rage ? { text: 'Cada golpe se repite un segundo después', color: '#9fd8ff' } : null;
   }
   onHurt(_g: Game): void {}
   onParried(g: Game): void { Enemy.prototype.onParried.call(this, g); this.stun = 0; this.rest(g, 1.8); }
-  private rest(g: Game, t: number): void { this.state = 'tired'; this.timer = t; this.parryT = 0; this.tolls = 0; g.releaseToken(this); g.emit('clank', this.center); }
+  private say(text: string, t = 2.2): void { this.speech = { text, t }; }
+  private rest(g: Game, t: number): void { this.say(PLEAS[this.voice++ % PLEAS.length], t + 0.6); this.state = 'tired'; this.timer = t; this.parryT = 0; this.tolls = 0; g.releaseToken(this); g.emit('clank', this.center); }
   takeDamage(dmg: number, dir: Dir, knock: number, g: Game, o: DamageOpts): void {
     if (this.dead || this.state === 'wake') return; const p = g.player, f = this.forward, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1, front = (f.x * dx + f.z * dz) / d > 0.2;
     if (this.state === 'guard') { if (BREAKS.has(o.source) || !front) { this.guardCd = 8; this.rest(g, 1.6); } else { g.emit('parry', { x: this.pos.x + f.x, y: this.pos.y + 1.7, z: this.pos.z + f.z }, { text: '¡Contra!' }); this.state = 'counter'; this.timer = 0.34; this.hit = false; return; } }
     Enemy.prototype.takeDamage.call(this, Math.round(dmg * (this.state === 'tired' ? C.conde.openMult : 1)), dir, knock, g, { ...o, stun: 0, lift: undefined, fling: undefined });
-    if (!this.rage && this.hp > 0 && this.hp < this.maxHp / 2) { this.rage = true; this.handsCd = 0; g.emit('toll', this.center, { r: 12, a: 1 }); g.emit('text', { ...this.center, y: this.center.y + 2 }, { text: '¡DONG!', color: '#9fd8ff' }); }
+    if (!this.rage && this.hp > 0 && this.hp < this.maxHp / 2) { this.rage = true; this.handsCd = 0; g.emit('toll', this.center, { r: 12, a: 1 }); g.emit('text', { ...this.center, y: this.center.y + 2 }, { text: '¡DONG!', color: '#ff5ac8' }); this.say('QUE NADA SE MUEVA', 2.6); }
   }
   /** Los golpes dejan un eco en cuanto pierde la mitad de la vida. */
   private echo(kind: EchoCut['kind'], reach: number, damage: number): void { if (this.rage) this.echoes.push({ pos: { ...this.pos }, yaw: this.yaw, t: 0, dur: C.conde.echo, reach, damage: Math.round(damage * 0.7), kind }); }
   update(dt: number, g: Game): void {
-    super.update(dt, g); if (this.dead) { this.echoes = []; this.hands = null; return; } const p = g.player, m = this.mid, x = this.pos.x - m.x, z = this.pos.z - m.z, l = Math.hypot(x, z), R = RING.r - 0.9; if (l > R) { this.pos.x = m.x + x / l * R; this.pos.z = m.z + z / l * R; } this.bitten -= dt; if (g.story?.busy) return;
+    super.update(dt, g); if (this.speech && (this.speech.t -= dt) <= 0) this.speech = null; if (this.dead) { this.echoes = []; this.hands = null; this.speech = null; return; } const p = g.player, m = this.mid, x = this.pos.x - m.x, z = this.pos.z - m.z, l = Math.hypot(x, z), R = RING.r - 0.9; if (l > R) { this.pos.x = m.x + x / l * R; this.pos.z = m.z + z / l * R; } this.bitten -= dt; if (g.story?.busy) return;
     for (const e of this.echoes) { const was = e.t; e.t += dt; if (was < e.dur && e.t >= e.dur) { g.emit(e.kind === 'salto' ? 'quake' : 'bite', { ...e.pos, y: e.pos.y + (e.kind === 'salto' ? 0 : 1.4) }, { r: e.reach, kind: 'eco' }); const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, d = Math.hypot(dx, dz); if (!p.dead && d < e.reach + p.radius && p.pos.y < e.pos.y + (e.kind === 'salto' ? 0.8 : 2.4) && (e.kind === 'salto' || d < 0.8 || Math.abs(wrap(yawOf(dx, dz) - e.yaw)) < 1.15)) p.hurt(e.damage, e.pos, g, {}); } } if (this.echoes.length) this.echoes = this.echoes.filter((e) => e.t < e.dur + 0.3);
     const H = this.hands; if (!H) return; const S = C.conde; H.t -= dt; const v = this.rage ? 1.25 : 1; H.long += S.long * v * dt; H.short -= S.short * v * dt; const px = p.pos.x - m.x, pz = p.pos.z - m.z, r = Math.hypot(px, pz), a = yawOf(px, pz);
     if (!p.dead && this.bitten <= 0 && p.pos.y - m.y < 0.75 && r > 0.8) for (const [h, len] of [[H.long, RING.r], [H.long + Math.PI, this.rage ? RING.r : 0], [H.short, RING.r * 0.62]] as const) if (r < len && Math.abs(Math.sin(wrap(a - h))) * r < S.handWidth && Math.cos(wrap(a - h)) > 0) { if (p.hurt(S.hand, m, g, {}) !== 'ignored') this.bitten = 0.9; break; }

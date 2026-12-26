@@ -101,7 +101,7 @@ export class Story {
     if (this.data.off.includes(id)) this.wear(id); else this.data.off = [...this.data.off, id]; this.apply(); this.save();
   }
   /** ¿Está este vecino en su sitio? Los compañeros dejan la taberna al unirse. */
-  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'rosa' || this.has('rosa_viva') && !this.has('rosa_une')) && (n.id !== 'metal' || this.has('metal_libre') && !this.has('metal_une')) && !(n.id === 'esgrimista' && this.g.arenas.active?.def.id === 'duelo') && this.woods(n.id) && this.port(n.id) && (n.id !== 'lobo' || this.wolfHere) && (n.id !== 'sunny' || this.sunnyHere) && (n.id !== 'relojero' || this.clockHere) && (n.id !== 'contramaestre' || this.sailed) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
+  present = (n: NpcDef): boolean => !((n.id === 'maga' || n.id === 'artificiero') && this.has('equipo')) && !(n.id === 'alquimista' && this.has('alq_une')) && (n.id !== 'rosa' || this.has('rosa_viva') && !this.has('rosa_une')) && (n.id !== 'metal' || this.has('metal_libre') && !this.has('metal_une')) && !(n.id === 'esgrimista' && this.g.arenas.active?.def.id === 'duelo') && this.woods(n.id) && this.port(n.id) && (n.id !== 'lobo' || this.wolfHere) && (n.id !== 'sunny' || this.sunnyHere) && (n.id !== 'relojero' || this.clockHere) && (n.id !== 'conde' || this.has('arena:conde')) && (n.id !== 'contramaestre' || this.sailed) && (n.id !== 'dura' || this.has('gate:cantera') || !this.has('intro'));
   /** Quién está en cada sitio del Bosque espinoso según cómo vaya la historia. */
   private woods(id: string): boolean {
     const h = this.has; switch (id) {
@@ -110,7 +110,7 @@ export class Story {
     }
   }
   /** Los hermanos, juntos en la guarida (solo durante la escena). */ private reunion = false;
-  /** El Relojero, recién salido de su reloj (solo durante su escena). */ clockHere = false;
+  /** El Relojero, recién salido de su reloj (solo durante su escena). */ clockHere = false; /** El Conde, de rodillas nada más librarse de la Calamidad. */ condeDown = false;
   /** El Lobo-Dragón, recién caído del techo (solo durante su escena). */ wolfHere = false;
   /** Lianas que sujetan al jugador en la escena final (0…1). */ bound = 0;
   // --- Brújula Destinofortuna ---
@@ -409,6 +409,7 @@ export class Story {
   }
   private *bellringer(): Scene {
     const h = this.has;
+    if (h('relojero_une')) { yield this.elvira('El Conde ha bajado a verme. Venía a pie, de día, y saludaba a las gallinas. Me ha pedido perdón por el silencio.'); yield this.elvira('Le he dicho que no era él. Me ha contestado que ya, pero que alguien tenía que decirlo.'); return; }
     if (h('campana_puesta')) { yield this.elvira(h('gate:cripta') ? 'Anoche no oí voces en el cementerio. Solo el viento. Había olvidado cómo suena solo.' : 'Toca tres veces al anochecer. Una por los que se fueron, otra por los que se quedaron y otra por si alguien la oye y quiere volver.'); return; }
     if (h('campana')) {
       yield this.elvira('Esa sombra que cargáis… No. No me digáis que es ella.');
@@ -442,6 +443,7 @@ export class Story {
     this.say('banner', 'Valle del castillo: en paz|En lo alto, las luces del castillo siguen encendidas. Alguien os ha visto.'); this.due = 'Durante un instante, las ruedas se detienen. El Ojo ha contado cuántos sois.'; this.save();
   }
   // --- El castillo del vampiro ---
+  private conde_ = (text: string) => this.line('El Conde', text, 'count', 'conde');
   private clk = (text: string) => this.line('Relojero', text, 'clockmaker', 'relojero');
   /** Relojes ya en hora. */ get clocks(): number { return this.count('reloj:'); }
   /** La campana del pueblo suena abajo y el reloj de dentro pierde el compás. */
@@ -456,7 +458,7 @@ export class Story {
   }
   /** Dar cuerda a un reloj: su ala vuelve a tener tiempo. */
   private wind(o: Prop): void {
-    const d = o.def, g = this.g; if (d.needs && !this.has(d.needs)) { g.emit('denied', { ...o.pos, y: o.pos.y + 2 }, { text: d.id === 'trono' ? 'La armadura no te deja acercarte' : 'Primero, los que lo guardan' }); return; } this.play(d.id === 'trono' ? this.lastClock(o) : this.setClock(o));
+    const d = o.def, g = this.g; if (d.needs && !this.has(d.needs)) { g.emit('denied', { ...o.pos, y: o.pos.y + 2 }, { text: d.id === 'trono' ? 'El Conde no te deja acercarte' : 'Primero, los que lo guardan' }); return; } this.play(d.id === 'trono' ? this.lastClock(o) : this.setClock(o));
   }
   private *setClock(o: Prop): Scene {
     const g = this.g, p = g.player, d = o.def, near = (x: number, y: number, z: number) => fromKeep(x, y, z), q = toKeep(o.pos); p.halt(g); p.yaw = yawOf(o.pos.x - p.pos.x, o.pos.z - p.pos.z); g.emit('tick', { ...o.pos, y: o.pos.y + 2 }, { kind: 'cuerda' }); yield this.wait(0.5); o.set(true); yield this.wait(1.5); this.flag('reloj:' + d.id); const n = this.clocks; g.emit('toll', { ...o.pos, y: o.pos.y + 3 }, { r: 9, a: n }); g.emit('text', { ...o.pos, y: o.pos.y + 3.6 }, { text: `¡Tic, tac! ${n}/${CLOCKS.length}`, color: '#ffe9a8' }); void q;
@@ -466,14 +468,21 @@ export class Story {
     else yield this.wait(0.8);
     const left = CLOCKS.length - 1 - n; if (left > 0) this.say('banner', `${d.name}, en hora|${left === 1 ? 'Queda uno' : `Quedan ${left}`} para abrir el salón del trono`); else { this.shot = { pos: near(-5, 16.4, 18.4), look: near(0, 16, 10), cut: true }; yield this.wait(0.7); gate('trono'); g.emit('quake', near(0, LV.noble, 10), { r: 3 }); yield this.wait(2.2); this.shot = null; this.say('banner', 'El salón del trono está abierto|Las seis esferas brillan. Detrás de la puerta, algo se pone en pie'); }
   }
+  /** No se vence al Conde: se le suelta. La pupila se raja y de la armadura cae él. */
   private *condeFalls(): Scene {
-    const g = this.g, p = g.player; p.halt(g); g.projectiles = []; yield this.wait(1); yield this.narr('La armadura clava una rodilla. El yelmo resbala, rueda por la esfera y se queda mirando al techo. Dentro no hay nadie.'); yield this.smith('Vacía. Hemos estado peleando con una orden.'); yield this.mage('«Guardad esto hasta que vuelva». Y nadie volvió para decirle que ya podía descansar.'); yield this.hero('Ya puedes.'); this.say('banner', 'La armadura del Conde descansa|Detrás del trono queda un reloj por poner en hora');
+    const g = this.g, p = g.player, near = (x: number, y: number, z: number) => fromKeep(x, y, z), n = g.level.npcs.find((k) => k.id === 'conde')!, c = { x: n.x, y: n.y + 1, z: n.z }; p.halt(g); g.projectiles = []; this.condeDown = true; yield this.wait(0.8);
+    p.toss({ x: 0, y: 0, z: 0 }); p.pos = near(-2, LV.noble + 0.05, -5.6); p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); this.shot = { pos: near(-0.2, LV.noble + 2.3, -4.6), look: near(-3, LV.noble + 0.8, -8.6), cut: true }; g.emit('fizzle', { ...c, y: c.y + 1.2 }, { kind: 'velo', color: '#ff5ac8' }); g.emit('fizzle', c, { color: '#2a1030' }); g.emit('clank', c); yield this.wait(1.1);
+    yield this.narr('La pupila que flotaba sobre el yelmo se raja como un cristal. La armadura se abre, se deshace en óxido y de dentro cae un hombre mucho más pequeño que ella.'); this.shot = null; g.snapCamera = true; this.partner = n;
+    yield this.conde_('Se ha… callado. Ahí dentro. Por fin se ha callado.'); yield this.hero('¿Quién?'); yield this.conde_('Lo que hay detrás del Ojo. Una noche miré al cielo y me devolvió la mirada. Desde entonces lo he visto todo por la rendija de un yelmo: mi mano, mi espada… y nunca era yo.'); yield this.mage('La Calamidad. No pudo parar el castillo entero, así que empezó por su dueño.');
+    this.condeDown = false; yield this.conde_('Cerré las puertas para que no saliera de aquí. Pedí silencio al valle para que no lo oyera respirar. Fue lo último que hice yo.'); yield this.smith('Lo último no. Cada vez que se le paraba la cuerda, era usted quien nos pedía que pegáramos más fuerte.'); yield this.conde_('Y qué bien obedecéis. Gracias. De verdad.');
+    yield this.conde_('Queda un reloj, detrás del trono. Dentro hay un amigo al que le dije que volvía en un segundo.'); this.partner = null; this.say('banner', 'El Conde es libre|La Calamidad ya no mira por sus ojos. Queda un reloj detrás del trono'); this.save();
   }
   private *lastClock(o: Prop): Scene {
     const g = this.g, p = g.player, near = (x: number, y: number, z: number) => fromKeep(x, y, z); p.halt(g); this.partner = null; p.yaw = yawOf(o.pos.x - p.pos.x, o.pos.z - p.pos.z); g.emit('tick', { ...o.pos, y: o.pos.y + 2 }, { kind: 'cuerda' }); yield this.wait(0.5); o.set(true); yield this.wait(1.4); this.flag('reloj:trono'); this.shot = { pos: near(5, 17.4, -3), look: near(0, 17.6, -13), cut: true }; for (let i = 0; i < 5; i++) { g.emit('toll', near(0, 19, -12), { r: 8, a: i }); yield this.wait(0.7); }
     p.toss({ x: 0, y: 0, z: 0 }); p.pos = near(-0.6, LV.noble + 0.05, -6.6); p.yaw = 0; this.clockHere = true; const n = g.level.npcs.find((k) => k.id === 'relojero')!; g.emit('timebubble', { x: n.x, y: n.y + 1, z: n.z }, { r: 3, kind: 'entrada' }); g.emit('tick', { x: n.x, y: n.y + 1.2, z: n.z }, { kind: 'eco', r: 1.6 }); p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); yield this.wait(1); this.shot = null; g.snapCamera = true;
-    yield this.clk('Las cinco en punto… y un segundo. ¿Quién ha puesto en hora mis relojes?'); yield this.clk('Llevo atrapado en el mismo segundo desde que el Ojo miró este castillo. Tic… y nunca tac.'); yield this.hero('¿Estás bien? Podemos acompañarte a la salida.'); yield this.clk('¿Y el Conde? Me dijo: «Vuelvo en un segundo». Y justo entonces el Ojo miró.'); yield this.mage('Solo quedaba su armadura. Seguía de guardia.'); yield this.clk('Entonces ha sido un segundo larguísimo. Lo sé bien: lo he contado.');
-    yield this.smith('¿Has construido tú todo esto? Los engranajes de la torre, las arañas que suben solas…'); yield this.clk('Cada diente. Y vosotros habéis dado cuerda al revés a dos de ellos, pero no diré a cuáles.'); yield this.clk('Al Ojo se le puede mirar si se tiene un segundo de ventaja. Yo tengo unos cuantos ahorrados. Os acompaño: tengo mucho tiempo que recuperar.');
+    yield this.clk('Las cinco en punto… y un segundo. ¿Quién ha puesto en hora mis relojes?'); yield this.clk('Llevo atrapado en el mismo segundo desde que el Ojo miró este castillo. Tic… y nunca tac. ¿Y el Conde? Me dijo: «Vuelvo en un segundo».'); yield this.conde_('He tardado un poco.'); yield this.clk('Señor. Llega usted un segundo tarde.'); yield this.conde_('Descuéntamelo del sueldo.'); yield this.clk('El sueldo me lo paga usted a mí, señor.'); yield this.conde_('Entonces te debo muchísimo.');
+    yield this.smith('¿Has construido tú todo esto? Los engranajes de la torre, las arañas que suben solas…'); yield this.clk('Cada diente. Y vosotros habéis dado cuerda al revés a dos de ellos, pero no diré a cuáles.'); yield this.conde_('Ve con ellos. Yo tengo unas ventanas que abrir y un valle al que pedir perdón.');
+    yield this.clk('Al Ojo se le puede mirar si se tiene un segundo de ventaja. Yo tengo unos cuantos ahorrados. Os acompaño: a él ya le ha robado bastante.');
     this.clockHere = false; this.flag('relojero_une'); this.data.coins += 80; g.emit('coin', p.center, { a: 80 }); g.emit('swap', p.center, { kind: 'relojero' }); this.say('banner', 'El Relojero se une|Elige tu equipo de tres en cualquier mesa'); yield this.wait(0.8); this.tip('relojero'); this.due = 'Al Ojo le falta un segundo. Lo busca por todo el valle, y ya no está donde lo dejó.';
   }
   /** Lo que pasa dentro del castillo sin que nadie lo pida. */
@@ -1071,7 +1080,7 @@ export class Story {
   private *chat(n: NpcDef): Scene {
     const l = VILLAGERS[n.id].find(([ok]) => ok(this.has))![1];
     for (const t of l) yield this.line(n.name, t, n.voice, n.id);
-    if (n.id === 'panadero' && this.has('equipo')) this.flag('q_molino'); if (n.id === 'guardia' && this.has('equipo')) this.flag('q_cantera');
+    if (n.id === 'conde' && this.has('relojero_une')) this.flag('conde_charla'); if (n.id === 'panadero' && this.has('equipo')) this.flag('q_molino'); if (n.id === 'guardia' && this.has('equipo')) this.flag('q_cantera');
   }
   private dura = (text: string) => this.line('Dura la minera', text, 'dwarf', 'dura');
   private *smithy(): Scene {

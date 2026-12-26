@@ -107,11 +107,11 @@ export const indoors = (p: V3): boolean => { const w = wingAt(p); return !!w && 
 
 export const CASTLE_TEXT = {
   mesa: 'La mesa está puesta para veinte. La sopa humea sin moverse, y del pico de una jarra cuelga un hilo de vino que no termina de caer. Alguien dejó la silla echada hacia atrás.',
-  carta: '«Relojero: he visto abrirse algo en el cielo. No es una estrella. Mira, y lo que mira se queda quieto. Baja las persianas y no dejes que suene nada. Vuelvo en un segundo. — El Conde». Debajo, con otra letra, muy temblorosa: «Llevo contando».',
+  carta: '«Relojero: he visto abrirse algo en el cielo. No es una estrella. Mira, y lo que mira se queda quieto. Baja las persianas y no dejes que suene nada. Vuelvo en un segundo. Si vuelvo y no soy yo, no me abras. — El Conde». Debajo, con otra letra, muy temblorosa: «Llevo contando».',
   retrato: 'Un retrato del Conde. No tiene colmillos, ni capa, ni cara de haber mordido a nadie. Tiene ojeras y un reloj en la mano. La placa dice: «Dormía de día porque de noche contaba estrellas».',
-  libro: '«Inventario de lo que ya no se oye: la campana del valle, los grillos, mi reloj». Las páginas siguientes son dibujos del cielo. En todos falta el mismo trozo.',
+  libro: '«Inventario de lo que ya no se oye: la campana del valle, los grillos, mi reloj». Las páginas siguientes son dibujos del cielo. En todos falta el mismo trozo. En la última página la letra es otra, y solo dice: «YA LO VEO».',
   lapida: 'Sarcófagos vacíos, uno por cada Conde. En el último, la fecha de la muerte está grabada a medias, como si el cantero se hubiera quedado esperando.',
-  almenas: 'Desde aquí se ve el valle entero. Alguien arañó en la piedra una raya por cada segundo. Hay una sola raya, muy profunda.',
+  almenas: 'Desde aquí se ve el valle entero. Alguien arañó en la piedra una raya por cada segundo. Hay una sola raya, muy profunda. La hizo un guantelete, apretando para no soltarse de algo.',
 } as const;
 
 /** Coloca muros, suelos, objetos y enemigos. */
@@ -153,8 +153,8 @@ export function castle(o: Parts, height: (x: number, z: number) => number): void
   // --- Torre del este y sala de máquinas ---
   guard('bat', 20, LV.noble + 1, -4); guard('bat', 15, 33, -2); guard('bat', 20, 36.7, 2); guard('ghost', 17, LV.crypt + 1.4, 6); put('tictac', 'maquinas', 17.5, LV.crypt, F, { r: 1.5, h: 4 }); loot('maquinas', 20.4, LV.crypt, 17.6, -2.4, { gives: 'heart', coins: 160 });
   // --- Trono ---
-  block(0, LV.noble, -13, 9, 1.2, 2.2); block(0, LV.noble, -11.6, 5, 0.6, 1); { const p = at(RING.x, RING.y, RING.z); arenas.push({ id: 'conde', name: 'La armadura del Conde', x: p.x, y: p.y, z: p.z, r: RING.r, needs: 'conde_listo', enter: 7.4, boss: 'Lleva un segundo esperando órdenes', waves: [[{ type: 'conde', x: 0, z: 7.6, y: 0, elite: true }]] }); }
-  { const p = at(2.6, LV.noble, -9.4); npcs.push({ id: 'relojero', name: 'Relojero', look: 'relojero', ...p, yaw: PI, voice: 'clockmaker' }); }
+  block(0, LV.noble, -13, 9, 1.2, 2.2); block(0, LV.noble, -11.6, 5, 0.6, 1); { const p = at(RING.x, RING.y, RING.z); arenas.push({ id: 'conde', name: 'Duelo con el Conde', x: p.x, y: p.y, z: p.z, r: RING.r, needs: 'conde_listo', enter: 7.4, boss: 'No es él quien mueve la espada', waves: [[{ type: 'conde', x: 0, z: 7.6, y: 0, elite: true }]] }); }
+  { const p = at(2.6, LV.noble, -9.4); npcs.push({ id: 'relojero', name: 'Relojero', look: 'relojero', ...p, yaw: PI, voice: 'clockmaker' }); const c = at(-3, LV.noble, -8.6); npcs.push({ id: 'conde', name: 'El Conde', look: 'conde', ...c, yaw: PI + 0.35, voice: 'count' }); }
   // --- Almenas ---
   put('inspect', 'conde-almenas', -11, LV.roof, 9, { name: 'Raya en la piedra', r: 2.2, text: CASTLE_TEXT.almenas }); { const p = at(0, LV.roof, -2.4); arenas.push({ id: 'almenas', name: 'Cambio de guardia', x: p.x, y: p.y, z: p.z, r: 10.8, enter: 4, waves: [[{ type: 'armor', x: -5, z: 3 }, { type: 'armor', x: 5, z: 3 }], [{ type: 'bat', x: -4, z: -4, y: 6 }, { type: 'bat', x: 4, z: -4, y: 6 }, { type: 'ghost', x: 0, z: 6, y: 1.4 }], [{ type: 'armor', x: 0, z: 5 }, { type: 'armor', x: 6, z: -2 }, { type: 'bat', x: -5, z: 0, y: 6 }, { type: 'bat', x: 5, z: 5, y: 6 }]] }); }
   loot('almenas', 0, LV.roof, -11.6, 0, { gives: 'heart', coins: 120, lock: 'arena:almenas' }); put('wind', 'almenas', -8.6, LV.roof, 7.4, { r: 1.9, h: 13, needs: 'amulet_viento' }); loot('torreon', 0, 36, 10.4, PI, { gives: 'mana', coins: 110 });

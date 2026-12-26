@@ -370,7 +370,7 @@ Decisiones tomadas en el Castillo:
 - **Es un edificio de verdad en su colina.** Se entra andando desde el Valle, sin carga, y por dentro caben nueve estancias en seis alturas.
 - **El tiempo es la mecánica.** Todo se quedó en las cinco. Lo parado se pisa; lo que está en hora vuelve a moverse. Cada reloj cambia la luz de su ala, de azul a cálida.
 - **Lo abre la campana de Elvira:** da continuación a la historia que cerraba el Valle.
-- **El vampiro no es el villano.** El jefe es su armadura vacía, que sigue esperando órdenes.
+- **El Conde no es malo: lo posee la Calamidad** (indicación del autor). El duelo no lo vence, lo suelta. Lleva la pupila del Ojo sobre el yelmo y pide ayuda cuando se le para la cuerda. Libre, se reencuentra con el Relojero y vive en el castillo; Elvira lo cuenta en el valle.
 - **El Relojero se une al dar cuerda al séptimo reloj.** Sus mecanismos `tictac` sirven para volver a tierras anteriores más adelante.
 - **Se pelea en el salón del trono**, dentro de una esfera de reloj de 21 m dibujada en el suelo.
 

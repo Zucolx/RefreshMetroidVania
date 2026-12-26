@@ -14,7 +14,7 @@ export interface Face {
   eye?: { w?: number; h?: number; tilt?: number; gap?: number; /** Pupila rasgada de fiera. */ slit?: boolean };
   brow?: { thick?: number; tilt?: number; arch?: number; color?: string };
   mouth?: { w?: number; curve?: number; smirk?: number };
-  marks?: ('pecas' | 'cicatriz' | 'barba' | 'arrugas' | 'colorete')[];
+  marks?: ('pecas' | 'cicatriz' | 'barba' | 'arrugas' | 'colorete' | 'ojeras')[];
 }
 interface Colors { skin: string; eyes: string; hair: string; lashes?: boolean }
 type XY = [number, number];
@@ -119,6 +119,7 @@ function carve(col: Colors, f: Face, lite: boolean): HeadParts {
   for (const s of [1, -1]) { const put = (g: THREE.BufferGeometry, c: string, o: number) => paint(g.rotateZ(-s * 0.34).rotateY(s * 0.62).translate(s * (S.W(-0.01) + 0.004 + o), -0.012, -0.014), c), leaf = (k: number, d: number) => { const g = new THREE.SphereGeometry(1, 10, 8), P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setXYZ(i, P.getX(i) * d, (y > 0 ? y * 1.35 : y) * 0.032 * k * (f.ear ?? 1), P.getZ(i) * 0.02 * k * (y > 0 ? 1 - 0.45 * y : 1)); } return g; }; parts.push(put(leaf(1, 0.008), col.skin, 0), put(leaf(0.62, 0.005), tint(col.skin, '#b04a34', 0.34), 0.0052)); }
   const marks = f.marks ?? [], on = (x: number, y: number) => S.depth(x, y);
   if (marks.includes('pecas')) for (const [x, y] of [[0.03, -0.028], [0.041, -0.034], [0.053, -0.027], [0.036, -0.041], [0.049, -0.043], [0.062, -0.036], [0.008, -0.022]] as XY[]) for (const s of [1, -1]) parts.push(patch(line(7, (t) => [s * x + Math.sin(t * 5.4) * 0.0016, y + Math.cos(t * 5.4) * 0.0016]), on, 0.0005, tint(col.skin, '#9a4a2a', 0.5)));
+  if (marks.includes('ojeras')) for (const s of [1, -1]) parts.push(stroke(line(9, (t) => [s * (0.022 + t * 0.036), -0.0245 - Math.sin(t * Math.PI) * 0.0055]), (t) => 0.0062 * Math.sin(Math.PI * (0.06 + t * 0.88)), on, -0.0002, 0.0005, tint(col.skin, '#7a5a80', 0.42)));
   if (marks.includes('cicatriz')) parts.push(stroke(line(9, (t) => [-0.036 - t * 0.026, -0.022 - t * 0.034 + Math.sin(t * 6) * 0.0008]), (t) => 0.0034 * Math.sin(Math.PI * (0.08 + t * 0.84)), on, 0.0002, 0.0008, tint(col.skin, '#c8604a', 0.55)));
   if (marks.includes('arrugas')) for (const s of [1, -1]) for (const [a, b, c, d, w] of [[0.021, -0.05, 0.036, -0.083, 0.0024], [0.03, -0.0235, 0.056, -0.022, 0.0018], [0.074, 0.004, 0.09, 0.01, 0.0016], [0.074, -0.004, 0.09, -0.007, 0.0016]]) parts.push(stroke(line(8, (t) => [s * (a + (c - a) * t), b + (d - b) * t - Math.sin(t * Math.PI) * 0.003]), (t) => w * Math.sin(Math.PI * (0.1 + t * 0.8)), on, -0.0002, 0.0006, tint(col.skin, '#8a4a36', 0.5)));
 

@@ -75,6 +75,11 @@ export const CRYSTALS: Record<string, string> = { monticulo: 'el hueco del Mont�
 /** Lo que dicen los vecinos: [condición, líneas]. Vale la primera que se cumple. */
 export type Ask = (flag: string) => boolean;
 export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
+  conde: [
+    [(h) => h('relojero_une') && h('conde_charla'), ['A las cinco oigo la campana del valle. Me asomo a las almenas y espero a que sean las cinco y un segundo. Es mi momento favorito del día.', 'Si volvéis a ver ese Ojo, no le sostengáis la mirada por valentía. Yo lo hice. No era valentía, era curiosidad.', 'Decidle al Relojero que la torre atrasa. No es verdad, pero así vendrá a verme.']],
+    [(h) => h('relojero_une'), ['He abierto todas las ventanas. Entra polvo, entran grillos y se me ha enfriado la sopa. No recordaba que la sopa se enfriara.', 'En el valle me llaman vampiro porque solo salía de noche. Salía a contar estrellas. Una noche conté una de más.', 'Bajaré a Valdecuervo a pedir perdón. Primero a Elvira: le pedí silencio, y era lo único que os ha traído hasta aquí.']],
+    [() => true, ['El último reloj está detrás del trono. Dadle cuerda despacio.', 'Hay alguien dentro que lleva la cuenta por mí. Me gustaría estar presente cuando termine de contar.']],
+  ],
   nela: [
     [(h) => h('amulet_agua'), ['El pozo vuelve a cantar por las noches. Lo oigo desde la cama, como cuando era niña.', 'No me digas cómo lo has hecho. Dime solo que piensas volver cada vez que salgas.']],
     [() => true, ['Cuando yo era niña, el Ojo ya se abría en el cielo. La Calamidad, la llaman.', 'Dicen que cuando te mira, los animales se vuelven locos y salen monstruos de la nada.', 'Tú ten cuidado, hijo. He enterrado a demasiados que salieron por esa puerta.']],

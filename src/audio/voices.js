@@ -26,6 +26,7 @@ export const VOICES = {
   artificer: { name: 'clavinet', inst: 'clav', base: 48, scale: 'blues', span: 7, gap: 0.08, dur: 0.14, vol: 0.5, motif: [55, 52, 55, 60] },
   alchemist: { name: 'piano de juguete', inst: 'toypiano', base: 65, scale: 'whole', span: 8, gap: 0.065, dur: 0.14, vol: 0.46, motif: [74, 71, 67, 74] },
   puppeteer: { name: 'cajita de música', inst: 'musicbox', base: 72, scale: 'harmonic', span: 8, gap: 0.08, dur: 0.22, vol: 0.44, motif: [84, 83, 81, 88] },
+  count: { name: 'órgano grave', inst: 'organ', base: 50, scale: 'minor', span: 6, gap: 0.1, dur: 0.16, vol: 0.32, steady: true, motif: [50, 57, 53, 50] },
   clockmaker: { name: 'clave', inst: 'harpsi', base: 57, scale: 'dorian', span: 7, gap: 0.09, dur: 0.12, vol: 0.4, steady: true, motif: [65, 69, 72, 69] },
   wolfdragon: { name: 'órgano de rock', inst: 'rockorgan', base: 38, scale: 'minPenta', span: 6, gap: 0.1, dur: 0.13, vol: 0.5, motif: [38, 41, 45, 50] },
   pinkslime: { name: 'xilófono', inst: 'xylo', base: 74, scale: 'majPenta', span: 8, gap: 0.06, dur: 0.14, vol: 0.5, motif: [83, 86, 91, 89] },
