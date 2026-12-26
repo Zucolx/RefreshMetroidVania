@@ -40,7 +40,7 @@ export abstract class EnemyView {
     this.body.rotation.z = e.stun > 0 && e.flung <= 0 ? Math.sin(this.t * 14) * 0.09 : 0;
     this.animate(simDt, g);
     const f = e.flash > 0 ? (e.radius > 1.1 ? 0.24 : 0.85) : 0, // a los enormes les basta un destello: en blanco entero no se ve nada
-       pr = e.parryT > 0 ? 0.55 : 0, po = e.haunted ? (0.09 + 0.05 * Math.sin(this.t * 4)) * (e.boss ? 0.3 : 1) : 0;
+       pr = e.parryT > 0 ? (e.type === 'titere' ? 0 : 0.55) : 0, po = e.haunted ? (0.09 + 0.05 * Math.sin(this.t * 4)) * (e.boss ? 0.3 : 1) : 0;
     for (const m of this.mats) m.emissive.setRGB(Math.max(f, pr, po * 0.6), Math.max(f, pr * 0.8, po * 0.1), Math.max(f, pr * 0.25, po * 1.5));
     // La pupila del Ojo, flotando sobre el poseído
     if (e.haunted && !this.mark) { this.group.add((this.mark = pupil())); if (e.boss) this.mark.scale.multiplyScalar(2); } if (this.mark) { this.mark.visible = e.haunted && !e.concealed; this.mark.position.y = (e.height ?? 1.4) + 0.42 + Math.sin(this.t * 3) * 0.05; this.mark.rotation.y = Math.sin(this.t * 1.3) * 0.5; }

@@ -1,4 +1,5 @@
 // Une la simulación con la pantalla: crea la escena y la pone al día.
+import type { Puppet } from '../sim/enemies/theater.ts';
 import * as THREE from 'three';
 import { FollowCamera } from '../core/camera.ts';
 import { damp, wrap, yawOf, type V3 } from '../core/math.ts';
@@ -99,7 +100,7 @@ export class GameView {
     for (const e of g.threats) if (!e.dead) { const c = e.center; if (e === main) focus = c; foes.push(c); }
     if (main && !focus) foes.push(focus = main.center);
     this.interest = g.player.who === 'artificiero' ? (g.player.kits.artificiero as Artificer).interest(g) : null;
-    return { combat: g.aimT > 0 && g.combatT > 0, size: main ? main.radius : 0, tall: main && !main.dead ? main.height * main.scale : 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
+    const t = g.enemies.find((e) => e.type === 'titere' && !e.dead) as Puppet | undefined, giant = t ? { ...t.pos, h: 6.7, up: t.flying || t.state === 'drop' } : null; return { giant, combat: g.aimT > 0 && g.combatT > 0, size: main ? main.radius : 0, tall: main && !main.dead ? main.height * main.scale : 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
   }
   private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround || p.swim !== null, target: g.lock ? g.lock.center : null, ...this.attention(g), rail: !!p.cart, free: this.mouse, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
   /** La cámara no se mete bajo el agua: la superficie la frena como si fuera suelo. */

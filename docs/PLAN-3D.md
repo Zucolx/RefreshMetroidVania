@@ -379,7 +379,7 @@ Decisiones tomadas en el Gran Teatro:
 - **Tiene su propia tierra,** pequeña: la Avenida de los Carteles, al norte del castillo, con feria, carpa, carromatos y jardín de setos. Se llega por la verja que abre el Conde, que tenía palco.
 - **La función es la mazmorra.** El escenario es el centro y se vuelve a él tres veces. Cada acto abre una parte y cada parte guarda la cuerda del acto siguiente.
 - **El Titiritero sigue la versión nueva de RE·IMAGE** (indicación del autor): medio araña, sin títere, con hilos que atan, frenan y beben la vida, y capullos. No tiene nombre propio: queda para más adelante.
-- **El Protagonista tampoco es malo:** el Ojo tira de sus hilos. Al romperse el último, hace una reverencia.
+- **El jefe es el Títere Gigante de RE·IMAGE, y da miedo** (indicación del autor: «aterrador y siniestro»). Mismo cuerpo, mismos ataques y mismo final que en 2D: los hilos se rompen uno a uno y se desploma. No habla. En 3D se añade que la cabeza te sigue aunque el cuerpo mire a otro lado, que el escenario se apaga y que te encierran hilos en vez de la barrera de luz.
 - **Los telares se suben en menos de medio minuto.** Se quitaron los enemigos que disparaban desde lejos y las cuerdas cuelgan sobre las vigas, no en los huecos.
 
 Inteligencia común de los enemigos (`sim/enemies/mind.ts`):

@@ -39,7 +39,7 @@ export class Player extends Actor {
   readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this), esgrimista: new Duelist(this), lobodragon: new WolfDragon(this), sunny: new Sunny(this), relojero: new Clockmaker(this), titiritero: new Puppeteer(this) };
   /** Montado en la vagoneta de la mina. */ cart: Cart | null = null; private slab: V3 | null = null;
   /** Mosquito agarrado a la espalda. */
-  leech: Bug | null = null; /** Atado por los hilos del Protagonista: machacando botones se rompen. */ captured: { by: Enemy; n: number; need: number } | null = null; private mudAt = 0;
+  leech: Bug | null = null; /** Atado por los hilos del Títere Gigante: machacando botones se rompen. */ captured: { by: Enemy; n: number; need: number } | null = null; private mudAt = 0;
   kit: Kit = this.kits.espadachin;
   /** Vida de los que descansan y quiénes han caído. */
   bench: Partial<Record<CharId, number>> = {}; ko = new Set<CharId>();

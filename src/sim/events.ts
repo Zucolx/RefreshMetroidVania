@@ -15,7 +15,7 @@ export type EventType =
   | 'seed' | 'lantern' | 'racer'
   | 'cart' | 'geyser' | 'basalt' | 'clonk' | 'bowl' | 'sandburst' | 'furrow' | 'shell'
   | 'clank' | 'tick' | 'timebubble' | 'rewind'
-  | 'trap' | 'laugh' | 'threads' | 'snap' | 'jack' | 'scene' | 'clap'
+  | 'trap' | 'laugh' | 'threads' | 'snap' | 'jack' | 'scene' | 'clap' | 'dread'
   | 'spray' | 'dive' | 'beacon' | 'weapon' | 'rifle' | 'cannon' | 'parrot'
   | 'mate' | 'idle'
   | 'skin' | 'charm' | 'puddle' | 'relic' | 'toll'

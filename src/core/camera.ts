@@ -19,7 +19,7 @@ export interface CameraSubject {
   /** Apuntando a mano: cámara cerca, sobre el hombro. */
   aim?: boolean;
   /** Radio del enemigo que importa: a los grandes se les mira desde más lejos. */
-  size?: number; /** Lo alto que es. */ tall?: number;
+  size?: number; /** Lo alto que es. */ tall?: number; /** Un coloso: hay que verle la cara entera, despierto o no. `up`: está colgado en lo alto. */ giant?: { x: number; y: number; z: number; h: number; up: boolean } | null;
   /** En la vagoneta: siempre por detrás, mirando la vía. */
   rail?: boolean;
   /** El jugador lleva la cámara con el ratón: la automática solo acompaña. */
@@ -42,7 +42,7 @@ export class FollowCamera {
   /** Cuánto pesa el encuadre de combate (0…1). */
   fight = 0; private seek = 0; private shoulder = 0; private off: V3 = { x: 0, y: 0, z: 0 };
   /** Lo que ha subido de más porque detrás no cabía (radianes). */
-  lift = 0; private blocked = false; /** Hay alguien volando por encima (0…1): entonces no se sube por la pared, se acerca. */ private high = 0;
+  lift = 0; private blocked = false; /** Hay alguien volando por encima (0…1): entonces no se sube por la pared, se acerca. */ private high = 0; private loom = 0;
   /** Acorralado: cuánto se abre a un lado para ver la pelea de perfil (radianes; 0 = por detrás). */ private side = 0; private sideT = 0;
   /** El pecho del personaje. */ private who: V3 | null = null;
   private shakeT = 0;
@@ -127,6 +127,11 @@ export class FollowCamera {
         const side = a < 2.5 ? Math.sin(Math.min(a, Math.PI / 2)) : 0;
         this.yaw += Math.sign(d) * side * K.follow * (s.free ? 0.3 : 1) * Math.min(1, sp / C.player.runSpeed) * dt * (s.busy ? 0.3 : 1);
       }
+    }
+    // Ante un coloso, la cámara baja casi al suelo y mira hacia arriba: su cabeza queda por debajo de la barra de vida.
+    this.loom = damp(this.loom, s.giant && !s.aim ? 1 : 0, s.giant ? 4 : 1.5, dt); if (s.giant && !s.aim && this.loom > 0.01) {
+      const G = s.giant, dx = G.x - s.pos.x, dz = G.z - s.pos.z, d = Math.hypot(dx, dz), far = 9.6 * this.zoom, e = Math.atan2(G.y + G.h - (s.pos.y + 1.4), far + d); dist = lerp(dist, far, this.loom); pitch = lerp(pitch, G.up ? 0.2 : clamp(0.29 - e, -0.15, 0.2), this.loom); oy = lerp(oy, 0.35, this.loom); ox *= 0.4; oz *= 0.4;
+      if (this.manual <= 0 && d > 1) { const w = wrap(yawOf(dx, dz) - this.yaw), a = Math.abs(w), free = s.free ? 0.6 : 0.3; if (a > free) this.yaw += Math.sign(w) * (a - free) * (1 - Math.exp(-3 * dt)); }
     }
     if (!s.grounded && s.vel.y < -14) pitch += clamp((-s.vel.y - 14) / 26, 0, 1) * 0.5;
     // Con el ratón, la inclinación que elijas dura; en combate la cámara vuelve a subir.
