@@ -24,7 +24,7 @@ Abre http://localhost:5173. El resto de órdenes:
 | `pnpm build` | Genera el juego en `dist/` |
 | `pnpm preview` | Sirve `dist/` para probarlo |
 
-**Probar un bioma.** En la portada, este botón empieza en la entrada del Valle, del Claro, del Pantano, del Asentamiento, del Bosque espinoso, de la Fragua, del Páramo, del Puerto, del Barco pirata, del Castillo del vampiro o del Gran Teatro con todo lo anterior hecho. También en el Pantano con la Slime Rosa ya unida, en el Asentamiento con el Slime Metálico, en el Bosque con el Esgrimista, en la Fragua con el Lobo-Dragón, en el Castillo con el Relojero, en el Teatro con el Titiritero y en el Puerto con el amuleto de las mareas. Cada prueba se guarda aparte: tu partida no cambia.
+**Probar un bioma.** En la portada, este botón empieza en la entrada del Valle, del Claro, del Pantano, del Asentamiento, del Bosque espinoso, de la Fragua, del Páramo, del Puerto, del Barco pirata, del Castillo del vampiro o del Gran Teatro con todo lo anterior hecho. También en el Pantano con la Slime Rosa ya unida, en el Asentamiento con el Slime Metálico, en el Bosque con el Esgrimista, en la Fragua con el Lobo-Dragón, en el Castillo con el Relojero, en el Teatro con el Titiritero o directamente ante el Títere Gigante, y en el Puerto con el amuleto de las mareas. Cada prueba se guarda aparte: tu partida no cambia.
 
 Con `pnpm dev` en marcha, http://localhost:5173/tools/visor.html abre un visor de modelos para desarrollo.
 

@@ -21,6 +21,7 @@ const EXTERIORES = [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL,
 
 export const TRIALS: Trial[] = [
   { id: 'teatro', name: 'Gran Teatro de Marionetas', text: 'desde la verja de los carruajes, con el abono del Conde', at: [586, 82, 1.57], flags: [...EXTERIORES, ...RELOJES, ...ABONO], team: ['espadachin', 'maga', 'artificiero'], track: 'abono' },
+  { id: 'titere', name: 'Duelo con el Títere Gigante', text: 'a oscuras, al pie del escenario', at: [843, 4, 1.57, 28.05], flags: [...EXTERIORES, ...RELOJES, ...ABONO, ...FUNCION.slice(0, FUNCION.indexOf('arena:titere'))], team: ['espadachin', 'maga', 'artificiero'], track: 'funcion' },
   { id: 'titiritero', name: 'Teatro con el Titiritero', text: 'ya unido al equipo, sobre las tablas', at: [863, 4, -1.57, 29.45], flags: [...EXTERIORES, ...RELOJES, ...ABONO, ...FUNCION], team: ['titiritero', 'espadachin', 'maga'], track: 'cartel' },
   { id: 'castillo', name: 'Castillo del vampiro', text: 'ante sus puertas, con la campana del valle ya en su sitio', at: [531, 81, 0], flags: EXTERIORES, team: ['espadachin', 'maga', 'artificiero'], track: 'castillo' },
   { id: 'relojero', name: 'Castillo con el Relojero', text: 'ya unido al equipo, en el vestíbulo', at: [532, 98, 0, 36.1], flags: [...EXTERIORES, ...RELOJES], team: ['relojero', 'espadachin', 'maga'] },
