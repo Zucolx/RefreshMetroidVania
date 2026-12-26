@@ -234,7 +234,14 @@ export const CONFIG = {
   mascara: { hp: 44, range: 15, lose: 26, speed: 6.2, keep: 7, every: 2.3, windup: 0.42, shot: 11, damage: 11, dodge: 0.4 },
   payaso: { hp: 72, trigger: 3.2, lose: 15, windup: 0.3, reach: 3.3, damage: 17, dizzy: 1.15, hop: 7.5, openMult: 1.5 },
   prima: { hp: 620, scale: 1.45 },
-  titere: { hp: 2400, speed: 2.6, frenzy: 8.6, warn: 0.68, reach: 6.6, slam: 21, headSpeed: 21, headRange: 15, head: 16, headAt: 0.6, threadSpeed: 22, threadRange: 13, reel: 3.1, struggle: 9, struggleRage: 12, chomp: 30, staggerTime: 2.3, hang: 8.6, drop: 28, dropRadius: 5.4, sack: 13, trip: 23, openMult: 1.6 },
+  titere: {
+    hp: 2800, speed: 5, frenzy: 9.2, headAt: 0.6, openMult: 1.6, rest: 0.34, reach: 5.6,
+    warn: 0.6, /** Cuánto antes del golpe brilla la garra. */ parryAt: 0.2, /** Salto atrás tras una cadena. */ hop: 0.45, slam: 26, /** Salto con las garras. */ leapWarn: 0.46, pounce: 25, leap: 28, crash: 0.55, downTime: 1.9, spinWarn: 0.62, spinTime: 0.86, spinReach: 5.2, spin: 25,
+    // Duelo de paradas: las tuyas le rompen la postura; con las garras cruzadas para él
+    poise: 3, poiseTime: 3, recoil: 0.62, press: 2.5, guardTime: 1.5, guardBreak: 22, breakTime: 1.6, riposteWarn: 0.36, riposte: 32, back: 18,
+    headSpeed: 24, headRange: 16, head: 23, batted: 130, threadSpeed: 25, threadRange: 14, reel: 3.3, struggle: 10, struggleRage: 13, chomp: 38, staggerTime: 2.1,
+    hang: 10.5, drop: 34, dropRadius: 4.7, sack: 16, rainEvery: 6.5, rainRage: 4.6,
+  },
   /** Trastos del teatro: trampillas, focos y cuerdas. */
   theater: { trapClosed: 3.6, trapWarn: 0.8, trapOpen: 1.8, spotRange: 1.5, spotShake: 0.5, spotRadius: 1.3, spotDamage: 15, spotRespawn: 7, ropeRest: 2.5, ropeTime: 1.3 },
   /** Amuleto de los hilos. */ threads: { slow: 1.8, every: 2.6, radius: 6, pull: 9 },

@@ -21,6 +21,7 @@ import { NpcsView } from './npc-view.ts';
 import { OpenWorld } from './open-world.ts';
 import { PalsView } from './pals.ts';
 import { ArenaView } from './arena-view.ts';
+import { FearView } from './fear.ts';
 import { Aura } from './aura.ts';
 import { CompassView } from './compass-view.ts';
 import { PropsView } from './props-view.ts';
@@ -51,7 +52,7 @@ export class GameView {
   readonly cam = new FollowCamera();
   readonly fx: Effects;
   readonly world: WorldLike;
-  readonly player: PlayerView; private crew: Crew; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private aura = new Aura(); private paint: PaintView; private thorn: ThornFx; private forge: ForgeFx; private moor: MoorFx; private harbor: HarborFx; private lifts: LiftsView; private clock: ClockFx; private theater: TheaterFx; private compass: CompassView;
+  readonly player: PlayerView; private crew: Crew; private props: PropsView; private npcs: NpcsView; private pals: PalsView; private arena: ArenaView; private fear: FearView; private aura = new Aura(); private paint: PaintView; private thorn: ThornFx; private forge: ForgeFx; private moor: MoorFx; private harbor: HarborFx; private lifts: LiftsView; private clock: ClockFx; private theater: TheaterFx; private compass: CompassView;
   /** Ángulo de la toma de portada (null durante la partida). */
   titleShot: number | null = null;
   private enemies = new Map<Enemy, EnemyView>();
@@ -76,7 +77,7 @@ export class GameView {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(FOG);
     this.world = g.level.style === 'mundo' ? new OpenWorld(this.scene, g.level, g.player.pos) : new WorldView(this.scene, g.level);
-    this.player = new PlayerView(this.scene); this.crew = new Crew(this.player); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.compass = new CompassView(this.scene); this.paint = new PaintView(this.scene); this.thorn = new ThornFx(this.scene); this.forge = new ForgeFx(this.scene, g.level); this.moor = new MoorFx(this.scene); this.harbor = new HarborFx(this.scene); this.lifts = new LiftsView(this.scene, g); this.clock = new ClockFx(this.scene); this.theater = new TheaterFx(this.scene);
+    this.player = new PlayerView(this.scene); this.crew = new Crew(this.player); this.props = new PropsView(this.scene, g); this.npcs = new NpcsView(this.scene, g); this.pals = new PalsView(this.scene); this.arena = new ArenaView(this.scene); this.fear = new FearView(this.scene); this.compass = new CompassView(this.scene); this.paint = new PaintView(this.scene); this.thorn = new ThornFx(this.scene); this.forge = new ForgeFx(this.scene, g.level); this.moor = new MoorFx(this.scene); this.harbor = new HarborFx(this.scene); this.lifts = new LiftsView(this.scene, g); this.clock = new ClockFx(this.scene); this.theater = new TheaterFx(this.scene);
     this.fx = new Effects(this.scene, this.player.bolts);
     spark.bolts = this.player.bolts; MechaView.spark = (a, b) => this.player.bolts.add(a, b, { life: 0.12, w: 0.05 }); MechaView.puff = (x, y, z) => this.fx.puff(x, y, z); this.reticle = this.makeReticle(); this.scene.add(this.reticle);
     this.snap(g);
@@ -100,7 +101,7 @@ export class GameView {
     for (const e of g.threats) if (!e.dead) { const c = e.center; if (e === main) focus = c; foes.push(c); }
     if (main && !focus) foes.push(focus = main.center);
     this.interest = g.player.who === 'artificiero' ? (g.player.kits.artificiero as Artificer).interest(g) : null;
-    const t = g.enemies.find((e) => e.type === 'titere' && !e.dead) as Puppet | undefined, giant = t ? { ...t.pos, h: 6.7, up: t.flying || t.state === 'drop' } : null; return { giant, combat: g.aimT > 0 && g.combatT > 0, size: main ? main.radius : 0, tall: main && !main.dead ? main.height * main.scale : 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
+    const t = g.enemies.find((e) => e.type === 'titere' && !e.dead) as Puppet | undefined, giant = t ? { ...t.pos, h: 6.5, up: t.flying || t.state === 'drop', wide: Math.min(1, Math.max(0, this.camera.aspect - 0.45)) } : null; return { giant, combat: g.aimT > 0 && g.combatT > 0, size: main ? main.radius : 0, tall: main && !main.dead ? main.height * main.scale : 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
   }
   private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround || p.swim !== null, target: g.lock ? g.lock.center : null, ...this.attention(g), rail: !!p.cart, free: this.mouse, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
   /** La cámara no se mete bajo el agua: la superficie la frena como si fuera suelo. */
@@ -167,7 +168,7 @@ export class GameView {
         const d = Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z); let v = this.enemies.get(e); if (open && d > 72) { if (v) { if (d > 88) this.drop(e, v); else v.group.visible = false; } continue; } v ??= this.take(e); v.group.visible = true; detail(v.group, d); v.group.visible = v.group.visible && this.inSight(e.pos, 3 * e.scale, d);
         // Lejos o fuera de la imagen se anima a saltos: no se nota y cuesta la mitad o menos.
         const every = !v.group.visible ? 4 : d > 45 ? 3 : d > 26 ? 2 : 1; v.owed += simDt; v.owedSim += frozen * C.general.speed; if ((this.frame + e.id) % every === 0) { const vis = v.group.visible; v.update(v.owed, v.owedSim, g); v.group.visible = v.group.visible && vis; v.owed = v.owedSim = 0; } }
-      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.compass.update(simDt, this.t, g); this.paint.update(simDt, g); this.thorn.update(simDt, g); this.forge.update(simDt, g); this.moor.update(simDt, g); this.lifts.update(this.t, this.camera.position); this.clock.update(simDt, this.t, g, this.camera); this.theater.update(simDt, this.t, g, this.camera.position); this.harbor.update(simDt, g, (this.world as Partial<OpenWorld>).dive != null);
+      this.fx.update(simDt, g); this.props.update(simDt, this.t, g); this.npcs.update(simDt, g, (p, r, d) => this.inSight(p, r, d)); this.pals.update(this.t, g); this.arena.update(simDt, this.t, g); this.fear.update(dt, this.t, g, this.camera); this.compass.update(simDt, this.t, g); this.paint.update(simDt, g); this.thorn.update(simDt, g); this.forge.update(simDt, g); this.moor.update(simDt, g); this.lifts.update(this.t, this.camera.position); this.clock.update(simDt, this.t, g, this.camera); this.theater.update(simDt, this.t, g, this.camera.position); this.harbor.update(simDt, g, (this.world as Partial<OpenWorld>).dive != null);
     }
     // Más campo de visión a gran velocidad
     const fov = C.camera.fov + (g.player.sprinting ? 5 : 0) + (g.player.kit.riding ? 11 : 0) - (g.player.kit.sighting !== null ? 8 : 0) + (g.player.gliding ? 4 : 0) + (g.player.dashT > 0 ? 5 : 0) + (w < h ? 14 : 0) - (this.wasCine && g.story?.stage.frame ? 14 : 0);

@@ -555,7 +555,7 @@ export class Story {
   giantWakes(e: Puppet): void { if (!this.scene && !this.g.player.dead && this.flag('titere_visto')) this.play(this.awaken(e)); }
   private *awaken(e: Puppet): Scene {
     const g = this.g, p = g.player, f = { x: Math.sin(e.yaw), z: Math.cos(e.yaw) }, o = e.pos, near = (k: number, s: number, y: number) => ({ x: o.x + f.x * k + f.z * s, y: o.y + y, z: o.z + f.z * k - f.x * s }); p.halt(g); g.setLock(null); this.partner = null; p.yaw = yawOf(o.x - p.pos.x, o.z - p.pos.z); if (dist2(p.pos, o) < 4.4) p.pos = { ...near(4.8, 0, 0.05) };
-    this.shot = { pos: near(5.4, 1.5, 1.2), look: near(1.2, 0, 3.5), cut: true }; yield (dt) => { this.dialog = null; e.stir(dt, g); return e.rise >= 0.7 || e.state !== 'wake'; }; this.shot = { pos: near(4.6, 0.35, 3.4), look: near(0.7, 0, 5.1), cut: true }; yield (dt) => { e.stir(dt, g); return e.rise >= 0.86 || e.state !== 'wake'; };
+    this.shot = { pos: near(5.8, 1.7, 1.1), look: near(1.2, 0, 2.9), cut: true }; yield (dt) => { this.dialog = null; e.stir(dt, g); return e.rise >= 0.7 || e.state !== 'wake'; }; this.shot = { pos: near(5.3, 0.5, 3.1), look: near(1.6, 0, 4.7), cut: true }; yield (dt) => { e.stir(dt, g); return e.rise >= 0.86 || e.state !== 'wake'; };
     this.shot = { pos: near(9.4, -1.8, 1.1), look: near(0, 0, 4), cut: true }; yield (dt) => { e.stir(dt, g); return e.state !== 'wake'; }; yield (dt) => { e.stir(dt, g); return e.mouth <= 0.4; }; this.shot = null; g.snapCamera = true; this.save();
   }
   /** Se corta la última cuerda: el Títere Gigante baja a escena. */

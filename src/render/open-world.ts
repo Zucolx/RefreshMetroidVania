@@ -85,7 +85,7 @@ const MOODS: Record<MoodId, Mood> = {
   velvet: { fog: '#5a2838', near: 22, far: 130, hemi: '#ffe2c4', under: '#9a5a5c', amb: 1.85, sun: '#ffcf98', power: 0.8, top: '#2c1a2c', low: '#6a3044', aura: '#2ff0ff' },
   boards: { fog: '#3a2638', near: 18, far: 120, hemi: '#f0d4e0', under: '#7a5a68', amb: 1.62, sun: '#ffe0b0', power: 1.15, top: '#1e1628', low: '#4a3048', aura: '#2ff0ff' },
   // El escenario cuando baja el Títere Gigante: todo a oscuras menos él
-  dread: { fog: '#0e060a', near: 8, far: 62, hemi: '#8a6a80', under: '#4a1c22', amb: 0.62, sun: '#ff9a6a', power: 0.62, top: '#08040a', low: '#1c0a10', aura: '#2ff0ff' },
+  dread: { fog: '#1a0a12', near: 10, far: 70, hemi: '#9a7c92', under: '#5a2028', amb: 0.72, sun: '#ffb48a', power: 0.85, top: '#08040a', low: '#1c0a10', aura: '#2ff0ff' },
   wings: { fog: '#4a382e', near: 18, far: 110, hemi: '#ffe0bc', under: '#8a6a50', amb: 1.75, sun: '#ffd09a', power: 0.75, top: '#2a2024', low: '#5a4434', aura: '#2ff0ff' },
   cellar: { fog: '#33262a', near: 9, far: 80, hemi: '#f0c8a8', under: '#6a4a48', amb: 1.6, sun: '#ffb070', power: 0.6, top: '#1a1418', low: '#44302e', aura: '#2ff0ff' },
   // Bajo cubierta: faroles cálidos en la penumbra
