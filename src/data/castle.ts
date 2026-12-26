@@ -84,8 +84,10 @@ export const LIFTS: LiftDef[] = [
   // Libros abiertos en el aire
   ...([[-15.2, 3.4, 3, 0.5], [-19.6, 6.8, -0.4, -0.7], [-15.6, 10, 0.2, 1.2], [-19.8, 16.6, 0.8, -0.4], [-15.6, 19.2, 0.9, 0.8]] as const).map(([x, y, z, yaw], i): LiftDef => ({ id: 'libro' + i, kind: 'libro', ...at(x, y, z), w: 3.4, h: 0.45, d: 2.7, yaw, flag: clock('biblioteca') })),
   { id: 'montalibros', kind: 'montacargas', ...at(-20, 0.35, -3.7), w: 2.3, h: 0.35, d: 2.3, yaw: 0, flag: clock('biblioteca'), ride: { to: at(-20, LV.books, -3.7), every: 16, rest: 0.18 } },
+  // Con el corredor en hora, la torre tiene atajo: caerse de lo alto no obliga a repetirla
+  { id: 'montatorre', kind: 'montacargas', ...at(14.4, 0.35, -4.3), w: 1.8, h: 0.35, d: 1.8, yaw: 0, flag: clock('corredor'), ride: { to: at(14.4, LV.noble, 4.5), every: 15, rest: 0.18, via: at(14.4, LV.noble, -4.3) } },
   // Engranajes de la torre del este, del pozo a las campanas
-  ...([[18.8, -8.6, -1.8, 2], [15.4, -5.2, 1.6, 1.9], [19.4, -2, 3.2, 2], [15.4, 3.2, 1.6, 2], [19.6, 6.6, -1.6, 2.1], [15.6, 9.9, 2.8, 1.9], [19.6, 16.4, 1.4, 2], [15.4, 19.8, -2.6, 2], [19.6, 23, -3.6, 2.1], [19.6, 28.6, 2.2, 2]] as const).map(([x, y, z, r], i): LiftDef => ({ id: 'rueda' + i, kind: 'engranaje', ...at(x, y, z), w: r * 2, h: 0.6, d: r * 2, round: true, yaw: 0, flag: clock('torre'), spin: (i % 2 ? -1 : 1) * 0.55 })),
+  ...([[18, -9.2, -0.8, 2.3], [15.4, -5.2, 1.6, 1.9], [19.4, -2, 3.2, 2], [15.4, 3.2, 1.6, 2], [19.4, 6.6, -0.5, 2.1], [16.2, 9.4, 2.6, 2.1], [19.6, 16.4, 1.4, 2], [15.4, 19.8, -2.6, 2], [19.6, 23, -3.6, 2.1], [19.6, 28.6, 2.2, 2]] as const).map(([x, y, z, r], i): LiftDef => ({ id: 'rueda' + i, kind: 'engranaje', ...at(x, y, z), w: r * 2, h: 0.6, d: r * 2, round: true, yaw: 0, flag: clock('torre'), spin: (i % 2 ? -1 : 1) * 0.55 })),
 ];
 
 /** Terreno: la meseta y el hueco bajo el castillo. `h` es lo que había; devuelve la altura nueva. */

@@ -50,7 +50,7 @@ export class Bat extends Enemy {
 const STEEL = new Set(['shield', 'skate', 'cadena', 'plomo', 'bolo', 'flung', 'loro', 'metal', 'sable', 'sword', 'garra', 'ropera', 'llave', 'brocha', 'aliado']);
 /** Fantasma: niebla mientras lo miras; a tu espalda toma forma y te persigue. Al volverte se deshace… o se enfada. */
 export class Ghost extends Enemy {
-  /** 0, niebla; 1, fantasma. */ form = 0; private seen = true; private said = -9; private struck = false; private dir: V3 = { x: 0, y: 0, z: 1 }; private readonly wing: Wing | null;
+  /** 0, niebla; 1, fantasma. */ form = 0; private seen = true; private said = -9; private struck = false; /** Segundos que lleva aguantándote la mirada, y cuántos soporta. */ private stare = 0; private nerve = C.ghost.nerve; private dir: V3 = { x: 0, y: 0, z: 1 }; private readonly wing: Wing | null;
   constructor(g: Game, s: Spawn) { super(g, s, 0.5, 1.1, C.ghost.hp); this.wing = wingAt(this.home); this.type = 'ghost'; this.flying = true; }
   get misty(): boolean { return this.form < 0.55; }
   onHurt(g: Game): void { if (this.state === 'idle' || this.state === 'return') { this.state = 'chase'; g.emit('alert', this.center); } }
@@ -69,12 +69,16 @@ export class Ghost extends Enemy {
       }
       case 'chase': {
         if (p.dead || d > G.lose || !mine) { this.state = 'return'; g.releaseToken(this); break; } const look = this.watched(g); this.face(p.pos.x, p.pos.z, 8, dt);
-        if (look && !this.seen && this.form > 0.35) { if (g.rng.chance(G.anger) && g.takeToken(this)) { this.state = 'windup'; this.timer = 0.42; this.form = 1; this.struck = false; g.emit('aim', m, { kind: 'fuego' }); g.emit('text', { ...m, y: m.y + 0.8 }, { text: '¡!', color: '#ff5a7a' }); } else { this.form = 0; g.emit('fizzle', m, { color: '#cfd8ff' }); } } this.seen = look; if (this.state !== 'chase') break;
+        // Sostenerle la mirada también vale: pierde la paciencia, embiste y se queda al descubierto
+        this.stare = look && d < 11 ? this.stare + dt : Math.max(0, this.stare - dt); const fed = this.stare > this.nerve;
+        if (fed || look && !this.seen && this.form > 0.35) { if ((fed || g.rng.chance(G.anger)) && g.takeToken(this)) { this.stare = 0; this.nerve = g.rng.range(G.nerve * 0.75, G.nerve * 1.35); this.state = 'windup'; this.timer = 0.42; this.form = 1; this.struck = false; g.emit('aim', m, { kind: 'fuego' }); g.emit('text', { ...m, y: m.y + 0.8 }, { text: '¡!', color: '#ff5a7a' }); } else if (fed) this.stare = this.nerve - 0.4; else { this.form = 0; g.emit('fizzle', m, { color: '#cfd8ff' }); } } this.seen = look; if (this.state !== 'chase') break;
         this.form = look ? Math.max(0, this.form - dt * 5) : Math.min(1, this.form + dt / G.form); const run = p.sprinting || p.dashT > 0, v = this.form >= 1 ? Math.max(C.player.runSpeed * G.speed, run ? p.speed * G.escape : 0) : look ? 0.8 : C.player.runSpeed * 0.42, near = this.timer > 0.2 || look && d < 3.2 ? -1 : 1; to((c.x - m.x) / d * v * near, (c.y - m.y) / d * v * (near > 0 ? 1 : 0), (c.z - m.z) / d * v * near, 34);
         if (this.form >= 1 && d < 1.25 && this.timer <= 0) { this.timer = 1.1; p.hurt(G.contact, m, g, { attacker: this }); this.form = 0.45; } break;
       }
       case 'windup': to(0, 0, 0, 40); this.face(p.pos.x, p.pos.z, 12, dt); if (this.timer <= 0) { this.state = 'leap'; this.timer = 0.62; this.attackId++; const a = lead(g, m, G.charge), l = dist3(a, m) || 1; this.dir = { x: (a.x - m.x) / l, y: (a.y - m.y) / l, z: (a.z - m.z) / l }; g.emit('dash', m, { kind: 'enemy' }); } break;
-      case 'leap': this.vel = { x: this.dir.x * G.charge, y: this.dir.y * G.charge, z: this.dir.z * G.charge }; if (!this.struck && d < 1.3) this.struck = p.hurt(G.chargeDamage, m, g, { attacker: this }) !== 'ignored'; if (this.timer <= 0) { this.state = 'chase'; this.form = 0; this.seen = true; this.timer = 0.6; this.vel = { x: 0, y: 0, z: 0 }; g.releaseToken(this); g.emit('fizzle', m, { color: '#cfd8ff' }); } break;
+      case 'leap': this.vel = { x: this.dir.x * G.charge, y: this.dir.y * G.charge, z: this.dir.z * G.charge }; if (!this.struck && d < 1.3) this.struck = p.hurt(G.chargeDamage, m, g, { attacker: this }) !== 'ignored'; if (this.timer <= 0) { this.state = 'recover'; this.timer = this.struck ? 0.5 : G.dazed; this.vel = { x: 0, y: 0, z: 0 }; g.releaseToken(this); } break;
+      // Mareado tras embestir: entero y quieto
+      case 'recover': to(0, 0, 0, 40); this.form = 1; if (this.timer <= 0) { this.state = 'chase'; this.form = 0; this.seen = true; this.timer = 0.6; g.emit('fizzle', m, { color: '#cfd8ff' }); } break;
     }
   }
 }

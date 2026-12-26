@@ -289,7 +289,7 @@ export const TIPS: Record<string, string> = {
   yunque: 'Las monedas de plata mejoran a cada compañero en el yunque de Dura.',
   relojes: 'Todos los relojes del castillo marcan las cinco. Ponlos en hora con {item}: cada uno devuelve el tiempo a su ala. Donde aún está parado, lo que cuelga en el aire se puede pisar.',
   murcielago: 'El murciélago pasa por encima sin tocarte y chilla desde abajo del arco. Golpéalo al pasar, o apártate de donde estabas.',
-  fantasma: 'El fantasma solo toma forma a tu espalda. Míralo y vuelve a ser niebla… o se enfada y embiste. El acero lo atraviesa: usa {magic}, la explosión o el fuego.',
+  fantasma: 'El fantasma toma forma a tu espalda. Sostenle la mirada: se enfada, embiste y se queda mareado. El acero lo atraviesa, pero cada golpe te da maná para {magic}.',
   armadura: 'La armadura a veces para tu golpe y lo devuelve con una media luna. Si oyes «¡Contra!», apártate a un lado. Su estocada se puede parar cuando brilla.',
   agujas: 'El Conde ha clavado su espada en el centro: dos agujas de luz barren la sala. Salta por encima cuando lleguen. Al acabar se queda sin cuerda.',
   relojero: 'Relojero: cada golpe de su llave se repite un instante después. {special} deja una marca; vuelve a pulsarla y regresas a ella. Mantén {attack} y suelta para abrir una burbuja de tiempo lento.',
