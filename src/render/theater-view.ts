@@ -11,6 +11,7 @@ import { quads } from './castle-view.ts';
 import type { Lit } from './glade-buildings.ts';
 import { both, limb, line } from './harbor-buildings.ts';
 import { StaticKit } from './static-kit.ts';
+import { cellAt } from './theater-sight.ts';
 
 type V = [number, number, number];
 const PI = Math.PI, WINE = '#7a1c33', WINE2 = '#93293f', GOLD = '#c5a059', GOLD2 = '#e6c37c', CREAM = '#eadcc6', TRIM = '#d9c6ae', COPPER = '#4f857c', COPPER2 = '#6fa89b', WOOD = '#6e4632', WOOD2 = '#8a5c42', PINE = '#b98a5c', DARK = '#33242c', IRON = '#34323e', BONE = '#f0e4cf', ROPE = '#c9a97a';
@@ -18,8 +19,8 @@ const X = TP.x, W = TP.wing, F = TP.front, M = TP.mid, P = TP.mouth, K = TP.back
 /** Trozos del interior: se dibujan por salas para no pintar lo que queda a la espalda. */
 export type Hall = 'frente' | 'patio' | 'escena' | 'oeste' | 'este' | 'sotano';
 export const HALLS: Hall[] = ['frente', 'patio', 'escena', 'oeste', 'este', 'sotano'];
-export interface TheaterLive { inner: THREE.Group; /** Luces de sala: se encienden cuando empieza la función. */ lamps: THREE.Group; kits: { rooms: Record<Hall, StaticKit>; glow: Record<Hall, StaticKit>; lamps: StaticKit; lits: Lit[]; dim: Lit[] } | null; signs: { t: string; w: number; h: number; p: V; yaw: number; bg: string; fg: string }[] }
-export const theaterLive = (): TheaterLive => ({ inner: new THREE.Group(), lamps: new THREE.Group(), kits: null, signs: [] });
+export interface TheaterLive { inner: THREE.Group; /** Luces de sala: se encienden cuando empieza la función. */ lamps: THREE.Group; /** Una por sala, para dibujar solo las que se ven. */ halls: Record<Hall, THREE.Group>; /** Fachada, muros de fuera y tejados. */ shell: THREE.Mesh | null; kits: { shell: StaticKit; rooms: Record<Hall, StaticKit>; glow: Record<Hall, StaticKit>; lamps: StaticKit; lits: Lit[]; dim: Lit[] } | null; signs: { t: string; w: number; h: number; p: V; yaw: number; bg: string; fg: string }[] }
+export const theaterLive = (): TheaterLive => ({ inner: new THREE.Group(), lamps: new THREE.Group(), halls: Object.fromEntries(HALLS.map((h) => [h, new THREE.Group()])) as Record<Hall, THREE.Group>, shell: null, kits: null, signs: [] });
 
 type Skin = Hall | 'fuera' | null;
 /** De quién es un punto, en ejes del teatro. */
@@ -82,8 +83,8 @@ export function hanged(k: StaticKit, x: number, y: number, z: number, ry: number
 
 /** El teatro se levanta por partes: cada `yield` deja respirar al juego. */
 export function* drawTheater(out: StaticKit, G: StaticKit, b: Building, live: TheaterLive): Generator<void> {
-  const mk = () => new StaticKit().at(b.x, b.y, b.z, b.yaw), all = () => Object.fromEntries(HALLS.map((h) => [h, mk()])) as Record<Hall, StaticKit>, kits = live.kits = { rooms: all(), glow: all(), lamps: mk(), lits: [] as Lit[], dim: [] as Lit[] }; out.at(b.x, b.y, b.z, b.yaw); G.at(b.x, b.y, b.z, b.yaw);
-  const spot = (l: Lit[]) => (x: number, y: number, z: number, r = 4, c = '#ffb868') => { l.push({ x: b.x - z, y: b.y + y, z: b.z + x, r, c }); }, q: Kits = { out, r: kits.rooms, g: kits.glow, L: kits.lamps, warm: spot(kits.lits), dim: spot(kits.dim) };
+  const mk = () => new StaticKit().at(b.x, b.y, b.z, b.yaw), all = () => Object.fromEntries(HALLS.map((h) => [h, mk()])) as Record<Hall, StaticKit>, kits = live.kits = { shell: mk(), rooms: all(), glow: all(), lamps: mk(), lits: [] as Lit[], dim: [] as Lit[] }; void out; G.at(b.x, b.y, b.z, b.yaw);
+  const spot = (l: Lit[]) => (x: number, y: number, z: number, r = 4, c = '#ffb868') => { l.push({ x: b.x - z, y: b.y + y, z: b.z + x, r, c }); }, q: Kits = { out: kits.shell, r: kits.rooms, g: kits.glow, L: kits.lamps, warm: spot(kits.lits), dim: spot(kits.dim) };
   for (const [i, p] of T_PANELS.entries()) { if (p.a === 'y') floorOf(q, p, i); else wallOf(q, p, i); if (i % 4 === 3) yield; } yield;
   facade(q, G, live); yield; roofs(q, G); yield; stairs(q); foyer(q); yield; house(q); yield; stage(q); yield; flies(q); yield; backstage(q); yield; dressing(q); yield; studio(q); yield; cellar(q); yield;
 }
@@ -227,4 +228,14 @@ export function theaterBuilding(k: StaticKit, G: StaticKit, b: Building, g: THRE
     case 'topiary': { here(); const L = b.len ?? 5; k.box(L, 2.6, 1, '#5a7a44', [0, 0.9, 0], undefined, { top: '#8aa85a' }); const n = Math.round(L / 0.62); for (let i = 0; i < n; i++) for (const s of [-1, 1]) for (let j = 0; j < 3; j++) k.ball(0.42, j % 2 ? '#65864a' : '#547340', [-L / 2 + (i + 0.5) * L / n + (hash(i, j) - 0.5) * 0.2, 0.2 + j * 0.8, s * 0.34], [1, 1, 0.55], 6, { top: '#8aa85a' }); const q = Math.round(b.x * 3 + b.z) % 3; k.ball(0.62, '#65864a', [0, 2.8, 0], [1, 1, 1], 11, { top: '#9ab868' }); if (q === 0) for (const s of [-1, 1]) k.add(new THREE.ConeGeometry(0.2, 0.7, 6), '#65864a', [s * 0.32, 3.4, 0], [0, 0, -s * 0.25]); else if (q === 1) { k.ball(0.42, '#65864a', [0, 3.6, 0], [1, 1, 1], 9, { top: '#9ab868' }); } else k.sub(() => mask(k, 0.5, true, '#7a9a52', '#33482a'), [0, 2.9, 0.45]); return true; }
   }
   return false;
+}
+
+/** Reparte la obra por la sala a la que mira cada triángulo (techos, dinteles, reversos), para poder dibujar solo lo que se ve. */
+export function* sortRooms(parts: { from: Hall | 'fuera'; g: THREE.BufferGeometry }[]): Generator<void, Map<string, THREE.BufferGeometry>> {
+  const names = ['position', 'normal', 'color'] as const, bins = new Map<string, { g: THREE.BufferGeometry; l: number[] }[]>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+  for (const { from, g } of parts) { const P = g.getAttribute('position'), mine = new Map<string, number[]>(); for (let i = 0; i < P.count; i += 3) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2); n.subVectors(b, a).cross(e.subVectors(c, a)).normalize().multiplyScalar(0.35); const put = (k: string) => { const l = mine.get(k) ?? mine.set(k, []).get(k)!; if (l[l.length - 1] !== i) l.push(i); }, room = (u: number, v: number) => { e.copy(a).multiplyScalar(1 - u - v).addScaledVector(b, u).addScaledVector(c, v).add(n); return cellAt(e); };
+      // Los fondos lisos son triángulos enormes que tocan varias salas: van con todas
+      const span = Math.sqrt(Math.max(a.distanceToSquared(b), b.distanceToSquared(c), c.distanceToSquared(a))); if (span < 3) { const k = room(1 / 3, 1 / 3); put(k === 'fuera' ? from : k); continue; } const N = Math.min(60, Math.ceil(span / 0.6)), all = new Set<string>(); for (let u = 0; u < N; u++) for (let v = 0; u + v < N; v++) all.add(room((u + 0.33) / N, (v + 0.33) / N)); if (all.size === 1 && all.has('fuera')) put(from); else for (const k of all) put(k); } for (const [k, l] of mine) (bins.get(k) ?? bins.set(k, []).get(k)!).push({ g, l }); yield; }
+  const out = new Map<string, THREE.BufferGeometry>(); for (const [k, q] of bins) { const o = new THREE.BufferGeometry(), N = q.reduce((s, x) => s + x.l.length, 0); for (const m of names) { const d = new Float32Array(N * 9); let j = 0; for (const { g, l } of q) { const s = g.getAttribute(m).array as Float32Array; for (const i of l) d.set(s.subarray(i * 3, i * 3 + 9), 9 * j++); } o.setAttribute(m, new THREE.BufferAttribute(d, 3)); } o.computeBoundingSphere(); out.set(k, o); yield; }
+  for (const { g } of parts) g.dispose(); return out;
 }

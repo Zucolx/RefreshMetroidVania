@@ -95,7 +95,7 @@ export const T_TEXT = {
   espejo: 'Un espejo de camerino con todas las bombillas fundidas menos una. Al borde, con carmín: «Hoy tampoco».',
   concha: 'La concha del apuntador. Hay un tubo de latón que baja a alguna parte, y al otro lado alguien respira.',
   utileria: 'Cajas de atrezo: espadas de cartón, una corona, nieve de papel. Varias cajas de regalo no están en el inventario.',
-  taller: 'Un banco de carpintero. Una mano de madera a medio tallar. Un cuaderno: «Le he puesto ojos demasiado grandes. Dice el Conde que es para que lo vea todo. Me ha parecido una buena idea».',
+  taller: 'Un banco de carpintero. Una mano de madera a medio tallar. Un cuaderno: «Le he puesto una sonrisa, para que los niños no se asusten. Me han sobrado dientes, así que se los he puesto también».',
   peine: 'Desde aquí arriba se ve el truco: cada decorado cuelga de una cuerda. Todas bajan al escenario. Todas menos una, que sube.',
   palco: 'Palco del Conde. Hay una manta doblada, unos gemelos de teatro y dos entradas sin usar.',
   desague: 'Una rendija por la que sube olor a barro y a rana. Alguien pequeño y blando podría colarse.',
@@ -157,13 +157,13 @@ function house(o: Parts, height: (x: number, z: number) => number): void {
   guard('sombra', -21, TL.box, -24, { camp: 'w3' }); guard('payaso', -20, TL.box, -4, { camp: 'w3' }); guard('mascara', -22, TL.box + 2, -16, { camp: 'w3' }); guard('marioneta', -25, TL.box, 8, { camp: 'w3' });
   guard('payaso', -5, TL.pit, -24, { camp: 'w4' }); guard('payaso', 3, TL.pit, -10, { camp: 'w4' }); guard('sombra', 0, TL.pit, 2, { camp: 'w4' }); guard('payaso', -9, TL.pit, 8, { camp: 'w4' }); guard('mascara', 7, TL.pit + 3, 11, { camp: 'w4' }); guard('marioneta', 10, TL.pit, 12, { camp: 'w4' });
   // --- Los actos, la sala de ensayo y el final ---
-  const act = (i: number, waves: ArenaDef['waves']) => { const a = ACTS[i], p = at(BOARDS.x, BOARDS.y, BOARDS.z); arenas.push({ id: a.id, name: a.name, x: p.x, y: p.y, z: p.z, r: BOARDS.r, needs: a.needs, enter: 7.6, sub: a.line, waves }); };
+  const act = (i: number, waves: ArenaDef['waves']) => { const a = ACTS[i], p = at(BOARDS.x, BOARDS.y, BOARDS.z); arenas.push({ id: a.id, name: a.name, x: p.x, y: p.y, z: p.z, r: BOARDS.r, needs: a.needs, enter: 7.6, sub: a.line, alone: true, waves }); };
   // Las oleadas van en ejes del mundo: x hacia el fondo, z a los lados
   act(0, [[{ type: 'marioneta', x: 4, z: -5 }, { type: 'marioneta', x: 4, z: 5 }], [{ type: 'marioneta', x: 5, z: 0 }, { type: 'marioneta', x: -2, z: 6 }, { type: 'mascara', x: 3, z: -4, y: 4 }], [{ type: 'marioneta', x: 5, z: -4 }, { type: 'marioneta', x: 5, z: 4 }, { type: 'payaso', x: -3, z: -5 }, { type: 'mascara', x: 5, z: 0, y: 4.4 }]]);
   act(1, [[{ type: 'sombra', x: 4, z: 0 }], [{ type: 'mascara', x: 4, z: -5, y: 4 }, { type: 'mascara', x: 4, z: 5, y: 4 }, { type: 'marioneta', x: 0, z: 6 }, { type: 'marioneta', x: 0, z: -6 }], [{ type: 'sombra', x: 5, z: -3 }, { type: 'sombra', x: 5, z: 3 }, { type: 'payaso', x: -3, z: 5 }]]);
   act(2, [[{ type: 'payaso', x: 4, z: -4 }, { type: 'payaso', x: 4, z: 4 }, { type: 'payaso', x: -4, z: 0 }], [{ type: 'sombra', x: 4, z: 0 }, { type: 'mascara', x: 3, z: -6, y: 4 }, { type: 'mascara', x: 3, z: 6, y: 4 }, { type: 'marioneta', x: 5, z: 4 }], [{ type: 'marioneta', x: 4, z: 0, elite: true }, { type: 'sombra', x: 5, z: -5 }, { type: 'mascara', x: 4, z: 5, y: 4.4 }]]);
   { const p = at(22, 0, 6.4); arenas.push({ id: 'ensayo', name: 'Sala de ensayo', x: p.x, y: p.y, z: p.z, r: 6.2, enter: 3.6, waves: [[{ type: 'marioneta', x: -3, z: 2 }, { type: 'marioneta', x: 3, z: -2 }], [{ type: 'payaso', x: -3, z: -2 }, { type: 'mascara', x: 2, z: 2, y: 3 }, { type: 'sombra', x: 3, z: 0 }], [{ type: 'payaso', x: -3, z: 2 }, { type: 'payaso', x: 3, z: 2 }, { type: 'mascara', x: 0, z: -3, y: 3.4 }, { type: 'marioneta', x: 3, z: -2 }]] }); }
-  { const p = at(BOARDS.x, BOARDS.y, BOARDS.z); arenas.push({ id: 'titere', name: 'Final · El Títere Gigante', x: p.x, y: p.y, z: p.z, r: BOARDS.r, needs: 'titere_listo', enter: 8.4, boss: 'Cuelga sin vida. Todavía.', waves: [[{ type: 'titere', x: 5.6, z: 0, y: 0, elite: true }]] }); }
+  { const p = at(BOARDS.x, BOARDS.y, BOARDS.z); arenas.push({ id: 'titere', name: 'Final · El Títere Gigante', x: p.x, y: p.y, z: p.z, r: BOARDS.r, needs: 'titere_listo', enter: 8.4, alone: true, boss: 'Cuelga sin vida. Todavía.', waves: [[{ type: 'titere', x: 5.6, z: 0, y: 0, elite: true }]] }); }
   { const p = at(0, TL.stage, -11.4); npcs.push({ id: 'titiritero', name: 'Titiritero', look: 'titiritero', ...p, yaw: YAW, voice: 'puppeteer' }); }
 }
 

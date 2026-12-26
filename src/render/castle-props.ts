@@ -1,6 +1,7 @@
 // Objetos del castillo: relojes de pie que se ponen en hora, puertas y rejas,
 // el mecanismo que solo para la burbuja de tiempo, y las piezas que se mueven
 // (escalones, arañas, libros, montacargas y engranajes).
+import { SIGHT } from './theater-sight.ts';
 import * as THREE from 'three';
 import { clamp, damp, easeOut, smooth } from '../core/math.ts';
 import { CLOCKS, KEEP } from '../data/castle.ts';
@@ -74,8 +75,8 @@ export class LiftsView {
     const r = w / 2; k.sub(() => cog(k, r, h * 0.8, [0, 0, 0]), [0, -h / 2, 0], [-PI / 2, 0, 0]); k.cyl(r * 0.72, r * 0.72, 0.1, '#8a6a3a', [0, -0.05, 0], undefined, 24, { top: '#b0843c' }); for (let i = 0; i < 8; i++) k.box(0.07, 0.02, r * 0.5, LIGHT, [Math.sin(i * PI / 4) * r * 0.42, 0.012, Math.cos(i * PI / 4) * r * 0.42], [0, i * PI / 4, 0]); k.cyl(0.16, 0.16, 1.1, IRON, [0, -0.7, 0], undefined, 8);
   }
   update(t: number, cam: THREE.Vector3): void {
-    const near = (p: { x: number; z: number }) => Math.hypot(cam.x - p.x, cam.z - p.z) < 90, out = !this.list.some((q) => near(q.l.def)); this.g.visible = !out; if (out) return; if (this.wheel) { const D = this.wheel.l.def, O = D.orbit!; this.wheel.o.visible = near(D); this.wheel.o.rotation.z = -Math.max(0, this.wheel.l.t) / O.every * PI * 2; }
-    this.list.forEach(({ l, o }, i) => { const p = l.pos; o.visible = near(l.def) && (!l.def.set || l.down > 0); if (!o.visible) return; const still = l.t < 0, book = l.def.kind === 'libro', y = book ? Math.sin(t * 0.9 + i) * 0.05 : still && l.def.kind === 'escalon' ? Math.sin(t * 0.7 + i * 1.7) * 0.03 : 0; o.position.set(p.x, p.y + y, p.z); o.rotation.set(l.def.pitch ?? 0, l.yaw, 0); if (book) o.rotation.z = Math.sin(t * 0.7 + i * 2) * 0.02; });
-    for (const r of this.ropes) { r.m.visible = near(r.l.def); const p = r.l.pos, a = r.l.def.kind === 'lampara' ? 2.1 : 2.5; r.m.position.set(p.x, p.y + a, p.z + (a > 2.3 ? 1.35 : 0)); r.m.scale.y = Math.max(0.05, r.top - p.y - a); }
+    const near = (p: { x: number; z: number }) => Math.hypot(cam.x - p.x, cam.z - p.z) < 90, out = !this.list.some((q) => near(q.l.def)); this.g.visible = !out; if (out) return; if (this.wheel) { const D = this.wheel.l.def, O = D.orbit!; this.wheel.o.visible = near(D) && SIGHT.sees(D); this.wheel.o.rotation.z = -Math.max(0, this.wheel.l.t) / O.every * PI * 2; }
+    this.list.forEach(({ l, o }, i) => { const p = l.pos; o.visible = near(l.def) && (!l.def.set || l.down > 0) && SIGHT.sees(p); if (!o.visible) return; const still = l.t < 0, book = l.def.kind === 'libro', y = book ? Math.sin(t * 0.9 + i) * 0.05 : still && l.def.kind === 'escalon' ? Math.sin(t * 0.7 + i * 1.7) * 0.03 : 0; o.position.set(p.x, p.y + y, p.z); o.rotation.set(l.def.pitch ?? 0, l.yaw, 0); if (book) o.rotation.z = Math.sin(t * 0.7 + i * 2) * 0.02; });
+    for (const r of this.ropes) { r.m.visible = near(r.l.def) && SIGHT.sees(r.l.pos); const p = r.l.pos, a = r.l.def.kind === 'lampara' ? 2.1 : 2.5; r.m.position.set(p.x, p.y + a, p.z + (a > 2.3 ? 1.35 : 0)); r.m.scale.y = Math.max(0.05, r.top - p.y - a); }
   }
 }

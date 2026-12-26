@@ -22,6 +22,7 @@ export class Arena {
   private start(g: Game): void {
     const d = this.def, n = 20, w = (2 * Math.PI * d.r) / n + 0.6; this.state = 'wait'; this.t = 0; this.wave = -1;
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; this.open.push(g.physics.gate({ x: d.x + Math.sin(a) * d.r, y: d.y + 8, z: d.z + Math.cos(a) * d.r }, w, 26, 0.6, a, false, d.id === 'titere')); } g.physics.commit();
+    if (d.alone) for (const e of g.enemies) if (!e.dead && e.spawn.arena !== d.id && dist2(e.pos, d) < d.r + 24) e.sendHome(g);
     g.emit('arena', { x: d.x, y: d.y, z: d.z }, { r: d.r, kind: 'cierra' }); g.emit('banner', g.player.center, { text: `${d.name}|${d.text ?? d.boss ?? d.sub ?? `Sobrevive a ${d.waves.length} oleadas`}` });
   }
   private next(g: Game): void {

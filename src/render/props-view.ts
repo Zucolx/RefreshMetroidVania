@@ -1,5 +1,6 @@
 // Modelos de los objetos del mundo: cofres, cristales, campanas, tesoros,
 // setas saltarinas, corrientes, luces guía, monedas y la puerta mágica.
+import { SIGHT } from './theater-sight.ts';
 import { wingAt } from '../data/castle.ts';
 import * as THREE from 'three';
 import type { Game } from '../sim/game.ts';
@@ -203,6 +204,8 @@ export const propModel = (p: Prop): View | null => make[p.def.kind]?.(p) ?? null
 const BIG = new Set(['workdoor', 'arc', 'coil', 'bubble', 'hoops', 'mecha', 'page', 'root', 'thorndoor', 'ember', 'hat', 'minedoor', 'plug', 'clawwall', 'cart', 'cartstop', 'geyser', 'breach', 'bonegate', 'boulder', 'drift', 'pins', 'ball', 'customs', 'fogbank', 'shipdoor', 'shipgun', 'helm', 'keepdoor', 'clock', 'tictac', 'stagedoor', 'cerrojo', 'tramoya', 'trapdoor']);
 /** Desde qué distancia se dibuja lo que hace de referencia. */
 const FAR: Partial<Record<Prop['def']['kind'], number>> = { lantern: 260, coil: 230, hoops: 230, bubble: 230, beacon: 420, fogbank: 260 };
+/** Están en el hueco entre dos salas: se ven desde las dos. */
+const DOORS = new Set(['stagedoor', 'cerrojo', 'castledoor', 'gate']);
 export class PropsView {
   private views = new Map<Prop, View>(); private coins = new Map<Coin, THREE.Mesh>(); private scene: THREE.Scene;
   private coinGeo = [0.17, 0.25].map((r) => { const k = new StaticKit(); k.cyl(r, r, 0.05, '#dfe5ee', [0, 0, 0], [PI / 2, 0, 0], 16); k.cyl(r * 0.72, r * 0.72, 0.07, '#b9c2d0', [0, 0, 0], [PI / 2, 0, 0], 14); return k.build(); }); private coinMat = toon({ vertexColors: true, rim: 1 });
@@ -214,7 +217,7 @@ export class PropsView {
   }
   update(dt: number, t: number, g: Game): void {
     const c = g.player.pos;
-    for (const [p, v] of this.views) { const d = Math.max(Math.abs(p.pos.x - c.x), Math.abs(p.pos.z - c.z)), big = p.def.kind === 'crystal' || p.def.kind === 'anchor' || p.def.kind === 'rubble' || p.def.kind === 'web' || p.def.kind === 'slab' || p.def.kind === 'portcullis' || p.def.kind === 'townbell' || p.def.kind === 'relic' || p.def.kind === 'wind' || p.def.kind === 'ingredient' || p.def.kind === 'amulet' || p.def.kind === 'seed' || p.def.kind === 'mist' || p.def.kind === 'fount' || p.def.kind === 'racer' || p.def.kind === 'mudbridge' || p.def.kind === 'piece' || p.def.kind === 'croaker' || p.def.kind === 'pond' || BIG.has(p.def.kind); if (d > (FAR[p.def.kind] ?? (big ? 130 : 70))) { v.g.visible = false; continue; } v.g.visible = true; v.g.position.set(p.pos.x, p.pos.y, p.pos.z); v.update(dt, t, p, g); }
+    for (const [p, v] of this.views) { const d = Math.max(Math.abs(p.pos.x - c.x), Math.abs(p.pos.z - c.z)), big = p.def.kind === 'crystal' || p.def.kind === 'anchor' || p.def.kind === 'rubble' || p.def.kind === 'web' || p.def.kind === 'slab' || p.def.kind === 'portcullis' || p.def.kind === 'townbell' || p.def.kind === 'relic' || p.def.kind === 'wind' || p.def.kind === 'ingredient' || p.def.kind === 'amulet' || p.def.kind === 'seed' || p.def.kind === 'mist' || p.def.kind === 'fount' || p.def.kind === 'racer' || p.def.kind === 'mudbridge' || p.def.kind === 'piece' || p.def.kind === 'croaker' || p.def.kind === 'pond' || BIG.has(p.def.kind); if (d > (FAR[p.def.kind] ?? (big ? 130 : 70)) || !SIGHT.sees(p.pos) && !DOORS.has(p.def.kind)) { v.g.visible = false; continue; } v.g.visible = true; v.g.position.set(p.pos.x, p.pos.y, p.pos.z); v.update(dt, t, p, g); }
     this.light(c);
     for (const [k, m] of this.coins) if (k.dead) { this.scene.remove(m); this.coins.delete(k); }
     for (const k of g.props.coins) { let m = this.coins.get(k); if (!m) { m = new THREE.Mesh(this.coinGeo[k.value >= 5 ? 1 : 0], this.coinMat); m.castShadow = true; this.scene.add(m); this.coins.set(k, m); } m.position.set(k.pos.x, k.pos.y, k.pos.z); m.rotation.y = k.t * 7; m.visible = k.t < 16 || Math.sin(k.t * 20) > 0; }

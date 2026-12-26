@@ -34,7 +34,8 @@ export class Lift {
   /** Un decorado: baja del telar con su acto; recogido del todo, ni se ve ni estorba. */
   private scenery(dt: number, g: Game): boolean {
     const d = this.def, want = g.story?.scenery === d.set ? 1 : 0; if (!want && !this.down) return false; this.down = clamp(this.down + (want ? dt / 2.4 : -dt / 1.7), 0, 1); this.t = this.down >= 1 ? (this.t < 0 ? 0 : this.t + dt) : this.t;
-    const { p } = this.at(Math.max(0, this.t)); p.y += this.down <= 0 ? -AWAY : (1 - smooth(this.down)) * 19; if (this.down <= 0) this.t = -1; this.move(p, this.yaw, g); return true;
+    const { p } = this.at(Math.max(0, this.t)); p.y += this.down <= 0 ? -AWAY : (1 - smooth(this.down)) * 19; if (this.down <= 0) this.t = -1; // Al recogerse no se lleva a nadie al telar: deja de ser sólido y solo sube el dibujo
+    if (!want) { this.pos = p; this.set({ ...p, y: d.y - AWAY }, this.yaw); return true; } this.move(p, this.yaw, g); return true;
   }
   private move(p: V3, yaw: number, g: Game): void { const dx = p.x - this.pos.x, dy = p.y - this.pos.y, dz = p.z - this.pos.z; if (Math.abs(dy) < 5) for (const a of [g.player as Actor, ...g.enemies]) if (!a.dead && this.under(a)) { a.pos.x += dx; a.pos.y += dy; a.pos.z += dz; } this.pos = p; this.yaw = yaw; this.set(p, yaw); }
   /** Ya estaba en marcha al cargar la partida. */

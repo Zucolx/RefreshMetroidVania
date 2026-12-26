@@ -177,6 +177,9 @@ export class Enemy extends Actor {
     g.emit('kill', this.center, { kind: this.type, r: this.radius * this.scale });
   }
 
+  /** Deja de perseguir y aparece en su sitio (empieza una escena o una sala a la que no está invitado). */
+  sendHome(g: Game): void { if (this.dead || this.state === 'hidden') return; g.releaseToken(this); this.parryT = 0; this.pos = { ...this.home }; this.vel = { x: 0, y: 0, z: 0 }; this.state = 'idle'; }
+
   // --- Ayudas de movimiento ---
   brake(dt: number, rate: number): void { this.steer(0, 0, rate, dt); }
   steer(vx: number, vz: number, rate: number, dt: number): void {

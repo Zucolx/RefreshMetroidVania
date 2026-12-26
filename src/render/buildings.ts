@@ -13,7 +13,8 @@ import { jellyPillar, slimeBuilding, type SlimeLive } from './slime-buildings.ts
 import { bushes, thornBuilding, type Bush } from './thorn-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { castleLive, drawCastle } from './castle-view.ts';
-import { drawTheater, HALLS, theaterBuilding, theaterLive } from './theater-view.ts';
+import { cellAt } from './theater-sight.ts';
+import { drawTheater, HALLS, sortRooms, theaterBuilding, theaterLive, type Hall } from './theater-view.ts';
 import { forgeBuilding, forgeLive } from './forge-buildings.ts';
 import { moorBuilding, moorLive, spire } from './moor-buildings.ts';
 import { harborBuilding, harborLive } from './harbor-buildings.ts';
@@ -239,8 +240,9 @@ export class Buildings {
       for (const h of C.hands) { const m = (h.userData.spin as THREE.Group).children[0] as THREE.Mesh; m.material = mat; g.add(h); } g.add(C.inner); C.kits = null;
     }
     if (this.theater.kits) {
-      const T = this.theater, K = T.kits!, put = (q: StaticKit, to: THREE.Object3D, m: THREE.Material) => { if (q.empty) return; const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); }; for (const h of HALLS) { put(K.rooms[h], T.inner, mat); put(K.glow[h], T.inner, gm); yield; } put(K.lamps, T.lamps, gm); T.lamps.add(halos(K.lits)); T.inner.add(halos(K.dim)); T.inner.add(T.lamps); g.add(T.inner); T.kits = null; const H = l.buildings.find((b) => b.type === 'theater')!;
-      for (const s of T.signs) { const m = text(s.t, s.w, s.h, s.bg, s.fg), big = s.t.startsWith('GRAN'); if (big) { m.position.set(H.x - s.p[2], H.y + s.p[1], H.z + s.p[0]); m.rotation.y = H.yaw; } else { m.position.set(...s.p); m.rotation.y = s.yaw; m.translateZ(0.14); if (s.t.startsWith('ÚNICA')) { const o = m.clone(); o.rotation.y += PI; o.translateZ(0.28); g.add(o); } } g.add(m); } yield;
+      const T = this.theater, K = T.kits!, put = (q: StaticKit, to: THREE.Object3D, m: THREE.Material) => { if (q.empty) return; const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); }; { // Cada triángulo, con la sala a la que mira: así la fachada y las salas que no se ven se apagan enteras
+        const parts: { from: Hall | 'fuera'; g: THREE.BufferGeometry }[] = [{ from: 'fuera', g: K.shell.build() }]; yield; for (const h of HALLS) if (!K.rooms[h].empty) { parts.push({ from: h, g: K.rooms[h].build() }); yield; } const sorted = yield* sortRooms(parts); for (const [h, q] of sorted) { const o = new THREE.Mesh(q, mat); o.castShadow = o.receiveShadow = true; if (h === 'fuera') g.add((T.shell = o)); else T.halls[h as Hall].add(o); } for (const h of HALLS) { put(K.glow[h], T.halls[h], gm); T.inner.add(T.halls[h]); } yield; } put(K.lamps, T.lamps, gm); T.lamps.add(halos(K.lits)); T.inner.add(halos(K.dim)); T.inner.add(T.lamps); g.add(T.inner); T.kits = null; const H = l.buildings.find((b) => b.type === 'theater')!;
+      for (const s of T.signs) { const m = text(s.t, s.w, s.h, s.bg, s.fg), big = s.t.startsWith('GRAN'); if (big) { m.position.set(H.x - s.p[2], H.y + s.p[1], H.z + s.p[0]); m.rotation.y = H.yaw; } else { m.position.set(...s.p); m.rotation.y = s.yaw; m.translateZ(0.14); if (s.t.startsWith('ÚNICA')) { const o = m.clone(); o.rotation.y += PI; o.translateZ(0.28); g.add(o); } } const c = cellAt(m.position); (c === 'fuera' ? g : T.halls[c]).add(m); } yield;
     }
     if (this.harbor.kits) { const H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm], [K.grim, H.grim, mat], [K.heart, H.heart, mat], [K.heartGlow, H.heart, gm], [K.lid, H.lid, mat], [K.poles, g, poleMat]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = H.heart.visible = H.lid.visible = false; g.add(H.shut, H.free, H.night, H.grim, H.heart, H.lid); H.kits = null; }
   }

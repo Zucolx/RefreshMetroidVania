@@ -15,7 +15,7 @@ Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo ab
 | Mundo | 21 zonas, 182 enemigos, 44 mesas, 3 pasos secretos | 6 niveles sueltos |
 | Contenido | 9 amuletos, 25 pistas, tiendas, mejoras, 10 salas de desafío | 5 amuletos |
 | Código | 42.280 líneas en `src/` | 11.452 líneas, mejor separadas del DOM |
-| Pruebas | Validador de niveles | 287 pruebas (pasan todas) y validador |
+| Pruebas | Validador de niveles | 373 pruebas (pasan todas) y validador |
 | Plataformas | Web y HTML portable | Web, Android y Steam |
 
 **Conclusión:** el contenido y las reglas salen de RE·IMAGE; la forma de organizar el código, las pruebas y
@@ -381,6 +381,7 @@ Decisiones tomadas en el Gran Teatro:
 - **El Titiritero sigue la versión nueva de RE·IMAGE** (indicación del autor): medio araña, sin títere, con hilos que atan, frenan y beben la vida, y capullos. No tiene nombre propio: queda para más adelante.
 - **El jefe es el Títere Gigante de RE·IMAGE, y da miedo** (indicación del autor: «aterrador y siniestro», «agresivo y difícil», con parada). Conserva la calavera de porcelana, la chistera, la chaqueta en jirones, el torso que se abre y la pérdida de la cabeza. Una primera versión con cabeza redonda y brazos de tubo se veía rara y no siniestra: ahora está encorvado, es más alto que ancho, tiene manos de cuchillas y pisa de verdad.
 - **El duelo va de paradas en los dos sentidos.** Medido con pilotos automáticos (Espadachín, equipo completo, cuatro duelos cada uno): el experto gana los cuatro, el normal tres y el torpe dos, casi sin vida. Dura entre minuto y medio y dos minutos.
+- **Los actos no se atascan.** Al empezar uno, los de fuera vuelven a su sitio; los payasos salen solos de la caja, las máscaras no suben más que un salto y todos saben saltar las olas.
 - **Los telares se suben en menos de medio minuto.** Se quitaron los enemigos que disparaban desde lejos y las cuerdas cuelgan sobre las vigas, no en los huecos.
 
 Inteligencia común de los enemigos (`sim/enemies/mind.ts`):

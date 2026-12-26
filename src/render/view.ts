@@ -37,6 +37,7 @@ import { HarborFx } from './harbor-props.ts';
 import { LiftsView } from './castle-props.ts';
 import { ClockFx } from './clock-view.ts';
 import { TheaterFx } from './theater-props.ts';
+import { SIGHT } from './theater-sight.ts';
 import { moorSamples } from './moor-buildings.ts';
 import { lavaSamples } from './forge-buildings.ts';
 import { foliage, leafDepth, leafMaterial } from './trees.ts';
@@ -175,7 +176,7 @@ export class GameView {
     this.camera.fov = cine?.cut && g.story?.stage.frame ? fov : damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     // Quien bucea se lleva la cámara debajo: la superficie hace de techo. Al salir, vuelve a hacer de suelo.
     { const p = g.player, w = surface(g.level, this.cam.pos.x, this.cam.pos.z), under = p.diving && !cine; this.dip = damp(this.dip, under ? 1 : 0, under ? 7 : 11, dt); if (w > -90 && this.dip > 0.01 && this.cam.pos.y > w - 0.5) { const k = this.dip > 0.98 ? 1 : this.dip; this.cam.pos.y += (w - 0.5 - this.cam.pos.y) * k; } const W = this.world as Partial<OpenWorld>; if ('dive' in W) W.dive = w > -90 && this.cam.pos.y < w - 0.02 ? w : null; }
-    this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z);
+    this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z); SIGHT.update(this.camera, g.player.pos);
 
     // Fijado: marca grande que gira. Enfoque automático: la misma, pequeña y discreta.
     // El apuntado se ve en su propia silueta: un aura del color que contrasta con el lugar.
@@ -194,7 +195,7 @@ export class GameView {
     this.t += dt; g.player.pos = { ...focus }; this.player.group.visible = false; this.player.group.position.set(focus.x, focus.y, focus.z);
     for (const e of g.enemies) { const v = this.enemies.get(e) ?? this.take(e); v.group.visible = Math.hypot(e.pos.x - focus.x, e.pos.z - focus.z) < 80; if (v.group.visible) v.update(dt, dt, g); }
     this.props.update(dt, this.t, g); this.npcs.update(dt, g);
-    this.camera.aspect = w / h; this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld();
+    this.camera.aspect = w / h; this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(); SIGHT.update(this.camera, focus);
     this.world.update(this.t, this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.renderer.shadowMap.autoUpdate = true; this.renderer.render(this.scene, this.camera);
   }
 
@@ -260,7 +261,7 @@ export class GameView {
   private fit(): void { const f = this.scene.fog as THREE.Fog | null; this.camera.far = f?.isFog ? Math.min(900, f.far * 1.06 + 12) : 900; this.camera.updateProjectionMatrix(); }
   /** Las sombras no necesitan rehacerse en cada cuadro: en calidad media, uno de cada dos. */
   private shadows(): void {
-    const s = this.renderer.shadowMap; if (!s.enabled) return; this.tick++; const moved = this.litBy.distanceToSquared(this.world.sun.target.position) > 0.01;
+    const s = this.renderer.shadowMap; if (!s.enabled) return; this.tick++; if ((this.world as Partial<OpenWorld>).still) { s.autoUpdate = s.needsUpdate = false; this.litBy.set(1e6, 0, 0); return; } const moved = this.litBy.distanceToSquared(this.world.sun.target.position) > 0.01;
     s.autoUpdate = false; if (this.quality === 'alta' || moved || this.tick % 2 === 0) { s.needsUpdate = true; this.litBy.copy(this.world.sun.target.position); }
   }
   private hitboxes(g: Game): void {
@@ -272,7 +273,7 @@ export class GameView {
   private frame = 0; /** Cuánto manda ya el agua sobre la cámara (0…1). */ private dip = 0;
   /** ¿Puede verse una bola de radio r? (con margen para las sombras cercanas) */
   private inSight(p: V3, r: number, d: number): boolean {
-    if (d < 9) return true; const c = this.camera.position, e = this.camera.matrixWorld.elements, x = p.x - c.x, y = p.y + 1 - c.y, z = p.z - c.z, f = -(x * e[8] + y * e[9] + z * e[10]); if (f < -r) return false;
+    if (!SIGHT.sees(p)) return false; if (d < 9) return true; const c = this.camera.position, e = this.camera.matrixWorld.elements, x = p.x - c.x, y = p.y + 1 - c.y, z = p.z - c.z, f = -(x * e[8] + y * e[9] + z * e[10]); if (f < -r) return false;
     const k = Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect, side = Math.abs(x * e[0] + y * e[1] + z * e[2]); return side < f * k + (r + 1.5) * Math.sqrt(1 + k * k);
   }
   /** Punto del mundo → píxeles; null si queda detrás. */

@@ -164,3 +164,19 @@ test('la primera comida la comenta la Maga, y solo una vez', () => {
   const w = new Trip(mine(), false, STAGE), feast = () => { const e = w.foe<Marionette>('marioneta', 0, 2.6); w.k.tie(e, w.g, 3); e.takeDamage(9999, { x: 0, z: 0 }, 0, w.g, { source: 'seda' }); w.run(0.5); const c = w.k.cocoons[w.k.cocoons.length - 1]; w.put(c.pos, 0, -1.5); w.tap('item', 0.2); }; feast(); assert.ok(w.s.busy && w.s.has('titi_come')); w.finish(); w.run(1); feast(); assert.ok(!w.s.busy);
 });
 void toTheater;
+
+// --- Lo que salió al jugarlo seguido ---
+test('la obertura empieza aunque te persigan desde el vestíbulo, y los perseguidores vuelven a su sitio', () => {
+  const w = new Trip(start('teatro', 'entrada', 'gate:teatro')); w.put(at(0, 0, 21)); const e = w.foe('mascara', 0, 2, false, 2); e.onHurt(w.g); w.run(0.3); assert.ok(w.g.inDanger()); w.p.pos = HALL; w.run(0.4); assert.ok(w.s.busy, 'empieza la escena'); assert.ok(e.state === 'idle' && dist2(e.pos, e.home) < 0.6); w.finish(); assert.ok(w.s.has('acto1_listo'));
+});
+test('en un acto nadie se queda sin rival: las máscaras vuelan bajo y dentro, los payasos salen de su caja y todos saltan las olas', () => {
+  const w = new Trip(inside('arena:acto1', 'gate:bastidores', 'tramoya:mar')); C.debug.godMode = true; w.put(at(-8, 0, 0)); w.run(2.8); w.act('acto2'); for (const e of w.g.enemies) e.dead = e.lost = true; const A = w.g.arenas.active!.def, add = (type: EnemyType, x: number, z: number, y = 0.05) => { const o = at(x, TL.stage + y, z), e = w.g.spawn({ type, ...o, arena: A.id }); e.onHurt(w.g); return e; };
+  w.put(at(0, TL.stage, -11)); const m = add('mascara', 2, -20, 4), c = w.g.spawn({ type: 'payaso', ...at(-6, TL.stage + 0.05, -24), arena: A.id }) as JackClown; let high = 0, out = 0; w.run(6, () => { high = Math.max(high, m.pos.y - w.p.pos.y); out = Math.max(out, dist2(m.pos, A)); }); assert.ok(out < A.r, `máscara a ${out.toFixed(1)} m`); w.run(3, () => { high = m.pos.y - w.p.pos.y; assert.ok(high < 3.4); }); assert.notEqual(c.state, 'hidden'); m.dead = c.dead = m.lost = c.lost = true;
+  for (const t of ['sombra', 'marioneta'] as const) { w.put(at(0, TL.stage, -12.4)); const e = add(t, 0, -17.6); let near = 99; w.run(12, () => { near = Math.min(near, dist2(e.pos, w.p.pos)); }); assert.ok(near < 3, `${t} se queda a ${near.toFixed(1)} m`); e.dead = e.lost = true; }
+});
+test('el decorado que se recoge no se lleva a nadie al telar', () => {
+  const w = new Trip(inside()); w.put(at(-8, 0, 0)); w.run(2.8); const l = w.lift('arbol0'); w.p.pos = { x: l.pos.x, y: l.pos.y + 0.05, z: l.pos.z }; w.p.vel = { x: 0, y: 0, z: 0 }; w.run(0.2); assert.ok(w.p.onGround && w.p.pos.y > 28 + 6); w.s.data.flags['arena:acto1'] = true; let top = 0; w.run(2.5, () => { top = Math.max(top, w.p.pos.y); }); assert.ok(top < l.def.y + 0.6 && w.p.pos.y < 28 + TL.stage + 0.3, `${(top - 28).toFixed(1)} m`);
+});
+test('caer contra el Títere Gigante: la sala se recoge, no queda nada suelto y se puede volver a intentar', () => {
+  const { w, e } = final(); e.state = 'reel'; e.timer = 6; w.p.captured = { by: e, n: 0, need: 99 }; e.sacks.push({ x: 0, y: 0, z: 0, t: 0, T: 9, hit: false }); for (const c of w.p.team) w.p.ko.add(c); w.p.dead = true; w.p.captured = null; w.run(0.5); assert.ok(!w.g.arenas.active && !w.g.enemies.some((q) => q.type === 'titere')); w.p.respawn(w.g); w.run(0.5); assert.ok(!w.p.dead && !w.p.captured); w.put(at(0, 0, 4)); w.run(0.3); assert.ok(w.s.has('titere_listo'), 'vuelve a esperar'); w.put(STAGE); w.run(2); assert.equal(w.g.enemies.filter((q) => q.type === 'titere').length, 1);
+});

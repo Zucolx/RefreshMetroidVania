@@ -15,7 +15,7 @@ export interface Spawn { type: EnemyType; x: number; z: number; y?: number; camp
   /** Slime pequeño, salido de otro: la sala no acaba hasta vencerlo. */ split?: boolean;
   /** Zarza de una mecha: rebrota enseguida. */ fuse?: boolean }
 /** Sala de desafío: al entrar se cierra y llegan oleadas. */
-export interface ArenaDef { id: string; name: string; x: number; y: number; z: number; r: number; waves: { type: EnemyType; x: number; z: number; y?: number; elite?: boolean }[][]; /** Marca necesaria para que se cierre. */ needs?: string; /** Hasta dónde hay que entrar para que empiece (si no, casi todo el radio). */ enter?: number; /** Duelo amistoso: perderlo no tumba a nadie. Es el subtítulo del rótulo. */ text?: string; /** Jefe: subtítulo del rótulo y barra de vida grande. */ boss?: string; /** Subtítulo del rótulo, si no es un jefe. */ sub?: string }
+export interface ArenaDef { id: string; name: string; x: number; y: number; z: number; r: number; waves: { type: EnemyType; x: number; z: number; y?: number; elite?: boolean }[][]; /** Marca necesaria para que se cierre. */ needs?: string; /** Hasta dónde hay que entrar para que empiece (si no, casi todo el radio). */ enter?: number; /** Duelo amistoso: perderlo no tumba a nadie. Es el subtítulo del rótulo. */ text?: string; /** Los enemigos de alrededor vuelven a su sitio al empezar: aquí solo pelean los de la sala. */ alone?: boolean; /** Jefe: subtítulo del rótulo y barra de vida grande. */ boss?: string; /** Subtítulo del rótulo, si no es un jefe. */ sub?: string }
 export interface Table { name: string; x: number; y: number; z: number; yaw: number }
 export interface Sign { x: number; y: number; z: number; title: string; text: string }
 /** `y`: solo por encima de esa altura (copas…). */
