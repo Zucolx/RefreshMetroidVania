@@ -24,6 +24,7 @@ const PAL = { town: rgb('#92b652'), townHi: rgb('#b9cb62'), wood: rgb('#4c9460')
 
 type Shade = (x: number, z: number, p: Paint, h: number, n: number, n2: number) => RGB;
 const V = { dry: rgb('#a89a4a'), gold: rgb('#d3b65a'), shade: rgb('#7f8a4c'), dirt: rgb('#a58560'), stone: rgb('#a29a98'), wheat: rgb('#ddb04a'), gorge: rgb('#94806e'), north: rgb('#8f8a5c') };
+const T3 = { grass: rgb('#a89658'), hi: rgb('#cdb068'), shade: rgb('#87764e'), dirt: rgb('#b8967a'), stone: rgb('#b9a69a') };
 const B = { grass: rgb('#5d7848'), hi: rgb('#7f8c50'), wet: rgb('#3f5c42'), dirt: rgb('#8a7350'), mud: rgb('#54412e'), mudHi: rgb('#77603f'), shore: rgb('#6a5c42'), ash: rgb('#8f8a6a'), stone: rgb('#7a7058') };
 const N = { grass: rgb('#3f7f86'), grassHi: rgb('#5fa58e'), violet: rgb('#5d5a9a'), dirt: rgb('#8e84a6'), stone: rgb('#b9b4d6'), glow: rgb('#7fe8d0'), sand: rgb('#7f86b0'), warm: rgb('#e8dca0'), glass: rgb('#6f86c8') };
 const J = { grass: rgb('#86cfa0'), hi: rgb('#b9e2a4'), rose: rgb('#8fd8c0'), sky: rgb('#d3e88f'), dirt: rgb('#ecd3bd'), stone: rgb('#cfd0e6'), iron: rgb('#77737c'), junk: rgb('#a08f78'), slick: rgb('#ffd02e'), slickHi: rgb('#fff09a'), rim: rgb('#ef9f1e'), quartz: rgb('#f2cfe6') };
@@ -48,6 +49,12 @@ const SHADES: Record<string, Shade> = {
     c = mixc(c, V.wheat, p.forest * 0.85); c = mixc(c, h < 0 ? V.gorge : V.dirt, p.path * 0.92); c = mixc(c, V.stone, p.stone * 0.9);
     // Al salir de Brisaclara, el verde se va apagando.
     const w = smooth(clamp((x - 194) / 40, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+  },
+  // Avenida del teatro: hierba de otoño rosada, tierra pisada por carruajes y losas de la plaza.
+  teatro: (x, z, p, h, n, n2) => {
+    let c = mixc(mixc(T3.grass, T3.hi, clamp(n * 1.35 - 0.2, 0, 1)), T3.shade, smooth(clamp(n2 * 1.9 - 0.75, 0, 1))); c = mixc(c, T3.dirt, p.path * 0.9); c = mixc(c, T3.stone, p.stone * 0.92);
+    // Junto al paso del castillo aún es el valle.
+    const w = smooth(clamp((x - 578) / 34, 0, 1)); return w < 1 ? mixc(SHADES.valle(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
   },
   // Pantano: verdes apagados, manchas encharcadas y barro oscuro.
   pantano: (x, z, p, h, n, n2) => {

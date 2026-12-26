@@ -8,7 +8,7 @@ import type { Prop } from '../props.ts';
 import type { Ride } from './ride.ts';
 
 export interface KitInput { f: InputFrame; move: { x: number; z: number }; moving: boolean; locked: boolean }
-export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud' | 'brush1' | 'brush2' | 'brush3' | 'brushUp' | 'brushDown' | 'bucket' | 'jab' | 'smash' | 'blades' | 'spike' | 'orb' | 'cut' | 'back' | 'poke' | 'thrust' | 'riposte' | 'rise' | 'plunge' | 'claw1' | 'claw2' | 'claw3' | 'clawUp' | 'clawDown' | 'sab1' | 'sab2' | 'lunge' | 'cross' | 'sabUp' | 'sabDown' | 'shot' | 'shotDown' | 'cannon' | 'draw' | 'key1' | 'key2' | 'key3' | 'keyUp' | 'needle' | 'timeStrike';
+export type AttackType = 'slash1' | 'slash2' | 'spin' | 'up' | 'pogo' | 'charged' | 'cast1' | 'cast2' | 'cast3' | 'burst' | 'gust' | 'whip1' | 'whip2' | 'whip3' | 'lasso' | 'toss' | 'drop' | 'flask1' | 'flask2' | 'flask3' | 'flaskBig' | 'cloud' | 'brush1' | 'brush2' | 'brush3' | 'brushUp' | 'brushDown' | 'bucket' | 'jab' | 'smash' | 'blades' | 'spike' | 'orb' | 'cut' | 'back' | 'poke' | 'thrust' | 'riposte' | 'rise' | 'plunge' | 'claw1' | 'claw2' | 'claw3' | 'clawUp' | 'clawDown' | 'sab1' | 'sab2' | 'lunge' | 'cross' | 'sabUp' | 'sabDown' | 'shot' | 'shotDown' | 'cannon' | 'draw' | 'key1' | 'key2' | 'key3' | 'keyUp' | 'needle' | 'timeStrike' | 'silk1' | 'silk2' | 'silk3' | 'silkUp' | 'anchor' | 'loom';
 export interface Attack { type: AttackType; t: number; dur: number; hit: Set<Enemy>; parried: Set<Enemy>; props: Set<Prop>; done: boolean }
 export interface ThrownShield { pos: V3; dir: V3; seg: number; bounces: number; t: number; back: boolean; target: Enemy | null; hit: Set<Enemy>; last: Enemy | null }
 /** Gancho del Artificiero. `pos` es la punta. */
@@ -60,6 +60,8 @@ export class Kit {
   get launching(): boolean { return false; }
   /** Planea sin necesidad de amuleto. */
   glides = false;
+  /** Las telarañas no lo enredan. */
+  get webproof(): boolean { return false; }
   invulnerable(): boolean { return false; }
   /** Los golpes cuerpo a cuerpo lo atraviesan. */
   get ethereal(): boolean { return false; }

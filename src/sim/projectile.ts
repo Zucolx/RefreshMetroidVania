@@ -77,7 +77,7 @@ export class Projectile {
       if (p.shieldT > 0) { if (p.amulets.has('espinas')) p.bristle(g, this.source ?? undefined); if (o.land) this.end(g, true); else this.reflect(g); return; }
       if (this.kind === 'web') {
         if (p.dashT > 0 || p.kit.invulnerable() || C.debug.godMode) return;
-        if (!p.kit.blocks(this.pos)) { p.webT = C.spider.webTime; p.endSprint(); g.emit('web', p.center, { text: '¡Enredado!' }); g.story?.tip('arana'); } else p.kit.onBlock(g, this.pos);
+        if (p.kit.webproof) g.emit('cut', this.pos); else if (!p.kit.blocks(this.pos)) { p.webT = C.spider.webTime; p.endSprint(); g.emit('web', p.center, { text: '¡Enredado!' }); g.story?.tip('arana'); } else p.kit.onBlock(g, this.pos);
         this.dead = true; return;
       }
       const res = p.hurt(this.damage, this.pos, g, { projectile: true, shooter: this.source ?? undefined });

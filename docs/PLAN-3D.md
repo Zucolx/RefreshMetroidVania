@@ -3,7 +3,7 @@
 Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo abierto de
 *El Ojo de la Calamidad · Metroidvania RE·IMAGE* (rama `claude/admiring-bohr-vxby9h`).
 
-> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas la **Fragua enana** con su **Volcán**, el **Páramo rocoso** y **Puerto Salitre**, que espera tu prueba. También el **Barco pirata**, con Sunny: con él terminan las tierras de la fase 4. Fase 5 empezada: hecho el **Castillo del vampiro**, con el Relojero.
+> **Estado:** fases 0 a 3 construidas. Fase 4 en marcha, bioma a bioma: hechos el **Valle del castillo**, el **Claro de las hadas**, el **Pantano**, el **Asentamiento slime**, el **Bosque espinoso** con el Pueblo de las Rosas la **Fragua enana** con su **Volcán**, el **Páramo rocoso** y **Puerto Salitre**, que espera tu prueba. También el **Barco pirata**, con Sunny: con él terminan las tierras de la fase 4. Fase 5 empezada: hechos el **Castillo del vampiro**, con el Relojero, y el **Gran Teatro**, con el Titiritero.
 > **Regla del proyecto:** `MetroidVania-RE-IMAGE` es solo lectura. Se consulta y se copia de ahí; nunca se escribe.
 
 ## 1. De dónde partimos
@@ -281,7 +281,7 @@ Decisiones tomadas en el Claro:
 - **Los tres faroles y las semillas de luz** son nuevos: en RE·IMAGE el Claro era un pueblo de paso. Mientras un farol no arde, su zona está más oscura y con polillas.
 - **El corro** nace de que os gustó recorrer el mapa montado: cada hada da una vuelta pensada para las monturas.
 - **El Esgrimista no se une aquí**, igual que en el 2D: busca a la bruja que convirtió a su hermano en ratón. El duelo es opcional y nuevo.
-- **La fuente de luz** mejora a la Maga y al Alquimista, como en el original. El Titiritero se sumará cuando exista.
+- **La fuente de luz** mejora a la Maga, al Alquimista y, cuando se une, al Titiritero, como en el original.
 - Dos salidas cerradas con motivo: las zarzas (Bosque espinoso) y el puente hundido (Pantano).
 
 Decisiones tomadas en el Pantano:
@@ -362,7 +362,7 @@ Decisiones tomadas en el Barco pirata:
 | Mazmorra | Compañero | Estado |
 |---|---|---|
 | Castillo del vampiro | Relojero | Hecho; falta tu prueba |
-| Gran Teatro | Por empezar | — |
+| Gran Teatro | Titiritero | Hecho; falta tu prueba |
 | Guarida | Por empezar | — |
 
 Decisiones tomadas en el Castillo:
@@ -373,6 +373,14 @@ Decisiones tomadas en el Castillo:
 - **El Conde no es malo: lo posee la Calamidad** (indicación del autor). El duelo no lo vence, lo suelta. Lleva la pupila del Ojo sobre el yelmo y pide ayuda cuando se le para la cuerda. Libre, se reencuentra con el Relojero y vive en el castillo; Elvira lo cuenta en el valle.
 - **El Relojero se une al dar cuerda al séptimo reloj.** Sus mecanismos `tictac` sirven para volver a tierras anteriores más adelante.
 - **Se pelea en el salón del trono**, dentro de una esfera de reloj de 21 m dibujada en el suelo.
+
+Decisiones tomadas en el Gran Teatro:
+
+- **Tiene su propia tierra,** pequeña: la Avenida de los Carteles, al norte del castillo, con feria, carpa, carromatos y jardín de setos. Se llega por la verja que abre el Conde, que tenía palco.
+- **La función es la mazmorra.** El escenario es el centro y se vuelve a él tres veces. Cada acto abre una parte y cada parte guarda la cuerda del acto siguiente.
+- **El Titiritero sigue la versión nueva de RE·IMAGE** (indicación del autor): medio araña, sin títere, con hilos que atan, frenan y beben la vida, y capullos. No tiene nombre propio: queda para más adelante.
+- **El Protagonista tampoco es malo:** el Ojo tira de sus hilos. Al romperse el último, hace una reverencia.
+- **Los telares se suben en menos de medio minuto.** Se quitaron los enemigos que disparaban desde lejos y las cuerdas cuelgan sobre las vigas, no en los huecos.
 
 Inteligencia común de los enemigos (`sim/enemies/mind.ts`):
 

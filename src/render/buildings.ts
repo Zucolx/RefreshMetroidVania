@@ -13,6 +13,7 @@ import { jellyPillar, slimeBuilding, type SlimeLive } from './slime-buildings.ts
 import { bushes, thornBuilding, type Bush } from './thorn-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { castleLive, drawCastle } from './castle-view.ts';
+import { drawTheater, HALLS, theaterBuilding, theaterLive } from './theater-view.ts';
 import { forgeBuilding, forgeLive } from './forge-buildings.ts';
 import { moorBuilding, moorLive, spire } from './moor-buildings.ts';
 import { harborBuilding, harborLive } from './harbor-buildings.ts';
@@ -68,7 +69,7 @@ function cottage(k: StaticKit, glow: StaticKit, b: Building): void {
   k.cyl(0.4, 0.36, 0.8, '#8a6243', [3.2, 0.4, d / 2 + 0.7]); k.cyl(0.42, 0.42, 0.07, '#5a5a62', [3.2, 0.6, d / 2 + 0.7]); k.box(0.8, 0.6, 0.6, '#a77c52', [2.2, 0.3, d / 2 + 0.7], [0, 0.3, 0]);
 }
 
-function text(t: string, w: number, h: number, bg = '#5a3f2a', fg = '#f4e6c4'): THREE.Mesh {
+export function text(t: string, w: number, h: number, bg = '#5a3f2a', fg = '#f4e6c4'): THREE.Mesh {
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const x = c.getContext('2d')!; x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = GOLD; x.lineWidth = 10; x.strokeRect(12, 12, c.width - 24, c.height - 24); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 90; do x.font = `800 ${s--}px Georgia, serif`; while (x.measureText(t).width > c.width - 80 || s > c.height * 0.62); x.fillText(t, c.width / 2, c.height / 2 + 4);
   const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon({ map: T, rim: 0 }));
 }
@@ -174,6 +175,8 @@ export class Buildings {
       yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
       if (b.type === 'castle') { yield* drawCastle(k, G, b, this.castle); continue; }
+      if (b.type === 'theater') { yield* drawTheater(k, G, b, this.theater); continue; }
+      if (theaterBuilding(k, G, b, g, lit, this.theater)) continue;
       if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live) || thornBuilding(k, G, b, l, lit, leafy) || forgeBuilding(k, G, b, l, g, lit, this.forge) || moorBuilding(k, G, b, l, g, lit, this.moor) || harborBuilding(k, G, b, l, g, lit, this.harbor)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;
@@ -235,9 +238,13 @@ export class Buildings {
       for (let i = 0; i < C.still.length; i++) { put(K.still[i], C.still[i], mat); put(K.stillGlow[i], C.still[i], gm); put(K.alive[i], C.alive[i], mat); put(K.aliveGlow[i], C.alive[i], gm); for (const [j, to] of [C.still[i], C.alive[i]].entries()) if (K.lits[i * 2 + j].length) to.add(halos(K.lits[i * 2 + j])); C.alive[i].visible = false; C.inner.add(C.still[i], C.alive[i]); yield; }
       for (const h of C.hands) { const m = (h.userData.spin as THREE.Group).children[0] as THREE.Mesh; m.material = mat; g.add(h); } g.add(C.inner); C.kits = null;
     }
+    if (this.theater.kits) {
+      const T = this.theater, K = T.kits!, put = (q: StaticKit, to: THREE.Object3D, m: THREE.Material) => { if (q.empty) return; const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); }; for (const h of HALLS) { put(K.rooms[h], T.inner, mat); put(K.glow[h], T.inner, gm); yield; } put(K.lamps, T.lamps, gm); T.lamps.add(halos(K.lits)); T.inner.add(halos(K.dim)); T.inner.add(T.lamps); g.add(T.inner); T.kits = null; const H = l.buildings.find((b) => b.type === 'theater')!;
+      for (const s of T.signs) { const m = text(s.t, s.w, s.h, s.bg, s.fg), big = s.t.startsWith('GRAN'); if (big) { m.position.set(H.x - s.p[2], H.y + s.p[1], H.z + s.p[0]); m.rotation.y = H.yaw; } else { m.position.set(...s.p); m.rotation.y = s.yaw; m.translateZ(0.14); if (s.t.startsWith('ÚNICA')) { const o = m.clone(); o.rotation.y += PI; o.translateZ(0.28); g.add(o); } } g.add(m); } yield;
+    }
     if (this.harbor.kits) { const H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm], [K.grim, H.grim, mat], [K.heart, H.heart, mat], [K.heartGlow, H.heart, gm], [K.lid, H.lid, mat], [K.poles, g, poleMat]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = H.heart.visible = H.lid.visible = false; g.add(H.shut, H.free, H.night, H.grim, H.heart, H.lid); H.kits = null; }
   }
-  /** Las dos caras de cada ala del castillo. */ readonly castle = castleLive();
+  /** Las dos caras de cada ala del castillo. */ readonly castle = castleLive(); /** Interior del Gran Teatro y sus luces de sala. */ readonly theater = theaterLive();
   /** Canal y horno de la Fragua enana. */ readonly forge = forgeLive(); /** Rueda de la caravana del Páramo. */ readonly moor = moorLive(); /** Tablones, banderines y farolillos del puerto. */ readonly harbor = harborLive();
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;
   /** Tendidos de las bobinas: 1 mientras llevan corriente. */ readonly wires: THREE.ShaderMaterial[] = [];

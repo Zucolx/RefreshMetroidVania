@@ -35,10 +35,10 @@ class Trip {
   walk(to: [number, number][], max = 60) { let t = 0; for (const [x, z] of to) while (Math.hypot(x - this.p.pos.x, z - this.p.pos.z) > 1.5 && t < max) { this.cam = yawOf(x - this.p.pos.x, z - this.p.pos.z); this.inp.stick = { x: 0, y: 1 }; this.run(STEP); t += STEP; } this.inp.stick = { x: 0, y: 0 }; return t < max; }
 }
 const alq = (...f: string[]) => { const p = progress('alq_une', 'gate:valle', ...f); p.team = ['alquimista', 'maga', 'espadachin']; p.who = 'alquimista'; return p; };
-const IN_VALLEY = (o: V3) => o.x > 192 && o.z < 192;
+const IN_VALLEY = (o: V3) => o.x > 192 && o.x < 576 && o.z < 192;
 
 test('las regiones encajan: misma altura a los dos lados del borde', () => {
-  const [a, b] = level.regions; for (let j = 0; j <= level.cells; j++) assert.ok(Math.abs(a.node(level.cells, j) - b.node(0, j)) < 1e-4); assert.ok(level.inside(200, -108)); assert.ok(!level.inside(200, -191) && !level.inside(-190, 0) && !level.inside(575, 0));
+  const [a, b] = level.regions; for (let j = 0; j <= level.cells; j++) assert.ok(Math.abs(a.node(level.cells, j) - b.node(0, j)) < 1e-4); assert.ok(level.inside(200, -108)); assert.ok(!level.inside(200, -191) && !level.inside(-190, 0) && !level.inside(961, 0));
 });
 test('con el rastrillo bajado no se entra; al levantarlo se cruza andando sin saltos ni cortes', () => {
   const w = new Trip(), g = w.prop('portcullis', 'valle'); w.put({ x: 150, y: 9, z: -108 }); assert.ok(!w.walk([[200, -108]], 7), 'cerrado'); w.g.props.open(g, w.g); w.put({ x: 150, y: 9, z: -108 }); let drop = 0, y = w.p.pos.y; w.run(0.1);

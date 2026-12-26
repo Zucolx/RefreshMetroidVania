@@ -227,6 +227,13 @@ export class Game {
     const e = this.nearestEnemy(at, r + 1.4, (k) => k.charmT <= 0 && !k.concealed && k.type !== 'frog'); if (!e) return;
     if (e.spawn.elite) { e.takeDamage(C.alchemist.charmElite, { x: 0, z: 0 }, 0, this, { source: 'encanto' }); return; } e.charmT = C.alchemist.charmTime; this.releaseToken(e); if (this.lock === e) this.setLock(null); this.emit('charm', e.center, { text: '¡Encantado!' });
   }
+  private tangled = new Map<number, number>();
+  /** Amuleto de los hilos: ata a quien golpeas y, de vez en cuando, le trae a los de alrededor. */
+  tangle(e: Enemy): void {
+    if (this.player.who === 'titiritero') return; // el suyo ata dos hilos
+    const T = C.threads; e.slowT = Math.max(e.slowT, T.slow); if ((this.tangled.get(e.id) ?? -99) > this.time - T.every) return; this.tangled.set(e.id, this.time); let n = 0;
+    for (const o of this.enemies) { const d = dist2(o.pos, e.pos); if (o === e || o.dead || o.boss || o.heavy || o.concealed || o.flying || d > T.radius || d < 1.2) continue; o.vel.x += (e.pos.x - o.pos.x) / d * T.pull; o.vel.z += (e.pos.z - o.pos.z) / d * T.pull; o.vel.y = Math.max(o.vel.y, 5); o.onGround = false; o.slowT = Math.max(o.slowT, T.slow); this.emit('threads', o.center, { kind: 'tira', to: { ...e.center } }); n++; } if (n || this.tangled.size === 1) this.emit('threads', e.center, { kind: 'ata' });
+  }
   /** Burbuja de las mareas: encierra un momento a los ligeros, y a cada uno solo de vez en cuando. */
   trap(e: Enemy): void { const T = C.tides; if (e.dead || e.heavy || e.boss || e.spawn.elite || e.solid || e.concealed || this.time - e.bubbleAt < T.again) return; e.bubbleAt = this.time; e.bubbleT = T.trap; e.parryT = 0; this.releaseToken(e); this.emit('bubble', e.center, { kind: 'atrapa' }); }
   /** La Maga convierte a un enemigo en rana. */

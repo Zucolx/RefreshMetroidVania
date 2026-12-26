@@ -218,13 +218,33 @@ export const CONFIG = {
   dive: { speed: 6.6, fast: 9.6, accel: 22, dash: 19, turn: 9, volley: 0.34, bubble: 12 },
   /** La capitana Sunny como jefa. `roll`: probabilidad de esquivar un golpe; `openMult`: daño que recibe sin aire. */
   sunnyBoss: { hp: 2100, speed: 8.6, slash: 14, cross: 17, crossReach: 3.2, counter: 16, warn: 0.42, thrustWarn: 0.6, thrustTime: 0.36, thrustSpeed: 27, thrust: 21, shot: 9, shotSpeed: 19, cannon: 20, cannonSpeed: 16, cannonWarn: 0.95, bird: 11, birdSpeed: 14, birdEvery: 9, roll: 0.5, rollShots: 0.4, rollEvery: 1.8, tired: 2.1, openMult: 1.7, overboard: 8 },
+  /** Titiritero: hilos de seda que atan, drenan y envuelven (cifras de RE·IMAGE en metros). */
+  puppeteer: {
+    reach: 4.2, damage1: 10, damage3: 14, duration1: 0.26, duration3: 0.3, comboWindow: 0.42, pullKnock: 5,
+    chargeDelay: 0.3, chargeTime: 0.5, loomDist: 2.9, loomRadius: 2.9, loomTime: 3, loomSlow: 0.25, loomTick: 1,
+    maxThreads: 3, maxTied: 5, threadTime: 6, /** Lo que frena cada hilo. */ threadSlow: 0.1, breakRange: 17.5, drainDamage: 2, drainHeal: 1, drainMax: 4, /** El drenaje no cura por encima de esta parte de la vida. */ drainCap: 0.75, drainBossMult: 0.5,
+    cocoonTime: 8, feedHp: 12, feedMana: 2, burstRadius: 3.4, burstDamage: 8, burstThreads: 2,
+    diveRange: 6.2, diveSpeed: 62, dive: 12, bounce: 20, spikeMult: 1.3, waveRadius: 2.6, wave: 10,
+    /** Mantener la habilidad más que esto corta los hilos. */ holdTime: 0.35, pullCooldown: 1.5, pullSpeed: 26, pullStun: 0.7, cutCooldown: 3, cutPerThread: 8, /** Desde dónde alcanza un cerrojo. */ unbolt: 3.4,
+    weave: 15, weaveRehit: 0.6, weaveGap: 1.1, weaveLife: 1.4, entry: 16, entryRadius: 4.6,
+  },
+  // Gran Teatro de Marionetas
+  marioneta: { hp: 78, range: 14, lose: 26, slow: 2.6, jerk: 15, jerkTime: 0.24, windup: 0.34, reach: 2.9, damage: 13, starDamage: 19 },
+  sombra: { hp: 105, range: 15, lose: 26, delay: 0.5, speed: 4.4, patience: 2.2, windup: 0.18, reach: 2.7, damage: 14, lunge: 21, lungeDamage: 16, bolt: 11, boltSpeed: 15 },
+  mascara: { hp: 44, range: 15, lose: 26, speed: 6.2, keep: 7, every: 2.3, windup: 0.42, shot: 11, damage: 11, dodge: 0.4 },
+  payaso: { hp: 72, trigger: 3.2, lose: 15, windup: 0.3, reach: 3.3, damage: 17, dizzy: 1.15, hop: 7.5, openMult: 1.5 },
+  prima: { hp: 620, scale: 1.45 },
+  titere: { hp: 3200, speed: 2.6, frenzy: 8.6, warn: 0.68, reach: 6.6, slam: 21, headSpeed: 21, headRange: 15, head: 16, headAt: 0.6, threadSpeed: 22, threadRange: 13, reel: 3.1, struggle: 9, struggleRage: 12, chomp: 30, staggerTime: 2.3, hang: 8.6, drop: 28, dropRadius: 5.4, sack: 13, trip: 23, openMult: 1.6 },
+  /** Trastos del teatro: trampillas, focos y cuerdas. */
+  theater: { trapClosed: 3.6, trapWarn: 0.8, trapOpen: 1.8, spotRange: 1.5, spotShake: 0.5, spotRadius: 1.3, spotDamage: 15, spotRespawn: 7, ropeRest: 2.5, ropeTime: 1.3 },
+  /** Amuleto de los hilos. */ threads: { slow: 1.8, every: 2.6, radius: 6, pull: 9 },
   // Castillo del vampiro
   bat: { hp: 34, range: 11, swoopTime: 0.95, restTime: 1.5, screechDamage: 10, screechSpeed: 13, contactDamage: 9 },
   /** `sight`: media apertura de tu mirada (radianes); `form`: segundos que tarda en tomar forma a tu espalda; `escape`: cuánto te supera si huyes corriendo; `anger`: probabilidad de que embista al mirarlo. */
   ghost: { hp: 62, range: 12, lose: 24, sight: 1.25, form: 0.9, speed: 0.8, escape: 1.12, anger: 0.4, nerve: 1.8, dazed: 1.3, contact: 13, charge: 15, chargeDamage: 19 },
   armor: { hp: 190, speed: 3.7, range: 9.5, reach: 2.7, windup: 0.44, thrust: 18, slam: 26, slamRadius: 3, slamEvery: 4.2, charge: 0.55, air: 0.66, counter: 0.3, counterEvery: 2.6, riposte: 0.36, counterDamage: 14 },
   conde: { hp: 2500, speed: 5.4, warn: 0.56, reach: 4.1, slash: 17, thrustWarn: 0.6, thrustSpeed: 25, thrust: 23, air: 0.6, slam: 21, slamRadius: 3.6, counter: 18, moon: 13, handsTime: 7.5, handsEvery: 20, long: 1.25, short: 0.72, handWidth: 0.5, hand: 15, tired: 2.8, openMult: 1.6, echo: 0.85 },
-  drops: { bat: [3, 5], ghost: [5, 9], armor: [9, 15], conde: [100, 120], sunny: [0, 0], weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90], armadillo: [4, 7], troll: [10, 16], eagle: [4, 7], scorpion: [80, 95], pirata: [4, 7], canonero: [7, 11], pirana: [2, 3], tiburon: [90, 110] } as Record<string, [number, number]>,
+  drops: { marioneta: [3, 6], sombra: [5, 9], mascara: [3, 6], payaso: [4, 7], titere: [110, 130], bat: [3, 5], ghost: [5, 9], armor: [9, 15], conde: [100, 120], sunny: [0, 0], weaver: [40, 40], patroller: [2, 4], wolf: [4, 7], shooter: [3, 6], treant: [6, 10], spider: [3, 6], spiderling: [0, 1], fairy: [2, 4], blackFairy: [4, 6], moth: [2, 4], goblin: [3, 6], greenSlime: [2, 4], bug: [2, 3], orc: [8, 14], scrapbot: [3, 6], sparkgob: [4, 7], mecha: [60, 70], vinetreant: [6, 10], palegob: [3, 6], witch: [70, 80], lizard: [3, 6], golem: [8, 13], hyena: [4, 7], fatlizard: [80, 90], armadillo: [4, 7], troll: [10, 16], eagle: [4, 7], scorpion: [80, 95], pirata: [4, 7], canonero: [7, 11], pirana: [2, 3], tiburon: [90, 110] } as Record<string, [number, number]>,
   camera: {
     distance: 6.6, height: 1.45, pitch: 0.2, fov: 58,
     follow: 1.5, recenter: 9, lockFollow: 5.5, manualHold: 1.6,
@@ -298,6 +318,12 @@ export const TUNABLES: { group: string; items: Tunable[] }[] = [
   ] },
   { group: 'Lobo-Dragón', items: [
     ['wolfdragon.claw1', 'Zarpazo: daño', 1, 40, 1], ['wolfdragon.time', 'Zarpazo: ritmo (s)', 0.12, 0.6, 0.01], ['wolfdragon.heat', 'Calor por golpe', 1, 60, 1], ['wolfdragon.furyTime', 'Furia ígnea (s)', 1, 20, 0.5], ['wolfdragon.flameDps', 'Lanzallamas: daño por segundo', 1, 100, 1], ['wolfdragon.pounceSpeed', 'Zarpada: velocidad', 8, 45, 1], ['wolfdragon.runSpeed', 'Carrera a cuatro patas', 10, 45, 1],
+  ] },
+  { group: 'Titiritero', items: [
+    ['puppeteer.damage1', 'Seda: daño', 1, 40, 1], ['puppeteer.reach', 'Seda: alcance', 1.5, 9, 0.1], ['puppeteer.threadTime', 'Hilos: duración (s)', 1, 15, 0.5], ['puppeteer.threadSlow', 'Hilos: frenado por hilo', 0, 0.3, 0.01], ['puppeteer.drainDamage', 'Drenaje: daño por hilo', 0, 10, 0.5], ['puppeteer.drainCap', 'Drenaje: cura hasta (×vida)', 0.1, 1, 0.05], ['puppeteer.cocoonTime', 'Capullo: duración (s)', 1, 20, 0.5], ['puppeteer.feedHp', 'Capullo: vida al alimentarse', 0, 50, 1], ['puppeteer.loomTime', 'Telar: duración (s)', 0.5, 8, 0.25], ['puppeteer.pullCooldown', 'Tirón: recarga (s)', 0, 10, 0.1], ['puppeteer.cutPerThread', 'Corte: daño por hilo', 0, 40, 1],
+  ] },
+  { group: 'Gran Teatro', items: [
+    ['marioneta.hp', 'Marioneta: vida', 5, 400, 1], ['sombra.hp', 'Actor sombra: vida', 5, 400, 1], ['sombra.delay', 'Actor sombra: retraso (s)', 0.1, 2, 0.05], ['mascara.dodge', 'Máscara: esquiva', 0, 1, 0.05], ['payaso.damage', 'Payaso: puñetazo', 1, 60, 1], ['titere.hp', 'Protagonista: vida', 300, 6000, 50], ['titere.slam', 'Protagonista: manotazo', 1, 60, 1], ['titere.struggle', 'Protagonista: pulsaciones para soltarse', 1, 30, 1], ['theater.trapClosed', 'Trampillas: tiempo cerradas (s)', 0.5, 10, 0.1],
   ] },
   { group: 'Relojero', items: [
     ['clockmaker.damage1', 'Llave: daño', 1, 40, 1], ['clockmaker.duration1', 'Llave: ritmo (s)', 0.12, 0.6, 0.01], ['clockmaker.echo', 'Eco: parte del golpe', 0, 2, 0.05], ['clockmaker.echoDelay', 'Eco: retraso (s)', 0.05, 1.5, 0.05], ['clockmaker.bubbleRadius', 'Burbuja: radio', 1.5, 9, 0.1], ['clockmaker.bubbleTime', 'Burbuja: duración (s)', 0.5, 9, 0.1], ['clockmaker.markTime', 'Marca: segundos para volver', 1, 12, 0.5], ['clockmaker.gearSpeed', 'Engranaje: velocidad', 10, 45, 1],

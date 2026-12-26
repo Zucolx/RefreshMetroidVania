@@ -15,7 +15,7 @@ import type { GameEvent } from '../src/sim/events.ts';
 await initPhysics();
 const level = buildWorld(), FIELD: V3 = { x: -10, y: 8, z: -84 };
 const TEAM = ['intro', 'friends', 'friends2', 'equipo', 'amulet_agua', 'gate:claro', 'gate:valle', 'gate:pantano', 'gate:cantera'];
-const ALL = [...TEAM, 'alq_une', 'rosa_viva', 'rosa_une', 'metal_libre', 'metal_une', 'gate:bosque', 'gate:cima', 'esgrimista_une', 'lobo_une', 'sunny_une', 'relojero_une'];
+const ALL = [...TEAM, 'alq_une', 'rosa_viva', 'rosa_une', 'metal_libre', 'metal_une', 'gate:bosque', 'gate:cima', 'esgrimista_une', 'lobo_une', 'sunny_une', 'relojero_une', 'titiritero_une'];
 class Trip {
   g: Game; inp = new FakeInput(); ev: GameEvent[] = [];
   constructor(flags: string[] = ALL, team: CharId[] = ['espadachin', 'maga', 'artificiero'], at: V3 = FIELD) { Object.assign(C, structuredClone(DEFAULTS)); C.general.speed = 1; const d: Progress = newProgress(); for (const f of flags) d.flags[f] = true; d.team = team; d.who = team[0]; this.g = new Game({ level, enemies: false, progress: d }); this.s.tip = () => {}; this.put(at); this.p.hp = this.p.maxHp; this.p.mana = this.p.maxMana; }

@@ -40,9 +40,9 @@ export class Coin {
 }
 
 /** Lo que cierra un paso hasta que se usa la habilidad adecuada (o la historia lo abre). */
-export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug', 'breach', 'bonegate', 'boulder', 'drift', 'customs', 'shipdoor', 'keepdoor', 'tictac']);
+export const GATES = new Set<PropDef['kind']>(['rubble', 'web', 'slab', 'rust', 'veil', 'portcullis', 'mist', 'mudbridge', 'crack', 'volt', 'workdoor', 'arc', 'thornlock', 'thorndoor', 'minedoor', 'plug', 'breach', 'bonegate', 'boulder', 'drift', 'customs', 'shipdoor', 'keepdoor', 'tictac', 'stagedoor', 'cerrojo']);
 /** Lo que solo abre la historia. */
-const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor', 'breach', 'bonegate', 'boulder', 'customs', 'shipdoor', 'keepdoor']);
+const STORY = new Set<PropDef['kind']>(['portcullis', 'mist', 'mudbridge', 'workdoor', 'arc', 'thorndoor', 'minedoor', 'breach', 'bonegate', 'boulder', 'customs', 'shipdoor', 'keepdoor', 'stagedoor']);
 /** ¿Chisporrotea ahora la bobina? Mientras lo hace, tocarla quema. */
 export const coilLive = (o: Prop): boolean => !o.on && o.t % C.coil.cycle < C.coil.live;
 /** Altura de cada burbuja de una columna, sobre su base. */
@@ -62,10 +62,15 @@ export class Props {
     for (const p of this.list) {
       const d = p.def; if (!GATES.has(d.kind)) continue;
       if (g.story?.has('gate:' + (d.group ?? d.id))) { p.on = true; continue; }
-      const w = d.r! * 2; this.gates.set(p, d.kind === 'slab' ? g.physics.gate({ ...p.pos, y: p.pos.y - 0.3 }, w, 0.6, w, 0, true) : g.physics.gate({ ...p.pos, y: p.pos.y + d.h! / 2 - 1 }, w, d.h! + 2, 1.6, d.yaw ?? 0));
+      this.seal(p, g);
     }
+    for (const p of this.list) if (p.def.kind === 'trapdoor') this.gates.set(p, this.lid(p, g));
     g.physics.commit();
   }
+  private lid(p: Prop, g: Game): () => void { const w = p.def.r! * 2; return g.physics.gate({ ...p.pos, y: p.pos.y - 0.3 }, w, 0.6, w, p.def.yaw ?? 0); }
+  private seal(p: Prop, g: Game): void { const d = p.def, w = d.r! * 2; this.gates.set(p, d.id === 'escotillon' ? this.lid(p, g) : d.kind === 'slab' ? g.physics.gate({ ...p.pos, y: p.pos.y - 0.3 }, w, 0.6, w, 0, true) : g.physics.gate({ ...p.pos, y: p.pos.y + d.h! / 2 - 1 }, w, d.h! + 2, 1.6, d.yaw ?? 0)); }
+  /** Vuelve a cerrar un paso (el escotillón, cuando sube el decorado siguiente). */
+  shut(p: Prop, g: Game): void { if (!this.gates.has(p)) { this.seal(p, g); g.physics.commit(); } p.set(false); }
   open(p: Prop, g: Game): void { this.gates.get(p)?.(); this.gates.delete(p); p.set(true); }
   /** Una explosión alcanza lo que puede romper; con lo demás, avisa. */
   blast(g: Game, at: V3, r: number, source: string): void {
@@ -124,6 +129,11 @@ export class Props {
       } else if (d.kind === 'volt') {
         // Dos bornes pelados: basta con que alguien con corriente se arrime.
         if (!o.on && p.kit.live && dist2(o.pos, p.pos) < d.r! + 1.3 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('zap', { ...o.pos, y: o.pos.y + 1.3 }, { to: p.center }); g.emit('spark', { ...o.pos, y: o.pos.y + 1.4 }, { a: 2 }); g.story?.gateOpened(o); }
+      } else if (d.kind === 'trapdoor') this.trapdoor(o, dt, g);
+      else if (d.kind === 'spot') this.spot(o, dt, g);
+      else if (d.kind === 'rope') {
+        // Cuerda suelta de la tramoya: quien la roza se enreda un momento
+        o.wait = Math.max(0, o.wait - dt); if (o.wait <= 0 && !p.dead && !p.kit.riding && !p.kit.webproof && dist2(o.pos, p.pos) < 0.75 && p.center.y < o.pos.y && p.center.y > o.pos.y - d.h!) { o.wait = C.theater.ropeRest; o.since = 0; p.webT = Math.max(p.webT, C.theater.ropeTime); g.emit('web', p.center); g.story?.tip('cuerdas'); }
       } else if (d.kind === 'thornlock') {
         // Un ojo de cerradura entre espinas: solo cede a una punta fina que llegue con fuerza.
         if (!o.on && p.kit.piercing && dist2(o.pos, p.pos) < d.r! + 1.9 && Math.abs(p.pos.y - o.pos.y) < 2.5) { this.open(o, g); g.emit('phantom', { ...o.pos, y: o.pos.y + 1.3 }, { r: 1.6 }); g.emit('spikes', o.pos, { r: 1.2, kind: 'seca' }); g.story?.gateOpened(o); }
@@ -142,6 +152,24 @@ export class Props {
       } else if (d.kind === 'wisp') this.wisp(o, dt, g);
     }
   }
+  /** Trampilla de los camerinos: cruje, tiembla y se abre un rato. `left`: 0 cerrada, 0…1 aviso, 2 abierta. */
+  private trapdoor(o: Prop, dt: number, g: Game): void {
+    const T = C.theater, d = o.def, c = T.trapClosed + T.trapWarn + T.trapOpen, t = (o.t + (d.v ?? 0)) % c, was = o.left, near = (q: V3) => Math.abs(q.x - o.pos.x) < d.r! + 0.3 && Math.abs(q.z - o.pos.z) < d.r! + 0.3; o.left = t < T.trapClosed ? 0 : t < T.trapClosed + T.trapWarn ? 0.01 + (t - T.trapClosed) / T.trapWarn * 0.98 : 2;
+    if (was < 2 && o.left === 2) { this.gates.get(o)?.(); this.gates.delete(o); o.set(true); g.emit('trap', o.pos, { kind: 'abre' }); } else if (was === 0 && o.left > 0 && dist2(o.pos, g.player.pos) < 14) g.emit('trap', o.pos, { kind: 'aviso' });
+    if (o.on && o.left < 2 && !(near(g.player.pos) && Math.abs(g.player.pos.y - o.pos.y) < 1.6)) { this.gates.set(o, this.lid(o, g)); g.physics.commit(); o.set(false); g.emit('trap', o.pos, { kind: 'cierra' }); }
+  }
+  /** Foco mal colgado: si pasas por debajo tiembla y cae. `leg`: 0 cuelga, 1 tiembla, 2 cae, 3 roto. */
+  private spot(o: Prop, dt: number, g: Game): void {
+    const T = C.theater, d = o.def, p = g.player; if (o.leg === 0) { if (!p.dead && dist2(o.pos, p.pos) < T.spotRange && p.pos.y < o.pos.y - 1 && o.pos.y - p.pos.y < 14 && g.physics.sees({ ...o.pos, y: o.pos.y - 0.6 }, p.center)) { o.leg = 1; o.wait = T.spotShake; o.since = 0; g.emit('trap', o.pos, { kind: 'aviso' }); g.story?.tip('focos'); } return; }
+    o.wait -= dt; if (o.leg === 1) { if (o.wait <= 0) { o.leg = 2; o.left = 0; o.back = false; } return; }
+    if (o.leg === 2) {
+      o.left += 46 * dt; o.pos.y -= o.left * dt; if (!o.back && !p.dead && dist2(o.pos, p.pos) < T.spotRadius && Math.abs(o.pos.y - p.center.y) < 1.2) { o.back = true; p.hurt(T.spotDamage, o.pos, g, {}); }
+      const h = g.physics.ground(o.pos.x, o.pos.y + 0.6, o.pos.z, 1.4); if (h && o.pos.y < d.y - 1.2 || o.pos.y < d.y - 30) { for (const e of g.enemies) if (!e.dead && dist2(e.pos, o.pos) < T.spotRadius + e.radius && Math.abs(e.pos.y - o.pos.y) < 2.4) e.takeDamage(T.spotDamage * 2, { x: 0, z: 0 }, 6, g, { source: 'bomba' }); g.emit('break', o.pos, { r: 1, kind: 'foco' }); o.leg = 3; o.wait = T.spotRespawn; o.set(true); } return;
+    }
+    if (o.wait <= 0) { o.leg = 0; o.pos.y = d.y; o.set(false); }
+  }
+  /** Un hilo de seda se cuela por la rendija y descorre el cerrojo desde dentro. */
+  unbolt(g: Game, at: V3, r: number): boolean { const o = this.list.find((k) => k.def.kind === 'cerrojo' && !k.on && dist2(k.pos, at) < k.def.r! + r && Math.abs(at.y - k.pos.y) < 2.6); if (!o) return false; this.open(o, g); g.emit('trap', { ...o.pos, y: o.pos.y + 1.2 }, { kind: 'cierra' }); g.story?.gateOpened(o); return true; }
   /** Respiradero: borbotea, sopla y lanza por los aires a quien esté encima. */
   private geyser(o: Prop, dt: number, g: Game): void {
     const G = C.geyser, d = o.def, p = g.player, t = (o.t + 500 + o.def.x * 0.37) % G.every, was = t - dt, up = G.every - G.blow, hot = up - G.warn; o.wait = Math.max(0, o.wait - dt); o.left = t < hot ? 0 : t < up ? (t - hot) / G.warn : 2;

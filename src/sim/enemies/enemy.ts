@@ -46,6 +46,8 @@ export class Enemy extends Actor {
   lost = false;
   /** Frenado por vapores o ácido, y encantado: pelea de tu lado. */
   slowT = 0; charmT = 0; /** Manchado de pintura: conduce mejor la electricidad. */ paintT = 0; private charmCd = 0;
+  /** Atado con seda por el Titiritero: hilos y lo que duran. */ silk: { n: number; t: number; cut: boolean } | null = null; /** Pegado a un telar. */ stuckT = 0;
+  /** Arrastrado por los hilos: choca con quien pille. */ dragged(t: number): void { this.flung = t; this.flungHit.clear(); }
   /** Ardiendo (garras del Lobo-Dragón): segundos que le quedan. */ burnT = 0; private burnTick = 0;
   ignited(t: number): void { this.burnT = Math.max(this.burnT, t); }
   /** Congelado en un cubo de hielo que se puede pisar. */
@@ -84,7 +86,7 @@ export class Enemy extends Actor {
   berryBack(p: Projectile, g: Game): void { this.takeDamage(p.damage, { x: 0, z: 0 }, 6, g, { source: 'seed' }); }
 
   update(dt: number, g: Game): void {
-    if (this.slowT > 0) { this.slowT -= dt; dt *= 0.55; }
+    if (this.stuckT > 0) { this.stuckT -= dt; dt *= C.puppeteer.loomSlow; } else if (this.slowT > 0) { this.slowT -= dt; dt *= 0.55; } if (this.silk) dt *= 1 - C.puppeteer.threadSlow * this.silk.n;
     this.t += dt;
     this.flash = Math.max(0, this.flash - dt); this.showHp = Math.max(0, this.showHp - dt);
     this.stunCd = Math.max(0, this.stunCd - dt); this.paintT = Math.max(0, this.paintT - dt); this.parryT = Math.max(0, this.parryT - dt);
@@ -150,7 +152,8 @@ export class Enemy extends Actor {
     if (o.source !== 'seed' && o.source !== 'flung') dmg = Math.round(dmg * g.player.power * (this.iceT > 0 ? C.painter.shatter : 1));
     if (o.source === 'brocha' || o.source === 'paint' || o.source === 'pintura') this.paintT = 6;
     this.hp -= dmg;
-    this.flash = 0.12; this.showHp = 4;
+    if (o.source !== 'drenaje') this.flash = 0.12; this.showHp = 4;
+    if (o.melee && this.hp > 0 && !this.boss && g.player.amulets.has('hilos')) g.tangle(this);
     // Los golpes empujan un poco, pero no interrumpen (como en RE·IMAGE).
     let k = knock * C.enemies.knockScale * this.knockMult;
     if (o.melee && this.stunCd <= 0 && g.rng.chance(C.enemies.meleeStunChance)) {

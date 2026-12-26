@@ -152,6 +152,6 @@ test('identificadores: nada se llama igual en dos tierras (abrir una cosa no abr
   const camps = new Map<string, Set<string>>(); for (const s of level.spawns) if (s.camp) (camps.get(s.camp) ?? camps.set(s.camp, new Set()).get(s.camp)!).add(at(s)); for (const [k, v] of camps) if (v.size > 1) bad.push(`campamento ${k}: ${[...v].join(' y ')}`); for (const p of level.props) if (p.lock?.startsWith('camp:')) assert.ok(camps.get(p.lock.slice(5))?.has(at(p)), `${p.id}: su campamento está en otra tierra`); assert.deepEqual(bad, []);
 });
 test('enemigos: los de a pie nacen en suelo llano, no colgados de una ladera', () => {
-  const g = new Game({ level }), air = new Set<EnemyType>(['fairy', 'blackFairy', 'moth', 'bug', 'eagle', 'spider', 'pirana', 'bat', 'ghost']), bad: string[] = [];
+  const g = new Game({ level }), air = new Set<EnemyType>(['fairy', 'blackFairy', 'moth', 'bug', 'eagle', 'spider', 'pirana', 'bat', 'ghost', 'mascara']), bad: string[] = [];
   for (const e of g.enemies) { if (e.boss || air.has(e.type)) continue; const h = e.home, q = g.physics.ground(h.x, h.y + 1.5, h.z, 6); if (!q || q.ny < 0.74 || Math.abs(q.y - h.y) > 0.8) bad.push(`${e.type} ${h.x}, ${h.z}: ${q ? `cuesta ${q.ny.toFixed(2)}, a ${(h.y - q.y).toFixed(1)} m` : 'sin suelo'}`); } assert.deepEqual(bad, []);
 });

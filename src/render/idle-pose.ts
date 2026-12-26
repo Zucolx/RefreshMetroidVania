@@ -9,7 +9,7 @@ import type { Pose } from './pose.ts';
 
 type Set = (o: Partial<Pose>) => void;
 /** Lo que cambia además de la postura. `goo`: cuánto se ha derretido; `armed`: si se le ve el arma. */
-export interface Act { rate: number; mood: Mood; shut: boolean; spin: number; goo: number; gape: number; armed: boolean; mouth: number }
+export interface Act { rate: number; mood: Mood; shut: boolean; spin: number; goo: number; gape: number; armed: boolean; mouth: number; /** Cuánto cuelga boca abajo. */ hang: number }
 /** De 0 a 1 entre los segundos `a` y `b`. */
 const ramp = (t: number, a: number, b: number) => smooth(clamp((t - a) / (b - a), 0, 1));
 /** Dentro de [a, b], con entrada y salida de `s` segundos. */
@@ -24,7 +24,7 @@ export const edge = (t: number) => (t * 0.6) % 1;
 export const bite = (t: number): [number, number] => [Math.max(0, Math.sin(t * 0.9)) ** 6, Math.max(0, Math.sin(t * 0.9 + 3.6)) ** 6];
 
 export function actPose(who: CharId, a: Extra, t: number, set: Set): Act {
-  const o: Act = { rate: 9, mood: 'normal', shut: false, spin: 0, goo: 0, gape: 0, armed: false, mouth: 0 }, q = a.t, br = Math.sin(t * 1.9);
+  const o: Act = { rate: 9, mood: 'normal', shut: false, spin: 0, goo: 0, gape: 0, armed: false, mouth: 0, hang: 0 }, q = a.t, br = Math.sin(t * 1.9);
   if (a.act === 'sit' || a.act === 'clap') {
     const [eat, sip] = a.act === 'sit' ? bite(q) : [0, 0], b = Math.sin(t * 1.5) * 0.008, robe = who === 'maga' ? 0.86 : 1;
     set({ ...STILL, hy: -0.44 + b, nYaw: Math.sin(q * 0.4) * 0.35, sPitch: 0.12 - sip * 0.1, nPitch: 0.04 + eat * 0.1 - sip * 0.32, lx: 0.13, lz: 0.4 * robe, lt: 0.2, rx: -0.13, rz: 0.34 * robe, rt: -0.2, Lx: 0.02 - eat * 0.1, Ly: -0.26 + eat * 0.34, Lz: 0.34 - eat * 0.12, Le: 0.7, Rx: -0.02 + sip * 0.1, Ry: -0.27 + sip * 0.36, Rz: 0.33 - sip * 0.11, Re: 0.7, bx: 0.1, by: 0.95 - sip * 0.75, bz: 0.2 - sip * 0.8 });
@@ -85,6 +85,11 @@ export function actPose(who: CharId, a: Extra, t: number, set: Set): Act {
         const s = (from: number) => { const up = ramp(q, from, from + 0.5), dn = easeOut(clamp((q - from - 1.45) / 0.3, 0, 1)); return [up * (1 - dn), dn] as const; }, [u1, d1] = s(0.15), [u2, d2] = s(3.15), up = Math.max(u1, u2), bow = during(q, 2.05, 3.1, 0.35), down = q < 3.15 ? d1 : d2; o.rate = 26; if (up > 0.6) o.shut = q % 3 > 0.9 && q % 3 < 1.3;
         set({ hy: -0.01, lx: 0.075, rx: -0.07, lz: 0.02, rz: 0, lt: 0.45, rt: -0.45, sPitch: -0.03 + bow * 0.55, nPitch: 0.02 + bow * 0.25, hYaw: 0, Rx: lerp(-0.16, 0.13, up) - down * (1 - up) * 0.1, Ry: lerp(-0.33, 0.03, up), Rz: lerp(0.13, 0.27, up), Re: 0.6, bx: lerp(-0.3, 0.02, up), by: lerp(-0.6, 1, up), bz: lerp(0.75, 0.05, up), Lx: lerp(0.13, 0.32, bow), Ly: lerp(-0.36, -0.1, bow), Lz: lerp(0.01, -0.24, bow), Le: 1 });
       } else { const k = 0.18 + edge(q) * 0.3; o.rate = 16; set({ hYaw: -0.1, sPitch: 0.06, nPitch: 0.2, nYaw: 0.2 + edge(q) * 0.25, nRoll: 0.06, Rx: 0.0, Ry: -0.26, Rz: 0.24, Re: 0.8, bx: 0.9, by: 0.28, bz: 0.34, Lx: -0.32 + k * 0.92, Ly: -0.2 + k * 0.27, Lz: 0.25 + k * 0.33, Le: 0.7 }); }
+      break;
+    case 'titiritero':
+      // Cuelga boca abajo de su hilo y se zurce la levita; o teje entre los dedos la silueta de su títere y la deshace
+      if (first) { const up = ramp(q, 0.15, 0.6) * (1 - ramp(q, 5.3, 5.8)), w = Math.sin(q * 6) * 0.05 * up; o.hang = up; o.rate = 12; set({ hy: 0, sPitch: 0.1 * up, sRoll: Math.sin(q * 1.6) * 0.08 * up, nPitch: 0.3 * up, lx: 0.045, ly: 0, lz: 0, rx: -0.045, ry: 0.12 * up, rz: 0.03, Lx: -0.02 + w, Ly: -0.1, Lz: 0.28, Le: 0.8, Rx: 0.04 - w, Ry: -0.16 + w, Rz: 0.26, Re: 0.8 }); }
+      else { const up = ramp(q, 0.1, 0.6) * (1 - ramp(q, 5.4, 5.9)), w = Math.sin(q * 3.4) * 0.03 * (q < 4.6 ? 1 : 0), sad = ramp(q, 4.7, 5.2) * up; o.rate = 11; if (sad > 0.4) o.shut = true; set({ sPitch: 0.06, nPitch: (0.22 + sad * 0.12) * up, lx: 0.085, lz: 0.03, rx: -0.085, rz: -0.03, Lx: lerp(-0.02, 0.0, up) + w, Ly: lerp(-0.14, -0.04 - sad * 0.16, up), Lz: 0.33, Le: 0.75, Rx: lerp(0.06, 0.0, up) - w, Ry: lerp(-0.2, -0.04 - sad * 0.16, up), Rz: 0.33, Re: 0.75 }); }
       break;
     case 'relojero':
       // Abre su reloj de bolsillo y da golpecitos; o sujeta un engranaje y lo ajusta

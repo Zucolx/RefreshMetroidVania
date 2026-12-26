@@ -19,7 +19,7 @@ export interface CameraSubject {
   /** Apuntando a mano: cámara cerca, sobre el hombro. */
   aim?: boolean;
   /** Radio del enemigo que importa: a los grandes se les mira desde más lejos. */
-  size?: number;
+  size?: number; /** Lo alto que es. */ tall?: number;
   /** En la vagoneta: siempre por detrás, mirando la vía. */
   rail?: boolean;
   /** El jugador lleva la cámara con el ratón: la automática solo acompaña. */
@@ -85,6 +85,8 @@ export class FollowCamera {
       ox /= w; oz /= w; const l = Math.hypot(ox, oz), m = Math.min(l * 0.32, 2.8) / (l || 1); ox *= m; oz *= m;
     }
     dist = lerp(dist, K.combatDistance * this.zoom + clamp((spread - 5) / 10, 0, 1) * K.combatSpread + clamp((s.size ?? 0) - 1, 0, 2) * 1.3, this.fight); pitch = lerp(pitch, K.combatPitch, this.fight);
+    // Un gigante no cabe desde arriba: la cámara se aleja, baja y sube la mirada.
+    { const T = clamp(((s.tall ?? 0) - 3) / 2.4, 0, 1) * this.fight; if (T > 0.01 && !s.aim) { dist += 4 * T; pitch = lerp(pitch, 0.13, T); oy = Math.max(oy, 1.7 * T); } }
     // A quien vuela alto (la bruja, la gran polilla) se le mira desde más abajo, para que no se salga por arriba.
     let high = 0; for (const f of s.aim ? [] : foes) { const d = Math.hypot(f.x - s.pos.x, f.z - s.pos.z), dy = f.y - py, k = d < 26 ? clamp((dy - 2) / 2, 0, 1) : 0; if (k > high) { high = k; oy = k * clamp(dy * 0.22, 0, 1.6); pitch = lerp(pitch, clamp(0.16 - (Math.atan2(dy, Math.max(d, 2)) - 0.3) * 0.35, -0.14, 0.2), k); } } this.high = damp(this.high, high, 4, dt);
     if (s.interest && this.seek > 0.01) {

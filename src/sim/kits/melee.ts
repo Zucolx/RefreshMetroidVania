@@ -8,12 +8,12 @@ import type { Attack } from './kit.ts';
 export interface Sweep { range: number; half: number; damage: number; knock: number; lift?: number; high: number; source: string }
 /** Un paso de barrido: para a quien brilla, golpea una vez a cada uno y corta proyectiles. */
 export function sweep(g: Game, p: Player, a: Attack, o: Sweep): void {
-  const y0 = p.pos.y - 0.6, y1 = p.pos.y + p.height + o.high, yaw = p.faceYaw ?? p.yaw; g.props.strike(g, p.center, yaw, o.range, o.half, y0, y1, a.props);
-  for (const e of g.sector(p.center, yaw, o.range + 0.6, o.half, y0, y1)) if (e.parryT > 0 && !a.parried.has(e)) { a.parried.add(e); a.hit.add(e); e.onParried(g); p.gainMana(1); p.invulnT = Math.max(p.invulnT, 0.3); e.vel.x += Math.sin(yaw) * 9; e.vel.z += Math.cos(yaw) * 9; g.hitstop = Math.max(g.hitstop, 0.12); g.emit('parry', { x: (e.pos.x + p.pos.x) / 2, y: p.pos.y + 1.1, z: (e.pos.z + p.pos.z) / 2 }, { text: '¡Parry!' }); }
-  for (const e of g.sector(p.center, yaw, o.range, o.half, y0, y1)) {
+  const O = p.center, y0 = p.pos.y - 0.6, y1 = p.pos.y + p.height + o.high, yaw = p.faceYaw ?? p.yaw; g.props.strike(g, O, yaw, o.range, o.half, y0, y1, a.props);
+  for (const e of g.sector(O, yaw, o.range + 0.6, o.half, y0, y1)) if (e.parryT > 0 && !a.parried.has(e)) { a.parried.add(e); a.hit.add(e); e.onParried(g); p.gainMana(1); p.invulnT = Math.max(p.invulnT, 0.3); e.vel.x += Math.sin(yaw) * 9; e.vel.z += Math.cos(yaw) * 9; g.hitstop = Math.max(g.hitstop, 0.12); g.emit('parry', { x: (e.pos.x + p.pos.x) / 2, y: p.pos.y + 1.1, z: (e.pos.z + p.pos.z) / 2 }, { text: '¡Parry!' }); }
+  for (const e of g.sector(O, yaw, o.range, o.half, y0, y1)) {
     if (a.hit.has(e)) continue; a.hit.add(e); const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1; e.takeDamage(o.damage, { x: dx / d, z: dz / d }, o.knock, g, { source: o.source, melee: true, lift: o.lift }); p.gainMana(C.sword.manaOnHit); g.hitstop = Math.max(g.hitstop, C.sword.hitstop); if (!p.onGround) p.vel.y = Math.max(p.vel.y, 5);
   }
-  for (const pr of g.projectiles) { if (pr.owner !== 'enemy' || pr.dead || pr.pos.y < y0 || pr.pos.y > y1) continue; const dx = pr.pos.x - p.pos.x, dz = pr.pos.z - p.pos.z; if (Math.hypot(dx, dz) > o.range + pr.radius || Math.abs(wrap(yawOf(dx, dz) - yaw)) > o.half) continue; if (pr.kind === 'berry') { pr.reflect(g); g.hitstop = Math.max(g.hitstop, 0.08); continue; } pr.dead = true; g.emit('cut', pr.pos); }
+  for (const pr of g.projectiles) { if (pr.owner !== 'enemy' || pr.dead || pr.pos.y < y0 || pr.pos.y > y1) continue; const dx = pr.pos.x - O.x, dz = pr.pos.z - O.z; if (Math.hypot(dx, dz) > o.range + pr.radius || Math.abs(wrap(yawOf(dx, dz) - yaw)) > o.half) continue; if (pr.kind === 'berry') { pr.reflect(g); g.hitstop = Math.max(g.hitstop, 0.08); continue; } pr.dead = true; g.emit('cut', pr.pos); }
 }
 /** Golpe hacia abajo: si toca algo, rebota. Devuelve true en ese instante. */
 export function stomp(g: Game, p: Player, a: Attack, damage: number, source: string): boolean {

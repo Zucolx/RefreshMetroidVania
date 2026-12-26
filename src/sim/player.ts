@@ -16,6 +16,7 @@ import { Metal } from './kits/metal.ts';
 import { Duelist } from './kits/duelist.ts';
 import { Sunny } from './kits/sunny.ts';
 import { Clockmaker } from './kits/clockmaker.ts';
+import { Puppeteer } from './kits/puppeteer.ts';
 import { WolfDragon } from './kits/wolfdragon.ts';
 import type { Cart } from './cart.ts';
 import { Floe } from './paint.ts';
@@ -27,7 +28,7 @@ import { Zone } from './zone.ts';
 /** Las teclas 1, 2 y 3 son los puestos del equipo. */
 const DIRECT = ['char1', 'char2', 'char3'] as const;
 /** Primer golpe del combo de cada uno. */
-const OPENERS = new Set(['slash1', 'cast1', 'whip1', 'flask1', 'brush1', 'jab', 'cut', 'claw1', 'sab1', 'shot', 'key1']);
+const OPENERS = new Set(['slash1', 'cast1', 'whip1', 'flask1', 'brush1', 'jab', 'cut', 'claw1', 'sab1', 'shot', 'key1', 'silk1']);
 export type HurtResult = 'ignored' | 'blocked' | 'hit';
 
 /** Movimiento, magia, daño y estados comunes a todos los personajes. */
@@ -35,10 +36,10 @@ export class Player extends Actor {
   // --- Equipo ---
   who: CharId = 'espadachin';
   team: CharId[] = ['espadachin'];
-  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this), esgrimista: new Duelist(this), lobodragon: new WolfDragon(this), sunny: new Sunny(this), relojero: new Clockmaker(this) };
+  readonly kits: Record<CharId, Kit> = { espadachin: new Swordsman(this), maga: new Mage(this), artificiero: new Artificer(this), alquimista: new Alchemist(this), rosa: new Painter(this), metal: new Metal(this), esgrimista: new Duelist(this), lobodragon: new WolfDragon(this), sunny: new Sunny(this), relojero: new Clockmaker(this), titiritero: new Puppeteer(this) };
   /** Montado en la vagoneta de la mina. */ cart: Cart | null = null; private slab: V3 | null = null;
   /** Mosquito agarrado a la espalda. */
-  leech: Bug | null = null; private mudAt = 0;
+  leech: Bug | null = null; /** Atado por los hilos del Protagonista: machacando botones se rompen. */ captured: { by: Enemy; n: number; need: number } | null = null; private mudAt = 0;
   kit: Kit = this.kits.espadachin;
   /** Vida de los que descansan y quiénes han caído. */
   bench: Partial<Record<CharId, number>> = {}; ko = new Set<CharId>();
@@ -150,6 +151,7 @@ export class Player extends Actor {
 
     if (this.resting) { this.updateRest(dt, g, f); return; }
     if (this.cart) { this.cart.update(dt, g, f); return; }
+    if (this.captured) { const c = this.captured, hit = ['attack', 'jump', 'dash', 'special', 'magic', 'item'].filter((k) => f.pressed[k as 'attack']).length; if (hit) { c.n += hit; g.emit('snap', this.center, { kind: 'forcejeo' }); } if (f.pressed.burst) c.n += 4; this.vel = { x: 0, y: 0, z: 0 }; this.onGround = false; this.jumping = false; this.move = { x: 0, z: 0 }; this.kit.afterMove(g); this.fallTop = this.pos.y; if (c.by.dead) this.captured = null; return; }
     // Palanca → mundo, según la cámara.
     const s = Math.sin(camYaw), c = Math.cos(camYaw);
     this.move = { x: s * f.my - c * f.mx, z: c * f.my + s * f.mx };
@@ -492,7 +494,7 @@ export class Player extends Actor {
     if (v <= 0) return;
     this.hp -= v;
     if (this.hp > 0) return;
-    this.hp = 0; g.emit('ko', this.center, { kind: this.who });
+    this.hp = 0; this.captured = null; g.emit('ko', this.center, { kind: this.who });
     // Si queda alguien en pie, entra al momento; si no, cae el equipo.
     this.ko.add(this.who); const n = this.team.length, i = this.team.indexOf(this.who);
     for (let k = 1; k < n; k++) { const id = this.team[(i + k) % n]; if (this.ko.has(id)) continue; g.emit('relay', this.center, { text: `¡${CHARS[id].name} al relevo!` }); this.enter(id, g); this.invulnT = this.mercyT = 1.5; return; }

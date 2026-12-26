@@ -223,6 +223,6 @@ export class Witch extends Enemy {
     const S = C.witch, p = g.player, y = this.home.y, d = dist3(p.center, at), P = { x: at.x, y: y + 0.03, z: at.z }; g.emit('brew', { ...at, y: Math.max(at.y, y + 0.2) }, { r: b === 'roja' ? S.potionRadius : 2, color: BREWS[b] });
     if (b === 'verde') g.zones.push(new Zone('brebaje', P, S.poisonRadius, S.poisonTime, S.poisonDamage, true));
     else if (b === 'roja') { g.emit('blast', at, { r: S.potionRadius, kind: 'fuego' }); if (d < S.potionRadius + p.radius && !p.dead) p.hurt(S.potionDamage, at, g, { projectile: true }); for (const e of g.enemies) if (e instanceof Bramble && dist2(e.pos, at) < S.potionRadius + 0.6) e.ignite(g); }
-    else if (d < 2.4 && !p.dead && p.dashT <= 0 && !p.kit.invulnerable()) { p.webT = C.spider.webTime; p.endSprint(); g.emit('web', p.center, { text: '¡Pegajoso!' }); }
+    else if (d < 2.4 && !p.dead && p.dashT <= 0 && !p.kit.webproof && !p.kit.invulnerable()) { p.webT = C.spider.webTime; p.endSprint(); g.emit('web', p.center, { text: '¡Pegajoso!' }); }
   }
 }

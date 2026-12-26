@@ -169,6 +169,12 @@ export const LOOKS = {
     family: { ...FAMILIES.alta, girth: 0.9 }, skin: '#efcfae', hair: '#d8d4cc', hairLight: '#f0ede8', eyes: '#5a6a8a', old: true,
     torso: '#4a3658', trim: '#c8962e', belt: '#3a2a44', pants: '#2e2838', boots: '#1a1418', cuff: '#f2f0ea', glove: '#f2f0ea', hairStyle: 'short', dandy: { vest: '#c8962e', tails: '#3a2a44', cravat: '#7a1c33' }, hat: { kind: 'copa', color: '#231c2a', band: '#c8962e' },
   },
+  /** El Titiritero de RE·IMAGE, medio araña: pálido, de pelo oscuro con flequillo, levita malva desteñida y zurcida con seda, guantes negros sin dedos. */
+  titiritero: {
+    face: { jaw: 0.9, chin: 0.58, long: 1.07, nose: 1.02, noseW: 0.86, lips: 0.14, eye: { tilt: 0.07, h: 0.9 }, brow: { thick: 0.75, tilt: -0.1, arch: 0.008, color: '#231626' }, mouth: { w: 0.98, curve: -0.0004 }, marks: ['ojeras'] },
+    family: { ...FAMILIES.alta, girth: 0.8, height: 1.01, shoulder: 0.156 }, skin: '#e6d8d4', hair: '#231626', hairLight: '#43304a', eyes: '#c22a44',
+    torso: '#8e5a86', trim: '#d6dce8', belt: '#5e3458', pants: '#2a2230', boots: '#120e14', cuff: '#d9d2dc', glove: '#1c171e', hairStyle: 'messy', dandy: { vest: '#4a3a50', tails: '#5e3458', cravat: '#d9d2dc', lapel: '#5e3458', bare: true },
+  },
   /** El Conde, sin la armadura: pálido, ojeroso, con el pelo gris de su retrato. Ni colmillos ni capa. */
   conde: {
     face: { jaw: 0.93, chin: 0.6, long: 1.08, nose: 1.08, noseW: 0.9, lips: 0.12, eye: { tilt: -0.05, h: 0.88 }, brow: { thick: 0.95, tilt: -0.14, arch: 0.005, color: '#a8a0b0' }, mouth: { w: 0.95, curve: 0.0004 }, marks: ['arrugas', 'ojeras'] },

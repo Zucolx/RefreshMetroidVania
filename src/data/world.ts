@@ -7,7 +7,8 @@ import { bakeHeights, CELLS, distTo, emptyParts, fbm, HALF, hash, noise, placer,
 import { BOGLAND, bogRegion } from './bog.ts';
 import { SLIMELAND, slimeRegion } from './slimes.ts';
 import { GLADE, gladeRegion } from './glade.ts';
-import { VALLEY, valleyRegion } from './valley.ts';
+import { VALLEY, valleyRegion, valleyTerrain } from './valley.ts';
+import { FAIR, theaterRegion } from './theater.ts';
 import { THORNLAND, thornRegion } from './thorn.ts';
 import { FORGELAND, forgeRegion } from './forge.ts';
 import { MOORLAND, moorRegion } from './moor.ts';
@@ -254,7 +255,7 @@ function homeRegion(o: Parts): Region {
 /** Todo el exterior: las regiones comparten borde, sin cortes ni cargas. */
 export function buildWorld(): Level {
   const o = emptyParts(), home = homeRegion(o), valle = valleyRegion(o, { terrain, paint, height: home.height }), claro = gladeRegion(o, { terrain, paint }), regions = [home, valle, claro, bogRegion(o), slimeRegion(o), thornRegion(o, claro, valle), forgeRegion(o, { height: home.height })];
-  regions.push(moorRegion(o, regions[regions.length - 1])); regions.push(harborRegion(o, regions[regions.length - 1]));
+  regions.push(moorRegion(o, regions[regions.length - 1])); regions.push(harborRegion(o, regions[regions.length - 1])); regions.push(theaterRegion(o, { terrain: valleyTerrain }));
   for (const d of DROWNED) { const r = regions.find((q) => Math.abs(d.x - q.cx) <= SIZE / 2 && Math.abs(d.z - q.cz) <= SIZE / 2)!; o.props.push({ kind: 'chest', id: d.id, x: d.x, y: r.height(d.x, d.z), z: d.z, yaw: d.x, gives: d.gives, coins: d.coins }); }
   const G = 9, grid: (Region | undefined)[] = new Array(G * G); for (const r of regions) grid[(Math.round(r.cx / SIZE) + 4) * G + Math.round(r.cz / SIZE) + 4] = r;
   /** Región de un punto; fuera del continente, la más cercana. */
@@ -271,7 +272,7 @@ export function buildWorld(): Level {
     ],
     zones: [
       { name: 'Cantera', x: QX, z: QZ, r: 24 }, { name: 'Peñón del Viento', x: VX, z: VZ, r: 14 }, { name: 'Nido de la Tejedora', x: NX, z: NZ, r: 22 }, { name: 'Torre del río', x: PLACES.tower[0], z: PLACES.tower[1], r: 10 },
-      ...VALLEY.zones, ...GLADE.zones, ...BOGLAND.zones, ...SLIMELAND.zones, ...THORNLAND.zones, ...FORGELAND.zones, ...MOORLAND.zones, ...HARBORLAND.zones,
+      ...FAIR.zones, ...VALLEY.zones, ...GLADE.zones, ...BOGLAND.zones, ...SLIMELAND.zones, ...THORNLAND.zones, ...FORGELAND.zones, ...MOORLAND.zones, ...HARBORLAND.zones,
       { name: 'Copas del bosque', x: TX, z: TZ, r: 40, y: 26 }, { name: 'Gran Árbol', x: TX, z: TZ, r: 22 }, { name: 'Gran sala', x: HX, z: HZ, r: 27, below: 3 }, { name: 'Mirador del arco', x: 62, z: -122, r: 16 }, { name: 'Molino de la brisa', x: -46, z: -138, r: 15 },
       { name: 'Aldea de Brisaclara', x: 0, z: -124, r: 48 }, { name: 'Montículo', x: MX, z: MZ, r: 26 }, { name: 'Claro del tronco caído', x: LX, z: LZ, r: 27 }, { name: 'Laguna callada', x: WX, z: WZ, r: 27 }, { name: 'Ruinas de las campanas', x: RX, z: RZ, r: 18 },
       { name: 'Pilar de las setas', x: PLACES.pillar[0], z: PLACES.pillar[1], r: 18 }, { name: 'Senda del velo', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },

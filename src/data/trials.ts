@@ -16,9 +16,12 @@ const MAR = ['paramo_visto', 'q_rueda', 'rueda', 'rueda_puesta', 'arena:escorpio
 
 /** El valle en paz y la campana en su sitio; y el castillo, ya con tiempo. */
 const CAMPANA = ['q_campana', 'campana', 'arena:cuartel', 'campana_puesta', 'valle_fin'], RELOJES = ['gate:castillo', 'castillo_visto', 'tip_relojes', 'reloj:vestibulo', 'gate:salon', 'reloj:salon', 'gate:torre', 'reloj:biblioteca', 'reloj:corredor', 'reloj:cripta', 'reloj:torre', 'gate:trono', 'camp:k1', 'camp:k4', 'camp:k5', 'arena:conde', 'reloj:trono', 'relojero_une'];
+const ABONO = ['abono', 'gate:cochera'], FUNCION = ['entrada', 'gate:teatro', 'q_cartel', 'teatro_visto', 'arena:acto1', 'gate:bastidores', 'tramoya:mar', 'arena:acto2', 'tramoya:luna', 'gate:utileria', 'arena:acto3', 'gate:telares', 'tramoya:final', 'arena:titere', 'titiritero_une', 'camp:w2', 'camp:w3', 'camp:w4'];
 const EXTERIORES = [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN, ...PARAMO, ...MAR, ...MAREAS, ...CANONES.filter((f) => f !== 'noche_puerto'), ...SUNNY, ...CAMPANA];
 
 export const TRIALS: Trial[] = [
+  { id: 'teatro', name: 'Gran Teatro de Marionetas', text: 'desde la verja de los carruajes, con el abono del Conde', at: [586, 82, 1.57], flags: [...EXTERIORES, ...RELOJES, ...ABONO], team: ['espadachin', 'maga', 'artificiero'], track: 'abono' },
+  { id: 'titiritero', name: 'Teatro con el Titiritero', text: 'ya unido al equipo, sobre las tablas', at: [863, 4, -1.57, 29.45], flags: [...EXTERIORES, ...RELOJES, ...ABONO, ...FUNCION], team: ['titiritero', 'espadachin', 'maga'], track: 'cartel' },
   { id: 'castillo', name: 'Castillo del vampiro', text: 'ante sus puertas, con la campana del valle ya en su sitio', at: [531, 81, 0], flags: EXTERIORES, team: ['espadachin', 'maga', 'artificiero'], track: 'castillo' },
   { id: 'relojero', name: 'Castillo con el Relojero', text: 'ya unido al equipo, en el vestíbulo', at: [532, 98, 0, 36.1], flags: [...EXTERIORES, ...RELOJES], team: ['relojero', 'espadachin', 'maga'] },
   { id: 'barco', name: 'Barco pirata', text: 'la noche de los cañones, desde la balsa del galeón', at: [-894.9, -433, 0.5, 0.5], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN, ...PARAMO, ...MAR, ...MAREAS, ...CANONES], team: ['espadachin', 'maga', 'artificiero'], track: 'galeon' },

@@ -13,6 +13,7 @@ import { Butterfly } from './pals.ts';
 import { halo } from './props-view.ts';
 import { blob } from './slime-props.ts';
 import { StaticKit } from './static-kit.ts';
+import { Threads } from './silk-view.ts';
 import { toon, withOutline } from './toon.ts';
 import { ChainView } from './weapons.ts';
 
@@ -90,6 +91,13 @@ export class IdleProps {
       case 'esgrimista': {
         const glint = halo('#dff4ff', 0.34, 0.9); this.put(glint);
         I.push({ on: show(1), g: [glint], update: (c) => { const k = edge(c.q), w = this.weapon; if (!w) return; w.updateWorldMatrix(true, false); glint.position.copy(this.m.rig.root.worldToLocal(w.children[0].localToWorld(B.set(0, 0.28 + k * 0.92, 0)))); glint.material.opacity = Math.sin(k * Math.PI) * 0.95; glint.scale.setScalar(0.16 + Math.sin(k * Math.PI) * 0.26); } });
+        break;
+      }
+      case 'titiritero': {
+        // El hilo del que cuelga y su aguja; o la silueta del títere tejida entre los dedos
+        const W = new Threads(60), needle = solid('aguja de zurcir', (k) => { k.cyl(0.004, 0.0015, 0.13, '#dfe6f5', [0, 0, 0], [0, 0, 1.1], 5); }, 0); this.put(W.mesh); this.put(needle);
+        I.push({ on: (c) => show(0)(c) && c.q > 0.1 && c.q < 5.85, g: [W.mesh, needle], update: (c) => { const l = clamp(c.q / 0.5, 0, 1); W.begin(); W.line({ x: 0, y: 0.06, z: 0 }, { x: 0, y: c.q < 0.5 ? 9 * l : -9, z: 0 }, 0, 0.008, undefined, 1); W.line(c.L, c.R, 0.03, 0.004, undefined, 4); W.end(); needle.position.copy(c.R); needle.position.z += 0.05; needle.rotation.z = Math.sin(c.q * 6) * 0.6; } });
+        I.push({ on: (c) => show(1)(c) && c.q > 0.3 && c.q < 4.95, g: [W.mesh], update: (c) => { const s = clamp((c.q - 0.3) / 1.5, 0, 1) * (1 - clamp((c.q - 4.6) / 0.3, 0, 1)) * 0.05, x = (c.L.x + c.R.x) / 2, y = Math.max(c.L.y, c.R.y) + 0.24, z = (c.L.z + c.R.z) / 2 + 0.05, d = Math.sin(c.q * 5) * 0.4, w = 0.005, P = (a: number, b: number) => ({ x: x + a * s, y: y + b * s, z }); W.begin(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, b = a + 0.698; W.line(P(Math.sin(a) * 0.8, 2.4 + Math.cos(a) * 0.8), P(Math.sin(b) * 0.8, 2.4 + Math.cos(b) * 0.8), 0, w, undefined, 1); } for (const [a, b, e, f] of [[0, 1.6, 0, -0.8], [0, 1.1, 1.6, 0.6 + d], [0, 1.1, -1.6, 0.6 - d], [0, -0.8, 0.9, -2.7 + d * 0.5], [0, -0.8, -0.9, -2.7 - d * 0.5]] as const) W.line(P(a, b), P(e, f), 0, w, undefined, 1); for (const [h, e, f] of [[c.L, 1.6, 0.6 + d], [c.R, -1.6, 0.6 - d], [c.L, 0.9, -2.7 + d * 0.5], [c.R, -0.9, -2.7 - d * 0.5]] as const) W.line(h, P(e, f), 0, 0.0035, undefined, 1); W.end(); } });
         break;
       }
       case 'relojero': {

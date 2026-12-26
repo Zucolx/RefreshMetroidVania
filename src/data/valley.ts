@@ -21,6 +21,8 @@ export const ROADS: P2[][] = [
 ];
 const pathDist = distTo(ROADS);
 
+/** Relieve del valle, también un poco más allá de su borde (para la región vecina). */
+export const valleyTerrain = (x: number, z: number): number => own(x, z);
 function own(x: number, z: number): number {
   const base = 9 + 9 * smooth(clamp((x - 434) / 40, 0, 1));
   let h = base + (fbm(x / 50 + 3, z / 50) - 0.5) * 13 + (noise(x / 9, z / 9) - 0.5) * 0.9;
@@ -36,6 +38,8 @@ function own(x: number, z: number): number {
   // Barranco con un arroyo de un palmo
   const off = Math.abs(x - gorge(z)), deep = clamp((172 - Math.abs(z)) / 6, 0, 1);
   h = lerp(h, FLOOR + (noise(x / 5, z / 5) - 0.5) * 0.5 - 1.1 * smooth(clamp((3.2 - off) / 1.6, 0, 1)), smooth(clamp((12.5 - off) / 3.2, 0, 1)) * deep);
+  // Paso de carruajes hacia el teatro, tajado en la roca al norte del castillo
+  if (x > 552) h = lerp(h, KEEP.y - 0.35, smooth(clamp((6.4 - Math.abs(z - 82)) / 1.8, 0, 1)) * clamp((x - 552) / 6, 0, 1));
   for (const [a, b, y0, y1] of RAMPS) { const s = segDist(x, z, a, b); if (s.d < 6) h = lerp(h, lerp(y0, y1, s.t), smooth(clamp((4.9 - s.d) / 1.9, 0, 1))); }
   // Catacumbas: sala hundida bajo el cementerio y su escalera
   h = lerp(h, 1.5, rect(x, z, KX, KZ - 0.5, 31, 23, 1.5)); const st = segDist(x, z, [KX, KZ + 34], [KX, KZ + 9]); if (st.d < 5) h = lerp(h, lerp(10.4, 1.5, st.t), smooth(clamp((3.6 - st.d) / 1.4, 0, 1)));
