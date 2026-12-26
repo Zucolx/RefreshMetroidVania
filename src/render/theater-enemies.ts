@@ -106,4 +106,3 @@ export class JackView extends EnemyView {
   }
 }
 
-/** El Protagonista: seis metros de madera, casaca granate y un ojo en el pecho. */
