@@ -149,6 +149,8 @@ function parts(g: THREE.Object3D): Set<unknown> {
 const FAR = { baja: 190, media: 280, alta: 400 } as const;
 /** Tierras montadas a la vez como mucho: donde estás, las que la tocan y la última que dejaste. */
 const HELD = { baja: 3, media: 4, alta: 5 } as const;
+/** Con memoria de sobra se guardan dos más: volver a una tierra no cuesta nada. */
+const ROOMY = ((globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory ?? 4) >= 8 ? 2 : 0;
 
 export class OpenWorld implements WorldLike {
   readonly sun = new THREE.DirectionalLight('#fff0cf', 2.4);
@@ -199,7 +201,7 @@ export class OpenWorld implements WorldLike {
   private level: Level; private grade = 'alta';
   /** Suelta la tierra más lejana cuando hay demasiadas montadas: la memoria no crece por mucho que se camine. */
   private tidy(p: { x: number; z: number }): void {
-    const keep = this.soon(), on = this.regions.filter((r) => r.ready && r.region.id !== keep), max = HELD[this.grade as keyof typeof HELD] ?? 4; if (on.length <= max || DEN.on) return; const r = on.reduce((a, b) => (b.far(p) > a.far(p) ? b : a)); if (r.far(p) < 210) return;
+    const keep = this.soon(), on = this.regions.filter((r) => r.ready && r.region.id !== keep), max = (HELD[this.grade as keyof typeof HELD] ?? 4) + ROOMY; if (on.length <= max || DEN.on) return; const r = on.reduce((a, b) => (b.far(p) > a.far(p) ? b : a)); if (r.far(p) < 210) return;
     const shared = new Set<unknown>(); for (const q of on) if (q !== r) for (const o of parts(q.group)) shared.add(o); this.scene.remove(r.group); r.free(shared); const n = new RegionView(this.level, r.region); n.quality(this.grade); this.regions[this.regions.indexOf(r)] = n;
   }
   /** Polen de día, luciérnagas en lo hondo: puntos que envuelven a la cámara. */

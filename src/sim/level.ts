@@ -78,7 +78,7 @@ export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [],
 
 const SIZE = 192, CELLS = 128, CELL = SIZE / CELLS;
 /** 1 dentro del círculo, 0 fuera, con borde suave. */
-export const disc = (x: number, z: number, cx: number, cz: number, r: number, soft: number) => smooth(clamp((r + soft - Math.hypot(x - cx, z - cz)) / soft, 0, 1));
+export const disc = (x: number, z: number, cx: number, cz: number, r: number, soft: number): number => { const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz, R = r + soft; if (d2 >= R * R) return 0; if (d2 <= r * r) return 1; return smooth((R - Math.sqrt(d2)) / soft); };
 /** 1 dentro del rectángulo, 0 fuera. */
 export const rect = (x: number, z: number, cx: number, cz: number, w: number, d: number, soft: number) =>
   smooth(clamp((w / 2 + soft - Math.abs(x - cx)) / soft, 0, 1)) * smooth(clamp((d / 2 + soft - Math.abs(z - cz)) / soft, 0, 1));

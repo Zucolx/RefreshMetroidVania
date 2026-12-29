@@ -1323,10 +1323,10 @@ export class Story {
     let best = 1; const offer = (pos: V3, r: number, n: Omit<Near, 'pos'>) => { const k = dist2(pos, p.pos) / r; if (k < best && Math.abs(pos.y - p.pos.y) < 2.4) { best = k; this.near = { ...n, pos }; } };
     if (p.who === 'titiritero' && p.onGround) { const K = p.kits.titiritero as Puppeteer, c = K.nearest(1.7); if (c) offer(c.pos, 3.4, { label: 'Alimentarse', name: 'Capullo de seda', act: () => K.feed(c, g) }); }
     for (const n of g.level.npcs) if (this.present(n)) offer(n, 2.7, { label: 'Hablar', name: n.name, act: () => this.talk(n) });
-    for (const t of g.level.tables) { offer(t, 2.6, { label: 'Sentarse a descansar', name: t.name, table: t, act: () => {} }); const c = t.crystal; if (c && c.kind !== 'arbol' && !this.data.rests.includes(t.name)) offer({ x: c.x, y: c.y, z: c.z }, c.kind === 'torre' ? 4.2 : c.kind === 'altar' ? 1.7 : 3.4, { label: 'Despertar', name: 'Cristal de protección', act: () => this.wakeCrystal(t) }); }
+    for (const t of g.level.tables) { offer(t, 2.6, { label: 'Sentarse a descansar', name: t.name, table: t, act: () => {} }); const c = t.crystal; if (c && c.kind !== 'arbol' && !this.data.rests.includes(t.name)) offer({ x: c.x, y: c.y, z: c.z }, c.kind === 'torre' ? 4.2 : c.kind === 'altar' ? 1.7 : 3.4, { label: 'Despertar', name: 'Cristal de protección', act: () => (c.kind === 'altar' ? this.wakeCrystal(t) : this.play(this.rouse(t))) }); }
     const shut = !this.beganAt(p.pos);
     for (const o of g.props.list) {
-      const d = o.def; if (shut && !ANYTIME.has(d.kind)) continue;
+      const d = o.def; if (shut && (!ANYTIME.has(d.kind) || d.id === 'atril')) continue;
       if (d.kind === 'chest' && !o.on && (p.diving || !d.id.startsWith('hundido'))) offer(o.pos, 2.1, { label: 'Abrir', name: 'Cofre', act: () => this.openChest(o) });
       else if (d.kind === 'inspect' && (d.id === 'taller' && this.has('gate:taller-puerta') || d.id === 'paso-zarzas' && this.has('gate:bosque') || d.id === 'paso-west' && this.has('gate:fragua') || d.id === 'paso-puerto' && this.has('gate:puerto') || d.id === 'galeon' && this.has('gate:porta'))) continue;
       else if (d.kind === 'inspect') offer(o.pos, d.r ?? 2.5, { label: 'Examinar', name: d.name!, act: () => { if (d.id === 'atril') this.flag('q_coro'); this.play(d.id === 'taller' ? this.workshop() : d.id === 'casa-cesta' && this.has('arena:gato') ? this.petCat() : this.inspect(d.text!)); if (d.id === 'casa-recetario' && this.flag('q_guarida')) this.checkQuests(); } });
@@ -1451,6 +1451,11 @@ export class Story {
   private toTable(t: Table): void {
     const p = this.g.player, at = this.g.standBy(t); p.pos = at; p.vel = { x: 0, y: 0, z: 0 }; p.yaw = yawOf(t.x - at.x, t.z - at.z);
     p.checkpoint = { pos: { ...at }, yaw: p.yaw, name: t.name }; p.setSafe(); this.g.snapCamera = true;
+  }
+  /** Plano corto mientras despierta: en una torre, desde abajo no se ve. */
+  private *rouse(t: Table): Scene {
+    const c = t.crystal!, p = this.g.player, a = Math.atan2(p.pos.x - c.x, p.pos.z - c.z) + 0.35, D = 3.4 + c.s * 3.4, y = c.y + c.cy; p.yaw = a + Math.PI - 0.35; this.partner = null;
+    const x = c.x + Math.sin(a) * D, z = c.z + Math.cos(a) * D; this.shot = { pos: { x, y: Math.max(y - D * 0.16, this.g.level.height(x, z) + 1.2), z }, look: { x: c.x, y: y - 0.1, z: c.z }, cut: true }; yield this.wait(0.45); this.wakeCrystal(t); yield this.wait(1.5);
   }
   /** Un cristal despierta: destello amarillo, y los monstruos que hubiera cerca salen despedidos. */
   wakeCrystal(t: Table): void {

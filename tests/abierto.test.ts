@@ -35,7 +35,7 @@ test('cristales: cada mesa tiene el suyo, en suelo firme, seco y sin enemigos de
 });
 test('cristal: se despierta sin sentarse, guarda, y ningún monstruo entra en su luz ni dispara hacia dentro', () => {
   const g = fresh(start()), s = g.story!, t = level.tables.find((q) => q.name === 'Puente del río')!, c = t.crystal!; let saved = false; s.onSave = () => { saved = true; }; const y0 = t.yaw; void y0;
-  put(g, c.x + 3.6, c.z); assert.equal(g.warded(g.player.pos), null); run(g, 0.3); assert.equal(s.near?.label, 'Despertar'); const inp = new FakeInput(); inp.tap('item'); const ev = run(g, 0.3, inp); assert.ok(ev.includes('wake') && saved && s.data.rests.includes(t.name)); assert.ok(g.warded(g.player.pos)); assert.ok(!g.player.resting, 'no hace falta sentarse');
+  put(g, c.x + 3.6, c.z); assert.equal(g.warded(g.player.pos), null); run(g, 0.3); assert.equal(s.near?.label, 'Despertar'); const inp = new FakeInput(); inp.tap('item'); const ev = run(g, 2.6, inp); assert.ok(!s.busy); assert.ok(ev.includes('wake') && saved && s.data.rests.includes(t.name)); assert.ok(g.warded(g.player.pos)); assert.ok(!g.player.resting, 'no hace falta sentarse');
   C.enemies.frozen = false; const e = g.spawn({ type: 'wolf', x: c.x + c.r + 5, z: c.z }); e.onHurt(g); let near = 99; for (let i = 0; i < 480; i++) { g.player.hp = 100; run(g, STEP); near = Math.min(near, Math.hypot(e.pos.x - c.x, e.pos.z - c.z)); } assert.ok(near > c.r - 0.6, `llega a ${near.toFixed(1)} m`); assert.equal(g.player.hp, 100);
   const f = g.spawn({ type: 'wolf', x: c.x - 4, z: c.z }); run(g, 3); assert.ok(Math.hypot(f.pos.x - c.x, f.pos.z - c.z) > c.r - 0.6, 'el que ya estaba dentro sale empujado');
 });

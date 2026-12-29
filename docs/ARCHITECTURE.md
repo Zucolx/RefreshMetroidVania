@@ -193,7 +193,7 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 `?rapido` se salta la preparación inicial, para desarrollo.
 
 - **Fuera de la vista no se dibuja.** Suelo, árboles, hierba y construcciones van en trozos con su esfera; three descarta los que no entran en el cono de la cámara, los árboles lejanos se filtran por rumbo y `Buildings.cull` quita lo que ya tapa la niebla.
-- **Las tierras lejanas se sueltan.** `OpenWorld.tidy` mantiene montadas 3, 4 o 5 (calidad baja, media, alta) y libera geometrías y texturas de la más lejana. Los materiales se quedan para no recompilar sombreadores al volver.
+- **Las tierras lejanas se sueltan.** `OpenWorld.tidy` mantiene montadas 3, 4 o 5 (calidad baja, media, alta; dos más si el equipo tiene 8 GB o más) y libera geometrías y texturas de la más lejana. Los materiales se quedan para no recompilar sombreadores al volver.
 
 ## Equipo, puertas y salas
 

@@ -14,9 +14,13 @@ export function noise(x: number, z: number): number {
 export const fbm = (x: number, z: number) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.3 + noise(x * 4.3, z * 4.3 + 3) * 0.15;
 export function segDist(x: number, z: number, a: P2, b: P2): { d: number; t: number } {
   const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
-  return { d: Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), t };
+  const u = x - a[0] - dx * t, v = z - a[1] - dz * t; return { d: Math.sqrt(u * u + v * v), t };
 }
-export const distTo = (paths: P2[][]) => (x: number, z: number): number => { let best = 99; for (const p of paths) for (let i = 1; i < p.length; i++) best = Math.min(best, segDist(x, z, p[i - 1], p[i]).d); return best; };
+/** Distancia al camino más cercano (99 si queda lejos). Se pregunta millones de veces al montar el mundo: cuentas planas y sin raíces hasta el final. */
+export const distTo = (paths: P2[][]) => {
+  const S: number[] = []; for (const p of paths) for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], dx = p[i][0] - ax, dz = p[i][1] - az; S.push(ax, az, dx, dz, 1 / (dx * dx + dz * dz)); } const F = Float64Array.from(S), n = F.length;
+  return (x: number, z: number): number => { let best = 9801; for (let i = 0; i < n; i += 5) { const px = x - F[i], pz = z - F[i + 1], dx = F[i + 2], dz = F[i + 3]; let t = (px * dx + pz * dz) * F[i + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const u = px - dx * t, v = pz - dz * t, d = u * u + v * v; if (d < best) best = d; } return Math.sqrt(best); };
+};
 /** Lados de una tierra que dan al mar: n (+x), s (−x), e (+z), o (−z). `alto`: cuánto cae en el último tramo; poco es playa y mucho, acantilado. */
 export interface Shore { sides: string; cliff: number; dx: number; dz: number; cx: number; cz: number }
 /** A qué distancia del centro queda un punto, contando solo los lados que dan al mar (las esquinas, redondeadas). */
