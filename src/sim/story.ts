@@ -22,6 +22,8 @@ import { MP, SHELLS } from '../data/moor.ts';
 import { BOTTLES, BUOYS, CLUES, HP, OLD, RACE } from '../data/harbor.ts';
 import type { SharkPirate } from './enemies/pirates.ts';
 import { Cart } from './cart.ts';
+import type { Land } from '../data/atlas.ts';
+import { BLESSINGS, OPENS, STRANGERS } from '../data/blessings.ts';
 import { DIARY, EYE, CRYSTALS, INGREDIENTS, INTRO, LETTERS, MEMORY_TEXT, PAGES_TEXT, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
 import type { Game } from './game.ts';
 import type { ArenaDef, NpcDef, Table } from './level.ts';
@@ -45,6 +47,10 @@ const SAILS = [
   { name: 'Rompeolas', x: HP.mole[0], z: HP.mole[1], yaw: Math.PI / 2, text: 'Al rompeolas. Sin romper nada, que lo he prometido.' }, { name: 'Cala de la sal', x: MP.cove[0], z: MP.cove[1], yaw: Math.PI, text: 'Costa del Páramo. Os dejamos en la arena y nos vamos antes de que nos pidan rescatar una caravana.' },
 ];
 
+/** Marcas que conceden una bendición. */
+const GRANTS = new Set(Object.values(BLESSINGS).map((b) => b.flag));
+/** Lo que se puede tocar en una tierra cuya historia aún no ha empezado. */
+const ANYTIME = new Set<string>(['chest', 'inspect', 'magicDoor', 'shop', 'mist', 'mudbridge', 'portcullis', 'thorndoor', 'workdoor', 'stagedoor', 'rubble', 'web', 'slab', 'rust', 'veil', 'crack', 'volt', 'thornlock', 'clawwall', 'keepdoor']);
 /** Centro de un objeto por su id. */
 const spotOf = (g: Game, id: string): V3 => g.props.list.find((p) => p.def.id === id)!.pos;
 
@@ -86,7 +92,12 @@ export class Story {
 
   // --- Estado ---
   has = (f: string): boolean => !!this.data.flags[f];
-  flag(f: string): boolean { if (this.has(f)) return false; this.data.flags[f] = true; return true; }
+  flag(f: string): boolean { if (this.has(f)) return false; this.data.flags[f] = true; if (GRANTS.has(f)) this.g.temper(); return true; }
+  /** ¿Pasa de largo el Ojo en esta tierra? Lo hace en las libres y en las que ya te han bendecido. */
+  blessed(land: string): boolean { const b = BLESSINGS[land as Land]; return !b || this.has(b.flag); }
+  /** ¿Ha empezado la historia de esta tierra? Se puede llegar antes, pero nadie te espera. */
+  began(land: string): boolean { const f = OPENS[land as Land]; return !f || this.has(f); }
+  beganAt(p: { x: number; z: number }): boolean { return this.began(this.g.level.region(p.x, p.z)?.id ?? ''); }
   count(prefix: string): number { return Object.keys(this.data.flags).filter((k) => k.startsWith(prefix)).length; }
   get busy(): boolean { return !!this.scene || !!this.intro; }
   save(): void { this.data.potions = this.g.player.potions; this.data.who = this.g.player.who; this.data.team = [...this.g.player.team]; this.onSave(this.data); }
@@ -281,8 +292,14 @@ export class Story {
     this.data.time += dt;
     if (this.wolfHere) this.wolfT += dt; if (this.sunnyHere) { this.sunnyT += dt; if (!this.scene && this.g.enemies.some((e) => e.type === 'sunny' && !e.dead)) this.sunnyHere = false; } if (this.scene) { if (this.step!(dt, f)) this.next(); this.stage.update(dt, this.g, this); return; } this.stage.update(dt, this.g, this);
     if (this.due && this.dueT > 0) { this.dueT -= dt; if (this.dueT <= 0 && !this.g.inDanger() && !this.g.player.dead && this.g.player.onGround) { const t = this.due; this.due = ''; this.play(this.stare(t)); return; } if (this.dueT <= 0) this.dueT = 0.5; } else this.dueT = 6;
-    this.updateNear(); this.pick(); this.wake2();
+    this.updateNear(); this.pick(); this.wake2(); this.crossing(dt);
     this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.5; this.reveal(this.g.player.pos, 24); }
+  }
+  private landNow = ''; private warnT = 0;
+  /** Al pisar una tierra protegida sin su bendición, se nota. */
+  private crossing(dt: number): void {
+    this.warnT -= dt; const p = this.g.player, r = this.g.level.region(p.pos.x, p.pos.z); if (!r || r.id === this.landNow || p.dead) return; this.landNow = r.id; const b = BLESSINGS[r.id as Land]; if (!b || this.has(b.flag)) return;
+    if (this.warnT <= 0) { this.warnT = 45; this.g.emit('omen', p.center); this.say('banner', `El Ojo os ve|${r.name}: sin la ${b.name}, aquí todo aguanta y pega mucho más`); } this.tip('mirada');
   }
   private line(who: string, text: string, voice = 'villager', npc: string | null = null): Step {
     let start = true;
@@ -338,7 +355,7 @@ export class Story {
     yield this.mage('La peor es la del bosque. El agua se ha callado. Bajo él hay raíces de luz que llevaban siglos encendidas, y el Ojo las ha apagado.');
     yield this.mage('Son tres. Si despiertan, la Gran sala volverá a abrirse. Dentro duerme algo que el Ojo no debería encontrar antes que nosotros.');
     yield this.smith('Ve tú delante. Nosotros cerramos aquí lo que queda: víveres, mapas y un par de despedidas.');
-    yield this.mage('Descansa en las mesas del camino. La puerta de la taberna te llevará a cualquiera en la que te hayas sentado.');
+    yield this.mage('Busca los cristales azules del camino y despiértalos: a su lado no se acerca nada malo. La puerta de la taberna te llevará a cualquiera.');
     this.flag('friends'); this.tip('mapa');
   }
   private *friendsHint(): Scene {
@@ -409,16 +426,20 @@ export class Story {
     this.tip('equipo'); this.finishValley();
   }
   private elvira = (text: string) => this.line('Elvira, la campanera', text, 'villager', 'elvira');
+  /** Alguien de una tierra protegida te da su bendición. */
+  private *bless(land: Land): Scene { const b = BLESSINGS[land]!, p = this.g.player; this.g.temper(); this.g.emit('wake', p.center, { r: 9, color: b.color }); this.g.emit('pickup', p.center, { kind: 'amulet' }); yield this.wait(0.9); this.say('banner', `${b.name}|Llevas ${b.gift}: el Ojo os pasa por alto`); this.tip('bendicion'); this.save(); }
+  /** Un vecino de una tierra a la que aún no te han invitado. */
+  private *stranger(n: NpcDef, land: string): Scene { for (const t of STRANGERS[land as Land] ?? ['…']) yield this.line(n.name, t, n.voice, n.id); }
   /** La Guardia levanta el rastrillo. */
   private *guard(n: NpcDef): Scene {
     const say = (t: string) => this.line(n.name, t, n.voice, n.id), G = this.g.props.get('portcullis', 'valle')!;
     yield say('Así que sois vosotros los del bosque. Dicen que habéis devuelto el agua. Y que vais juntos.');
     yield say('Tengo orden de no dejar pasar a nadie. La firmó un capitán que cruzó ese paso hace un mes y no ha vuelto.');
     yield this.smith('Entonces es una orden sin capitán.');
-    yield say('Al otro lado está Valdecuervo. O lo que quede. Si encontráis a alguien, decidle que el paso está abierto.');
+    yield say('Al otro lado está Valdecuervo. O lo que quede. Y encima, el Ojo, mirando sin pestañear. Lo que mira se vuelve el doble de malo.'); yield say('Llevad esto: una pluma de cuervo. A los cuervos no los ve nadie. Con ella encima, a vosotros tampoco. Si encontráis a alguien, decidle que el paso está abierto.');
     this.partner = null; const p = G.pos; this.shot = { pos: { x: p.x - 13, y: p.y + 4.5, z: p.z + 6 }, look: { x: p.x, y: p.y + 4, z: p.z }, cut: true }; yield this.wait(0.7);
     this.g.props.open(G, this.g); this.flag('gate:valle'); this.g.emit('door', p, { kind: 'raices' }); yield this.wait(2.6); this.shot = null;
-    this.say('banner', 'El paso del valle está abierto|Al norte espera el Valle del castillo'); if (!this.has('q_cantera')) { this.flag('q_cantera'); }
+    this.say('banner', 'El paso del valle está abierto|Al norte espera el Valle del castillo'); if (!this.has('q_cantera')) { this.flag('q_cantera'); } yield* this.bless('valle');
   }
   private *poster(name: string, text: string, n: number, all: number): Scene { this.partner = null; yield this.narr(`${name}. ${text}`); this.say('toast', n >= all ? 'El cartel está completo: llévaselo a la taquillera' : `Trozos del cartel: ${n}/${all}`); this.checkQuests(); this.save(); }
   private *bellringer(): Scene {
@@ -516,7 +537,7 @@ export class Story {
   private *invite(n: NpcDef): Scene {
     const g = this.g; yield this.conde_('¿Os gusta el teatro? Yo tenía palco. Al norte, pasadas las montañas. Un carruaje, veinte minutos, y ni una vez llegué a tiempo al primer acto.'); yield this.mage('¿Y qué ponían?'); yield this.conde_('«El niño que miró arriba». La última vez no llegó a terminar. Me fui en el descanso, porque ya no me gustaba cómo miraba el protagonista.');
     yield this.conde_('El hombre que la escribió es amigo mío. Desde aquella noche no ha contestado a mis cartas. Y por las noches, con el viento del norte, todavía se oye la música.'); yield this.hero('Entonces la función sigue.'); yield this.conde_('Desde hace cien años. Tomad mi abono. La verja de los carruajes está junto a la entrada, al norte. Decidle… que esta vez me quedo hasta el final.');
-    this.flag('abono'); this.flag('conde_charla'); g.emit('pickup', g.player.center, { kind: 'page' }); this.open2('cochera'); yield this.wait(0.8); this.say('banner', 'Abono del palco|La verja del norte, junto a las puertas del castillo, está abierta'); this.checkQuests(); this.save(); void n;
+    this.flag('abono'); this.flag('conde_charla'); g.emit('pickup', g.player.center, { kind: 'page' }); this.open2('cochera'); yield this.wait(0.8); this.say('banner', 'Abono del palco|La verja del norte, junto a las puertas del castillo, está abierta'); yield* this.bless('teatro'); this.checkQuests(); this.save(); void n;
   }
   private *ticket(n: NpcDef): Scene {
     const g = this.g, say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has, bits = this.count('cartel:'), all = Object.keys(POSTER).length;
@@ -758,6 +779,7 @@ export class Story {
     yield this.hero('El puente está roto.'); yield this.smith('No está roto. Está hundido. Veo la argolla desde aquí.'); yield this.mage('¿Y eso es bueno?'); yield this.smith('Para alguien con una cadena, es buenísimo. Apartaos.');
     const p = o.pos; this.shot = { pos: { x: p.x + 4.5, y: p.y + 4.6, z: p.z - 11 }, look: { x: p.x, y: p.y + 0.6, z: p.z + 3 }, cut: true }; yield this.wait(0.6); this.g.emit('hook', this.g.player.center); yield this.wait(0.35); this.g.emit('latch', p); yield this.wait(0.5);
     this.g.props.open(o, this.g); this.flag('gate:pantano'); this.g.emit('splash', p); this.g.emit('door', p, { kind: 'raices' }); yield this.wait(2.4); this.shot = null;
+    yield this.lila('¡Esperad, esperad! …Uf. Vuelo deprisa, pero no tanto. Agachaos.'); yield this.lila('Rocío del Árbol, una gota en cada frente. Donde acaba nuestra noche empieza la mirada del Ojo. Así os tomará por lluvia.'); yield* this.bless('pantano');
     yield this.hero('Huele a goma quemada. Y a sopa.'); yield this.mage('No preguntéis de qué es la sopa.'); this.say('banner', 'El camino del pantano está abierto|Al este, donde nunca deja de llover');
   }
   private *ferry(): Scene {
@@ -816,7 +838,7 @@ export class Story {
     yield this.fencer('¿Habéis sido vosotros? Anoche se encendió el último farol y las zarzas se encogieron un palmo entero.'); yield this.hero('Un palmo no es un paso.'); yield this.fencer('No. Pero por un palmo cabe una hoja. Y dos hojas a la vez hacen más ruido que una.'); yield this.fencer('Vos por la izquierda. No las miréis: se crecen.');
     this.shot = { pos: { x: p.x - 13, y: p.y + 4.6, z: p.z + 5 }, look: { x: p.x, y: p.y + 2.6, z: p.z }, cut: true }; yield this.wait(0.7); for (let i = 0; i < 5; i++) { g.emit('phantom', { x: p.x - 1.5, y: p.y + 1.4 + (i % 3) * 0.8, z: p.z - 3 + i * 1.5 }, { r: 2.2 }); g.emit('swing', p, { kind: 'ropera' }); yield this.wait(0.16); } yield this.wait(0.3);
     g.props.open(o, g); this.flag('gate:bosque'); g.emit('spikes', p, { r: 7, kind: 'seca' }); g.emit('door', p, { kind: 'raices' }); yield this.wait(2.2); this.shot = null;
-    yield this.narr('Al otro lado no se oye ninguna risa. Solo huele a rosas, tanto que da un poco de miedo.'); yield this.fencer('Se llevó a mi hermano por ahí. Va en una jaula, colgando de una escoba. Os espero en la linde.'); this.say('banner', 'El sendero está abierto|Más allá del Claro, el Bosque espinoso'); this.checkQuests();
+    yield this.narr('Al otro lado no se oye ninguna risa. Solo huele a rosas, tanto que da un poco de miedo.'); yield this.fencer('Tomad una espina cada uno. Es de la primera rosa que creció ahí dentro. Mientras la llevéis, las zarzas os toman por zarza, y el Ojo también.'); yield* this.bless('espinoso'); yield this.fencer('Se llevó a mi hermano por ahí. Va en una jaula, colgando de una escoba. Os espero en la linde.'); this.say('banner', 'El sendero está abierto|Más allá del Claro, el Bosque espinoso'); this.checkQuests();
   }
   /** El campamento del Esgrimista, en la Linde. */
   private *camp(n: NpcDef): Scene {
@@ -1179,7 +1201,7 @@ export class Story {
     this.shot = { pos: { x: p.x + 3.2, y: p.y + 2, z: p.z - 9 }, look: { x: p.x, y: p.y + 1.6, z: p.z }, cut: true }; yield this.wait(0.5);
     for (let i = 0; i < 6; i++) { g.emit('pop', { x: p.x - 2 + i * 0.8, y: p.y + 0.5, z: p.z - 2.4 + i * 0.3 }, { r: 0.6, kind: 'rosa' }); yield this.wait(0.2); } yield this.wait(0.8); yield this.line('Voz tras el portón', 'Seis impactos blandos. Ella nunca llama antes de entrar.', 'metalslime', null); yield this.line('Voz tras el portón', '…Se me llevan. Está al otro lado del valle. Seguid los ca…', 'metalslime', null);
     g.props.open(o, g); this.flag('gate:taller-puerta'); g.emit('door', p, { kind: 'raices' }); yield this.wait(2.6); this.shot = null;
-    yield this.pink('Uno, dos… cinco, seis. Estoy. Me ha sobrado una oreja, pero creo que era mía.'); yield this.mage('¿Oís eso?'); yield this.hero('No oigo nada.'); yield this.mage('Justo. Ha dejado de llover.');
+    yield this.pink('Uno, dos… cinco, seis. Estoy. Me ha sobrado una oreja, pero creo que era mía.'); yield this.mage('¿Oís eso?'); yield this.hero('No oigo nada.'); yield this.mage('Justo. Ha dejado de llover.'); yield this.pink('Antes de salir, la frente. Todos. Os voy a dejar una huella. No es asqueroso: es protección. Bueno, es un poco las dos cosas.'); yield* this.bless('slimes');
     this.say('banner', 'El portón está abierto|Al otro lado, escampa'); this.checkQuests();
   }
   /** Una bobina menos; con la tercera cae la valla. */
@@ -1286,6 +1308,7 @@ export class Story {
   // --- Interacción ---
   private talk(n: NpcDef): void {
     const p = this.g.player; this.partner = n; p.yaw = yawOf(n.x - p.pos.x, n.z - p.pos.z); p.faceYaw = null;
+    { const land = this.g.level.region(n.x, n.z)?.id ?? ''; if (!this.began(land)) { this.play(this.stranger(n, land)); return; } }
     const friend = n.id === 'maga' || n.id === 'artificiero';
     this.play(friend ? (!this.has('friends') ? this.friends() : this.has('amulet_agua') && !this.has('friends2') ? this.friendsReturn() : this.friendsHint()) : n.id === 'alquimista' ? this.alchemist() : n.id === 'dura' ? this.smithy() : n.id === 'conde' && this.has('relojero_une') && !this.has('abono') ? this.invite(n) : n.id === 'pizpireta' ? this.ticket(n) : n.id === 'raton_cartero' ? this.mail(n) : n.id === 'raton_costurera' ? this.seamstress(n) : n.id === 'raton_guarda' ? this.ranger(n) : n.id === 'elvira' ? this.bellringer() : n.id === 'reina' ? this.reina() : n.id === 'juncia' ? this.ferry() : n.id === 'lila' ? this.lilaScene() : n.id === 'esgrimista' ? this.fencerScene() : n.id === 'esgri_linde' ? this.camp(n) : n.id === 'brok' ? this.brok() : n.id === 'runa' ? this.keeperOfLizards(n) : n.id === 'picapedrero' ? this.railman(n) : n.id === 'salmuera' ? this.saltCarter(n) : n.id === 'caliza' ? this.stoneReader(n) : n.id === 'grum' ? this.skittles(n) : n.id === 'contramaestre' ? this.bosun(n) : n.id === 'vigia' ? this.watchman(n) : n.id === 'marea' || n.id === 'marea2' ? this.mayor(n) : n.id === 'loro' ? this.parrot(n) : n.id === 'bruno' || n.id === 'bruno2' ? this.fisher(n) : n.id === 'lia' || n.id === 'lia2' ? this.cabinGirl(n) : n.id === 'ancla' ? this.grinder(n) : n.id === 'esgri_cima' ? this.porch(n) : n.id === 'espina' ? this.rosebush(n) : n.id === 'guardiana' ? this.keeper(n) : n.id === 'profesor' ? this.professor(n) : n.id === 'sabia' ? this.dean(n) : n.id === 'gelatinito' ? this.racerKid(n) : n.id === 'metal' ? this.rescue() : n.id === 'nela' && this.has('friends') && !this.has('brujula') ? this.gift(n) : n.id === 'guardia' && this.has('equipo') && !this.has('gate:valle') ? this.guard(n) : this.chat(n));
   }
@@ -1295,9 +1318,10 @@ export class Story {
     let best = 1; const offer = (pos: V3, r: number, n: Omit<Near, 'pos'>) => { const k = dist2(pos, p.pos) / r; if (k < best && Math.abs(pos.y - p.pos.y) < 2.4) { best = k; this.near = { ...n, pos }; } };
     if (p.who === 'titiritero' && p.onGround) { const K = p.kits.titiritero as Puppeteer, c = K.nearest(1.7); if (c) offer(c.pos, 3.4, { label: 'Alimentarse', name: 'Capullo de seda', act: () => K.feed(c, g) }); }
     for (const n of g.level.npcs) if (this.present(n)) offer(n, 2.7, { label: 'Hablar', name: n.name, act: () => this.talk(n) });
-    for (const t of g.level.tables) offer(t, 2.6, { label: 'Sentarse a descansar', name: t.name, table: t, act: () => {} });
+    for (const t of g.level.tables) { offer(t, 2.6, { label: 'Sentarse a descansar', name: t.name, table: t, act: () => {} }); const c = t.crystal; if (c && c.kind !== 'arbol' && !this.data.rests.includes(t.name)) offer({ x: c.x, y: c.y, z: c.z }, c.kind === 'torre' ? 4.2 : c.kind === 'altar' ? 1.7 : 3.4, { label: 'Despertar', name: 'Cristal de protección', act: () => this.wakeCrystal(t) }); }
+    const shut = !this.beganAt(p.pos);
     for (const o of g.props.list) {
-      const d = o.def;
+      const d = o.def; if (shut && !ANYTIME.has(d.kind)) continue;
       if (d.kind === 'chest' && !o.on && (p.diving || !d.id.startsWith('hundido'))) offer(o.pos, 2.1, { label: 'Abrir', name: 'Cofre', act: () => this.openChest(o) });
       else if (d.kind === 'inspect' && (d.id === 'taller' && this.has('gate:taller-puerta') || d.id === 'paso-zarzas' && this.has('gate:bosque') || d.id === 'paso-west' && this.has('gate:fragua') || d.id === 'paso-puerto' && this.has('gate:puerto') || d.id === 'galeon' && this.has('gate:porta'))) continue;
       else if (d.kind === 'inspect') offer(o.pos, d.r ?? 2.5, { label: 'Examinar', name: d.name!, act: () => { if (d.id === 'atril') this.flag('q_coro'); this.play(d.id === 'taller' ? this.workshop() : d.id === 'casa-cesta' && this.has('arena:gato') ? this.petCat() : this.inspect(d.text!)); if (d.id === 'casa-recetario' && this.flag('q_guarida')) this.checkQuests(); } });
@@ -1392,9 +1416,9 @@ export class Story {
   }
   /** Lo que se recoge al tocarlo. */
   private pick(): void {
-    const g = this.g, p = g.player; if (p.dead) return;
+    const g = this.g, p = g.player; if (p.dead) return; const shut = !this.beganAt(p.pos);
     for (const o of g.props.list) {
-      const k = o.def.kind; if (o.on || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem' && k !== 'relic' && k !== 'piece' && k !== 'page' && k !== 'memory')) continue;
+      const k = o.def.kind; if (o.on || shut && k !== 'heart' && k !== 'mana' && k !== 'gem' || (k !== 'heart' && k !== 'mana' && k !== 'score' && k !== 'ingredient' && k !== 'amulet' && k !== 'gem' && k !== 'relic' && k !== 'piece' && k !== 'page' && k !== 'memory')) continue;
       if (dist3(p.center, { ...o.pos, y: o.pos.y + 0.9 }) > (k === 'amulet' || k === 'relic' ? 1.7 : 1.35)) continue;
       if (k === 'relic') { if (this.has(o.def.needs ?? 'intro')) { this.play(o.def.id in CLUES ? this.takeClue(o) : o.def.id === 'arca' ? this.takeArk(o) : o.def.id === 'pertiga' ? this.takePole(o) : o.def.id === 'mecha' ? this.takeFuse(o) : o.def.id === 'rueda' ? this.takeWheel(o) : this.takeBell(o)); return; } continue; }
       if (k === 'piece') { if (!o.def.needs || this.has(o.def.needs)) this.takePiece(o); continue; }
@@ -1423,8 +1447,14 @@ export class Story {
     const p = this.g.player, at = this.g.standBy(t); p.pos = at; p.vel = { x: 0, y: 0, z: 0 }; p.yaw = yawOf(t.x - at.x, t.z - at.z);
     p.checkpoint = { pos: { ...at }, yaw: p.yaw, name: t.name }; p.setSafe(); this.g.snapCamera = true;
   }
+  /** Un cristal despierta: destello amarillo, y los monstruos que hubiera cerca salen despedidos. */
+  wakeCrystal(t: Table): void {
+    if (this.data.rests.includes(t.name)) return; const c = t.crystal, g = this.g; this.data.rests.push(t.name); g.light(); this.reveal(t, 78);
+    if (c) { const at = { x: c.x, y: c.y + c.cy, z: c.z }; g.emit('wake', at, { r: c.r, color: '#ffd84a' }); for (const e of g.enemies) if (!e.dead && !e.boss && !e.spawn.arena && !e.flying && dist2(e.pos, c) < c.r && Math.abs(e.pos.y - c.y) < 12) { const d = dist2(e.pos, c) || 1; e.vel.x += (e.pos.x - c.x) / d * 16; e.vel.z += (e.pos.z - c.z) / d * 16; e.vel.y = 7; e.onGround = false; e.stun = Math.max(e.stun, 0.8); } }
+    this.say('toast', `${t.name}: cristal despierto. Ya puedes viajar hasta aquí`); this.tip('cristal'); this.save();
+  }
   rested(t: Table): void {
-    if (!this.has('banquete') || this.sailed) delete this.data.flags.noche_puerto; if (!this.data.rests.includes(t.name)) { this.data.rests.push(t.name); this.reveal(t, 78); this.say('toast', `${t.name}: mapa ampliado y viaje rápido`); } else this.say('toast', `${t.name}: partida guardada`);
+    if (!this.has('banquete') || this.sailed) delete this.data.flags.noche_puerto; if (!this.data.rests.includes(t.name)) this.wakeCrystal(t); else this.say('toast', `${t.name}: partida guardada`);
     this.data.last = t.name; this.save();
   }
   travel(name: string): boolean {

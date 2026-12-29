@@ -16,10 +16,10 @@ import type { EnemyType } from '../src/sim/level.ts';
 import { initPhysics } from '../src/sim/physics.ts';
 import { type Progress } from '../src/sim/progress.ts';
 import { GATES } from '../src/sim/props.ts';
-import { Explorer } from './explorador.ts';
+import { around, Explorer } from './explorador.ts';
 
 await initPhysics();
-const level = buildWorld(), R = level.regions.find((r) => r.id === 'paramo')!, FIELD: V3 = { x: -394, y: 30, z: -413 };
+const level = buildWorld(), R = level.regions.find((r) => r.id === 'paramo')!, FIELD: V3 = { x: -394, y: 30, z: -461 };
 const progress = (...f: string[]): Progress => { const p = trialProgress(TRIALS.find((t) => t.id === 'paramo')!); for (const k of f) p.flags[k] = true; return p; };
 class Trip {
   g: Game; inp = new FakeInput(); ev: string[] = []; cam = 0;
@@ -36,11 +36,11 @@ class Trip {
   use(kind: string, id: string, dx = 1.2, dz = 0) { this.put(this.prop(kind, id).pos, dx, dz); return this.tap('item', 0.2).finish(); }
   walk(to: readonly (readonly number[])[], max = 60) { let t = 0; for (const [x, z] of to) while (Math.hypot(x - this.p.pos.x, z - this.p.pos.z) > 1.8 && t < max) { this.cam = yawOf(x - this.p.pos.x, z - this.p.pos.z); this.inp.stick = { x: 0, y: 1 }; this.run(STEP); t += STEP; } this.inp.stick = { x: 0, y: 0 }; return t < max; }
 }
-const IN = (o: { x: number; z: number }) => Math.abs(o.x + 384) < 192 && Math.abs(o.z + 384) < 192, up = (o: { x: number; z: number }, dx = 0, dz = 0): V3 => ({ x: o.x + dx, y: level.height(o.x + dx, o.z + dz), z: o.z + dz });
+const IN = (o: { x: number; z: number }) => Math.abs(o.x + 384) < 192 && Math.abs(o.z + 432) < 192, up = (o: { x: number; z: number }, dx = 0, dz = 0): V3 => ({ x: o.x + dx, y: level.height(o.x + dx, o.z + dz), z: o.z + dz });
 
 test('Páramo: encaja con la Fragua sin costuras', () => {
-  const f = level.regions.find((r) => r.id === 'fragua')!, N = level.cells; let a = 0; for (let j = 0; j <= N; j++) a = Math.max(a, Math.abs(f.node(0, j) - R.node(N, j)));
-  assert.ok(a < 0.01, `salto de ${a}`); assert.ok(level.inside(-200, -400) && level.inside(-560, -384) && level.inside(-572, -384) && !level.inside(-384, -190));
+  const f = level.regions.find((r) => r.id === 'fragua')!, N = 256; let a = 0; for (let j = 0; j <= N; j++) a = Math.max(a, Math.abs(f.node(0, j) - R.node(N, j)));
+  assert.ok(a < 0.01, `salto de ${a}`); assert.ok(level.inside(-200, -448) && level.inside(-560, -432) && level.inside(-572, -432) && !level.inside(-384, -240));
 });
 test('Páramo: se recorren andando todos los caminos, la grieta y el paso, de ida y de vuelta', () => {
   const w = new Trip(), bad: string[] = []; for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const cut = (r: number[][]) => r.filter(([x]) => x > -566);
@@ -50,21 +50,21 @@ const SHUT = (id: string) => id in SEALED && !['bodega-barco'].includes(id), AIR
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: 'mesa ' + t.name })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && !['anchor', 'wisp', 'wind', 'score'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 const SOUTH = ['mesa Camino de la costa', 'paso-puerto', 'botella', 'cala', 'mirador-mar'];
 test('Páramo: desde la grieta se llega a todo, menos a lo sellado; la costa espera al amuleto', () => {
-  const w = new Trip(), ex = new Explorer(w.g).run({ x: -226, y: 19, z: -402 }, 24), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
+  const w = new Trip(), ex = new Explorer(w.g, around(-384, -432, 192)).run({ x: -226, y: 19, z: -450 }, 24), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
   for (const { n, o, id } of seen) { const sealed = SHUT(id) && !n.startsWith('mesa') || id === 'bodega-barco' || SOUTH.includes(id) || AIR.includes(id); if (ex.near(o, tight(id) ? 1.3 : 2.6, tight(id) ? 1.2 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN(o)) { const y = w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99; if (Math.abs(y - o.y) > 0.35) bad.push('flota: ' + o.name); }
   for (const t of level.tables) if (IN(t)) { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); if (Math.max(...h) - Math.min(...h) > 0.7) bad.push(`mesa en cuesta: ${t.name}`); }
-  const all = [...ex.reached].filter(IN); if (all.some((s) => s.x < -500)) bad.push('se pasa por encima de la muralla'); const high = all.filter((s) => Math.abs(s.z + 384) > 178 || s.x < -470 && s.x > -496 && s.y > 40); if (high.length) bad.push(`se trepa a ${high[0].x}, ${high[0].y.toFixed(0)}, ${high[0].z}`); assert.deepEqual(bad, []);
+  const all = [...ex.reached].filter(IN); if (all.some((s) => s.x < -500)) bad.push('se pasa por encima de la muralla'); const high = all.filter((s) => Math.abs(s.z + 432) > 178 || s.x < -470 && s.x > -496 && s.y > 40); if (high.length) bad.push(`se trepa a ${high[0].x}, ${high[0].y.toFixed(0)}, ${high[0].z}`); assert.deepEqual(bad, []);
 });
 test('Páramo: con todo abierto se llega también a la costa y a las casetas, y hay sitio para montar', () => {
-  const w = new Trip(progress('amulet_arena')); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g).run({ x: MP.stop[0], y: 20, z: MP.stop[1] }, 24); assert.deepEqual(spots().filter(({ id }) => (SOUTH.includes(id) || SHUT(id) || id === 'bodega-barco') && !AIR.includes(id)).filter(({ o, id }) => !ex.near(o, tight(id) ? 1.6 : 2.8)).map((s) => s.n), []);
-  const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x + 384), Math.abs(t.z + 384)) < 155); for (const a of T) for (const b of T) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 5.5); assert.ok(T.length > 60, String(T.length));
+  const w = new Trip(progress('amulet_arena')); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g, around(-384, -432, 192)).run({ x: MP.stop[0], y: 20, z: MP.stop[1] }, 24); assert.deepEqual(spots().filter(({ id }) => (SOUTH.includes(id) || SHUT(id) || id === 'bodega-barco') && !AIR.includes(id)).filter(({ o, id }) => !ex.near(o, tight(id) ? 1.6 : 2.8)).map((s) => s.n), []);
+  const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x + 384), Math.abs(t.z + 432)) < 155); for (const a of T) for (const b of T) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 5.5); assert.ok(T.length > 60, String(T.length));
 });
 test('térmica: con el amuleto de viento sube al risco de las águilas y se planea hasta arriba', () => {
   const w = new Trip(), t = w.prop('wind', 'termica'); w.put(t.pos); w.run(0.3); let n = 0; while (w.p.pos.y < CLIFF.y + 6 && n++ < 900) w.run(STEP); assert.ok(w.p.pos.y > CLIFF.y + 5, `sube a ${w.p.pos.y}`); w.cam = yawOf(CLIFF.x - w.p.pos.x, CLIFF.z - w.p.pos.z); w.inp.stick = { x: 0, y: 1 }; w.inp.hold('jump'); n = 0; while (!w.p.onGround && n++ < 900) w.run(STEP); assert.ok(Math.abs(w.p.pos.y - CLIFF.y) < 0.6 && Math.hypot(w.p.pos.x - CLIFF.x, w.p.pos.z - CLIFF.z) < CLIFF.r + 0.5, `aterriza en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.y.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`);
 });
 test('mar: se nada, no se muere y se vuelve por la cala', () => {
-  assert.equal(level.water(-560, -384 + 60), SEA); const w = new Trip(progress('gate:costa')); w.p.pos = { x: -560, y: 1, z: MP.cove[1] - 30 }; w.run(1.2); assert.ok(w.p.swim !== null && !w.p.dead); assert.ok(w.walk([[-562, MP.cove[1] - 4], [-554, MP.cove[1]]], 30), 'llega a la cala'); assert.ok(w.p.swim === null);
+  assert.equal(level.water(-560, -432 + 60), SEA); const w = new Trip(progress('gate:costa')); w.p.pos = { x: -560, y: 1, z: MP.cove[1] - 30 }; w.run(1.2); assert.ok(w.p.swim !== null && !w.p.dead); assert.ok(w.walk([[-562, MP.cove[1] - 4], [-554, MP.cove[1]]], 30), 'llega a la cala'); assert.ok(w.p.swim === null);
 });
 
 test('armadillo: se encoge, rueda, cerrado casi no nota los golpes y acaba mareado', () => {
@@ -112,10 +112,10 @@ test('historia: la rueda, las caracolas, la costa y el cierre del Páramo', () =
   w.npc('caliza'); w.s.flag('gate:costa'); for (const id of Object.keys(SHELLS)) { w.use('shell', id, -0.6, 0.8); assert.ok(w.s.has('caracola:' + id), id); } w.npc('caliza'); assert.ok(w.s.has('caracolas_fin')); w.s.flag('arena:escorpion'); w.s.flag('amulet_arena'); assert.ok(!w.s.has('paramo_fin')); const g0 = w.s.gaze; w.put(up({ x: MP.look[0], z: MP.look[1] })); w.run(0.5).finish(); assert.ok(w.s.has('costa_vista') && w.s.has('paramo_fin')); assert.ok(w.s.gaze > g0 || g0 === 1); w.run(1); for (const q of w.s.quests()) if (['grieta', 'rueda', 'escorpion', 'costa', 'caracolas'].includes(q.id)) assert.ok(q.done, q.title);
 });
 test('la grieta se abre al vencer al Gran Lagarto, y una partida que ya lo venció la encuentra abierta', () => {
-  const old = progress(); delete old.flags['gate:brecha']; delete old.flags.paramo_visto; assert.ok(new Trip(old).prop('breach', 'brecha').on); const f = progress(); for (const k of ['gate:brecha', 'arena:lagarto', 'lobo_une', 'fragua_viva', 'fragua_fin']) delete f.flags[k]; f.team = ['espadachin', 'maga', 'artificiero']; f.who = 'espadachin'; const w = new Trip(f, false, { x: -60, y: 10, z: -424 }); assert.ok(!w.prop('breach', 'brecha').on); const a = level.arenas.find((k) => k.id === 'lagarto')!; w.s.arenaWon(a); w.finish(); assert.ok(w.s.has('lobo_une') && w.prop('breach', 'brecha').on);
+  const old = progress(); delete old.flags['gate:brecha']; delete old.flags.paramo_visto; assert.ok(new Trip(old).prop('breach', 'brecha').on); const f = progress(); for (const k of ['gate:brecha', 'arena:lagarto', 'lobo_une', 'fragua_viva', 'fragua_fin']) delete f.flags[k]; f.team = ['espadachin', 'maga', 'artificiero']; f.who = 'espadachin'; const w = new Trip(f, false, { x: -60, y: 10, z: -472 }); assert.ok(!w.prop('breach', 'brecha').on); const a = level.arenas.find((k) => k.id === 'lagarto')!; w.s.arenaWon(a); w.finish(); assert.ok(w.s.has('lobo_une') && w.prop('breach', 'brecha').on);
 });
 test('portón de huesos: por el norte está atrancado; por el sur se abre y une el Páramo con la Fragua', () => {
-  const w = new Trip(), o = w.prop('bonegate', 'huesos'); w.put(o.pos, 2.2); w.run(0.1); assert.equal(w.s.near?.label, 'Examinar'); w.put(o.pos, -2.4); w.run(0.1); assert.equal(w.s.near?.label, 'Quitar la tranca'); w.tap('item', 0.3); assert.ok(o.on); assert.ok(w.walk([[-176, -311], [-152, -306], [-124, -303]], 30));
+  const w = new Trip(), o = w.prop('bonegate', 'huesos'); w.put(o.pos, 2.2); w.run(0.1); assert.equal(w.s.near?.label, 'Examinar'); w.put(o.pos, -2.4); w.run(0.1); assert.equal(w.s.near?.label, 'Quitar la tranca'); w.tap('item', 0.3); assert.ok(o.on); assert.ok(w.walk([[-176, -359], [-152, -354], [-124, -351]], 30));
 });
 test('gigante dormido: los trials, los tesoros y las casetas cuadran', () => {
   const t = TRIALS.find((q) => q.id === 'paramo')!; assert.equal(level.region(t.at[0], t.at[1])!.id, 'paramo'); const seals = level.props.filter((p) => p.kind === 'chest' && IN(p) && p.id.startsWith('vault-')); assert.equal(seals.length, 5); for (const p of seals) assert.ok(p.id in SEALED, p.id); assert.ok(level.props.some((p) => p.id === 'garra-paramo')); assert.ok(Math.abs(riftX(-400) - MP.bridge[0]) < 4); void (0 as unknown as CharId);

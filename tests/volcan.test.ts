@@ -16,7 +16,7 @@ import type { EnemyType } from '../src/sim/level.ts';
 import { initPhysics } from '../src/sim/physics.ts';
 import { newProgress, readProgress, type Progress } from '../src/sim/progress.ts';
 import { GATES } from '../src/sim/props.ts';
-import { Explorer } from './explorador.ts';
+import { around, Explorer } from './explorador.ts';
 
 await initPhysics();
 const level = buildWorld(), R = level.regions.find((r) => r.id === 'fragua')!, FIELD: V3 = { x: FP.town[0], y: 9, z: FP.town[1] + 9 };
@@ -36,11 +36,11 @@ class Trip {
   prop(kind: string, id: string) { return this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)!; }
   walk(to: readonly (readonly number[])[], max = 60) { let t = 0; for (const [x, z] of to) while (Math.hypot(x - this.p.pos.x, z - this.p.pos.z) > 1.6 && t < max) { this.cam = yawOf(x - this.p.pos.x, z - this.p.pos.z); this.inp.stick = { x: 0, y: 1 }; this.run(STEP); t += STEP; } this.inp.stick = { x: 0, y: 0 }; return t < max; }
 }
-const IN = (o: { x: number; z: number }) => Math.abs(o.x) < 192 && Math.abs(o.z + 384) < 192;
+const IN = (o: { x: number; z: number }) => Math.abs(o.x) < 192 && Math.abs(o.z + 432) < 192;
 
 test('Fragua: encaja con Brisaclara sin costuras', () => {
-  const home = level.regions.find((r) => r.id === 'brisaclara')!, N = level.cells; let a = 0; for (let i = 0; i <= N; i++) a = Math.max(a, Math.abs(home.node(i, 0) - R.node(i, N)));
-  assert.ok(a < 0.01, `salto de ${a}`); assert.ok(level.inside(0, -200) && level.inside(0, -560) && !level.inside(0, -580) && !level.inside(200, -384));
+  const home = level.regions.find((r) => r.id === 'brisaclara')!, N = 256; let a = 0; for (let i = 0; i <= N; i++) a = Math.max(a, Math.abs(home.node(i + 32, 0) - R.node(i, N)));
+  assert.ok(a < 0.01, `salto de ${a}`); assert.ok(level.inside(0, -248) && level.inside(0, -608) && !level.inside(0, -628) && !level.inside(200, -432));
 });
 test('Fragua: se recorren andando todos los caminos, de ida y de vuelta', () => {
   const w = new Trip(progress('gate:mina', 'gate:lagarto', 'amulet_magma')), bad: string[] = []; const over = (z: number) => z > -354 && z < -308;
@@ -49,24 +49,24 @@ test('Fragua: se recorren andando todos los caminos, de ida y de vuelta', () => 
 const GATED = ['escoria', 'ceniza', 'crisol', 'lima'].flatMap((k) => [k, 'vault-' + k]).concat(['garra-ceniza']), INNER = (id: string) => SEALED[id]?.[0] === 'mina' || ['mina', 'brasa', 'hollin', 'magma', 'galeria', 'mesa Boca del volcán', 'mesa Galería superior', 'mesa Cámara del amuleto', 'mesa Galería inferior'].includes(id), DEEP = ['lagarto', 'lobo'];
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: 'mesa ' + t.name })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && !['anchor', 'wisp', 'wind'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.kind === 'inspect' && p.id === 'mina' ? 'tablón' : p.id }))].filter((s) => IN(s.o));
 test('Fragua: se llega a todo lo de fuera, a nada de lo sellado y nada flota', () => {
-  const w = new Trip(), ex = new Explorer(w.g).run({ x: 0, y: 8.2, z: -196 }, 24), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
+  const w = new Trip(), ex = new Explorer(w.g, around(0, -432, 192)).run({ x: 0, y: 8.2, z: -244 }, 24), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
   for (const { n, o, id } of seen) { const tight = id.startsWith('vault') || id.startsWith('garra'), sealed = GATED.includes(id) || DEEP.includes(id) || INNER(id) || n.startsWith('geyser'); if (n.startsWith('clawwall ceniza')) continue; if (ex.near(o, tight ? 1.4 : 2.6, tight ? 1 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN(o)) { const y = w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99; if (Math.abs(y - o.y) > 0.35) bad.push('flota: ' + o.name); }
   for (const t of level.tables) if (IN(t)) { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); if (Math.max(...h) - Math.min(...h) > 0.7) bad.push(`mesa en cuesta: ${t.name} ${(Math.max(...h) - Math.min(...h)).toFixed(2)}`); }
-  assert.deepEqual(bad, []); const high = [...ex.reached].filter((s) => IN(s) && Math.max(Math.abs(s.x), Math.abs(s.z + 384)) > 180 && s.z < -236 && !(s.x < -170 && s.z > -330 && s.z < -296)); assert.equal(high.length, 0, `se trepa a las cumbres: ${high.slice(0, 3).map((s) => `${s.x},${s.y.toFixed(0)},${s.z}`)}`);
+  assert.deepEqual(bad, []); const high = [...ex.reached].filter((s) => IN(s) && Math.max(Math.abs(s.x), Math.abs(s.z + 432)) > 180 && s.z < -284 && !(s.x < -170 && s.z > -378 && s.z < -344)); assert.equal(high.length, 0, `se trepa a las cumbres: ${high.slice(0, 3).map((s) => `${s.x},${s.y.toFixed(0)},${s.z}`)}`);
 });
 test('Volcán: con la mina abierta se llega a todas las galerías, y con el tapón, a la cámara', () => {
-  const w = new Trip(progress('gate:mina')); let ex = new Explorer(w.g).run({ x: 0, y: 9.2, z: -300 }, 24); const near = () => spots().filter(({ id, n }) => INNER(id) && !n.startsWith('gem')).filter(({ o }) => !ex.near(o, 2.8)).map((s) => s.n); assert.deepEqual(near(), []); assert.ok(!ex.near(level.npcs.find((n) => n.id === 'lobo')!, 3), 'el tapón corta el paso');
-  for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); ex = new Explorer(w.g).run({ x: 0, y: 9.2, z: -300 }, 24); assert.deepEqual(spots().filter(({ id }) => (DEEP.includes(id) || GATED.includes(id)) && !id.startsWith('garra')).filter(({ o }) => !ex.near(o, 2.8)).map((s) => s.n), []);
+  const w = new Trip(progress('gate:mina')); let ex = new Explorer(w.g, around(0, -432, 192)).run({ x: 0, y: 9.2, z: -348 }, 24); const near = () => spots().filter(({ id, n }) => INNER(id) && !n.startsWith('gem')).filter(({ o }) => !ex.near(o, 2.8)).map((s) => s.n); assert.deepEqual(near(), []); assert.ok(!ex.near(level.npcs.find((n) => n.id === 'lobo')!, 3), 'el tapón corta el paso');
+  for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); ex = new Explorer(w.g, around(0, -432, 192)).run({ x: 0, y: 9.2, z: -348 }, 24); assert.deepEqual(spots().filter(({ id }) => (DEEP.includes(id) || GATED.includes(id)) && !id.startsWith('garra')).filter(({ o }) => !ex.near(o, 2.8)).map((s) => s.n), []);
 });
 test('Fragua: hay sitio para las monturas y no quedan llanos vacíos', () => {
-  const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x), Math.abs(t.z + 384)) < 150); let min = 99; for (const a of T) for (const b of T) if (a !== b) min = Math.min(min, Math.hypot(a.x - b.x, a.z - b.z)); assert.ok(min > 5.5, `árboles a ${min.toFixed(1)} m`); assert.ok(T.length > 45, `${T.length} árboles`);
+  const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x), Math.abs(t.z + 432)) < 150); let min = 99; for (const a of T) for (const b of T) if (a !== b) min = Math.min(min, Math.hypot(a.x - b.x, a.z - b.z)); assert.ok(min > 5.5, `árboles a ${min.toFixed(1)} m`); assert.ok(T.length > 45, `${T.length} árboles`);
   const all = [...level.props, ...level.tables, ...level.npcs, ...level.spawns, ...level.buildings.filter((b) => b.type !== 'volcano')].filter(IN), bad: string[] = []; for (let x = -140; x <= 140; x += 20) for (let z = -524; z <= -224; z += 20) if (Math.hypot(x - VC.x, z - VC.z) < 74 || z > -350) if (Math.hypot(x, z - VC.z) > 134 || Math.hypot(x, z - VC.z) < 74) if (!all.some((o) => Math.hypot(o.x - x, o.z - z) < 58)) bad.push(`${x}, ${z}`); assert.deepEqual(bad, []);
 });
 
 const safe = (w: Trip) => { w.p.hp = w.p.maxHp; w.p.invulnT = 1; };
 test('mina: Brok abre el portón, y el desprendimiento cede con una bomba', () => {
-  const d = progress(); delete d.flags['gate:fragua']; const w = new Trip(d, false, { x: 0, y: 8, z: -164 }), o = w.prop('rubble', 'fragua'); assert.ok(!o.on && w.s.quests().some((q) => q.id === 'fragua' && !q.done)); assert.ok(!w.walk([[0, -184]], 3), 'cerrado'); w.g.blast({ x: o.pos.x, y: o.pos.y + 1, z: o.pos.z + 2 }, { r: 4, damage: 40, knock: 5, source: 'bomba' }); w.run(0.2); assert.ok(o.on && w.s.has('gate:fragua')); w.put({ x: 0, y: 8, z: -164 }); assert.ok(w.walk([[0, -184], [0, -200]], 8), 'abierto');
+  const d = progress(); delete d.flags['gate:fragua']; const w = new Trip(d, false, { x: 0, y: 8, z: -164 }), o = w.prop('rubble', 'fragua'); assert.ok(!o.on && w.s.quests().some((q) => q.id === 'fragua' && !q.done)); assert.ok(!w.walk([[0, -184]], 3), 'cerrado'); w.g.blast({ x: o.pos.x, y: o.pos.y + 1, z: o.pos.z + 2 }, { r: 4, damage: 40, knock: 5, source: 'bomba' }); w.run(0.2); assert.ok(o.on && w.s.has('gate:fragua')); w.put({ x: 0, y: 8, z: -164 }); assert.ok(w.walk([[0, -184], [0, -248]], 8), 'abierto');
   const g = w.prop('minedoor', 'mina'); assert.ok(!g.on); w.npc('brok'); assert.ok(w.s.has('gate:mina') && g.on, 'la mina se abre'); assert.ok(w.s.quests().some((q) => q.id === 'magma' && !q.done));
 });
 test('lava: quema y devuelve a suelo firme; con el amuleto de magma cuaja bajo los pies', () => {
@@ -123,7 +123,7 @@ test('Lobo-Dragón: la zarpada engancha, da tres zarpazos y sale de espaldas; ma
 });
 test('Lobo-Dragón: planea sin amuleto, rebota a zarpazos y corre a cuatro patas dejando fuego', () => {
   const w = new Trip(wolf()); assert.ok(w.k.glides); const e = w.foe('orc', 0.1); e.hp = e.maxHp = 999; w.p.pos.y = e.pos.y + 4; w.p.onGround = false; w.inp.hold('focus'); w.inp.tap('attack'); w.run(0.7); w.inp.hold('focus', false); assert.ok(w.ev.includes('pogo'));
-  const r = new Trip(wolf(), false, { x: -4, y: 9, z: -218 }); r.cam = 0; r.inp.stick = { x: 0, y: 1 }; r.tap('dash', 0.35); r.tap('dash', 0.5); assert.ok(r.k.runner, 'a cuatro patas'); r.run(0.6); assert.ok(r.g.zones.some((z) => z.kind === 'fuego' && !z.hostile)); assert.ok(r.p.speed > 20); r.inp.stick = { x: 0, y: 0 }; r.run(0.6); assert.ok(!r.k.runner);
+  const r = new Trip(wolf(), false, { x: -4, y: 9, z: -266 }); r.cam = 0; r.inp.stick = { x: 0, y: 1 }; r.tap('dash', 0.35); r.tap('dash', 0.5); assert.ok(r.k.runner, 'a cuatro patas'); r.run(0.6); assert.ok(r.g.zones.some((z) => z.kind === 'fuego' && !z.hostile)); assert.ok(r.p.speed > 20); r.inp.stick = { x: 0, y: 0 }; r.run(0.6); assert.ok(!r.k.runner);
 });
 test('paredes arañadas: hay una en cada tierra, solo las trepa el Lobo-Dragón y arriba espera un cofre', () => {
   const T = level.props.filter((p) => p.kind === 'clawwall'); assert.deepEqual([...new Set(T.map((p) => level.region(p.x, p.z)!.id))].sort(), level.regions.map((r) => r.id).sort());

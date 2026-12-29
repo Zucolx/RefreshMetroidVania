@@ -4,7 +4,9 @@ import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
 import { disc, PLAIN, type Block, type Hazard, type Level, type Paint, type Region, type TreeKind } from '../sim/level.ts';
 import { moved, SHIFT, type Land } from './atlas.ts';
 import { BORDERS, SEAMS } from './borders.ts';
+import { plant } from './crystals.ts';
 import { frontier } from './frontier.ts';
+import { wilds } from './wilds.ts';
 import { assemble, type Plan } from './continent.ts';
 import { bakeHeights, CELL, distTo, emptyParts, fbm, HALF, hash, noise, placer, ridge, rim, roomy, segDist, shore, SIZE, SMALL, SMALL_HALF, type P2, type Parts, type Shore } from './terrain.ts';
 import { BOGLAND, bogRegion, COAST as BOG_COAST } from './plano/bog.ts';
@@ -259,7 +261,7 @@ export function buildWorld(): Level {
   let last = regions[0]; const at = (x: number, z: number): Region => {
     if (box(last, 0.01, x, z)) return last; let best = regions[0], bd = Infinity; for (const q of regions) { const d = Math.max(Math.abs(x - q.cx), Math.abs(z - q.cz)) - q.size / 2; if (d < bd) { bd = d; best = q; } } return (last = best);
   };
-  frontier(o, (x, z) => at(x, z).height(x, z));
+  frontier(o, (x, z) => at(x, z).height(x, z)); wilds(o, (x, z) => at(x, z).height(x, z), (x, z) => at(x, z).water(x, z), (x, z) => at(x, z).paint(x, z).path); plant(o, { height: (x, z) => at(x, z).height(x, z), path: (x, z) => at(x, z).paint(x, z).path, water: (x, z) => at(x, z).water(x, z), land: (x, z) => at(x, z).id });
   const put = <T,>(land: Land, v: T): T => moved(v, SHIFT[land]), sea = regions.flatMap((r, k): Hazard[] => { const c = [COAST, VALLEY_COAST, GLADE_COAST, BOG_COAST, SLIME_COAST, THORN_COAST, CAPE][k]; return c ? [...c.sides].map((q) => { const d = r.size / 2 - 30, x = q === 'n' ? 1 : q === 's' ? -1 : 0, z = q === 'e' ? 1 : q === 'o' ? -1 : 0; return { kind: 'water', x: r.cx + x * d, z: r.cz + z * d, w: x ? 60 : r.size, d: z ? 60 : r.size, y: 0, sea: true }; }) : []; });
   return {
     ...PLAIN, ...o, name: 'Continente', style: 'mundo', size: SIZE, cells: SIZE / CELL, limit: SIZE / 2 - edge, regions, region: at, signs: [],

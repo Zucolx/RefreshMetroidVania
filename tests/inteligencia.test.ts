@@ -13,7 +13,7 @@ import { lead } from '../src/sim/enemies/mind.ts';
 import { initPhysics } from '../src/sim/physics.ts';
 
 await initPhysics();
-const level = buildWorld(), PLAZA: V3 = { x: -672, y: 5, z: -384 };
+const level = buildWorld(), PLAZA: V3 = { x: -672, y: 5, z: -432 };
 class Trip {
   g: Game; inp = new FakeInput(); ev: string[] = [];
   constructor(at: V3 = PLAZA, seed = 3) { Object.assign(C, structuredClone(DEFAULTS)); C.general.speed = 1; C.debug.godMode = true; this.g = new Game({ level, enemies: false, seed, progress: trialProgress(TRIALS.find((t) => t.id === 'mareas')!) }); this.p.pos = { x: at.x, y: (this.g.physics.ground(at.x, at.y + 3, at.z, 12)?.y ?? at.y) + 0.05, z: at.z }; this.run(0.2); }

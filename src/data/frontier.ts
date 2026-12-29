@@ -6,7 +6,7 @@ import { hash, noise, placer, type P2, type Parts } from './terrain.ts';
 
 const PI = Math.PI;
 export function frontier(o: Parts, height: (x: number, z: number) => number): void {
-  const { wall, build, prop, post, pillar, chest, npc, foe, local } = placer(height, o), { props, solids } = o, border = (kind: string, a: string) => BORDERS.find((b) => b.kind === kind && b.a === a)!;
+  const { wall, build, prop, post, pillar, local } = placer(height, o), { props, solids } = o, border = (kind: string, a: string) => BORDERS.find((b) => b.kind === kind && b.a === a)!;
   const note = (id: string, x: number, z: number, r = 4) => prop('inspect', 'paso-' + id, x, z, { text: TEXTS.passages[id], name: TEXTS.passageNames[id], r });
 
   // ================= Brisaclara – Fragua: la cañada, tapada por el derrumbe =================
@@ -38,5 +38,4 @@ export function frontier(o: Parts, height: (x: number, z: number) => number): vo
   // ================= Pantano – Slimes: el dique de chatarra =================
   { const [x, z] = roadAt('dique'), gate = build('workgate', x, z, PI, { y: 6 }); for (const s of [-1, 1]) wall(gate, s * 9.4, -2, -1.5, 8.4, 18, 2.5); wall(gate, 0, 11, -1.5, 12, 5, 2.5); props.push({ kind: 'workdoor', id: 'taller-puerta', x, y: 6, z: z + 1.4, yaw: PI, r: 5.3, h: 11 }); prop('inspect', 'taller', x, z - 4, { text: TEXTS.passages.work, name: TEXTS.passageNames.work, r: 5 });
     for (const [dx, dz, s] of [[-9, -8, 1.1], [9, -12, 1.3], [-10, 5, 1], [10, 9, 1.2], [-6, 16, 0.9]] as const) { const X = SPILL.x + dx, Z = 1200 + dz; build('scrapheap', X, Z, X * 3, { s }); post(X, height(X, Z) - 1, Z, 2.7 * s, 3.4 * s, false); } }
-  void foe; void npc; void chest;
 }

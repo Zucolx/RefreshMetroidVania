@@ -1,4 +1,6 @@
 // Equipo en pantalla, amuletos, yunque y técnicas de cada personaje.
+import type { Land } from '../data/atlas.ts';
+import { BLESSINGS, FREE } from '../data/blessings.ts';
 import { AMULET_IDS, AMULETS, CHARS, SLOTS, type CharId } from '../data/characters.ts';
 import { CONFIG as C } from '../data/config.ts';
 import type { GameView } from '../render/view.ts';
@@ -79,16 +81,21 @@ export class PartyUI {
     const c = this.g.compass, sort = s.data.compass; c.update(9, this.g); const t = c.target, r = el('div', 'card brujula' + (sort ? ' on' : ''), `<div class="dial big">${DIAL}</div><div><b>Brújula Destinofortuna</b><p>Señala lo que alguien dejó atrás. ${sort ? (t ? `Ahora busca: <em>${FIND_NAMES[c.find].toLowerCase()}, a unos ${Math.round(c.dist / 5) * 5} m.</em>${c.hint ? ` ${c.hint}.` : ''}` : '<em>Ya no queda nada de eso por aquí.</em>') : '<em>Está guardada.</em>'}</p></div>`, sec), g = el('div', 'seg', '', r);
     for (const k of Object.keys(SORTS) as Sort[]) { const b = button(SORTS[k].name, 'btn' + (sort === k ? ' on' : ''), () => { s.setCompass(k); again(); }, g); b.title = SORTS[k].text; b.setAttribute('aria-pressed', String(sort === k)); } if (sort) button('Guardar', 'btn', () => { s.setCompass(''); again(); }, g);
   }
+  /** Tierras protegidas: qué bendición las apacigua y, si falta, quién la da. */
+  private blessings(sec: HTMLElement): void {
+    const s = this.g.story!; el('h4', '', 'Bendiciones', sec); el('p', '', 'Donde mira el Ojo, los enemigos aguantan y pegan mucho más. Con la bendición de esa tierra vuelven a ser los de siempre.', sec); const box = el('div', 'bless', '', sec);
+    for (const r of this.g.level.regions) { const b = BLESSINGS[r.id as Land], on = !!b && s.has(b.flag); el('div', 'card' + (on ? ' on' : ''), b ? `<i class="gem" style="background:${on ? b.color : '#8a8a92'}"></i><div><b>${on ? b.name : r.name}</b> <small>${on ? r.name : 'Zona protegida'}</small><p>${on ? `Lleváis ${b.gift}.` : `Falta la ${b.name}. La da <em>${b.giver}</em>, ${b.where}.`}</p></div>` : `<i class="gem" style="background:#ffd84a"></i><div><b>${r.name}</b> <small>Zona libre</small><p>${FREE[r.id as Land] ?? ''}.</p></div>`, box); }
+  }
   amulets(sec: HTMLElement, again: () => void): void {
     const s = this.g.story!, own = s.owned; el('h3', '', 'Amuletos', sec); const w = el('div', 'flower', '', sec), info = el('div', 'petals', '', sec);
     for (const slot of Object.keys(SLOTS) as (keyof typeof SLOTS)[]) { const id = own.find((a) => AMULETS[a].slot === slot && this.g.player.amulets.has(a)), e = el('div', `petal ${slot}${id ? ' full' : ''}`, id ? `<i style="background:${AMULETS[id].color};box-shadow:0 0 14px ${AMULETS[id].glow}"></i>` : '', w); e.title = SLOTS[slot]; }
     if (!own.length) el('p', '', 'Aún no tienes amuletos. El bosque guarda el primero.', info);
     for (const id of AMULET_IDS) { if (!own.includes(id)) continue; const a = AMULETS[id], on = this.g.player.amulets.has(id), r = el('div', 'card' + (on ? ' on' : ''), `<i class="gem" style="background:${a.color}"></i><div><b>${a.name}</b> <small>${SLOTS[a.slot]}</small><p>${a.text}${a.opens ? ` <em>${a.opens}</em>` : ''}</p></div>`, info); button(on ? 'Quitar' : 'Equipar', 'btn', () => { s.toggleAmulet(id); again(); }, r); }
-    const left = AMULET_IDS.length - own.length; if (left) el('p', '', `${left === 1 ? 'Queda uno' : `Quedan ${left}`} por encontrar.`, info); this.compassCard(sec, again);
+    const left = AMULET_IDS.length - own.length; if (left) el('p', '', `${left === 1 ? 'Queda uno' : `Quedan ${left}`} por encontrar.`, info); this.blessings(sec); this.compassCard(sec, again);
   }
   /** Quién viaja: tres puestos, en el orden de las teclas 1, 2 y 3. */
   roster(sec: HTMLElement, again: () => void): void {
-    const s = this.g.story!, p = this.g.player, all = s.roster, can = s.canPick && all.length > 3; el('h3', '', 'Equipo', sec); el('p', '', all.length < 4 ? 'Cuando seáis más de tres podrás elegir quién viaja contigo.' : can ? 'Viajan tres. Pulsa en un compañero para meterlo en el puesto marcado.' : 'Siéntate en una mesa de descanso para cambiar el equipo.', sec);
+    const s = this.g.story!, p = this.g.player, all = s.roster, can = s.canPick && all.length > 3; el('h3', '', 'Equipo', sec); el('p', '', all.length < 4 ? 'Cuando seáis más de tres podrás elegir quién viaja contigo.' : can ? 'Viajan tres. Pulsa en un compañero para meterlo en el puesto marcado.' : 'Siéntate junto a un cristal para cambiar el equipo.', sec);
     const seats = el('div', 'seats', '', sec), slot = Math.min(this.slot, p.team.length - 1);
     p.team.forEach((id, i) => { const b = button(`<kbd>${i + 1}</kbd><div class="pic" style="background:${CHARS[id].color}">${portrait(id)}</div><b>${CHARS[id].name}</b>`, 'btn seat' + (can && i === slot ? ' on' : ''), () => { this.slot = i; again(); }, seats); b.disabled = !can; b.setAttribute('aria-pressed', String(can && i === slot)); });
     for (const id of all) { const at = p.team.indexOf(id), hp = id === p.who ? p.hp : p.ko.has(id) ? 0 : p.bench[id] ?? p.maxHpOf(id), r = el('div', 'card' + (at >= 0 ? ' on' : ''), `<div class="pic" style="background:${CHARS[id].color}">${portrait(id)}</div><div><b>${CHARS[id].name}</b> <span class="stars">${starText(s.starsOf(id))}</span><p>${ROLE[id]}</p><p>Vida ${Math.round(hp)} de ${p.maxHpOf(id)}</p></div>`, sec); if (all.length > 3) { const b = button(at === slot ? 'En este puesto' : at >= 0 ? 'Cambiar puesto' : 'Llevar', 'btn' + (at < 0 && can ? ' pri' : ''), () => { const t = [...p.team]; if (at >= 0) t[at] = t[slot]; t[slot] = id; s.pickTeam(t); again(); }, r); b.disabled = !can || at === slot; } }

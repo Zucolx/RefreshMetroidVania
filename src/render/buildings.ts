@@ -229,7 +229,7 @@ export class Buildings {
       s.uniforms.uNoise = { value: noiseTexture() }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + noiseGLSL('on'))
         .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 wa = abs(vWorldN); vec2 wq = wa.y > 0.7 ? vWorldP.xz : vec2(wa.x > wa.z ? vWorldP.z : vWorldP.x, vWorldP.y); float br = on(wq * vec2(5.0, 1.3)) * 0.6 + on(wq * vec2(14.0, 3.0) + 7.0) * 0.4; diffuseColor.rgb *= 0.91 + 0.18 * br;');
     } }), gm = new THREE.MeshBasicMaterial({ vertexColors: true });
-    for (const [k, m] of [...[...wilds.values()].map((w) => [w, mat] as const), ...[...wglow.values()].map((w) => [w, gm] as const)]) if (!k.empty) { const o = new THREE.Mesh(k.build(), m); if (m === mat) o.castShadow = o.receiveShadow = true; g.add(o); yield; }
+    for (const [k, m] of [...[...wilds.values()].map((w) => [w, mat] as const), ...[...wglow.values()].map((w) => [w, gm] as const)]) if (!k.empty) { const o = new THREE.Mesh(k.build(), m), b = o.geometry.boundingSphere!; if (m === mat) o.castShadow = o.receiveShadow = true; g.add(o); this.lots.push({ m: o, x: b.center.x, z: b.center.z, r: b.radius }); yield; }
     if ([...gels.values()].some((q) => !q.empty)) { const jm = gelToon(); for (const J of gels.values()) if (!J.empty) { const o = new THREE.Mesh(J.build(), jm); o.castShadow = o.receiveShadow = true; o.renderOrder = 1; g.add(o); yield; } }
     for (const [i, q] of live.wires) { const o = new THREE.Mesh(mergeGeometries(q), wire()); this.wires[i] = o.material; g.add(o); }
     if (leafy.length) { g.add(bushes(leafy)); yield; }
@@ -250,6 +250,9 @@ export class Buildings {
   /** Las dos caras de cada ala del castillo. */ readonly castle = castleLive(); /** Interior del Gran Teatro y sus luces de sala. */ readonly theater = theaterLive();
   /** La casa de la bruja por dentro. */ readonly lair = lairLive();
   /** Canal y horno de la Fragua enana. */ readonly forge = forgeLive(); /** Rueda de la caravana del Páramo. */ readonly moor = moorLive(); /** Tablones, banderines y farolillos del puerto. */ readonly harbor = harborLive();
+  /** Trozos en que se reparte lo construido. */ private lots: { m: THREE.Mesh; x: number; z: number; r: number }[] = [];
+  /** Lo que la niebla ya tapa del todo no se dibuja. */
+  cull(cam: { x: number; z: number }, reach: number): void { for (const q of this.lots) q.m.visible = Math.hypot(q.x - cam.x, q.z - cam.z) - q.r < reach; }
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;
   /** Tendidos de las bobinas: 1 mientras llevan corriente. */ readonly wires: THREE.ShaderMaterial[] = [];
   update(t: number): void { this.turn += Math.min(0.1, t - this.lastT) * 0.45 * this.wind; this.lastT = t; for (const s of this.sails) s.rotation.z = 0.4 - this.turn; this.water.forEach((w, i) => { (w.material as THREE.MeshBasicMaterial).opacity = 0.65 + Math.sin(t * 9 + i * 2) * 0.2; }); }

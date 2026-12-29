@@ -6,6 +6,8 @@ import type { Game } from '../sim/game.ts';
 import { hearts, manaShards } from '../sim/progress.ts';
 import type { Story } from '../sim/story.ts';
 import { CONFIG as C } from '../data/config.ts';
+import type { Land } from '../data/atlas.ts';
+import { BLESSINGS } from '../data/blessings.ts';
 import { GIFTS, INTRO } from '../data/story.ts';
 import type { GameView } from '../render/view.ts';
 import { FIND_COLORS } from '../render/compass-view.ts';
@@ -53,8 +55,14 @@ export class StoryUI {
     }
   }
 
+  private gaze: HTMLElement | null = null; private gazeKey = '';
+  /** Mientras se pisa una tierra protegida sin su bendición. */
+  private eye(busy: boolean): void {
+    const p = this.g.player, r = this.g.level.region(p.pos.x, p.pos.z), b = r && BLESSINGS[r.id as Land], k = b && !busy && !p.resting && !this.s.blessed(r.id) ? r.id : ''; if (k === this.gazeKey) return; this.gazeKey = k;
+    this.gaze ??= el('div', 'gaze hide', '<svg viewBox="0 0 30 20" aria-hidden="true"><path d="M1 10 Q15 -4 29 10 Q15 24 1 10Z" fill="#fff4fa"/><circle cx="15" cy="10" r="6.4" fill="#e2468a"/><ellipse cx="15" cy="10" rx="1.7" ry="5" fill="#1e1e1e"/></svg><div></div>', this.layer); this.gaze.classList.toggle('hide', !k); if (k && b) this.gaze.lastElementChild!.innerHTML = `El Ojo os ve<small>Falta la ${b.name}</small>`;
+  }
   update(dt: number, v: GameView, zoneBusy: boolean): void {
-    const s = this.s, d = s.dialog, p = this.g.player, busy = s.busy; this.compass(v, busy); this.mini.update(v.cam.yaw, busy, dt);
+    const s = this.s, d = s.dialog, p = this.g.player, busy = s.busy; this.eye(busy); this.compass(v, busy); this.mini.update(v.cam.yaw, busy, dt);
     // Narración inicial
     this.intro.classList.toggle('hide', !s.intro); if (s.intro) { const t = INTRO[s.intro.i][0], n = Math.floor(s.intro.t * 42); if (this.introI !== s.intro.i) { this.introI = s.intro.i; this.intro.querySelector('small')!.innerHTML = this.input.device === 'touch' ? 'Toca para continuar' : this.keysIn('{jump} continuar · {pause} saltar'); } this.type(this.intro.firstElementChild as HTMLElement, t, n); }
     // Diálogo
@@ -108,7 +116,7 @@ export class StoryUI {
     const pct = (a: number, b: number) => { const q = A.at(R, a, b); return `left:${(q.x / MAP) * 100}%;top:${(q.y / MAP) * 100}%`; }, t = s.tracked(), q = this.g.compass.target; if (q && s.data.compass && on(q.pos)) { const i = el('i', 'hallazgo', '', w); i.setAttribute('style', pct(q.pos.x, q.pos.z)); i.title = `${FIND_NAMES[this.g.compass.find]} (Destinofortuna)`; } if (t?.at && on(t.at)) el('i', 'goal', '', w).setAttribute('style', pct(t.at.x, t.at.z)); if (on(p.pos)) el('i', 'me', '', w).setAttribute('style', `${pct(p.pos.x, p.pos.z)};transform:translate(-50%,-50%) rotate(${Math.PI / 2 - p.yaw}rad)`);
     el('h3', '', R.name, side); const seen = L.regions.filter((r) => s.visited(r.id)); if (seen.length > 1) { const g = el('div', 'seg', '', side); for (const r of seen) { const b = button(r.name.split(' ')[0], 'btn' + (r === R ? ' on' : ''), () => { sec.innerHTML = ''; this.mapTab(sec, travel, r.id); }, g); b.setAttribute('aria-pressed', String(r === R)); } } const danger = this.g.inDanger(); el('p', '', danger ? 'No puedes viajar con enemigos encima.' : 'Elige una mesa para viajar hasta ella.', side);
     for (const k of this.g.level.tables) { if (!on(k)) continue; const been = s.data.rests.includes(k.name); if (!been) { if (known(k.x, k.z)) el('i', 'pin off', '', w).setAttribute('style', pct(k.x, k.z)); continue; } const go = () => travel(k.name), pin = button('', 'pin', go, w); pin.setAttribute('style', pct(k.x, k.z)); pin.title = k.name; pin.tabIndex = -1; const b = button(k.name, 'btn', go, side); pin.disabled = b.disabled = danger; b.onmouseenter = b.onfocus = () => pin.classList.add('on'); b.onmouseleave = b.onblur = () => pin.classList.remove('on'); }
-    if (!L.tables.some((k) => on(k) && s.data.rests.includes(k.name))) el('p', '', 'Aún no te has sentado en ninguna mesa de aquí.', side); el('small', '', 'Las mesas grises están por visitar. Los rectángulos dorados son cofres sin abrir.' + (s.has('brujula') ? ' La estrella es lo que señala la Destinofortuna.' : ''), side);
+    if (!L.tables.some((k) => on(k) && s.data.rests.includes(k.name))) el('p', '', 'Aún no has despertado ningún cristal de aquí.', side); el('small', '', 'Los cristales azules están dormidos; a los amarillos se puede viajar. Los rectángulos dorados son cofres sin abrir.' + (s.has('brujula') ? ' La estrella es lo que señala la Destinofortuna.' : ''), side);
     el('h4', '', 'Mapa en pantalla', side); const mm = el('div', 'seg', '', side); for (const [l, v] of MAP_MODES) { const b = button(l, 'btn' + (C.map.mode === v ? ' on' : ''), () => { C.map.mode = v; saveSettings(); for (const k of mm.children) { k.classList.toggle('on', k === b); k.setAttribute('aria-pressed', String(k === b)); } }, mm); b.setAttribute('aria-pressed', String(C.map.mode === v)); }
   }
   shop(sec: HTMLElement, again: () => void): void {

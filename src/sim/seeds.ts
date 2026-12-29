@@ -19,7 +19,7 @@ export class Seeds {
   update(dt: number, g: Game): void {
     const s = g.story, p = g.player; if (!s) return; this.wait -= dt; this.fed -= dt;
     if (!this.carry) {
-      if (this.wait > 0 || p.dead) return;
+      if (this.wait > 0 || p.dead || !s.began('claro')) return;
       for (const o of g.props.list) { if (o.def.kind !== 'seed' || o.on || o.def.needs && !s.has(o.def.needs) || dist2(o.pos, p.pos) > 1.7 || Math.abs(o.pos.y - p.pos.y) > 2.2) continue; this.carry = o; this.left = o.def.v!; g.emit('seed', { ...o.pos, y: o.pos.y + 1 }, { kind: 'coge' }); s.seedTaken(o); return; }
       return;
     }

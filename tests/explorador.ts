@@ -7,6 +7,9 @@ import { CONFIG as C } from '../src/data/config.ts';
 const CELL = 1.5, UP = 5.8, REACH = 5; // salto doble con margen; hueco máximo en casillas
 export interface Spot { x: number; y: number; z: number; /** Nadando. */ swim?: boolean }
 
+/** Una tierra y la franja que la rodea. El mundo ya no tiene murallas: sin esto, el explorador se va de paseo por todo el continente. */
+export const around = (cx: number, cz: number, half = 240, m = 14) => (x: number, z: number): boolean => Math.abs(x - cx) < half + m && Math.abs(z - cz) < half + m;
+
 export class Explorer {
   private layers = new Map<string, Spot[]>(); reached = new Set<Spot>();
   private g: Game;

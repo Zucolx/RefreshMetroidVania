@@ -14,7 +14,7 @@ import { newRide } from '../src/sim/kits/ride.ts';
 import { initPhysics } from '../src/sim/physics.ts';
 import { newProgress, readProgress, type Progress } from '../src/sim/progress.ts';
 import { GATES } from '../src/sim/props.ts';
-import { Explorer } from './explorador.ts';
+import { around, Explorer } from './explorador.ts';
 
 await initPhysics();
 const level = buildWorld(), FIELD: V3 = { x: GP.meadow[0], y: level.height(GP.meadow[0], GP.meadow[1]), z: GP.meadow[1] };
@@ -34,14 +34,14 @@ class Trip {
   /** Coge la semilla y la deja junto a su farol. */
   light(id: string) { const s = this.prop('seed', id), l = this.prop('lantern', id); this.put(s.pos); assert.equal(this.g.seeds.carry, s, 'coge la semilla ' + id); this.put(l.pos, 1.6); this.run(0.2); assert.ok(l.on, 'arde ' + id); }
 }
-const IN = (o: V3) => o.x < 192 && o.z > 192 && o.z < 576;
+const IN = (o: V3) => o.x < 240 && o.z > 240 && o.z < 720;
 
 test('Claro: la costura con el bosque no se nota y el mapa tiene forma de L', () => {
-  const a = level.regions.find((r) => r.id === 'brisaclara')!, b = level.regions.find((r) => r.id === 'claro')!; for (let i = 0; i <= level.cells; i++) assert.ok(Math.abs(a.node(i, level.cells) - b.node(i, 0)) < 1e-4);
-  assert.ok(level.inside(0, 300) && level.inside(-20, 560)); assert.ok(!level.inside(300, 640) && !level.inside(0, 1360)); const k = keepIn(400, 700); assert.ok(level.inside(k.x, k.z), 'el editor no deja piezas fuera de la L');
+  const a = level.regions.find((r) => r.id === 'brisaclara')!, b = level.regions.find((r) => r.id === 'claro')!; for (let i = 0; i <= 320; i++) assert.ok(Math.abs(a.node(i, 320) - b.node(i, 0)) < 1e-4);
+  assert.ok(level.inside(0, 396) && level.inside(-20, 656)); assert.ok(!level.inside(0, 1648)); const k = keepIn(400, 700); assert.ok(level.inside(k.x, k.z), 'el editor no deja piezas fuera de la L');
 });
 test('Claro: el velo cierra la senda hasta que Lila lo aparta, y luego se cruza andando', () => {
-  const w = new Trip(progress()); w.put({ x: -20, y: 9, z: 164 }); assert.ok(!w.walk([[-20, 190]], 5), 'cerrado'); const m = w.prop('mist', 'claro'); assert.ok(!m.on); w.put(m.pos, 0, -2.5).tap('item', 0.2).finish(); assert.ok(m.on && w.s.has('gate:claro')); assert.ok(w.saved!.flags['gate:claro']);
+  const w = new Trip(progress()); w.put({ x: -20, y: 9, z: 204 }); assert.ok(!w.walk([[-20, 226]], 5), 'cerrado'); const m = w.prop('mist', 'claro'); assert.ok(!m.on); w.put(m.pos, 0, -2.5).tap('item', 0.2).finish(); assert.ok(m.on && w.s.has('gate:claro')); assert.ok(w.saved!.flags['gate:claro']);
   assert.ok(w.walk(ROADS[0].slice(1), 40), `llega al pueblo: ${JSON.stringify(w.p.pos)}`); const solo = new Trip((() => { const p = newProgress(); p.flags.intro = true; return p; })()); solo.put(m.pos, 0, -2.5).tap('item', 0.2).finish(); assert.ok(!solo.s.has('gate:claro'), 'sin el equipo, solo se mira');
 });
 test('Claro: se recorren andando todos los caminos', () => {
@@ -51,26 +51,26 @@ test('Claro: se recorren andando todos los caminos', () => {
 const GATED = Object.keys(SEALED).filter((k) => ['poza', 'vault-jardin', 'vault-capullo', 'vault-raicilla', 'vault-rocio', 'vault-aguja'].includes(k)).concat(['jardin', 'capullo', 'raicilla', 'rocio', 'aguja']);
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && p.kind !== 'anchor' && p.kind !== 'racer' && p.kind !== 'wisp').map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 test('Claro: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
-  const w = new Trip(), ex = new Explorer(w.g).run({ x: 0, y: 8, z: -150 }), seen = spots(); assert.ok(seen.length > 45, String(seen.length)); const bad: string[] = [];
+  const w = new Trip(), ex = new Explorer(w.g, around(0, 480)).run({ x: -20, y: 9, z: 262 }), seen = spots(); assert.ok(seen.length > 45, String(seen.length)); const bad: string[] = [];
   for (const { n, o, id } of seen) { if (n.startsWith('bell')) { if (!ex.near(o, 4, 6)) bad.push(n); continue; } const tight = id.startsWith('vault'), sealed = GATED.includes(id) || id.startsWith('garra-'); if (ex.near(o, tight ? 1.4 : 2.6, tight ? 1 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN(o)) { const y = w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99; if (Math.abs(y - o.y) > 0.35) bad.push('flota: ' + o.name); }
   for (const t of level.tables) if (IN(t) && !t.name.startsWith('Corona')) { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); if (Math.max(...h) - Math.min(...h) > 0.6) bad.push(`mesa en cuesta: ${t.name} ${(Math.max(...h) - Math.min(...h)).toFixed(2)}`); }
   assert.deepEqual(bad, []); assert.ok(![...ex.reached].some((s) => IN(s) && s.y > 50), 'nadie trepa a las cumbres'); assert.ok(![...ex.reached].some((s) => s.z > 574 || s.z > 200 && Math.abs(s.x) > 190), 'nadie se sale');
 });
 test('Claro: con las puertas abiertas se llega también a la poza, la caseta y el capullo', () => {
-  const w = new Trip(); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g).run({ x: 0, y: 8, z: -150 }); for (const { n, o, id } of spots()) if (GATED.includes(id)) assert.ok(ex.near(o), n);
+  const w = new Trip(); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g, around(0, 480)).run({ x: -20, y: 9, z: 262 }); for (const { n, o, id } of spots()) if (GATED.includes(id)) assert.ok(ex.near(o), n);
 });
 test('Claro: hay sitio para las monturas y no quedan llanos vacíos', () => {
-  const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x), Math.abs(t.z - 384)) < 150); let min = 99; for (const a of T) for (const b of T) if (a !== b) min = Math.min(min, Math.hypot(a.x - b.x, a.z - b.z)); assert.ok(min > 5.5, `árboles a ${min.toFixed(1)} m`); assert.ok(T.length > 120, `${T.length} árboles`);
-  const all = [...level.props, ...level.tables, ...level.npcs, ...level.spawns, ...level.buildings].filter((o) => o.z > 192); for (let x = -120; x <= 120; x += 20) for (let z = 220; z <= 520; z += 20) assert.ok(all.some((o) => Math.hypot(o.x - x, o.z - z) < 60), `vacío en ${x}, ${z}`);
+  const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x), Math.abs(t.z - 480)) < 200); let min = 99; for (const a of T) for (const b of T) if (a !== b) min = Math.min(min, Math.hypot(a.x - b.x, a.z - b.z)); assert.ok(min > 5.5, `árboles a ${min.toFixed(1)} m`); assert.ok(T.length > 120, `${T.length} árboles`);
+  const all = [...level.props, ...level.tables, ...level.npcs, ...level.spawns, ...level.buildings].filter((o) => o.z > 240 && o.z < 720); for (let x = -180; x <= 180; x += 20) for (let z = 270; z <= 690; z += 20) assert.ok(all.some((o) => Math.hypot(o.x - x, o.z - z) < 60), `vacío en ${x}, ${z}`);
 });
 
 test('semilla de luz: se apaga sola, las flores la alimentan y los golpes la gastan', () => {
   const w = new Trip(), s = w.prop('seed', 'lago'), S = w.g.seeds, V = s.def.v!; w.put(s.pos); assert.equal(S.carry, s); assert.ok(w.s.has('q_luz')); w.run(3); assert.ok(S.left < V - 2.5); const left = S.left; w.p.invulnT = 0; w.p.hurt(5, { x: w.p.pos.x + 1, y: w.p.pos.y, z: w.p.pos.z }, w.g); assert.ok(S.left <= left - 3.9);
-  const lamp = level.buildings.find((b) => b.type === 'bloomlamp' && b.z > 192)!; w.put(lamp, 1.5); assert.ok(S.left > V - 0.5, 'la flor la repone'); w.put(FIELD).run(V + 0.5); assert.equal(S.carry, null, 'se apaga'); assert.ok(Math.hypot(s.pos.x - s.def.x, s.pos.z - s.def.z) < 0.01, 'vuelve a su nido');
+  const lamp = level.buildings.find((b) => b.type === 'bloomlamp' && b.z > 240)!; w.put(lamp, 1.5); assert.ok(S.left > V - 0.5, 'la flor la repone'); w.put(FIELD).run(V + 0.5); assert.equal(S.carry, null, 'se apaga'); assert.ok(Math.hypot(s.pos.x - s.def.x, s.pos.z - s.def.z) < 0.01, 'vuelve a su nido');
 });
 test('semillas de lago y Setario: hay tiempo de llegar a pie de flor en flor', () => {
-  const lamps = level.buildings.filter((b) => b.type === 'bloomlamp'), hop: Record<string, [number, number][]> = { lago: [[-138, 284], [-129, 288.5], [-112, 281], [-95, 283], [-78, 290], [-63, 301], [-56, 318], [-60, 336], [-67, 338]], setario: [[84, 243], [91, 247], [100, 254]], luna: [[86, 494], [70, 503], [57, 506], [31, 518], [12, 524]] };
+  const lamps = level.buildings.filter((b) => b.type === 'bloomlamp'), hop: Record<string, [number, number][]> = { lago: [[-138, 380], [-129, 384.5], [-112, 377], [-95, 379], [-78, 386], [-63, 397], [-56, 414], [-60, 432], [-67, 434]], setario: [[84, 339], [91, 343], [100, 350]], luna: [[86, 590], [70, 599], [57, 602], [31, 614], [12, 620]] };
   for (const [id, path] of Object.entries(hop)) { const w = new Trip(progress('gate:claro', 'arena:crisalida')), s = w.prop('seed', id); w.put(s.pos); assert.equal(w.g.seeds.carry, s, id); const ok = w.walk(path, 60); assert.ok(ok && w.g.seeds.carry === s, `${id}: le quedan ${w.g.seeds.left.toFixed(1)} s en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
   assert.ok(lamps.length > 20);
 });

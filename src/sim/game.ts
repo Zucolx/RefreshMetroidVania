@@ -8,6 +8,7 @@ import { Player } from './player.ts';
 import type { Enemy } from './enemies/enemy.ts';
 import { hash } from '../data/terrain.ts';
 import { Idle } from './idle.ts';
+import type { Crystal } from './level.ts';
 import { createEnemy } from './enemies/types.ts';
 import type { Blast, Projectile } from './projectile.ts';
 import { Zone } from './zone.ts';
@@ -76,7 +77,7 @@ export class Game {
     addToPhysics(this.level, this.physics);
     this.lifts = new Lifts(this.level.lifts, this); const s = this.level.start;
     this.player = new Player(this, { x: s.x, y: this.level.height(s.x, s.z) + 0.05, z: s.z }, s.yaw);
-    if (o.progress) this.story = new Story(this, o.progress);
+    if (o.progress) { this.story = new Story(this, o.progress); this.light(); this.temper(); }
     this.props.close(this); this.lifts.load(this);
     if (o.enemies !== false) for (const sp of this.level.spawns) if (!(sp.unless && this.story?.has(sp.unless)) && (!sp.camp || !this.story?.has('camp:' + sp.camp))) this.wild(sp);
   }
@@ -112,7 +113,7 @@ export class Game {
     for (const z of this.zones) z.update(dt, this); if (this.zones.some((z) => z.dead)) this.zones = this.zones.filter((z) => !z.dead);
     for (const w of this.paints) w.update(dt, this); if (this.paints.some((w) => w.dead)) this.paints = this.paints.filter((w) => !w.dead); for (const f of this.floes) f.update(dt); if (this.floes.some((f) => f.dead)) this.floes = this.floes.filter((f) => !f.dead);
     for (const o of this.orbs) o.update(dt, this); if (this.orbs.some((o) => o.dead)) this.orbs = this.orbs.filter((o) => !o.dead);
-    this.separate();
+    this.separate(); this.repel(dt);
     for (const e of this.enemies) if (e.dead) this.bury(e);
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
     for (const r of this.respawns) r.t += dt;
@@ -173,7 +174,30 @@ export class Game {
     return best;
   }
   /** Hay enemigos persiguiendo o apuntando cerca del jugador. */
-  inDanger(): boolean { return this.enemies.some((e) => !CALM.has(e.state) && dist2(e.pos, this.player.pos) < 24); }
+  // --- La mirada del Ojo y los cristales ---
+  /** Ajusta a un enemigo a su tierra: si está protegida y falta su bendición, el Ojo lo azuza. */
+  gaze(e: Enemy): void { e.cursed = !!this.story && !e.spawn.arena && !this.story.blessed(e.homeland); e.fierce = e.cursed ? C.gaze.fierce : e.calmFierce; }
+  /** Ha cambiado alguna bendición. */
+  temper(): void { for (const e of this.enemies) this.gaze(e); }
+  /** Cristal despierto que protege ese punto. */
+  warded(p: V3, m = 0): Crystal | null { if (!this.story || this.arenas.active) return null; for (const c of this.wards) if (Math.abs(c.y - p.y) < 14 && Math.hypot(c.x - p.x, c.z - p.z) < c.r + m) return c; return null; }
+  private wards: Crystal[] = []; private wardT = 0;
+  /** Cristales despiertos ahora mismo. */
+  light(): void { this.wards = this.level.tables.filter((t) => t.crystal && this.story?.data.rests.includes(t.name)).map((t) => t.crystal!); }
+  /** Al sentarse, quien se había alejado de su sitio persiguiendo vuelve a él. Los vencidos siguen vencidos. */
+  settleDown(): void { if (this.story) for (const e of this.enemies) if (!e.dead && !e.boss && !e.spawn.arena && dist2(e.pos, e.home) > 1.5) e.sendHome(this); }
+  /** Los monstruos no entran donde brilla un cristal, ni sus disparos. */
+  private repel(dt: number): void {
+    if (!this.wards.length) return; this.wardT -= dt; const p = this.player.pos;
+    for (const e of this.enemies) {
+      if (e.dead || e.boss || e.spawn.arena || e.charmT > 0 || dist2(e.pos, p) > C.world.sleep) continue; const c = this.warded(e.pos, e.radius); if (!c) continue;
+      const dx = e.pos.x - c.x, dz = e.pos.z - c.z, d = Math.hypot(dx, dz) || 0.01, ux = dx / d, uz = dz / d, step = Math.min(c.r + e.radius - d + 0.02, C.ward.push * dt), v = e.vel.x * ux + e.vel.z * uz; if (v < 0) { e.vel.x -= ux * v; e.vel.z -= uz * v; }
+      if (e.flying) { e.pos.x += ux * step; e.pos.z += uz * step; } else { const m = this.physics.move(e.capsule, e.pos, ux * step, 0, uz * step, false); e.pos.x += m.x; e.pos.y += Math.max(0, m.y); e.pos.z += m.z; }
+      if (this.holds(e)) this.releaseToken(e); if (this.wardT <= 0 && dist2(e.pos, p) < 40) { this.wardT = 0.35; this.emit('ward', { x: c.x + ux * c.r, y: e.pos.y + 1, z: c.z + uz * c.r }); }
+    }
+    for (const q of this.projectiles) if (q.owner === 'enemy' && !q.dead && !q.source?.spawn.arena && this.warded(q.pos)) { q.dead = true; this.emit('ward', { ...q.pos }, { a: 1 }); }
+  }
+  inDanger(): boolean { return !this.warded(this.player.pos) && this.enemies.some((e) => !CALM.has(e.state) && dist2(e.pos, this.player.pos) < 24); }
   /** Enemigos en un sector horizontal, a la vista y entre dos alturas. */
   sector(o: V3, yaw: number, range: number, half: number, y0: number, y1: number): Enemy[] {
     return this.enemies.filter((e) => {

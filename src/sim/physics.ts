@@ -96,7 +96,8 @@ export class Physics {
     return { dist: t, x: from.x + d.x * t, y: from.y + d.y * t, z: from.z + d.z * t, nx: h.normal.x, ny: h.normal.y, nz: h.normal.z };
   }
   /** Suelo bajo un punto, o null. */
-  ground(x: number, y: number, z: number, max = 60): Hit | null { return this.cast({ x, y, z }, 0, -1, 0, max); }
+  /** Suelo justo debajo. Un rayo a plomo que caiga exacto en la junta de dos casillas del terreno se cuela: por eso va corrido un milímetro. */
+  ground(x: number, y: number, z: number, max = 60): Hit | null { return this.cast({ x: x + 0.0013, y, z: z + 0.0017 }, 0, -1, 0, max); }
   /**
    * ¿Está apoyado en una cuesta que no se puede pisar? El controlador da por buenas las aristas del
    * terreno aunque la pared sea casi vertical. Devuelve hacia dónde resbala, o null si hay suelo de verdad.
@@ -110,6 +111,6 @@ export class Physics {
   }
   sees(a: V3, b: V3): boolean {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz);
-    return l < 0.2 || !this.cast(a, dx, dy, dz, l - 0.1);
+    return l < 0.2 || !this.cast({ x: a.x + 0.0013, y: a.y, z: a.z + 0.0017 }, dx + 0.0007, dy, dz + 0.0011, l - 0.1); // corrido un pelo, como en ground()
   }
 }

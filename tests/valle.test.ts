@@ -15,10 +15,10 @@ import { initPhysics } from '../src/sim/physics.ts';
 import { Projectile } from '../src/sim/projectile.ts';
 import { newProgress, readProgress, type Progress } from '../src/sim/progress.ts';
 import { GATES } from '../src/sim/props.ts';
-import { Explorer } from './explorador.ts';
+import { around, Explorer } from './explorador.ts';
 
 await initPhysics();
-const level = buildWorld(), FIELD: V3 = { x: 330, y: level.height(330, 46), z: 46 };
+const level = buildWorld(), FIELD: V3 = { x: 426, y: level.height(426, 46), z: 46 };
 const PARTY = ['intro', 'friends', 'friends2', 'equipo'], progress = (...f: string[]): Progress => { const p = newProgress(); for (const k of [...PARTY, ...f]) p.flags[k] = true; return p; };
 class Trip {
   g: Game; inp = new FakeInput(); ev: string[] = []; saved: Progress | null = null; cam = 0;
@@ -35,27 +35,27 @@ class Trip {
   walk(to: [number, number][], max = 60) { let t = 0; for (const [x, z] of to) while (Math.hypot(x - this.p.pos.x, z - this.p.pos.z) > 1.5 && t < max) { this.cam = yawOf(x - this.p.pos.x, z - this.p.pos.z); this.inp.stick = { x: 0, y: 1 }; this.run(STEP); t += STEP; } this.inp.stick = { x: 0, y: 0 }; return t < max; }
 }
 const alq = (...f: string[]) => { const p = progress('alq_une', 'gate:valle', ...f); p.team = ['alquimista', 'maga', 'espadachin']; p.who = 'alquimista'; return p; };
-const IN_VALLEY = (o: V3) => o.x > 192 && o.x < 576 && o.z < 192;
+const IN_VALLEY = (o: V3) => o.x > 240 && o.x < 720 && Math.abs(o.z) < 240;
 
 test('las regiones encajan: misma altura a los dos lados del borde', () => {
-  const [a, b] = level.regions; for (let j = 0; j <= level.cells; j++) assert.ok(Math.abs(a.node(level.cells, j) - b.node(0, j)) < 1e-4); assert.ok(level.inside(200, -108)); assert.ok(!level.inside(200, -191) && !level.inside(-190, 0) && !level.inside(961, 0));
+  const [a, b] = level.regions; for (let j = 0; j <= 320; j++) assert.ok(Math.abs(a.node(320, j) - b.node(0, j)) < 1e-4); assert.ok(level.inside(296, -108)); assert.ok(!level.inside(296, -290) && !level.inside(-246, 0) && !level.inside(1206, 0));
 });
 test('con el rastrillo bajado no se entra; al levantarlo se cruza andando sin saltos ni cortes', () => {
-  const w = new Trip(), g = w.prop('portcullis', 'valle'); w.put({ x: 150, y: 9, z: -108 }); assert.ok(!w.walk([[200, -108]], 7), 'cerrado'); w.g.props.open(g, w.g); w.put({ x: 150, y: 9, z: -108 }); let drop = 0, y = w.p.pos.y; w.run(0.1);
-  assert.ok(w.walk([[180, -108], [206, -107], [232, -102], [262, -84], [290, -62], [309, -48]], 30), `llega andando: ${JSON.stringify(w.p.pos)}`); drop = Math.abs(w.p.pos.y - y); assert.ok(drop < 6); y = 0;
+  const w = new Trip(), g = w.prop('portcullis', 'valle'); w.put({ x: 210, y: 9, z: -108 }); assert.ok(!w.walk([[236, -108]], 7), 'cerrado'); w.g.props.open(g, w.g); w.put({ x: 180, y: 9, z: -108 }); let drop = 0, y = w.p.pos.y; w.run(0.1);
+  assert.ok(w.walk([[225, -108], [302, -107], [328, -102], [358, -84], [386, -62], [405, -48]], 30), `llega andando: ${JSON.stringify(w.p.pos)}`); drop = Math.abs(w.p.pos.y - y); assert.ok(drop < 6); y = 0;
 });
 /** Lo que pide una habilidad en el Valle. */
 const GATED = ['cripta', 'valle', 'vault-celda', 'sima', 'vault-grieta', 'vault-relojero', 'vault-duelista'], AIR = ['vigia', 'valdecuervo'];
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && p.kind !== 'anchor').map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.kind === 'relic' || p.kind === 'score' || p.kind === 'chest' || p.kind === 'gem' || p.kind === 'bounce' ? p.id : '·' }))].filter((s) => IN_VALLEY(s.o) && !wingAt(s.o)); // el castillo por dentro tiene sus propias pruebas
 test('Valle: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
-  const w = new Trip(); w.g.props.open(w.prop('portcullis', 'valle'), w.g); const ex = new Explorer(w.g).run({ x: 0, y: 8, z: -150 }), seen = spots(); assert.ok(seen.length > 25);
+  const w = new Trip(); w.g.props.open(w.prop('portcullis', 'valle'), w.g); const ex = new Explorer(w.g, around(480, 0)).run({ x: 256, y: 9, z: -108 }), seen = spots(); assert.ok(seen.length > 25);
   for (const { n, o, id } of seen) { if (AIR.includes(id) || n.startsWith('townbell')) continue; if (n.startsWith('bell')) { assert.ok(ex.near(o, 4, 6), n); continue; } const tight = id.startsWith('vault'), sealed = GATED.includes(id) || id.startsWith('garra-'); assert.equal(ex.near(o, tight ? 1.4 : 2.6, tight ? 1 : 2.4), !sealed, `${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN_VALLEY(o)) assert.ok(Math.abs((w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99) - o.y) < 0.35, 'flota: ' + o.name);
   for (const t of level.tables) if (IN_VALLEY(t) && !wingAt(t) && t.name !== 'Acueducto') { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); assert.ok(Math.max(...h) - Math.min(...h) < 0.6, 'mesa en cuesta: ' + t.name); }
   assert.ok(![...ex.reached].some((s) => s.y > 44), 'nadie trepa a las cumbres');
 });
 test('Valle: con las puertas abiertas se llega también a cripta, celda y sima', () => {
-  const w = new Trip(); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g).run({ x: 0, y: 8, z: -150 }); for (const { n, o, id } of spots()) if (GATED.includes(id)) assert.ok(ex.near(o), n);
+  const w = new Trip(); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g, around(480, 0)).run({ x: 256, y: 9, z: -108 }); for (const { n, o, id } of spots()) if (GATED.includes(id)) assert.ok(ex.near(o), n);
 });
 test('Alquimista: combo de frascos en arco que cae sobre el enemigo', () => {
   const w = new Trip(alq()), e = w.foe('treant', 9); e.state = 'chase'; w.tap('attack', 0.36).tap('attack', 0.36).tap('attack', 1.2); assert.equal(e.maxHp - e.hp, 9 + 9 + 15);
@@ -100,7 +100,7 @@ test('partidas de la fase 3: siguen valiendo y descubren el Valle aparte', () =>
   const old = JSON.parse(JSON.stringify(progress('amulet_agua', 'fase3'))); delete old.team; delete old.fogs; const d = readProgress(JSON.stringify(old))!; assert.deepEqual([d.team, d.fogs], [[], {}]); const w = new Trip(d); assert.deepEqual(w.p.team, ['espadachin', 'maga', 'artificiero']); w.run(1); assert.ok(w.s.visited('valle')); assert.ok(!d.fog.includes('1') || w.s.visited('brisaclara'));
 });
 test('mapa sin sitios vacíos: siempre hay algo a menos de 60 m en el Valle', () => {
-  const pts = [...level.tables, ...level.props.filter((p) => p.kind !== 'anchor'), ...level.npcs, ...level.arenas].filter(IN_VALLEY); let worst = 0; for (let x = 240; x < 530; x += 12) for (let z = -140; z < 140; z += 12) worst = Math.max(worst, Math.min(...pts.map((p) => Math.hypot(p.x - x, p.z - z)))); assert.ok(worst < 60, `hueco de ${worst.toFixed(0)} m`); assert.ok(VP.castle[0] > 500);
+  const pts = [...level.tables, ...level.props.filter((p) => p.kind !== 'anchor'), ...level.npcs, ...level.arenas].filter(IN_VALLEY); let worst = 0; for (let x = 280; x < 690; x += 12) for (let z = -180; z < 190; z += 12) worst = Math.max(worst, Math.min(...pts.map((p) => Math.hypot(p.x - x, p.z - z)))); assert.ok(worst < 60, `hueco de ${worst.toFixed(0)} m`); assert.ok(VP.castle[0] > 500);
 });
 test('fiereza del Valle: ven de lejos, se avisan, cargan y atacan de dos en dos; en otras tierras aprietan algo menos', () => {
   // Un lobo te ve a 22 m y levanta a su compañero, que está más lejos y no te ve.

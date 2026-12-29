@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { hash } from '../data/terrain.ts';
 import type { Building } from '../sim/level.ts';
 import type { StaticKit } from './static-kit.ts';
-import { rose, tangle } from './thorn-buildings.ts';
+import { bud, tangle } from './thorn-buildings.ts';
 
 const PI = Math.PI, STONE = '#8f8b95', DARK = '#6f6b78', TIMBER = '#6b4a35';
 /** Puente de piedra y tablones: dos arcos y un pilar en mitad del agua. */
@@ -19,6 +19,6 @@ function span(k: StaticKit, b: Building): void {
 }
 export function frontierBuilding(k: StaticKit, b: Building): boolean {
   if (b.type === 'spanbridge') { span(k, b); return true; }
-  if (b.type === 'thicket') { const s = b.s ?? 1, i = b.len ?? 0; k.at(b.x, b.y, b.z, b.yaw, s); tangle(k, 2.1, 1.5, 7, 0.2, i, true); for (let q = 0; q < 3; q++) { const a = hash(i, q + 3) * 6.28; if (hash(i, q + 9) > 0.45) rose(k, [Math.sin(a) * 2, 1.6 + hash(i, q) * 1.6, Math.cos(a) * 2], 0.34, [1.2, a, 0]); } return true; }
+  if (b.type === 'thicket') { const s = b.s ?? 1, i = b.len ?? 0; k.at(b.x, b.y, b.z, b.yaw, s); tangle(k, 2.1, 1.5, 6, 0.22, i, true, undefined, undefined, true); for (let q = 0; q < 3; q++) { const a = hash(i, q + 3) * 6.28; if (hash(i, q + 9) > 0.45) bud(k, [Math.sin(a) * 2, 1.6 + hash(i, q) * 1.6, Math.cos(a) * 2], 0.34, [1.2, a, 0]); } return true; }
   return false;
 }

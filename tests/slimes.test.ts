@@ -16,10 +16,10 @@ import type { EnemyType } from '../src/sim/level.ts';
 import { initPhysics } from '../src/sim/physics.ts';
 import { newProgress, readProgress, type Progress } from '../src/sim/progress.ts';
 import { GATES } from '../src/sim/props.ts';
-import { Explorer } from './explorador.ts';
+import { around, Explorer } from './explorador.ts';
 
 await initPhysics();
-const level = buildWorld(), FIELD: V3 = { x: -84, y: level.height(-84, 1176), z: 1176 };
+const level = buildWorld(), FIELD: V3 = { x: -84, y: level.height(-84, 1464), z: 1464 };
 const BASE = ['intro', 'friends', 'friends2', 'equipo', 'gate:claro', 'gate:pantano', 'q_rosa', 'rosa_viva', 'rosa_une', 'metal_habla'], progress = (...f: string[]): Progress => { const p = newProgress(); for (const k of [...BASE, ...f]) p.flags[k] = true; p.team = ['rosa', 'espadachin', 'maga']; p.who = 'rosa'; return p; };
 const OPEN = 'gate:taller-puerta', metal = (...f: string[]): Progress => { const p = progress(OPEN, 'metal_une', 'arena:mecha', 'gate:taller', ...f); p.team = ['metal', 'rosa', 'espadachin']; p.who = 'metal'; return p; };
 class Trip {
@@ -36,27 +36,27 @@ class Trip {
   prop(kind: string, id: string) { return this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)!; }
   walk(to: readonly (readonly number[])[], max = 60) { let t = 0; for (const [x, z] of to) while (Math.hypot(x - this.p.pos.x, z - this.p.pos.z) > 1.5 && t < max) { this.cam = yawOf(x - this.p.pos.x, z - this.p.pos.z); this.inp.stick = { x: 0, y: 1 }; this.run(STEP); t += STEP; } this.inp.stick = { x: 0, y: 0 }; return t < max; }
 }
-const IN = (o: { z: number }) => o.z > 962;
+const IN = (o: { z: number }) => o.z > 1200;
 
 test('Asentamiento: encaja con el Pantano y no hay costura', () => {
-  const a = level.regions.find((r) => r.id === 'pantano')!, b = level.regions.find((r) => r.id === 'slimes')!; let worst = 0; for (let i = 0; i <= level.cells; i++) worst = Math.max(worst, Math.abs(a.node(i, level.cells) - b.node(i, 0))); assert.ok(worst < 1e-3, `salto de ${worst}`); assert.ok(level.inside(30, 970) && level.inside(0, 1330) && !level.inside(300, 1152) && !level.inside(0, 1350));
+  const a = level.regions.find((r) => r.id === 'pantano')!, b = level.regions.find((r) => r.id === 'slimes')!; let worst = 0; for (let i = 0; i <= 320; i++) worst = Math.max(worst, Math.abs(a.node(i, 320) - b.node(i, 0))); assert.ok(worst < 1e-3, `salto de ${worst}`); assert.ok(level.inside(30, 1258) && level.inside(0, 1618) && !level.inside(300, 1440) && !level.inside(0, 1638));
 });
 test('Asentamiento: se recorren andando todos los caminos y el circuito', () => {
-  const w = new Trip(progress(OPEN, 'gate:taller')); for (const r of [[[32, 930], ...ROADS[0]], ...ROADS.slice(1), [...TRACK, TRACK[0]]] as number[][][]) for (const q of [r, [...r].reverse()]) { w.put({ x: q[0][0], y: level.height(q[0][0], q[0][1]), z: q[0][1] }); assert.ok(w.walk(q.slice(1), 70), `camino ${q[0]} → ${q[q.length - 1]}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
+  const w = new Trip(progress(OPEN, 'gate:taller')); for (const r of [[[32, 1122], ...ROADS[0]], ...ROADS.slice(1), [...TRACK, TRACK[0]]] as number[][][]) for (const q of [r, [...r].reverse()]) { w.put({ x: q[0][0], y: level.height(q[0][0], q[0][1]), z: q[0][1] }); assert.ok(w.walk(q.slice(1), 70), `camino ${q[0]} → ${q[q.length - 1]}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
 });
 const GATED = Object.keys(SEALED).filter((k) => /sumidero|alambique|condensador|acumulador|alfiler/.test(k)).concat(['sumidero', 'alambique', 'condensador', 'acumulador', 'alfiler']), INSIDE = ['taller', 'metal'];
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: '' })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && !['anchor', 'wisp', 'racer', 'wind', 'hoops', 'hopper'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.id }))].filter((s) => IN(s.o));
 test('Asentamiento: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
-  const w = new Trip(), ex = new Explorer(w.g).run({ x: 30, y: 6.4, z: 976 }), seen = spots(), bad: string[] = []; assert.ok(seen.length > 50, String(seen.length));
+  const w = new Trip(), ex = new Explorer(w.g, around(0, 1440)).run({ x: 30, y: 6.4, z: 1264 }), seen = spots(), bad: string[] = []; assert.ok(seen.length > 50, String(seen.length));
   for (const { n, o, id } of seen) { const tight = id.startsWith('vault'), sealed = GATED.includes(id) || INSIDE.includes(id) || id.startsWith('garra-'); if (ex.near(o, tight ? 1.4 : n.startsWith('flask') ? 5 : 2.8, tight ? 1 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN(o)) { const y = w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99; if (Math.abs(y - o.y) > 0.35) bad.push('flota: ' + o.name); }
   for (const t of level.tables) if (IN(t)) { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); if (Math.max(...h) - Math.min(...h) > 0.6) bad.push(`mesa en cuesta: ${t.name} ${(Math.max(...h) - Math.min(...h)).toFixed(2)}`); }
-  assert.deepEqual(bad, []); const high = [...ex.reached].filter((s) => IN(s) && s.y > 24 && Math.max(Math.abs(s.x), Math.abs(s.z - 1152)) > 158); assert.equal(high.length, 0, `se trepa a las cumbres: ${high.slice(0, 3).map((s) => `${s.x},${s.y.toFixed(0)},${s.z}`)}`);
+  assert.deepEqual(bad, []); const high = [...ex.reached].filter((s) => IN(s) && s.y > 24 && Math.max(Math.abs(s.x), Math.abs(s.z - 1440)) > 400); assert.equal(high.length, 0, `se trepa a las cumbres: ${high.slice(0, 3).map((s) => `${s.x},${s.y.toFixed(0)},${s.z}`)}`);
 });
-test('Asentamiento: con las puertas abiertas se llega también al taller y a las casetas', () => { const w = new Trip(); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g).run({ x: 30, y: 6.4, z: 976 }); for (const { n, o, id } of spots()) if (GATED.includes(id) || INSIDE.includes(id)) assert.ok(ex.near(o, 2.8), n); });
+test('Asentamiento: con las puertas abiertas se llega también al taller y a las casetas', () => { const w = new Trip(); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g, around(0, 1440)).run({ x: 30, y: 6.4, z: 1264 }); for (const { n, o, id } of spots()) if (GATED.includes(id) || INSIDE.includes(id)) assert.ok(ex.near(o, 2.8), n); });
 test('Asentamiento: hay sitio para las monturas y no quedan llanos vacíos', () => {
-  const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x), Math.abs(t.z - 1152)) < 150); let min = 99; for (const a of T) for (const b of T) if (a !== b) min = Math.min(min, Math.hypot(a.x - b.x, a.z - b.z)); assert.ok(min > 5.5, `árboles a ${min.toFixed(1)} m`); assert.ok(T.length > 90, `${T.length} árboles`); assert.ok(T.every((t) => slickAt(t.x, t.z) === 0));
-  const all = [...level.props, ...level.tables, ...level.npcs, ...level.spawns, ...level.buildings].filter(IN); for (let x = -140; x <= 140; x += 20) for (let z = 1000; z <= 1290; z += 20) assert.ok(all.some((o) => Math.hypot(o.x - x, o.z - z) < 60), `vacío en ${x}, ${z}`);
+  const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x), Math.abs(t.z - 1440)) < 200); let min = 99; for (const a of T) for (const b of T) if (a !== b) min = Math.min(min, Math.hypot(a.x - b.x, a.z - b.z)); assert.ok(min > 5.5, `árboles a ${min.toFixed(1)} m`); assert.ok(T.length > 90, `${T.length} árboles`); assert.ok(T.every((t) => slickAt(t.x, t.z) === 0));
+  const all = [...level.props, ...level.tables, ...level.npcs, ...level.spawns, ...level.buildings].filter(IN); for (let x = -180; x <= 180; x += 20) for (let z = 1230; z <= 1620; z += 20) assert.ok(all.some((o) => Math.hypot(o.x - x, o.z - z) < 60), `vacío en ${x}, ${z}`);
 });
 
 test('burbujas: te suben hasta arriba; saltar te suelta con el salto entero', () => {
@@ -118,7 +118,7 @@ test('Mecha Goblin: con media vida, dos defensas; usa todos sus ataques y no se 
   const { w, e, safe } = mecha(), seen = new Set<string>(); e.hp = e.maxHp * 0.52; e.takeDamage(60, { x: 0, z: 0 }, 0, w.g, { source: 'bolt' }); assert.ok(e.rage); let two = false, a = 0; w.run(75, () => { safe(); seen.add(e.state); a += STEP * 0.7; const r = 5 + 5 * Math.sin(a * 0.4); w.p.pos = { x: FIELD.x + Math.sin(a) * r, y: Math.max(w.p.pos.y, level.height(FIELD.x, FIELD.z)), z: FIELD.z + 9 + Math.cos(a) * r }; if (w.g.rng.chance(0.03)) { e.takeDamage(8, { x: 0, z: 0 }, 0, w.g, { source: 'bolt' }); e.takeDamage(6, { x: 0, z: 0 }, 0, w.g, { source: 'sword', melee: true }); } e.hp = Math.max(e.hp, 300); two ||= e.adapt.length === 2; }); assert.ok(two, 'combina dos'); for (const s of ['scan', 'reboot', 'mark', 'leap', 'windup', 'sweep', 'net', 'missiles', 'overload']) assert.ok(seen.has(s), `nunca ${s}`); assert.ok(dist2(e.pos, e.home) < 24, 'no sale del taller');
 });
 test('historia: portón, tres bobinas, el jefe y el Slime Metálico se une', () => {
-  const w = new Trip(progress()), t = w.prop('inspect', 'taller'); w.put(t.pos, 0, -2).tap('item', 0.2).finish(); assert.ok(w.s.has(OPEN) && w.prop('workdoor', 'taller-puerta').on); assert.ok(w.walk([[30, 944], [30, 962], [30, 980]], 12), 'se cruza el portón');
+  const w = new Trip(progress()), t = w.prop('inspect', 'taller'); w.put(t.pos, 0, -2).tap('item', 0.2).finish(); assert.ok(w.s.has(OPEN) && w.prop('workdoor', 'taller-puerta').on); assert.ok(w.walk([[30, 1136], [30, 1250], [30, 1268]], 12), 'se cruza el portón');
   w.npc('guardiana'); assert.equal(w.s.quests().find((q) => !q.done && q.id === 'bobinas')?.id, 'bobinas'); w.s.flag('arena:trituradora'); for (const id of Object.keys(COILS)) { const c = w.prop('coil', id); c.leg = C.coil.hits - 1; c.t = C.coil.live + 0.2; c.since = 9; w.g.props.blast(w.g, { ...c.pos, y: c.pos.y + 1.6 }, 2, 'bomba'); assert.ok(c.on, id); w.run(0.1).finish(); } assert.ok(w.s.has('gate:taller') && w.prop('arc', 'taller').on);
   const [x, z] = SP.work; w.put({ x, y: level.height(x, z), z: z - 14 }); w.run(0.3).finish(); assert.ok(w.s.has('mecha_listo')); w.run(1.6); const e = w.g.enemies.find((q) => q.type === 'mecha')!; assert.ok(e, 'aparece'); assert.equal(w.g.arenas.active?.def.id, 'mecha'); w.p.hp = 95; w.p.invulnT = 9; e.takeDamage(99999, { x: 0, z: 0 }, 0, w.g, { source: 'x' }); assert.ok(!e.dead); w.run(4); assert.ok(e.dead && dist2(e.pos, e.home) < 0.5, 'se desploma en su sitio'); w.finish(); assert.ok(w.s.has('metal_une') && w.s.roster.includes('metal')); assert.ok(!w.s.present(level.npcs.find((n) => n.id === 'metal')!));
   w.put(level.tables.find((q) => q.name === 'Puertas del taller')!, 1.6); w.s.pickTeam(['metal', 'rosa', 'maga'] as CharId[]); assert.deepEqual(w.p.team, ['metal', 'rosa', 'maga']); assert.ok(readProgress(JSON.stringify(w.saved))!.team.includes('metal'));

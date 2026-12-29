@@ -18,7 +18,7 @@ import { Projectile } from '../src/sim/projectile.ts';
 import { Explorer } from './explorador.ts';
 
 await initPhysics();
-const level = buildWorld(), GATE: V3 = { x: 531, y: 36, z: 81 }, at = fromKeep;
+const level = buildWorld(), GATE: V3 = { x: 627, y: 36, z: 81 }, at = fromKeep;
 const start = (id: string, ...f: string[]): Progress => { const p = trialProgress(TRIALS.find((t) => t.id === id)!); for (const k of f) p.flags[k] = true; return p; }, inside = (...f: string[]) => start('castillo', 'gate:castillo', 'castillo_visto', ...f), mine = (...f: string[]) => start('relojero', ...f);
 class Trip {
   g: Game; inp = new FakeInput(); ev: string[] = []; cam = 0;
@@ -116,7 +116,7 @@ test('Relojero: cada golpe se repite, la burbuja frena enemigos y disparos y det
 test('Relojero: marca y retroceso; aguja que rebota en el suelo; engranaje con estela', () => {
   const w = new Trip(mine(), false, ROOM), p0 = { ...w.p.pos }; w.tap('special', 0.2); assert.ok(me(w).mark); w.cam = Math.PI; w.inp.stick = { x: 0.6, y: 0.8 }; w.run(1); w.inp.stick = { x: 0, y: 0 }; assert.ok(dist2(w.p.pos, p0) > 4); w.tap('special', 0.1); assert.ok(dist3(w.p.pos, p0) < 0.4, 'vuelve'); assert.ok(me(w).markCd > 4); assert.ok(w.ev.includes('rewind')); w.tap('special', 0.1); assert.ok(!me(w).mark, 'enfría'); w.run(5.2); w.tap('special', 0.1); assert.ok(me(w).mark); w.run(5.2); assert.ok(!me(w).mark, 'caduca');
   w.put(ROOM); w.tap('jump', 0.25); w.inp.hold('focus'); w.run(STEP * 2); w.inp.tap('attack'); let up = false; w.run(1, () => { up ||= w.p.vel.y > 14 && w.ev.includes('tick:aguja'); }); w.inp.hold('focus', false); assert.ok(up, 'rebota en el suelo');
-  const r = new Trip(mine(), false, { x: 516, y: 30, z: 62 }); r.put({ x: 531, y: 36, z: 84 }); r.g.player.yaw = 0; assert.ok(me(r).superDash(r.g, -Math.PI / 2)); r.cam = -Math.PI / 2; r.inp.stick = { x: 0, y: 1 }; const x0 = r.p.pos.x; r.run(0.6); assert.ok(x0 - r.p.pos.x > 9, 'corre'); assert.ok(me(r).wake.length > 4, 'deja estela'); const e = r.g.spawn({ type: 'wolf', x: me(r).wake[1].x, y: me(r).wake[1].y, z: me(r).wake[1].z }); r.run(0.1); assert.ok(e.slowT > 0, 'la estela frena'); r.inp.stick = { x: 0, y: 0 }; r.run(0.6); assert.ok(!me(r).gear);
+  const r = new Trip(mine(), false, { x: 612, y: 30, z: 62 }); r.put({ x: 627, y: 36, z: 84 }); r.g.player.yaw = 0; assert.ok(me(r).superDash(r.g, -Math.PI / 2)); r.cam = -Math.PI / 2; r.inp.stick = { x: 0, y: 1 }; const x0 = r.p.pos.x; r.run(0.6); assert.ok(x0 - r.p.pos.x > 9, 'corre'); assert.ok(me(r).wake.length > 4, 'deja estela'); const e = r.g.spawn({ type: 'wolf', x: me(r).wake[1].x, y: me(r).wake[1].y, z: me(r).wake[1].z }); r.run(0.1); assert.ok(e.slowT > 0, 'la estela frena'); r.inp.stick = { x: 0, y: 0 }; r.run(0.6); assert.ok(!me(r).gear);
 });
 test('Relojero: entra, sale y convive con el relevo; su ficha y su voz existen', () => {
   const w = new Trip(mine(), false, ROOM); w.tap('special', 0.1); w.tap('swap', 0.5); assert.notEqual(w.p.who, 'relojero'); w.run(4); w.inp.tap('char1'); w.run(1.2); assert.equal(w.p.who, 'relojero'); w.run(6); assert.ok(!me(w).mark && !me(w).echoes.length);

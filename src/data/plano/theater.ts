@@ -154,7 +154,7 @@ function house(o: Parts, height: (x: number, z: number) => number): void {
   block(0, 0.6, -5.1, 1.6, 1.6, 0.9);
   for (const [x, y, z, w, h, d] of [[-7.4, 0, 28.6, 3, 1.1, 1.2], [-9, TL.pit, -23, 3, 2.4, 2], [-11, TL.pit, -12, 2.4, 2.4, 3], [9, TL.pit, -9, 3.4, 2, 2.4], [-10, TL.pit, 2, 3, 2.6, 3], [10, TL.pit, 5, 2.6, 2.6, 2.6], [1.6, TL.pit, 10, 2.4, 1.5, 2.4], [-6.4, TL.pit, 14, 3, 1.5, 2], [-20, 0, -24.6, 5, 5, 0.8], [-20, 0, -8, 5, 5, 0.8], [18.4, 0, -26, 3.4, 1, 1.2], [18, 0, 16.6, 3.4, 1.2, 1]] as const) block(x, y, z, w, h, d);
   // --- Enemigos ---
-  guard('mascara', 5, 3.4, 23); guard('marioneta', -4, 0, 21);
+  guard('mascara', -6.5, 3.4, 22); guard('marioneta', -4, 0, 21);
   guard('marioneta', -22, 0, -5, { camp: 'w2' }); guard('marioneta', -19, 0, -13, { camp: 'w2' }); guard('payaso', -23, 0, -21, { camp: 'w2' });
   guard('sombra', -21, TL.box, -24, { camp: 'w3' }); guard('payaso', -20, TL.box, -4, { camp: 'w3' }); guard('mascara', -22, TL.box + 2, -16, { camp: 'w3' }); guard('marioneta', -25, TL.box, 8, { camp: 'w3' });
   guard('payaso', -5, TL.pit, -24, { camp: 'w4' }); guard('payaso', 3, TL.pit, -10, { camp: 'w4' }); guard('sombra', 0, TL.pit, 2, { camp: 'w4' }); guard('payaso', -9, TL.pit, 8, { camp: 'w4' }); guard('mascara', 7, TL.pit + 3, 11, { camp: 'w4' }); guard('marioneta', 10, TL.pit, 12, { camp: 'w4' });

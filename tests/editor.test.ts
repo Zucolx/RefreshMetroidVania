@@ -14,9 +14,13 @@ const play = (list: Extra[]) => { const p = newProgress(); for (const f of ['int
 
 test('el editor descarta datos rotos y limita los valores', () => {
   assert.deepEqual(readExtras('no es json'), []); assert.deepEqual(readExtras('{"a":1}'), []); assert.deepEqual(readExtras('[null, 3, {"k":"dragon","x":1,"y":1,"z":1}, {"k":"oak","x":"1","y":0,"z":0}]'), []);
-  const [a, b] = readExtras(JSON.stringify({ extras: [{ id: 'x', k: 'stone', x: 9999, y: 2, z: 0, p: { w: 500, h: -3 } }, { id: 'x', k: 'sign', x: 0, y: 0, z: 0, text: '<img src=x onerror=alert(1)>hola' }] }));
-  assert.equal(a.x, 569); assert.deepEqual(a.p, { w: 24, h: 0.4, d: 4 }); assert.notEqual(a.id, b.id); assert.ok(!/[<>&]/.test(b.text!));
+  const [a, b] = readExtras(JSON.stringify({ map: 2, extras: [{ id: 'x', k: 'stone', x: 9999, y: 2, z: 0, p: { w: 500, h: -3 } }, { id: 'x', k: 'sign', x: 0, y: 0, z: 0, text: '<img src=x onerror=alert(1)>hola' }] }));
+  assert.ok(a.x > 1150 && a.x < 1200 && base.inside(a.x, a.z), 'lo de fuera se queda en la orilla'); assert.deepEqual(a.p, { w: 24, h: 0.4, d: 4 }); assert.notEqual(a.id, b.id); assert.ok(!/[<>&]/.test(b.text!));
   assert.equal(readExtras(JSON.stringify(Array.from({ length: LIMIT + 50 }, () => ({ k: 'oak', x: 0, y: 0, z: 0 })))).length, LIMIT);
+});
+test('las piezas puestas en el mapa antiguo viajan con su tierra, una sola vez', () => {
+  const old = readExtras(JSON.stringify([{ id: 'v', k: 'oak', x: 384, y: 5, z: 0 }, { id: 'b', k: 'oak', x: 20, y: 5, z: -60 }])); assert.deepEqual(old.map((e) => [e.x, e.z]), [[480, 0], [20, -60]]);
+  assert.deepEqual(readExtras(JSON.stringify(packExtras(old))), old);
 });
 test('guardar y leer no cambia nada', () => { const l = PIECES.map((p, i) => piece(p.k, { id: 'k' + i, yaw: 1.2 })); assert.deepEqual(readExtras(JSON.stringify(packExtras(l))), l); });
 test('todas las piezas entran en el nivel y la partida arranca y avanza con ellas', () => {

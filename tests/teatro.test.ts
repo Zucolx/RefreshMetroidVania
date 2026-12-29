@@ -21,7 +21,7 @@ import { Projectile } from '../src/sim/projectile.ts';
 import { Explorer } from './explorador.ts';
 
 await initPhysics();
-const level = buildWorld(), at = fromTheater, GATE: V3 = { x: 586, y: 36, z: 82 }, STAGE = at(0, TL.stage, -11), HALL = at(0, 0, 8);
+const level = buildWorld(), at = fromTheater, GATE: V3 = { x: 778, y: 36, z: 82 }, STAGE = at(0, TL.stage, -11), HALL = at(0, 0, 8);
 const start = (id: string, ...f: string[]): Progress => { const p = trialProgress(TRIALS.find((t) => t.id === id)!); for (const k of f) p.flags[k] = true; return p; }, inside = (...f: string[]) => start('teatro', 'entrada', 'gate:teatro', 'teatro_visto', ...f), mine = (...f: string[]) => start('titiritero', ...f);
 class Trip {
   g: Game; inp = new FakeInput(); ev: string[] = []; cam = 0;
@@ -41,7 +41,7 @@ class Trip {
   act(id: string) { const a = at(-8, TL.stage, -7.2); this.put(a); this.run(0.2); this.put(STAGE); this.run(1.8); assert.equal(this.g.arenas.active?.def.id, id); return this; }
   sweep(max = 14) { for (let n = 0; this.g.arenas.active && n < max * 10; n++) { for (const e of this.g.enemies) if (!e.dead) { e.hp = 1; e.takeDamage(99, { x: 0, z: 0 }, 0, this.g, { source: 'bomba' }); } this.run(0.1); } return this; }
 }
-const TERR = (o: { x: number; z: number }) => o.x > 576 && Math.abs(o.z) < 192, explore = (d: Progress, open: string[] | 'todo' = []) => { const g = new Game({ level, enemies: false, progress: d }); for (const o of g.props.list) if (GATES.has(o.def.kind) && !o.on && TERR(o.def) && (open === 'todo' || open.includes(o.def.id))) g.props.open(o, g); return new Explorer(g, (x, z) => x > 560 && x < 960 && Math.abs(z) < 188).run(GATE); };
+const TERR = (o: { x: number; z: number }) => o.x > 740 && Math.abs(o.z) < 240, explore = (d: Progress, open: string[] | 'todo' = []) => { const g = new Game({ level, enemies: false, progress: d }); for (const o of g.props.list) if (GATES.has(o.def.kind) && !o.on && TERR(o.def) && (open === 'todo' || open.includes(o.def.id))) g.props.open(o, g); return new Explorer(g, (x, z) => x > 560 && x < 960 && Math.abs(z) < 188).run(GATE); };
 const HIGH = new Set(['spot', 'rope', 'trapdoor']);
 
 test('avenida y teatro: con todo abierto se llega a cada cosa; nadie sube a las cumbres ni cae fuera', () => {
@@ -155,7 +155,7 @@ test('telar pega y ata; el ancla rebota en el suelo, en enemigos y en pinchos; l
   const v = new Trip(mine(), false, STAGE); v.g.projectiles.push(new Projectile({ kind: 'web', owner: 'enemy', pos: { ...v.p.center, x: v.p.center.x + 2 }, vel: { x: -14, y: 0, z: 0 }, radius: 0.4, damage: 0, range: 20 })); v.run(0.4); assert.equal(v.p.webT, 0); assert.ok(v.k.glides);
 });
 test('hilos tendidos: al esprintar a tope deja seda que corta y ata a quien la cruza', () => {
-  const w = new Trip(mine(), false, { x: 640, y: level.height(640, 66), z: 66 }); w.p.amulets.clear(); w.cam = 1.9; w.inp.stick = { x: 0, y: 1 }; w.tap('dash', 0.9); assert.ok(w.p.sprinting); w.tap('dash', 0.7); assert.ok(w.k.strands.length > 3, `${w.k.strands.length}`); const s = w.k.strands[w.k.strands.length - 1], e = w.g.spawn({ type: 'marioneta', x: (s.a.x + s.b.x) / 2, y: s.a.y - 0.7, z: (s.a.z + s.b.z) / 2 }); C.enemies.frozen = true; const hp = e.hp; w.run(0.2); assert.ok(e.hp < hp && e.silk); w.inp.stick = { x: 0, y: 0 }; w.run(2.4); assert.equal(w.k.strands.length, 0);
+  const w = new Trip(mine(), false, { x: 832, y: level.height(832, 66), z: 66 }); w.p.amulets.clear(); w.cam = 1.9; w.inp.stick = { x: 0, y: 1 }; w.tap('dash', 0.9); assert.ok(w.p.sprinting); w.tap('dash', 0.7); assert.ok(w.k.strands.length > 3, `${w.k.strands.length}`); const s = w.k.strands[w.k.strands.length - 1], e = w.g.spawn({ type: 'marioneta', x: (s.a.x + s.b.x) / 2, y: s.a.y - 0.7, z: (s.a.z + s.b.z) / 2 }); C.enemies.frozen = true; const hp = e.hp; w.run(0.2); assert.ok(e.hp < hp && e.silk); w.inp.stick = { x: 0, y: 0 }; w.run(2.4); assert.equal(w.k.strands.length, 0);
 });
 test('el cerrojo del taller: un tirón de seda por la rendija lo descorre; nadie más puede', () => {
   const w = new Trip(mine()), o = w.prop('cerrojo', 'taller-titere'); w.put(o.pos, -2, 0); if (roomAt(w.p.pos) !== 'ensayo') w.put(o.pos, 2, 0); w.tap('special', 0.3); assert.ok(o.on && w.s.has('gate:taller-titere')); const ex = explore(mine('gate:taller-titere')); assert.ok(ex.near(level.props.find((p) => p.kind === 'chest' && p.id === 'taller-titere')!, 2.6));

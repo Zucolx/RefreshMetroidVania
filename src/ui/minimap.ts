@@ -69,7 +69,7 @@ export class Minimap {
     const A = g.arenas.active?.def; if (A) { const q = at(A); x.beginPath(); x.arc(q.x, q.y, A.r * s, 0, 7); x.strokeStyle = '#c5a059'; x.lineWidth = 2.5; x.stroke(); }
     const known = (o: { x: number; z: number }) => { const R = L.region(o.x, o.z); return !!R && this.art.known(R, o.x, o.z); };
     if (s0.data.rests.length > 1) for (const o of L.props) if (o.kind === 'chest' && near(o) && !s0.data.taken['chest:' + o.id] && known(o)) { const q = at(o); x.fillStyle = '#c5a059'; x.strokeStyle = '#3a2a24'; x.lineWidth = 1.5; x.fillRect(q.x - 4, q.y - 3, 8, 6); x.strokeRect(q.x - 4, q.y - 3, 8, 6); }
-    for (const o of L.tables) if (near(o)) { if (s0.data.rests.includes(o.name)) rhomb(at(o), 6.5, '#7a1c33', '#c5a059'); else if (known(o)) rhomb(at(o), 5, '#9aa0aa', '#1e1e1e', 1.5); }
+    for (const o of L.tables) if (near(o)) { if (s0.data.rests.includes(o.name)) rhomb(at(o), 6.5, '#ffd84a', '#2f86c4', 2.5); else if (known(o)) rhomb(at(o), 5.5, '#2f86c4', '#12304a', 1.5); }
     for (const e of g.threats) if (near(e.pos)) dot(at(e.pos), e.radius > 1.1 ? 6 : 3.6, '#e0304a', '#fff', 1.4);
     // Hacia dónde mira la cámara, y tú
     x.save(); x.rotate(arrowTurn(view, a)); const f = x.createRadialGradient(0, 0, 4, 0, 0, R0 * 0.62); f.addColorStop(0, 'rgba(255,255,255,.75)'); f.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = f; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R0 * 0.62, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); x.fill(); x.restore();

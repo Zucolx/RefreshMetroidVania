@@ -96,7 +96,7 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
   panadero: [
     [(h) => h('amulet_viento'), ['¡Vuelve a girar! ¿Lo oyes? Ese crujido es pan para todo el invierno.', 'Dicen que quien escucha la brisa aprende a caer despacio. Tú pareces haberla escuchado bien.']],
     [(h) => h('equipo'), ['¿Has visto el molino? Lleva dos días parado. Sin viento no hay harina, y sin harina no hay pan.', 'La brisa nace en lo alto del Peñón del Viento, justo detrás. Los viejos dejaron anillas de hierro para subir, pero ya nadie sabe usarlas.', 'Aunque ese amigo tuyo de la cadena… quizá él sí.']],
-    [() => true, ['Pan recién hecho. En cada mesa de descanso del camino dejamos pan y zumo para los que viajan.', 'Siéntate, come, y volverás allí si algo sale mal. Es lo poco que podemos hacer por quienes se arriesgan.']],
+    [() => true, ['Pan recién hecho. Junto a cada cristal del camino dejamos pan y zumo para los que viajan.', 'Siéntate, come, y volverás allí si algo sale mal. Es lo poco que podemos hacer por quienes se arriesgan.']],
   ],
   guardia: [
     [(h) => h('campana_puesta'), ['La he oído. Desde aquí, con el viento a favor. Una campana en Valdecuervo, después de tanto tiempo.', 'Mi padre era de allí. No le gustaba hablar de ello. Creo que hoy habría dicho algo.']],
@@ -219,6 +219,9 @@ export const LETTERS = [
 /** Tesoros que se ganan hablando: se suman al recuento. */
 export const GIFTS = { heart: 4, gem: 6 };
 export const TIPS: Record<string, string> = {
+  cristal: 'Un cristal despierto aleja a los monstruos y a sus disparos. Siéntate a su mesa para recuperar fuerzas: los que te perseguían vuelven a su sitio.',
+  mirada: 'Los enemigos con una pupila encima están bajo la mirada del Ojo. Se puede explorar así, pero duele. En {menu}, Amuletos, verás quién da cada bendición.',
+  bendicion: 'Con la bendición de una tierra, sus enemigos vuelven a ser los de siempre. Las tienes todas en {menu}, Amuletos.',
   gato: '¡El Gato te ha visto! Solo caza a ras de suelo: métete en un agujero, súbete a un mueble o corre con {dash}. Desde lo alto no te mira.',
   gatojefe: 'Cuando le brille la zarpa, ataca: tres paradas seguidas lo tumban. A media vida apaga las velas: mira dónde se encienden los ojos y para el salto.',
   ovillo: 'Un golpe manda rodando el ovillo. Si pasa cerca del Gato mientras acecha, se le olvida todo lo demás.',
@@ -327,8 +330,8 @@ export const TIPS: Record<string, string> = {
   agujas: 'El Conde ha clavado su espada en el centro: dos agujas de luz barren la sala. Salta por encima cuando lleguen. Al acabar se queda sin cuerda.',
   relojero: 'Relojero: cada golpe de su llave se repite un instante después. {special} deja una marca; vuelve a pulsarla y regresas a ella. Mantén {attack} y suelta para abrir una burbuja de tiempo lento.',
   burbujaT: 'Dentro de la burbuja, los enemigos y sus disparos van despacio. También detiene los mecanismos que no dejan pasar.',
-  hablar: 'Acércate a alguien y pulsa {item} para hablar. Las mesas sirven para descansar y guardar.',
-  mapa: 'Pulsa {menu} para ver el mapa. Desde él puedes viajar a cualquier mesa en la que te hayas sentado.',
+  hablar: 'Acércate a alguien y pulsa {item} para hablar. Los cristales azules se despiertan al tocarlos: junto a ellos se descansa y se guarda.',
+  mapa: 'Pulsa {menu} para ver el mapa. Desde él puedes viajar a cualquier cristal que hayas despertado.',
   bosque: 'En combate el enfoque apunta solo. Toca {focus} para fijar a un enemigo concreto. Los arbustos con bayas amarillas están vivos.',
   arana: 'Las telarañas te frenan: corta con {attack} para soltarte. La explosión ({boom}) espanta a las arañas.',
   hada: 'El hada blanca te roba maná. Cae de un solo golpe, si la alcanzas.',

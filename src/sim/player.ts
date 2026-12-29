@@ -373,7 +373,7 @@ export class Player extends Actor {
     if (!g.story) return;
     // Se sienta en el taburete más cercano, mirando a la mesa.
     const seats = SEATS.map((a) => ({ x: t.x + Math.sin(a + t.yaw) * SEAT_R, z: t.z + Math.cos(a + t.yaw) * SEAT_R })), s = seats.sort((a, b) => dist2(a, this.pos) - dist2(b, this.pos))[0];
-    this.halt(g); this.resting = t; this.restT = 0; this.pos = { x: s.x, y: g.physics.ground(s.x, this.pos.y + 1, s.z, 4)?.y ?? this.pos.y, z: s.z }; this.yaw = yawOf(t.x - s.x, t.z - s.z);
+    g.settleDown(); this.halt(g); this.resting = t; this.restT = 0; this.pos = { x: s.x, y: g.physics.ground(s.x, this.pos.y + 1, s.z, 4)?.y ?? this.pos.y, z: s.z }; this.yaw = yawOf(t.x - s.x, t.z - s.z);
     g.story.rested(t);
   }
   private updateRest(dt: number, g: Game, f: InputFrame): void {
@@ -503,7 +503,7 @@ export class Player extends Actor {
 
   hurt(dmg: number, from: V3, g: Game, o: { projectile?: boolean; /** Quema: el amuleto de magma lo rebaja. */ fire?: boolean; attacker?: Enemy; /** Quién lo ha lanzado. */ shooter?: Enemy } = {}): HurtResult {
     if (this.dead || this.cart || this.dashT > 0 || this.kit.invulnerable() || o.attacker && (this.kit.ethereal || o.attacker.charmT > 0)) return 'ignored';
-    dmg = Math.max(1, Math.round(dmg * this.kit.takenMult() * (o.fire && this.amulets.has('magma') ? 0.5 : 1)));
+    dmg = Math.max(1, Math.round(dmg * ((o.attacker ?? o.shooter)?.cursed ? C.gaze.hit : 1) * this.kit.takenMult() * (o.fire && this.amulets.has('magma') ? 0.5 : 1)));
     const dx = this.pos.x - from.x, dz = this.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
     const shoved = (v: number) => { if (o.attacker) { o.attacker.vel.x -= dx / d * v; o.attacker.vel.z -= dz / d * v; } };
     if (this.shieldT > 0) { shoved(10); g.emit('block', from); if (this.amulets.has('espinas')) this.bristle(g, o.attacker ?? o.shooter); return 'blocked'; }

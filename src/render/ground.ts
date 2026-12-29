@@ -252,6 +252,7 @@ export class Ground {
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; return [m, g];
   }
 
+  /** Lo propio de esta tierra en la gráfica: relieve y pintura. */ get textures(): THREE.Texture[] { return [this.height, this.U.uMap.value as THREE.Texture | null].filter((t): t is THREE.Texture => !!t); }
   quality(q: string): void {
     this.level = q; if (!this.grassGeo) return;
     const k = q === 'alta' ? 1 : q === 'media' ? 0.55 : 0.2; this.grassGeo.instanceCount = Math.floor(9600 * k); this.flowerGeo.instanceCount = Math.floor(960 * k); this.U.uR.value = q === 'alta' ? 23 : q === 'media' ? 20 : 15;

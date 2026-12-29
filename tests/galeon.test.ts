@@ -85,7 +85,7 @@ test('timón: el Corazón del Mar os deja en tierra firme en cada destino', () =
 });
 
 // --- Sunny en el equipo ---
-const K = (w: Trip) => w.p.kits.sunny as Sunny, FIELD: V3 = { x: -686, y: 4.6, z: -374 };
+const K = (w: Trip) => w.p.kits.sunny as Sunny, FIELD: V3 = { x: -686, y: 4.6, z: -422 };
 test('Sunny jugable: la espada encadena, el aspa golpea dos veces y el parry funciona', () => {
   const w = new Trip(mine(), false, FIELD), e = w.foe<Enemy>('treant', 0, 1.9); e.hp = e.maxHp = 900; for (let i = 0; i < 3; i++) { w.tap('attack', 0.42); } const a = 900 - e.hp; assert.ok(a >= 2 * C.sunny.damage1 + C.sunny.damage3 - 1, `combo: ${a}`); e.pos.x = w.p.pos.x; e.pos.z = w.p.pos.z + 1.9; const h = e.hp; w.run(0.6); w.hold('attack', 0.8); w.run(0.5); assert.ok(h - e.hp >= 2 * C.sunny.crossDamage, `aspa: ${h - e.hp}`);
 });
@@ -97,7 +97,7 @@ test('Sunny jugable: planea con el loro sin amuleto, y al entrar en combate el l
   const d = mine(); d.off = ['viento']; const w = new Trip(d, false, FIELD); w.tap('jump', 0.25); w.inp.hold('jump'); let flew = false; w.run(1.1, () => { flew ||= w.p.gliding; }); assert.ok(flew, 'planea'); w.inp.hold('jump', false); w.run(1.5); const e = w.foe<Enemy>('treant', 3, 4), h = e.hp; w.p.swapTo(w.g, 'maga'); w.run(4); w.p.swapTo(w.g, 'sunny'); w.run(2.2); assert.ok(h - e.hp >= C.sunny.parrotDamage, `loro: ${h - e.hp}`);
 });
 test('Sunny jugable: la ola cruza la bahía sin amuleto de las mareas y arrastra a quien pille', () => {
-  const d = mine(); d.off = ['mareas']; const w = new Trip(d, false, { x: -760, y: 2.6, z: -384 }); assert.ok(!w.p.tides); w.cam = yawOf(-1, -0.45); w.inp.stick = { x: 0, y: 1 }; w.p.sprinting = true; w.p.kit.superDash(w.g, w.cam); let wet = 0; w.run(3, () => { if (surface(level, w.p.pos.x, w.p.pos.z) > -1 && (w.g.physics.ground(w.p.pos.x, w.p.pos.y + 0.5, w.p.pos.z, 1.6)?.y ?? -9) < -0.5) wet += STEP; assert.ok(w.p.swim === null, 'no se hunde'); }); assert.ok(wet > 1.5, `${wet.toFixed(1)} s sobre el mar`);
+  const d = mine(); d.off = ['mareas']; const w = new Trip(d, false, { x: -760, y: 2.6, z: -432 }); assert.ok(!w.p.tides); w.cam = yawOf(-1, -0.45); w.inp.stick = { x: 0, y: 1 }; w.p.sprinting = true; w.p.kit.superDash(w.g, w.cam); let wet = 0; w.run(3, () => { if (surface(level, w.p.pos.x, w.p.pos.z) > -1 && (w.g.physics.ground(w.p.pos.x, w.p.pos.y + 0.5, w.p.pos.z, 1.6)?.y ?? -9) < -0.5) wet += STEP; assert.ok(w.p.swim === null, 'no se hunde'); }); assert.ok(wet > 1.5, `${wet.toFixed(1)} s sobre el mar`);
 });
 test('Sunny jugable: se guarda y se carga en el equipo, y el retroceso hacia abajo solo vale una vez por salto', () => {
   const w = new Trip(mine(), false, FIELD); w.s.save(); assert.equal(readProgress(JSON.stringify(w.s.data))!.who, 'sunny'); w.tap('special', 0.5); w.tap('jump', 0.3); w.inp.hold('focus'); w.tap('attack', 0.05); const v = w.p.vel.y; w.run(0.4); w.tap('attack', 0.05); assert.ok(v > 8, `sube: ${v}`); assert.ok(w.p.vel.y < 4, 'la segunda ya no'); w.inp.hold('focus', false); void Projectile;

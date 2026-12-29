@@ -55,7 +55,7 @@ export class Enemy extends Actor {
   /** Lo que era antes de ser rana. */
   origin: Spawn['type'] | null = null;
   /** Poseído por la mirada del Ojo: aguanta más y lanza esquirlas. */
-  possessed = false; /** Lleva encima la pupila del Ojo. */ get haunted(): boolean { return this.possessed; } private shardT = 2;
+  possessed = false; /** Lleva encima la pupila del Ojo. */ get haunted(): boolean { return this.possessed || this.cursed; } /** El Ojo mira esta tierra y quien la pisa no lleva su bendición: aguanta y pega mucho más. */ cursed = false; /** Tierra en la que vive, y su fiereza de siempre. */ homeland = ''; calmFierce: Fierce = CALM; private shardT = 2;
   possess(): void { this.possessed = true; this.hp = this.maxHp = Math.round(this.maxHp * C.possessed.hpMult); }
   private haunt(dt: number, g: Game): void {
     const P = C.possessed, p = g.player; this.shardT -= dt; if (this.shardT > 0) return; if (p.dead || this.concealed || g.story?.busy || !this.seesPlayer(g, P.shardRange)) { this.shardT = 0.4; return; }
@@ -150,6 +150,7 @@ export class Enemy extends Actor {
   takeDamage(dmg: number, dir: Dir, knock: number, g: Game, o: DamageOpts): void {
     if (this.dead) return;
     if (o.source !== 'seed' && o.source !== 'flung') dmg = Math.round(dmg * g.player.power * (this.iceT > 0 ? C.painter.shatter : 1));
+    if (this.cursed) dmg = Math.max(1, Math.round(dmg * C.gaze.guard));
     if (o.source === 'brocha' || o.source === 'paint' || o.source === 'pintura') this.paintT = 6;
     this.hp -= dmg;
     if (o.source !== 'drenaje') this.flash = 0.12; this.showHp = 4;
