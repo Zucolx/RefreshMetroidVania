@@ -89,7 +89,7 @@ Las siete tierras del este miden 480 m; Fragua, Páramo y Puerto siguen en 384 p
 
 ### Amuletos de las tierras
 
-`data/land-amulets.ts` separa las tierras en **protegidas** (Valle, Espinoso, Pantano, Asentamiento, Teatro) y **libres**. En una protegida sin su amuleto, `Game.gaze` marca a cada enemigo con `cursed`: aguanta más (`C.gaze.guard`), pega más (`C.gaze.hit`) y es más fiero. La marca que abría cada puerta es ahora la que da el amuleto, así que las partidas guardadas valen.
+`data/land-amulets.ts` separa las tierras en **protegidas** (Valle, Espinoso, Pantano, Asentamiento, Teatro) y **libres**. En una protegida sin su amuleto, `Game.gaze` marca a cada enemigo con `cursed`: aguanta más (`C.gaze.guard`), pega más (`C.gaze.hit`), casi no se tambalea (`poise`) y es más fiero. Además, `Game.hunt` señala al jugador cada `C.gaze.every` segundos: los enemigos en calma a menos de `call` metros salen a buscarlo (`Enemy.huntT`), corriendo por el modo común `Mind.pursue` hasta tenerlo a `near` metros, y persiguen `reach` veces más lejos. Junto a un cristal despierto no señala. La marca que abría cada puerta es ahora la que da el amuleto, así que las partidas guardadas valen.
 
 Cada amuleto es un objeto simbólico (pluma, espina, rocío, gelatina, sello): `Story.hang` lo enseña en plano corto (`story.token`), `render/land-amulet-view.ts` tiene los cinco modelos y cuelga del cinturón el de la tierra en la que estás, y `AMULET_ART` (`ui/party-ui.ts`) su dibujo en el menú. No ocupan hueco ni se quitan, al contrario que los de poder (`AMULETS`).
 
@@ -195,6 +195,7 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 `?rapido` se salta la preparación inicial, para desarrollo.
 
 - **Fuera de la vista no se dibuja.** Suelo, árboles, hierba y construcciones van en trozos con su esfera; three descarta los que no entran en el cono de la cámara, los árboles lejanos se filtran por rumbo y `Buildings.cull` quita lo que ya tapa la niebla.
+- **Montar una tierra va por pasos** (`yield`): si un edificio nuevo tarda más de unos 30 ms, hacerlo generador como `thornhall`. Cada planta de la decoración se modela solo si hace falta y se comparte (`PLANTS`).
 - **Las tierras lejanas se sueltan.** `OpenWorld.tidy` mantiene montadas 3, 4 o 5 (calidad baja, media, alta; dos más si el equipo tiene 8 GB o más) y libera geometrías y texturas de la más lejana. Los materiales se quedan para no recompilar sombreadores al volver.
 
 ## Equipo, puertas y salas

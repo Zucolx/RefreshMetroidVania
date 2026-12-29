@@ -83,6 +83,8 @@ export class Enemy extends Actor {
   think(_dt: number, _g: Game): void {}
   onParried(g: Game): void { this.stun = Math.max(this.stun, 0.9); this.parryT = 0; g.releaseToken(this); }
   onHurt(_g: Game): void {}
+  /** Deja de esconderse, si estaba escondido. */
+  reveal(g: Game): void { this.onHurt(g); }
   /** Le devuelven una baya explosiva. */
   berryBack(p: Projectile, g: Game): void { this.takeDamage(p.damage, { x: 0, z: 0 }, 6, g, { source: 'seed' }); }
 

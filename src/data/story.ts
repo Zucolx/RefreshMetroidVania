@@ -220,7 +220,7 @@ export const LETTERS = [
 export const GIFTS = { heart: 4, gem: 6 };
 export const TIPS: Record<string, string> = {
   cristal: 'Un cristal despierto aleja a los monstruos y a sus disparos. Siéntate a su mesa para recuperar fuerzas: los que te perseguían vuelven a su sitio.',
-  mirada: 'Los enemigos con una pupila encima están bajo la mirada del Ojo. Se puede explorar así, pero duele. En {menu}, Amuletos, verás quién tiene el de cada tierra.',
+  mirada: 'Aquí el Ojo os señala cada poco y los que haya cerca vienen a buscaros. Junto a un cristal despierto os pierde de vista. En {menu}, Amuletos, verás quién tiene el de cada tierra.',
   amuleto_tierra: 'Con el amuleto de una tierra encima, sus enemigos vuelven a ser los de siempre. No ocupa hueco: se lleva siempre. Los tienes todos en {menu}, Amuletos.',
   gato: '¡El Gato te ha visto! Solo caza a ras de suelo: métete en un agujero, súbete a un mueble o corre con {dash}. Desde lo alto no te mira.',
   gatojefe: 'Cuando le brille la zarpa, ataca: tres paradas seguidas lo tumban. A media vida apaga las velas: mira dónde se encienden los ojos y para el salto.',

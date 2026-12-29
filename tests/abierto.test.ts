@@ -67,3 +67,8 @@ test('el Ojo os señala: sin amuleto vienen a buscaros aunque no os vean; con é
   const bare = far(start()); assert.ok(bare.seen && bare.near < 6, `llega a ${bare.near.toFixed(0)} m`); const safe = far(start('gate:pantano')); assert.ok(!safe.seen && safe.near > 25, `con amuleto, a ${safe.near.toFixed(0)} m`);
   const g = fresh(start()), t = level.tables.find((q) => level.region(q.x, q.z)?.id === 'pantano' && q.crystal!.kind !== 'altar')!; g.story!.data.rests.push(t.name); g.light(); put(g, t.x + 1.5, t.z, t.y); C.enemies.frozen = true; g.spawn({ type: 'goblin', x: t.x + 34, z: t.z }); assert.ok(!run(g, 14).includes('gaze'), 'la luz del cristal os esconde');
 });
+test('salas: si solo quedan enemigos camuflados, se descubren solos', () => {
+  const g = fresh(start(...Object.values(OPENS) as string[])), a = level.arenas.find((q) => q.id === 'zarzas')!; C.debug.godMode = true; put(g, a.x + 6, a.z, a.y); let hidden = false, out = false;
+  for (let i = 0; i < 4000 && !out; i++) { run(g, STEP); g.player.pos = { x: a.x + 13, y: g.physics.ground(a.x + 13, a.y + 4, a.z, 12)!.y + 0.05, z: a.z }; const L = g.enemies.filter((e) => !e.dead && e.spawn.arena); for (const e of L) if (e.state !== 'hidden' && !hidden) e.takeDamage(9999, { x: 0, z: 1 }, 0, g, { source: 'x' }); const q = L.filter((e) => e.type === 'vinetreant'); if (L.length && L.every((e) => e.state === 'hidden')) hidden = true; if (hidden && q.some((e) => e.state !== 'hidden')) out = true; }
+  assert.ok(hidden, 'queda uno camuflado'); assert.ok(out, 'sale sin que nadie se acerque');
+});

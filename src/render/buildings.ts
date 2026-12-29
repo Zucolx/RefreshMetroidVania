@@ -11,7 +11,7 @@ import { bogBuilding } from './bog-buildings.ts';
 import { gelToon, wire } from './gel.ts';
 import { gladeBuilding, halos, type Lit } from './glade-buildings.ts';
 import { jellyPillar, slimeBuilding, type SlimeLive } from './slime-buildings.ts';
-import { bushes, thornBuilding, type Bush } from './thorn-buildings.ts';
+import { bushes, thornBuilding, thornhall, type Bush } from './thorn-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { castleLive, drawCastle } from './castle-view.ts';
 import { cellAt } from './theater-sight.ts';
@@ -177,6 +177,7 @@ export class Buildings {
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
       if (b.type === 'castle') { yield* drawCastle(k, G, b, this.castle); continue; }
       if (b.type === 'lairhouse') { yield* drawLair(this.lair, g); continue; } if (b.type === 'witchhouse') { witchHouse(k, G, b, lit); continue; }
+      if (b.type === 'thornhall') { yield* thornhall(k, G, leafy, b, lit); continue; }
       if (b.type === 'theater') { yield* drawTheater(k, G, b, this.theater); continue; }
       if (frontierBuilding(k, b) || theaterBuilding(k, G, b, g, lit, this.theater)) continue;
       if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live) || thornBuilding(k, G, b, l, lit, leafy) || forgeBuilding(k, G, b, l, g, lit, this.forge) || moorBuilding(k, G, b, l, g, lit, this.moor) || harborBuilding(k, G, b, l, g, lit, this.harbor)) continue; k.at(0, 0, 0); G.at(0, 0, 0);

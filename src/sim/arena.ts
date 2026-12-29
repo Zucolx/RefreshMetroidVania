@@ -8,6 +8,7 @@ import type { Enemy } from './enemies/enemy.ts';
 export class Arena {
   readonly def: ArenaDef; state: 'idle' | 'wait' | 'fight' | 'done' = 'idle'; wave = -1; t = 0;
   private foes: Enemy[] = []; private open: (() => void)[] = [];
+  private lull = 0;
   constructor(d: ArenaDef) { this.def = d; }
   get closed(): boolean { return this.state === 'wait' || this.state === 'fight'; }
   update(dt: number, g: Game): void {
@@ -17,6 +18,8 @@ export class Arena {
     if (this.state === 'idle') { if (g.story && !g.story.beganAt(d)) return; if (d.needs && !g.story?.has(d.needs)) return; if (!p.dead && p.onGround && dist2(p.pos, d) < (d.enter ?? d.r - 2.5) && Math.abs(p.pos.y - d.y) < 4) this.start(g); return; }
     if (p.dead || dist2(p.pos, d) > d.r + 4) { this.reset(g); return; }
     if (this.state === 'wait') { if (this.t > 1.2) this.next(g); return; }
+    // Si solo quedan camuflados, se descubren solos: nadie tiene que adivinar qué arbusto falta
+    { const L = this.foes.filter((e) => !e.dead); this.lull = L.length && L.every((e) => e.state === 'hidden' && !e.boss) ? this.lull + dt : 0; if (this.lull > 4) { this.lull = 0; for (const e of L) e.reveal(g); } }
     if (this.foes.every((e) => e.dead && !g.enemies.some((o) => !o.dead && o.spawn === e.spawn)) && !g.enemies.some((o) => !o.dead && o.spawn.split && o.spawn.arena === d.id)) { this.state = 'wait'; this.t = 0; if (this.wave + 1 >= d.waves.length) this.finish(g); }
   }
   private start(g: Game): void {
