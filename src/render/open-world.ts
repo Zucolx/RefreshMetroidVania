@@ -192,13 +192,14 @@ export class OpenWorld implements WorldLike {
   /** Avanza las regiones pendientes, primero la más cercana, sin pasarse del tiempo (de golpe si se acaba de viajar junto a una). */
   private prepare(p: { x: number; z: number }, dt: number): void {
     const went = Math.hypot(p.x - this.seen.x, p.z - this.seen.z), jump = went > 20; this.seen = { x: p.x, z: p.z }; if (!jump) this.pace += (went / Math.max(dt, 0.004) - this.pace) * 0.05;
-    this.tidy(p); const todo = this.regions.filter((r) => !r.ready && r.far(p) < 150); if (!todo.length) return; todo.sort((a, b) => a.far(p) - b.far(p)); const r = todo[0], d = r.far(p);
+    const soon = this.soon(); this.tidy(p); const want = (r: RegionView) => (r.region.id === soon ? Math.min(35, r.far(p)) : r.far(p)), todo = this.regions.filter((r) => !r.ready && want(r) < 150); if (!todo.length) return; todo.sort((a, b) => want(a) - want(b)); const r = todo[0], d = want(r);
     if (r.step(d === 0 || (jump && d < 90) ? Infinity : r.budget(Math.max(0, d - 12) / Math.max(7, this.pace), dt))) { this.scene.add(r.group); }
   }
+  /** Tierra que va a enseñar una escena desde lejos. */ soon: () => string | null = () => null;
   private level: Level; private grade = 'alta';
   /** Suelta la tierra más lejana cuando hay demasiadas montadas: la memoria no crece por mucho que se camine. */
   private tidy(p: { x: number; z: number }): void {
-    const on = this.regions.filter((r) => r.ready), max = HELD[this.grade as keyof typeof HELD] ?? 4; if (on.length <= max || DEN.on) return; const r = on.reduce((a, b) => (b.far(p) > a.far(p) ? b : a)); if (r.far(p) < 210) return;
+    const keep = this.soon(), on = this.regions.filter((r) => r.ready && r.region.id !== keep), max = HELD[this.grade as keyof typeof HELD] ?? 4; if (on.length <= max || DEN.on) return; const r = on.reduce((a, b) => (b.far(p) > a.far(p) ? b : a)); if (r.far(p) < 210) return;
     const shared = new Set<unknown>(); for (const q of on) if (q !== r) for (const o of parts(q.group)) shared.add(o); this.scene.remove(r.group); r.free(shared); const n = new RegionView(this.level, r.region); n.quality(this.grade); this.regions[this.regions.indexOf(r)] = n;
   }
   /** Polen de día, luciérnagas en lo hondo: puntos que envuelven a la cámara. */

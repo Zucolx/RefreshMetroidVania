@@ -74,6 +74,29 @@ El continente se compone de **regiones** cuadradas de 384 m (`Level.regions`), u
 
 `tests/explorador.ts` recorre el mundo con los saltos del personaje y avisa si algo queda inalcanzable. Otra prueba camina de la aldea a la salida y escala el Gran Árbol. Pásalas siempre que muevas algo.
 
+## El continente
+
+El mundo ya no es una rejilla de cuadros con murallas. Se monta en este orden (`src/data/world.ts`):
+
+1. **Planos** (`data/plano/*`): cada tierra se dibuja en sus coordenadas de siempre. `data/atlas.ts` dice cuánto se mueve (`SHIFT`) y la lleva al mundo; las fachadas `data/<tierra>.ts` exportan lo mismo, ya movido. **Fuera de `plano/` todo son coordenadas del mundo**; `carry(x, z)` convierte un punto apuntado en el plano.
+2. **Juntas** (`data/continent.ts`): `assemble` casa las alturas de dos tierras vecinas en 52 m y apoya otra vez las piezas en el suelo resultante.
+3. **Fronteras** (`data/borders.ts`): arroyo, tajo, zarzal, ciénaga, dique y campos. `carve` les da forma, `seamWater` su agua y `landWeights` reparte ambiente, suelo y música.
+4. **Pasos** (`data/frontier.ts`): puentes, puertas, vado y boquetes.
+5. **Campo abierto** (`data/wilds.ts`): campamentos, miradores, restos y manadas. Se apunta un sitio aproximado y `settle` busca al lado un trozo llano, seco y libre.
+6. **Cristales** (`data/crystals.ts`): `plant` pone uno junto a cada mesa y `clearFoes` saca a los enemigos de su luz.
+
+Las siete tierras del este miden 480 m; Fragua, Páramo y Puerto siguen en 384 porque comparten grieta y pasos. Alrededor, mar (`SEA = 0`).
+
+### Bendiciones
+
+`data/blessings.ts` separa las tierras en **protegidas** (Valle, Espinoso, Pantano, Asentamiento, Teatro) y **libres**. En una protegida sin su bendición, `Game.gaze` marca a cada enemigo con `cursed`: aguanta más (`C.gaze.guard`), pega más (`C.gaze.hit`) y es más fiero. La marca que abría cada puerta es ahora la que da la bendición, así que las partidas guardadas valen.
+
+`OPENS` dice desde qué marca empieza la historia de una tierra. Antes, sus vecinos tratan al equipo de forastero, las salas no se cierran y solo se tocan cofres, corazones, maná, gemas, notas y cristales.
+
+### Cristales de protección
+
+`Table.crystal`. Dormido es azul; `Story.wakeCrystal` lo despierta (al tocarlo o al sentarse). `Game.repel` impide que entren enemigos y disparos en su radio (17 m fuera, 9 o menos bajo techo), salvo en salas y contra jefes. Sentarse llama a `settleDown`: los que se habían alejado vuelven a su sitio, sin revivir a nadie.
+
 ## La historia
 
 `sim/story.ts` lleva misiones, diálogos y escenas. Una escena es un generador que se lee como un guion:
@@ -168,6 +191,9 @@ Los esquemas de teclas están en `SCHEMES` (`core/controls.ts`). Los botones del
 - **Resolución dinámica** (`GameView.adapt`): de 100 a 60 % según el tiempo de cuadro. Si bajarla no ayuda, la devuelve.
 
 `?rapido` se salta la preparación inicial, para desarrollo.
+
+- **Fuera de la vista no se dibuja.** Suelo, árboles, hierba y construcciones van en trozos con su esfera; three descarta los que no entran en el cono de la cámara, los árboles lejanos se filtran por rumbo y `Buildings.cull` quita lo que ya tapa la niebla.
+- **Las tierras lejanas se sueltan.** `OpenWorld.tidy` mantiene montadas 3, 4 o 5 (calidad baja, media, alta) y libera geometrías y texturas de la más lejana. Los materiales se quedan para no recompilar sombreadores al volver.
 
 ## Equipo, puertas y salas
 

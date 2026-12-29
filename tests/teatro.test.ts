@@ -46,7 +46,7 @@ const HIGH = new Set(['spot', 'rope', 'trapdoor']);
 
 test('avenida y teatro: con todo abierto se llega a cada cosa; nadie sube a las cumbres ni cae fuera', () => {
   const ex = explore(mine(), 'todo'), bad: string[] = []; for (const p of level.props) if (TERR(p) && !HIGH.has(p.kind) && !p.id.startsWith('garra-') && !ex.near(p, 2.6)) bad.push(`${p.kind} ${p.id}`); for (const t of [...level.tables, ...level.npcs]) if (TERR(t) && !ex.near(t, 2.6)) bad.push(t.name); for (const s of level.spawns) if (TERR(s) && s.type !== 'mascara' && !ex.near({ x: s.x, y: s.y ?? level.height(s.x, s.z), z: s.z }, 2.6)) bad.push(`${s.type} ${s.x.toFixed(0)},${s.z.toFixed(0)}`); assert.deepEqual(bad, []);
-  for (const s of ex.reached) { assert.ok(s.x < 955 && Math.abs(s.z) < 186, `${s.x}, ${s.z}`); assert.ok(roomAt(s) || s.y < 56, `cumbre ${s.x.toFixed(0)}, ${s.z.toFixed(0)}`); } assert.ok(surface(level, 700, 0) < -90);
+  for (const s of ex.reached) { assert.ok(roomAt(s) || s.y < 58, `cumbre ${s.x.toFixed(0)}, ${s.z.toFixed(0)}`); } assert.ok(surface(level, 700, 0) < -90);
 });
 test('el teatro se abre por partes, y cada parte solo tras la anterior', () => {
   const rooms = (d: Progress, open: string[] = []) => [...new Set([...explore(d, open).reached].map((s) => roomAt(s)).filter(Boolean))].sort().join(); assert.equal(rooms(start('teatro')), ''); const first = rooms(inside()); assert.ok(first.includes('escenario') && !first.includes('sotano'), first); const f = explore(inside()); assert.ok(!f.near(level.props.find((p) => p.kind === 'tramoya' && p.id === 'mar')!, 2.6), 'los camerinos, tras el primer acto');

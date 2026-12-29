@@ -401,6 +401,12 @@ Inteligencia común de los enemigos (`sim/enemies/mind.ts`):
 - **Deciden:** se avisan entre ellos, se reparten alrededor, esquivan parte de los golpes y disparos, castigan al que bebe una poción, se apartan si les disparan desde donde no llegan y apuntan por delante de quien corre.
 - **Con límites:** el aviso de cada golpe nunca se acelera más allá de `warn`, nadie esquiva en mitad de un ataque y no esquivan dos a la vez.
 
+Mundo sin murallas, bendiciones y cristales:
+
+- **Zonas protegidas:** Valle (la Guardia), Bosque espinoso (el Esgrimista), Pantano (Lila), Asentamiento slime (la Slime Rosa) y Teatro (el Conde). Se puede entrar sin bendición, pero el Ojo azuza a los enemigos.
+- **Zonas libres:** Brisaclara, Claro, Fragua, Páramo y Puerto. La Fragua conserva sus paredes y su derrumbe: se abre con una explosión.
+- **Cristales** en torres, arcos, agujas de roca, muros, tocones, altares y el Gran Árbol, siempre junto a una mesa.
+
 ## 10. Riesgos
 
 | Riesgo | Cómo se controla |

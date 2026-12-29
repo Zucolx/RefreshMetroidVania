@@ -11,7 +11,7 @@ export const BLESSINGS: Partial<Record<Land, Blessing>> = {
   espinoso: { flag: 'gate:bosque', name: 'Bendición de la Espina', gift: 'una espina de la primera rosa', giver: 'El Esgrimista', where: 'en el Claro de las hadas, junto al corro del duelo', color: '#c84a7a' },
   pantano: { flag: 'gate:pantano', name: 'Bendición del Rocío', gift: 'una gota de rocío en la frente', giver: 'El hada Lila', where: 'en el puente hundido, al este del Claro', color: '#5fb0a0' },
   slimes: { flag: 'gate:taller-puerta', name: 'Bendición de Gelatina', gift: 'una huella rosa en la frente', giver: 'La Slime Rosa', where: 'ante el portón del taller, al este del Pantano', color: '#e888b8' },
-  teatro: { flag: 'gate:cochera', name: 'Sello del Conde', gift: 'un abono con su sello', giver: 'El Conde', where: 'en su castillo, cuando vuelva a ser él', color: '#c5a059' },
+  teatro: { flag: 'gate:cochera', name: 'Bendición del Conde', gift: 'un abono con su sello', giver: 'El Conde', where: 'en su castillo, cuando vuelva a ser él', color: '#c5a059' },
 };
 /** Marca con la que empieza la historia de cada tierra a la que se puede llegar antes de tiempo. */
 export const OPENS: Partial<Record<Land, string>> = { claro: 'gate:claro', ...Object.fromEntries(Object.entries(BLESSINGS).map(([k, b]) => [k, b.flag])) };

@@ -118,7 +118,7 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
   menta: [
     [(h) => h('claro_luz'), ['Ya no hace falta que susurremos. He tardado un rato en acordarme de cómo se habla alto.', 'Desde la corona del Árbol del Rocío se ven los tres faroles a la vez. Se sube por las setas del tronco.']],
     [(h) => h('q_luz'), ['Yo cuido las flores de luna. No dan mucha luz, pero nunca se han apagado. Una semilla cansada se repone a su lado en un suspiro.', 'Y si os persiguen, no os paréis a pelear con la semilla encima. Cada golpe se la va gastando.']],
-    [() => true, ['Ah. Sois de verdad. Lila dijo que había gente grande en la senda, pero Lila también dice que las piedras la miran.', 'La puerta de la posada lleva a todas las mesas en las que os hayáis sentado. A nosotras nos viene enorme.']],
+    [() => true, ['Ah. Sois de verdad. Lila dijo que había gente grande en la senda, pero Lila también dice que las piedras la miran.', 'La puerta de la posada lleva a todos los cristales que hayáis despertado. A nosotras nos viene enorme.']],
   ],
   jardinero: [
     [(h) => h('raiz:rosaleda'), ['Habéis quemado el corazón y los setos siguen verdes. Con cuidado. Se agradece el cuidado.', 'Cuando se abra el camino a casa, os enseñaré rosas que no pinchan. Son aburridas, pero hay que tenerlas.']],

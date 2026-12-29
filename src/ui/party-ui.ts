@@ -84,7 +84,7 @@ export class PartyUI {
   /** Tierras protegidas: qué bendición las apacigua y, si falta, quién la da. */
   private blessings(sec: HTMLElement): void {
     const s = this.g.story!; el('h4', '', 'Bendiciones', sec); el('p', '', 'Donde mira el Ojo, los enemigos aguantan y pegan mucho más. Con la bendición de esa tierra vuelven a ser los de siempre.', sec); const box = el('div', 'bless', '', sec);
-    for (const r of this.g.level.regions) { const b = BLESSINGS[r.id as Land], on = !!b && s.has(b.flag); el('div', 'card' + (on ? ' on' : ''), b ? `<i class="gem" style="background:${on ? b.color : '#8a8a92'}"></i><div><b>${on ? b.name : r.name}</b> <small>${on ? r.name : 'Zona protegida'}</small><p>${on ? `Lleváis ${b.gift}.` : `Falta la ${b.name}. La da <em>${b.giver}</em>, ${b.where}.`}</p></div>` : `<i class="gem" style="background:#ffd84a"></i><div><b>${r.name}</b> <small>Zona libre</small><p>${FREE[r.id as Land] ?? ''}.</p></div>`, box); }
+    for (const r of this.g.level.regions) { const b = BLESSINGS[r.id as Land], on = !!b && s.has(b.flag); el('div', 'card' + (on ? ' on' : ''), b ? `<i class="gem" style="background:${on ? b.color : '#8a8a92'}"></i><div><b>${on ? b.name : r.name}</b> <small>${on ? r.name : 'Zona protegida'}</small><p>${on ? `Lleváis ${b.gift}.` : `Falta la ${b.name}. La da <em>${b.giver[0].toLowerCase() + b.giver.slice(1)}</em>, ${b.where}.`}</p></div>` : `<i class="gem" style="background:#ffd84a"></i><div><b>${r.name}</b> <small>Zona libre</small><p>${FREE[r.id as Land] ?? ''}.</p></div>`, box); }
   }
   amulets(sec: HTMLElement, again: () => void): void {
     const s = this.g.story!, own = s.owned; el('h3', '', 'Amuletos', sec); const w = el('div', 'flower', '', sec), info = el('div', 'petals', '', sec);

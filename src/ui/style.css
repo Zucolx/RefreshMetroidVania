@@ -175,5 +175,5 @@ input[type=range] { accent-color: var(--pri); width: 100%; height: 22px; } .seg 
 .gaze { position: absolute; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 5px 14px 5px 8px; border-radius: 999px; background: #2a1030d9; color: #ffe9f4; font: 700 14px/1.2 inherit; font-family: inherit; border: 1.5px solid #b06aff; pointer-events: none; }
 .gaze svg { width: 30px; height: 20px; flex: none; } .gaze small { display: block; font-weight: 500; font-size: 12px; color: #e3c8f0; }
 .gaze ellipse { animation: gaze 2.6s ease-in-out infinite; transform-origin: center; } @keyframes gaze { 50% { transform: scaleY(1.35); } }
-@media (prefers-reduced-motion: reduce) { .gaze ellipse { animation: none; } } @media (max-width: 760px) { .gaze { top: calc(74px + env(safe-area-inset-top, 0px)); font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .gaze ellipse { animation: none; } } @media (max-width: 760px) { .gaze { top: calc(204px + env(safe-area-inset-top, 0px)); left: 14px; transform: none; font-size: 13px; } }
 .bless { display: grid; gap: 8px; }

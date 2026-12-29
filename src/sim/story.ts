@@ -295,11 +295,12 @@ export class Story {
     this.updateNear(); this.pick(); this.wake2(); this.crossing(dt);
     this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.5; this.reveal(this.g.player.pos, 24); }
   }
-  private landNow = ''; private warnT = 0;
-  /** Al pisar una tierra protegida sin su bendición, se nota. */
+  private landNow = ''; private warnT = 0; private warnIn = 0;
+  /** Al pisar una tierra protegida sin su bendición, se nota (un poco después del nombre del sitio, para no pisarlo). */
   private crossing(dt: number): void {
-    this.warnT -= dt; const p = this.g.player, r = this.g.level.region(p.pos.x, p.pos.z); if (!r || r.id === this.landNow || p.dead) return; this.landNow = r.id; const b = BLESSINGS[r.id as Land]; if (!b || this.has(b.flag)) return;
-    if (this.warnT <= 0) { this.warnT = 45; this.g.emit('omen', p.center); this.say('banner', `El Ojo os ve|${r.name}: sin la ${b.name}, aquí todo aguanta y pega mucho más`); } this.tip('mirada');
+    this.warnT -= dt; const p = this.g.player, r = this.g.level.region(p.pos.x, p.pos.z); if (!r || p.dead) return; const b = BLESSINGS[r.id as Land], bare = !!b && !this.has(b.flag);
+    if (r.id !== this.landNow) { this.landNow = r.id; this.warnIn = bare && this.warnT <= 0 ? 3.6 : 0; } if (this.warnIn <= 0 || (this.warnIn -= dt) > 0 || !bare) return;
+    this.warnT = 60; this.g.emit('omen', p.center); this.say('banner', `El Ojo os ve|${r.name}: sin la ${b!.name}, aquí todo aguanta y pega mucho más`); this.tip('mirada');
   }
   private line(who: string, text: string, voice = 'villager', npc: string | null = null): Step {
     let start = true;
@@ -431,7 +432,9 @@ export class Story {
   /** Un vecino de una tierra a la que aún no te han invitado. */
   private *stranger(n: NpcDef, land: string): Scene { for (const t of STRANGERS[land as Land] ?? ['…']) yield this.line(n.name, t, n.voice, n.id); }
   /** La Guardia levanta el rastrillo. */
+  /** Tierra que la escena va a enseñar de lejos: el dibujo la va preparando mientras se habla. */ ahead: Land | null = null;
   private *guard(n: NpcDef): Scene {
+    this.ahead = 'valle';
     const say = (t: string) => this.line(n.name, t, n.voice, n.id), G = this.g.props.get('portcullis', 'valle')!;
     yield say('Así que sois vosotros los del bosque. Dicen que habéis devuelto el agua. Y que vais juntos.');
     yield say('Tengo orden de no dejar pasar a nadie. La firmó un capitán que cruzó ese paso hace un mes y no ha vuelto.');
@@ -535,6 +538,7 @@ export class Story {
   private open2(id: string, sound = true): void { const o = this.g.props.get('stagedoor', id); if (!o || o.on) return; for (const q of this.g.props.of('stagedoor')) if (q === o || q.def.group === id) this.g.props.open(q, this.g); this.flag('gate:' + id); if (sound) this.g.emit('door', o.pos, { kind: 'raices' }); }
   /** El Conde tenía palco. */
   private *invite(n: NpcDef): Scene {
+    this.ahead = 'teatro';
     const g = this.g; yield this.conde_('¿Os gusta el teatro? Yo tenía palco. Al norte, pasadas las montañas. Un carruaje, veinte minutos, y ni una vez llegué a tiempo al primer acto.'); yield this.mage('¿Y qué ponían?'); yield this.conde_('«El niño que miró arriba». La última vez no llegó a terminar. Me fui en el descanso, porque ya no me gustaba cómo miraba el protagonista.');
     yield this.conde_('El hombre que la escribió es amigo mío. Desde aquella noche no ha contestado a mis cartas. Y por las noches, con el viento del norte, todavía se oye la música.'); yield this.hero('Entonces la función sigue.'); yield this.conde_('Desde hace cien años. Tomad mi abono. La verja de los carruajes está junto a la entrada, al norte. Decidle… que esta vez me quedo hasta el final.');
     this.flag('abono'); this.flag('conde_charla'); g.emit('pickup', g.player.center, { kind: 'page' }); this.open2('cochera'); yield this.wait(0.8); this.say('banner', 'Abono del palco|La verja del norte, junto a las puertas del castillo, está abierta'); yield* this.bless('teatro'); this.checkQuests(); this.save(); void n;
@@ -834,6 +838,7 @@ export class Story {
   private witchy = (text: string) => this.line('Bruja', text, 'witch', null);
   private kid = (text: string) => this.line('Cardo', text, 'villager', 'cardo_cima');
   private *openWoods(): Scene {
+    this.ahead = 'espinoso';
     const g = this.g, o = g.props.get('thorndoor', 'bosque')!, p = o.pos;
     yield this.fencer('¿Habéis sido vosotros? Anoche se encendió el último farol y las zarzas se encogieron un palmo entero.'); yield this.hero('Un palmo no es un paso.'); yield this.fencer('No. Pero por un palmo cabe una hoja. Y dos hojas a la vez hacen más ruido que una.'); yield this.fencer('Vos por la izquierda. No las miréis: se crecen.');
     this.shot = { pos: { x: p.x - 13, y: p.y + 4.6, z: p.z + 5 }, look: { x: p.x, y: p.y + 2.6, z: p.z }, cut: true }; yield this.wait(0.7); for (let i = 0; i < 5; i++) { g.emit('phantom', { x: p.x - 1.5, y: p.y + 1.4 + (i % 3) * 0.8, z: p.z - 3 + i * 1.5 }, { r: 2.2 }); g.emit('swing', p, { kind: 'ropera' }); yield this.wait(0.16); } yield this.wait(0.3);

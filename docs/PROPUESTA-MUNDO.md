@@ -1,6 +1,6 @@
 # Propuesta: un mundo sin muros de tierra
 
-Estado: **pendiente de decisión**. El mapa del juego no ha cambiado; esto es un diseño y un ensayo hecho en una copia aparte.
+Estado: **hecho** (diciembre de 2026), con los tres pasos a la vez. Cómo funciona está en `ARCHITECTURE.md`, «El continente». Lo que sigue es la propuesta tal como se escribió.
 
 ## Qué pasa hoy
 
