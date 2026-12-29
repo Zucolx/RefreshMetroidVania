@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 import { hash, noise } from '../data/world.ts';
+import { frontierBuilding } from './frontier-buildings.ts';
 import type { Building, Level } from '../sim/level.ts';
 import { StaticKit } from './static-kit.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -122,11 +123,9 @@ function passage(k: StaticKit, glow: StaticKit, b: Building): void {
   else if (b.sign === 'north') {
     for (const s of [-1, 1]) { for (let i = 0; i < 10; i++) k.box(5.4, 0.98, 3.2, i % 2 ? '#8f8b95' : '#7d7984', [s * 5.6, 0.4 + i, -1.6], undefined, { jitter: 0.08 }); for (let i = 0; i < 4; i++) k.box(0.9, 1, 3.4, '#8f8b95', [s * 5.6 - 2.1 + i * 1.4, 10.7, -1.6]); k.box(1.5, 3.6, 0.1, WINE, [s * 5.4, 5.8, 0.08]); k.add(new THREE.OctahedronGeometry(0.42), GOLD, [s * 5.4, 6, 0.14]); }
     k.box(6, 2.4, 3.2, '#7d7984', [0, 9, -1.6]); 
-    for (const s of [-1, 1]) k.box(9, 12, 3, '#77737e', [s * 12, 3, -2]);
   } else {
     for (const s of [-1, 1]) { k.cyl(0.9, 1.5, 11, '#7a6470', [s * 5, 5, -1.5], [0, 0, s * 0.14], 10); for (let i = 0; i < 5; i++) k.add(new THREE.ConeGeometry(0.5, 2.6, 6), '#6a5563', [s * (5.6 + i * 1.3), 1, -1.5 + (i % 2)], [0.2, 0, s * 0.5]); }
     k.add(new THREE.TorusGeometry(5, 0.75, 8, 20, PI), '#7a6470', [0, 9.6, -1.5]); for (let i = 0; i < 9; i++) { const a = PI * (i + 0.5) / 9; glow.ball(0.24, i % 2 ? '#ffd9f0' : '#c9f5ff', [Math.cos(a) * 4.6, 9.4 + Math.sin(a) * 4.6, -0.9], [1, 1, 1], 8); }
-    for (const s of [-1, 1]) k.box(9, 14, 3, '#5f7a68', [s * 11.5, 4, -2.4]);
   }
 }
 
@@ -179,7 +178,7 @@ export class Buildings {
       if (b.type === 'castle') { yield* drawCastle(k, G, b, this.castle); continue; }
       if (b.type === 'lairhouse') { yield* drawLair(this.lair, g); continue; } if (b.type === 'witchhouse') { witchHouse(k, G, b, lit); continue; }
       if (b.type === 'theater') { yield* drawTheater(k, G, b, this.theater); continue; }
-      if (theaterBuilding(k, G, b, g, lit, this.theater)) continue;
+      if (frontierBuilding(k, b) || theaterBuilding(k, G, b, g, lit, this.theater)) continue;
       if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live) || thornBuilding(k, G, b, l, lit, leafy) || forgeBuilding(k, G, b, l, g, lit, this.forge) || moorBuilding(k, G, b, l, g, lit, this.moor) || harborBuilding(k, G, b, l, g, lit, this.harbor)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
       switch (b.type) {
         case 'cottage': cottage(k, G, b); break; case 'tavern': tavern(k, G, b, g); break; case 'stall': stall(k, b); break; case 'arch': arch(k, G, b); break; case 'bridge': bridge(k, b); break; case 'passage': passage(k, G, b); break; case 'roots': roots(k, b); break; case 'greatTree': greatTree(k, b, g); break; case 'fallenTrunk': fallenTrunk(k, b); break;

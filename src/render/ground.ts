@@ -12,6 +12,8 @@ import { HP } from '../data/harbor.ts';
 import { OPEN_SEA, seaU } from './sea.ts';
 import { SP, slickAt, trackAt, TRACK_W } from '../data/slimes.ts';
 import { PLACES } from '../data/world.ts';
+import { blendAt } from '../data/borders.ts';
+import { CELL } from '../data/terrain.ts';
 import type { Level, Paint, Region } from '../sim/level.ts';
 import { noiseGLSL, noiseTexture } from './noise-tex.ts';
 import { toon } from './toon.ts';
@@ -45,23 +47,20 @@ const SHADES: Record<string, Shade> = {
     const [rx, rz] = PLACES.ruins, dr = Math.hypot(x - rx, z - rz); if (dr < 15) c = mixc(c, PAL.ruin, smooth(clamp((14 - dr) / 5, 0, 1)) * 0.8); return c;
   },
   valle: (x, z, p, h, n, n2) => {
-    let c = mixc(mixc(V.dry, V.gold, clamp(n * 1.3 - 0.2, 0, 1)), V.shade, smooth(clamp(n2 * 1.9 - 0.75, 0, 1))); c = mixc(c, V.north, smooth(clamp((x - 430) / 40, 0, 1)) * 0.75);
+    let c = mixc(mixc(V.dry, V.gold, clamp(n * 1.3 - 0.2, 0, 1)), V.shade, smooth(clamp(n2 * 1.9 - 0.75, 0, 1))); c = mixc(c, V.north, smooth(clamp((x - 526) / 40, 0, 1)) * 0.75);
     c = mixc(c, V.wheat, p.forest * 0.85); c = mixc(c, h < 0 ? V.gorge : V.dirt, p.path * 0.92); c = mixc(c, V.stone, p.stone * 0.9);
-    // Al salir de Brisaclara, el verde se va apagando.
-    const w = smooth(clamp((x - 194) / 40, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+    return c;
   },
   // Avenida del teatro: hierba de otoño rosada, tierra pisada por carruajes y losas de la plaza.
   teatro: (x, z, p, h, n, n2) => {
     let c = mixc(mixc(T3.grass, T3.hi, clamp(n * 1.35 - 0.2, 0, 1)), T3.shade, smooth(clamp(n2 * 1.9 - 0.75, 0, 1))); c = mixc(c, T3.dirt, p.path * 0.9); c = mixc(c, T3.stone, p.stone * 0.92);
-    // Junto al paso del castillo aún es el valle.
-    const w = smooth(clamp((x - 578) / 34, 0, 1)); return w < 1 ? mixc(SHADES.valle(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+    return c;
   },
   // Pantano: verdes apagados, manchas encharcadas y barro oscuro.
   pantano: (x, z, p, h, n, n2) => {
     let c = mixc(mixc(B.grass, B.hi, clamp(n * 1.3 - 0.2, 0, 1)), B.wet, Math.max(p.forest * 0.7, smooth(clamp(n2 * 2 - 0.9, 0, 1)) * 0.8)); c = mixc(c, B.shore, smooth(clamp((BOG + 0.75 - h) / 0.6, 0, 1)));
     const dv = Math.hypot(x - BP.vents[0], z - BP.vents[1]); if (dv < 18) c = mixc(c, B.ash, smooth(clamp((18 - dv) / 8, 0, 1)) * 0.75); c = mixc(c, B.dirt, p.path * 0.86); c = mixc(c, B.stone, p.stone * 0.9); const m = mudAt(x, z); if (m > 0) c = mixc(c, mixc(B.mud, B.mudHi, smooth(clamp(n * 1.8 - 0.5, 0, 1)) * 0.6), m);
-    // Junto al puente aún es el Claro.
-    const w = smooth(clamp((z - 578) / 36, 0, 1)); return w < 1 ? mixc(SHADES.claro(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+    return c;
   },
   // Asentamiento: verdes de menta recién llovidos, manchas de menta y lima, y el circuito con sus flechas.
   slimes: (x, z, p, h, n, n2) => {
@@ -69,8 +68,7 @@ const SHADES: Record<string, Shade> = {
     const near = (q: readonly number[], r: number, w: number) => smooth(clamp((r - Math.hypot(x - q[0], z - q[1])) / w, 0, 1)); c = mixc(c, J.junk, near(SP.yard, 24, 10) * (0.4 + n * 0.5)); c = mixc(c, J.quartz, near(SP.quartz, 20, 10) * 0.7);
     c = mixc(c, mixc(J.stone, J.iron, Math.max(near(SP.work, 34, 4), near(SP.crusher, 22, 4))), p.stone * 0.92);
     if (slickAt(x, z) > 0) { const { d, s } = trackAt(x, z), k = slickAt(x, z), v = (((s - d * 0.9) % 9) + 9) % 9; let q = mixc(J.slick, J.slickHi, smooth(clamp(1 - Math.abs(v - 2) / 1.3, 0, 1)) * smooth(clamp((TRACK_W - 0.9 - d) / 0.8, 0, 1)) * 0.95); q = mixc(q, J.rim, smooth(clamp((d - TRACK_W + 1.5) / 0.7, 0, 1)) * 0.75); c = mixc(c, q, k); }
-    // Junto al portón aún se nota la lluvia.
-    const w = smooth(clamp((z - 964) / 34, 0, 1)); return w < 1 ? mixc(SHADES.pantano(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+    return c;
   },
   // Bosque espinoso: musgo apagado, manchas ciruela y corros de pétalos caídos. En el pueblo, césped cuidado y tierra crema.
   espinoso: (x, z, p, h, n, n2) => {
@@ -78,8 +76,7 @@ const SHADES: Record<string, Shade> = {
     let c = mixc(mixc(T.grass, T.hi, clamp(n * 1.4 - 0.25, 0, 1)), T.plum, smooth(clamp(n2 * 2 - 0.85, 0, 1)) * 0.7); c = mixc(c, T.moss, p.forest * 0.55); c = mixc(c, mixc(T.warm, T.hi, n * 0.6), town * 0.85);
     c = mixc(c, T.petal, smooth(clamp((g - 0.56) * 5, 0, 1)) * smooth(clamp(f * 2.4 - 0.9, 0, 1)) * 0.62); const den = near(TP.cima, 34, 8); c = mixc(c, mixc(T.den, T.denHi, clamp(n * 1.5 - 0.3, 0, 1)), den * 0.9);
     c = mixc(c, mixc(T.dirt, T.cream, town), p.path * 0.88); c = mixc(c, mixc(T.stone, T.cream, town * 0.7), p.stone * 0.9 * (1 - den * 0.8)); c = mixc(c, T.rose, near([TP.rosal[0], TP.rosal[1]], 16, 9) * smooth(clamp(f * 2 - 0.5, 0, 1)) * 0.7);
-    // Al sur aún manda el Valle, y al oeste la noche del Claro.
-    const s = smooth(clamp((z - 194) / 40, 0, 1)), w = smooth(clamp((x - 194) / 40, 0, 1)); if (s < 1) c = mixc(SHADES.valle(x, z, { ...p, forest: 0 }, h, n, n2), c, s); return w < 1 ? mixc(SHADES.claro(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+    return c;
   },
   // Fragua y Volcán: hierba seca junto al pueblo, ceniza en las faldas, obsidiana al sur y roca al rojo dentro del cráter.
   fragua: (x, z, p, h, n, n2) => {
@@ -90,7 +87,7 @@ const SHADES: Record<string, Shade> = {
     // La orilla de la lava está al rojo.
     const lv = Math.hypot(x - FP.pool[0], z - FP.pool[1]) < 27 ? 8.4 : rv < 62 ? 6 : -99; if (lv > 0) c = mixc(c, F.hot, smooth(clamp((lv + 1.5 + f * 0.8 - h) / 1.3, 0, 1)) * 0.85);
     // Junto al paso aún manda Brisaclara.
-    const w = smooth(clamp((-z - 194) / 38, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
+    const w = smooth(clamp((-z - 242) / 38, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 0 }, h, n, n2), c, w) : c;
   },
   // Páramo: tierra ocre con manchas rojas y costras de sal, dunas doradas y, tras la muralla, prado seco y playa.
   paramo: (x, z, p, h, n, n2) => {
@@ -116,8 +113,7 @@ const SHADES: Record<string, Shade> = {
     const dg = Math.hypot(x - GP.garden[0], z - GP.garden[1]); if (dg < 26) c = mixc(c, N.glass, smooth(clamp((26 - dg) / 12, 0, 1)) * 0.8); const dl = Math.hypot(x - GP.lake[0], z - GP.lake[1]); if (dl < 50 && h < 7.4) c = mixc(c, N.sand, smooth(clamp((7.4 - h) / 0.9, 0, 1)));
     c = mixc(c, N.dirt, p.path * 0.88); c = mixc(c, N.stone, p.stone * 0.92);
     let q = 0; for (const [a, b] of LAMPS) { const d = Math.hypot(x - a, z - b); if (d < 7) q = Math.max(q, smooth(1 - d / 7)); } if (q > 0) c = mixc(c, N.warm, q * 0.5);
-    // Junto a la senda aún es el Bosque mágico.
-    const w = smooth(clamp((z - 194) / 40, 0, 1)); return w < 1 ? mixc(SHADES.brisaclara(x, z, { ...p, forest: 1 }, h, n, n2), c, w) : c;
+    return c;
   },
 };
 
@@ -131,9 +127,9 @@ export class Ground {
 
   constructor(l: Level, r: Region) {
     this.region = r;
-    const n = l.cells + 1, h = new Uint16Array(n * n); for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) h[z * n + x] = THREE.DataUtils.toHalfFloat(r.node(x, z));
+    const n = r.size / CELL + 1, h = new Uint16Array(n * n); for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) h[z * n + x] = THREE.DataUtils.toHalfFloat(r.node(x, z));
     this.height = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.HalfFloatType); this.height.magFilter = this.height.minFilter = THREE.LinearFilter; this.height.needsUpdate = true;
-    this.U = { uMap: { value: null }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, uH: { value: this.height }, uSize: { value: l.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() }, uV: { value: r.id === 'fragua' ? 1 : r.id === 'paramo' ? 2 : r.id === 'puerto' ? 3 : 0 }, uRkA: { value: new THREE.Vector3(...(ROCKS[r.id]?.[0] ?? [0.36, 0.35, 0.40])) }, uRkB: { value: new THREE.Vector3(...(ROCKS[r.id]?.[1] ?? [0.56, 0.53, 0.52])) } };
+    this.U = { uMap: { value: null }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, uH: { value: this.height }, uSize: { value: r.size }, uN: { value: n }, uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector3() }, uR: { value: 29 }, uNoise: { value: noiseTexture() }, uV: { value: r.id === 'fragua' ? 1 : r.id === 'paramo' ? 2 : r.id === 'puerto' ? 3 : 0 }, uRkA: { value: new THREE.Vector3(...(ROCKS[r.id]?.[0] ?? [0.36, 0.35, 0.40])) }, uRkB: { value: new THREE.Vector3(...(ROCKS[r.id]?.[1] ?? [0.56, 0.53, 0.52])) } };
   }
   *build(l: Level): Generator<void> {
     this.map = yield* this.bake(l); this.U.uMap.value = this.map; yield* this.terrain(l);
@@ -142,11 +138,14 @@ export class Ground {
   }
 
   private *bake(l: Level): Generator<void, THREE.DataTexture> {
-    const R = this.region, X0 = R.cx - l.size / 2, Z0 = R.cz - l.size / 2, near = (o: { x: number; z: number }) => Math.abs(o.x - R.cx) <= l.size / 2 && Math.abs(o.z - R.cz) <= l.size / 2, color = SHADES[R.id];
-    const d = new Uint8Array(MAP * MAP * 4), S = l.size, px = S / MAP;
+    const R = this.region, X0 = R.cx - R.size / 2, Z0 = R.cz - R.size / 2, near = (o: { x: number; z: number }) => Math.abs(o.x - R.cx) <= R.size / 2 && Math.abs(o.z - R.cz) <= R.size / 2, color = SHADES[R.id];
+    const d = new Uint8Array(MAP * MAP * 4), S = R.size, px = S / MAP, big = S > 400, coast = l.hazards.filter((q) => q.sea && near(q));
     for (let j = 0; j < MAP; j++) { yield; for (let i = 0; i < MAP; i++) {
       const x = (i + 0.5) * px + X0, z = (j + 0.5) * px + Z0, p = R.paint(x, z), h = R.height(x, z), n = noise(x / 7, z / 7), n2 = noise(x / 19 + 40, z / 19);
       let c = color(x, z, p, h, n, n2);
+      // Cerca de la frontera, el suelo de las dos tierras se mezcla a manchas
+      const seam = big ? blendAt(x, z) : null; if (seam) c = mixc(c, SHADES[seam.land](x, z, { ...p, forest: seam.land === 'brisaclara' && z > -2 ? 1 : 0 }, h, n, n2), seam.w);
+      if (big && h < 3 && coast.some((q) => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2)) { c = mixc(c, mixc(H.sand, H.sandHi, clamp(n * 1.3 - 0.1, 0, 1)), smooth(clamp((2.5 - h) / 1.5, 0, 1)) * 0.92); if (h < 0.35) c = mixc(c, seabed(x, z, h, n, n2), smooth(clamp((0.35 - h) / 0.6, 0, 1))); const k = (j * MAP + i) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255 * p.grass * smooth(clamp((h - 1.7) / 0.8, 0, 1)); continue; }
       // Orillas de arena y fondos
       const wl = R.water(x, z), deep = wl < -5, sh = smooth(clamp((wl + 0.75 - h) / 0.6, 0, 1));
       if (!(R.id === 'puerto' || R.id === 'paramo' && wl > -5)) { c = mixc(c, PAL.sand, sh * (deep ? 0.4 : 0.85)); if (h < wl) c = mixc(c, PAL.bed, clamp((wl - h) / 1.2, 0, 1)); }
@@ -165,7 +164,7 @@ export class Ground {
   }
 
   private *terrain(l: Level): Generator<void> {
-    const R = this.region, X0 = R.cx - l.size / 2, Z0 = R.cz - l.size / 2;
+    const R = this.region, X0 = R.cx - R.size / 2, Z0 = R.cz - R.size / 2;
     const mat = toon({ rim: 0, key: 'suelo', patch: (s) => {
       Object.assign(s.uniforms, this.U);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -191,7 +190,7 @@ export class Ground {
           // Páramo: estratos de arenisca en las paredes y ondas de viento en la arena.
           float yb = vWorldP.y + gn(vWorldP.xz * 0.06) * 3.4, s1 = gn(vec2(yb * 0.42, 1.0)), s2 = gn(vec2(yb * 1.9, 7.0)), s3 = gn(vec2((vWorldP.x + vWorldP.z) * 0.22, yb * 0.3)); vec3 st = mix(uRkA, uRkB, smoothstep(0.34, 0.6, s1)); st = mix(st, vec3(0.74, 0.50, 0.29), smoothstep(0.60, 0.70, s2) * 0.75); st = mix(st, vec3(0.20, 0.072, 0.045), smoothstep(0.34, 0.24, s2) * 0.6); st *= 0.82 + 0.34 * s3; gc = mix(gc, st, rock);
           float sand1 = smoothstep(0.66, 0.78, gm.r) * smoothstep(0.62, 0.40, gm.b) * (1.0 - rock) * far1; float rp = sin((vWorldP.x * 0.62 + vWorldP.z * 0.95 + gn(vWorldP.xz * 0.22) * 3.2) * 4.6); gc *= 1.0 + sand1 * rp * 0.075;
-        } else if (uV > 0.5) { vec2 dv = vWorldP.xz - vec2(0.0, -430.0); float vr = length(dv), va = atan(dv.x, dv.y) + (gn(vec2(vr * 0.05, 7.0)) - 0.5) * 0.35; float out1 = smoothstep(84.0, 92.0, vr) * smoothstep(158.0, 132.0, vr) * smoothstep(14.0, 22.0, vWorldP.y);
+        } else if (uV > 0.5) { vec2 dv = vWorldP.xz - vec2(0.0, -478.0); float vr = length(dv), va = atan(dv.x, dv.y) + (gn(vec2(vr * 0.05, 7.0)) - 0.5) * 0.35; float out1 = smoothstep(84.0, 92.0, vr) * smoothstep(158.0, 132.0, vr) * smoothstep(14.0, 22.0, vWorldP.y);
           float fl = smoothstep(0.50, 0.60, gn(vec2(va * 4.2 + 3.0, vr * 0.012)) * 0.75 + gn(vec2(va * 11.0, vr * 0.05)) * 0.25) * out1; gc = mix(gc, vec3(0.030, 0.022, 0.026) * (0.7 + 0.9 * gn(vWorldP.xz * 0.9)), fl * 0.88);
           float vn = smoothstep(0.055, 0.0, abs(gn(vec2(va * 30.0 + gn(vec2(vr * 0.16, 3.0)) * 1.6, vr * 0.028)) - 0.5)) + smoothstep(0.03, 0.0, abs(gn(vec2(va * 44.0, vr * 0.07 + 9.0)) - 0.5)) * 0.5; vGlow = fl * vn * smoothstep(0.35, 0.6, gn(vWorldP.xz * 0.11 + 5.0)) * 0.9;
           float in1 = smoothstep(84.0, 76.0, vr), up = smoothstep(30.0, 0.0, vWorldP.y - 5.0); vGlow += in1 * up * up * (0.10 + 0.10 * rock); }
@@ -200,7 +199,7 @@ export class Ground {
         .replace('#include <gradientmap_pars_fragment>', `uniform sampler2D gradientMap;
         vec3 getGradientIrradiance(vec3 n, vec3 l){ float d = dot(n, l); return vec3(mix(texture2D(gradientMap, vec2(d * 0.5 + 0.5, 0.0)).r, mix(0.549, 1.0, smoothstep(-0.35, 0.65, d)), gRock)); }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * vec3(1.0, 0.23, 0.035);');
     } });
-    const N = l.cells / SECTOR, c = l.size / l.cells, Q = SECTOR + 1;
+    const cells = R.size / CELL, N = cells / SECTOR, c = CELL, Q = SECTOR + 1;
     // Índices compartidos por los tres niveles; la falda tapa las juntas.
     for (const st of [1, 2, 4]) {
       const idx: number[] = []; for (let z = 0; z < SECTOR; z += st) for (let x = 0; x < SECTOR; x += st) { const a = z * Q + x, b = a + st, e = a + st * Q, f = e + st; idx.push(a, e, b, b, e, f); }
@@ -211,10 +210,10 @@ export class Ground {
       this.index.push(new THREE.BufferAttribute(new Uint16Array(idx), 1));
     }
     for (let sz = 0; sz < N; sz++) for (let sx = 0; sx < N; sx++) {
-      const p = new Float32Array((Q * Q + 4 * Q) * 3), nr = new Float32Array(p.length), V = new THREE.Vector3(), ht = (x: number, z: number) => x < 0 || z < 0 || x > l.cells || z > l.cells ? l.height(x * c + X0, z * c + Z0) : R.node(x, z);
-      const put = (k: number, gx: number, gz: number, drop: number) => { p.set([gx * c + X0, ht(gx, gz) - drop, gz * c + Z0], k * 3); V.set(ht(gx - 1, gz) - ht(gx + 1, gz), 2 * c, ht(gx, gz - 1) - ht(gx, gz + 1)).normalize(); nr.set([V.x, V.y, V.z], k * 3); };
+      const p = new Float32Array((Q * Q + 4 * Q) * 3), nr = new Float32Array(p.length), V = new THREE.Vector3(), ht = (x: number, z: number) => x < 0 || z < 0 || x > cells || z > cells ? l.height(x * c + X0, z * c + Z0) : R.node(x, z);
+      const tall = (k: number) => (k === 0 || k === cells ? 34 : 2.5), put = (k: number, gx: number, gz: number, drop: number) => { p.set([gx * c + X0, ht(gx, gz) - drop, gz * c + Z0], k * 3); V.set(ht(gx - 1, gz) - ht(gx + 1, gz), 2 * c, ht(gx, gz - 1) - ht(gx, gz + 1)).normalize(); nr.set([V.x, V.y, V.z], k * 3); };
       for (let z = 0; z < Q; z++) for (let x = 0; x < Q; x++) put(z * Q + x, sx * SECTOR + x, sz * SECTOR + z, 0);
-      for (let q = 0; q < Q; q++) { const X = sx * SECTOR, Z = sz * SECTOR, b = Q * Q; put(b + q, X + q, Z, 2.5); put(b + Q + q, X + q, Z + SECTOR, 2.5); put(b + 2 * Q + q, X, Z + q, 2.5); put(b + 3 * Q + q, X + SECTOR, Z + q, 2.5); }
+      for (let q = 0; q < Q; q++) { const X = sx * SECTOR, Z = sz * SECTOR, b = Q * Q; put(b + q, X + q, Z, tall(Z)); put(b + Q + q, X + q, Z + SECTOR, tall(Z + SECTOR)); put(b + 2 * Q + q, X, Z + q, tall(X)); put(b + 3 * Q + q, X + SECTOR, Z + q, tall(X + SECTOR)); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setIndex(this.index[0]); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 10; this.group.add(m); const s = SECTOR * c; this.sectors.push({ m, x: (sx + 0.5) * s + X0, z: (sz + 0.5) * s + Z0, lod: 0 }); yield;
     }
@@ -258,7 +257,7 @@ export class Ground {
     const k = q === 'alta' ? 1 : q === 'media' ? 0.55 : 0.2; this.grassGeo.instanceCount = Math.floor(9600 * k); this.flowerGeo.instanceCount = Math.floor(960 * k); this.U.uR.value = q === 'alta' ? 23 : q === 'media' ? 20 : 15;
   }
   update(t: number, cam: THREE.Vector3, player: THREE.Vector3, dir?: THREE.Vector3): void {
-    const R = this.region, by = Math.max(Math.abs(player.x - R.cx), Math.abs(player.z - R.cz)); if (this.grass) this.grass.visible = this.flowers.visible = by < 192 + 32;
+    const R = this.region, by = Math.max(Math.abs(player.x - R.cx), Math.abs(player.z - R.cz)); if (this.grass) this.grass.visible = this.flowers.visible = by < R.size / 2 + 32;
     this.U.uT.value = t; this.U.uP.value.copy(player); this.U.uC.value.copy(player).lerp(cam, 0.35);
     // El corro de hierba se adelanta hacia donde se mira: detrás de la cámara no hace falta.
     if (dir) { const R2 = this.U.uR.value * 0.56; this.U.uC.value.x += dir.x * R2; this.U.uC.value.z += dir.z * R2; }
@@ -269,10 +268,10 @@ export class Ground {
 /** Láminas de agua: color por profundidad, espuma en la orilla y reflejos de dibujo. */
 export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: THREE.Group; mat: THREE.ShaderMaterial } {
   const group = new THREE.Group(), mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: l.size }, uN: { value: l.cells + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 }, night: { value: 0 }, bog: { value: r.id === 'pantano' ? 1 : 0 }, sea: { value: r.id === 'paramo' || r.id === 'puerto' ? 1 : 0 }, gloom: seaU.gloom, party: seaU.night },
+    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: r.size }, uN: { value: r.size / CELL + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 }, night: { value: 0 }, bog: { value: r.id === 'pantano' ? 1 : 0 }, sea: { value: r.id === 'paramo' || r.id === 'puerto' ? 1 : 0 }, edge: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) }, gloom: seaU.gloom, party: seaU.night },
     vertexShader: '#include <fog_pars_vertex>\nvarying vec3 w; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); w = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `#include <fog_pars_fragment>
-      varying vec3 w; uniform float t, uSize, uN, glow, night, bog, sea, gloom, party; uniform sampler2D uH; uniform vec2 uO;
+      varying vec3 w; uniform float t, uSize, uN, glow, night, bog, sea, gloom, party; uniform vec4 edge; uniform sampler2D uH; uniform vec2 uO;
       ${noiseGLSL('n')} ${OPEN_SEA}
       void main(){
         float gy = texture2D(uH, (((w.xz - uO) / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r, dp = w.y - gy; if (dp < -0.05) discard;
@@ -295,12 +294,14 @@ export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: 
         if (sea * party > 0.01) c = mix(c, c * vec3(0.15, 0.22, 0.46) + vec3(0.40, 0.48, 0.84) * fr * 0.34 + s * vec3(0.10, 0.14, 0.24), party);
         c += glow * vec3(0.12, 0.42, 0.5) * (0.6 + 0.4 * r);
         // Mar abierto: hacia el borde de la tierra le deja el sitio al mar de fuera (moor-buildings).
-        float open = sea * openSea(w.xz);
+        float open = sea * openSea(w.xz); vec2 e2 = min(edge.xy - w.xz, w.xz + edge.zw); open = max(open, sea * smoothstep(34.0, 6.0, min(e2.x, e2.y)));
         gl_FragColor = vec4(c, (1.0 - open) * clamp(0.30 + bog * 0.22 + smoothstep(0.0, mix(4.5, 9.0, sea), dp) * mix(0.34, 0.30, sea) + s * 0.16 + k * 0.45 + fr * 0.34, 0.0, 0.92));
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });
-  for (const z of l.hazards) if (z.kind === 'water' && l.region(z.x, z.z) === r) { const m = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d).rotateX(-Math.PI / 2), mat); m.position.set(z.x, z.y, z.z); m.renderOrder = 1; group.add(m); }
+  // Las playas del este llevan agua de mar, que se funde con el océano al llegar al borde de la tierra
+  const salt = l.hazards.some((z) => z.sea && l.region(z.x, z.z) === r) ? mat.clone() : null; if (salt) { salt.uniforms.uNoise = mat.uniforms.uNoise; salt.uniforms.uH = mat.uniforms.uH; salt.uniforms.t = mat.uniforms.t; salt.uniforms.sea.value = 1; salt.uniforms.bog.value = 0; salt.uniforms.gloom = { value: 0 }; salt.uniforms.party = { value: 0 }; const H = r.size / 2, on = (x: number, z: number) => l.hazards.some((q) => q.sea && Math.abs(q.x - (r.cx + x * (H - 30))) < 1 && Math.abs(q.z - (r.cz + z * (H - 30))) < 1); salt.uniforms.edge.value.set(on(1, 0) ? r.cx + H : 1e6, on(0, 1) ? r.cz + H : 1e6, on(-1, 0) ? H - r.cx : 1e6, on(0, -1) ? H - r.cz : 1e6); }
+  for (const z of l.hazards) if (z.kind === 'water' && l.region(z.x, z.z) === r) { const m = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d).rotateX(-Math.PI / 2), z.sea ? salt! : mat); m.position.set(z.x, z.y, z.z); m.renderOrder = 1; group.add(m); }
   return { group, mat };
 }

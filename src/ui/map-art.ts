@@ -29,9 +29,9 @@ export class MapArt {
     for (const t = performance.now(); performance.now() - t < ms;) { const k = w.next(); if (k.done) { this.done.set(R.id, k.value); this.work.delete(R.id); return true; } } return false;
   }
   /** Punto del mundo en unidades del mapa de su región: arriba el norte (+x) y a la derecha el este (+z). */
-  at(R: Region, x: number, z: number): { x: number; y: number } { const S = this.g.level.size; return { x: ((z - R.cz) / S + 0.5) * MAP, y: (0.5 - (x - R.cx) / S) * MAP }; }
+  at(R: Region, x: number, z: number): { x: number; y: number } { const S = R.size; return { x: ((z - R.cz) / S + 0.5) * MAP, y: (0.5 - (x - R.cx) / S) * MAP }; }
   /** ¿Está descubierto ese punto? */
-  known(R: Region, x: number, z: number): boolean { const S = this.g.level.size, i = Math.floor(((x - R.cx) / S + 0.5) * FOG), j = Math.floor(((z - R.cz) / S + 0.5) * FOG); return this.g.story!.fogOf(R.id)[i * FOG + j] === '1'; }
+  known(R: Region, x: number, z: number): boolean { const S = R.size, i = Math.floor(((x - R.cx) / S + 0.5) * FOG), j = Math.floor(((z - R.cz) / S + 0.5) * FOG); return this.g.story!.fogOf(R.id)[i * FOG + j] === '1'; }
   /** Lo que falta por descubrir: FOG × FOG puntos, opacos donde no se ha estado. */
   fog(id: string): HTMLCanvasElement {
     const s = this.g.story!.fogOf(id), old = this.fogs.get(id); if (old?.s === s) return old.c; const c = old?.c ?? el('canvas'); c.width = c.height = FOG; const y = c.getContext('2d')!; y.fillStyle = '#e4e0d6';
@@ -39,7 +39,7 @@ export class MapArt {
   }
 
   private *paint(R: Region): Generator<void, HTMLCanvasElement> {
-    const m = this.source!(R.id), c = el('canvas'); c.width = c.height = PX; const x = c.getContext('2d')!, S = this.g.level.size, L = this.g.level, N = m.size, on = (o: { x: number; z: number }) => Math.abs(o.x - R.cx) < S / 2 && Math.abs(o.z - R.cz) < S / 2, sea = [104, 178, 200];
+    const m = this.source!(R.id), c = el('canvas'); c.width = c.height = PX; const x = c.getContext('2d')!, S = R.size, L = this.g.level, N = m.size, on = (o: { x: number; z: number }) => Math.abs(o.x - R.cx) < S / 2 && Math.abs(o.z - R.cz) < S / 2, sea = [104, 178, 200];
     const im = x.createImageData(PX, 1), D = im.data;
     for (let b = 0; b < PX; b++) {
       const lx = (0.5 - (b + 0.5) / PX) * S, wx = lx + R.cx, u = Math.max(0, Math.min(N - 1.001, (lx / S + 0.5) * N - 0.5)), i = u | 0, fu = u - i;

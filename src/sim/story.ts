@@ -41,7 +41,7 @@ const TEXT_SPEED = 42;
 const SHIP_AT = { x: HP.ship[0], z: HP.ship[1] };
 /** Adónde lleva El Corazón del Mar. */
 const SAILS = [
-  { name: 'Muelle nuevo', x: -770, z: -384, yaw: Math.PI / 2, text: 'A puerto, entonces. Cinco minutos, seis si saludamos a las gaviotas.' }, { name: 'Isla del Sol', x: HP.isle[0], z: HP.isle[1], yaw: Math.PI / 2, text: 'Buen sitio. Ahí dormía la capitana cuando no tenía barco. Dice que las palmeras roncan.' },
+  { name: 'Muelle nuevo', x: HP.pier[0] + 6, z: HP.pier[1], yaw: Math.PI / 2, text: 'A puerto, entonces. Cinco minutos, seis si saludamos a las gaviotas.' }, { name: 'Isla del Sol', x: HP.isle[0], z: HP.isle[1], yaw: Math.PI / 2, text: 'Buen sitio. Ahí dormía la capitana cuando no tenía barco. Dice que las palmeras roncan.' },
   { name: 'Rompeolas', x: HP.mole[0], z: HP.mole[1], yaw: Math.PI / 2, text: 'Al rompeolas. Sin romper nada, que lo he prometido.' }, { name: 'Cala de la sal', x: MP.cove[0], z: MP.cove[1], yaw: Math.PI, text: 'Costa del Páramo. Os dejamos en la arena y nos vamos antes de que nos pidan rescatar una caravana.' },
 ];
 
@@ -579,7 +579,7 @@ export class Story {
   }
   /** Lo que pasa en el teatro sin que nadie lo pida: la primera vez en el patio y los permisos de cada acto. */
   private wakeTheater(): void {
-    const g = this.g, p = g.player, h = this.has; if (p.dead || p.pos.x < 576 || dist2(p.pos, STAGEHOUSE) > 60) return; const r = roomAt(p.pos); if ((r === 'patio' && p.onGround || r === 'escenario') && !h('teatro_visto')) { this.play(this.overture()); return; } if (!h('teatro_visto') || g.arenas.active) return; const away = dist2(p.pos, fromTheater(BOARDS.x, 0, BOARDS.z)) > BOARDS.r - 1.4 || p.pos.y < STAGEHOUSE.y || p.pos.y > STAGEHOUSE.y + 8;
+    const g = this.g, p = g.player, h = this.has; if (p.dead || dist2(p.pos, STAGEHOUSE) > 60) return; const r = roomAt(p.pos); if ((r === 'patio' && p.onGround || r === 'escenario') && !h('teatro_visto')) { this.play(this.overture()); return; } if (!h('teatro_visto') || g.arenas.active) return; const away = dist2(p.pos, fromTheater(BOARDS.x, 0, BOARDS.z)) > BOARDS.r - 1.4 || p.pos.y < STAGEHOUSE.y || p.pos.y > STAGEHOUSE.y + 8;
     for (const [i, a] of ACTS.entries()) if (!h('arena:' + a.id) && (i === 0 || h('tramoya:' + ACTS[i].set)) && !h(a.needs) && away) this.flag(a.needs); if (h('tramoya:final') && !h('arena:titere') && !h('titere_listo') && away) this.flag('titere_listo');
   }
   // --- La casa de la bruja ---
@@ -1369,7 +1369,7 @@ export class Story {
     }
   }
   /** El Mecha Goblin despierta en cuanto alguien pisa su taller. */
-  private wake2(): void { this.wakeShip(); if (this.scene) return; this.wakeKeep(); if (this.scene) return; this.wakeTheater(); if (this.scene) return; this.wakeLair(); if (this.scene) return; const p = this.g.player; if (!this.scene && !p.dead && p.onGround && p.pos.x < -196 && p.pos.z < -194) { if (this.flag('paramo_visto')) { this.flag('gate:brecha'); this.checkQuests(); this.save(); } if (!this.has('costa_vista') && this.has('gate:costa') && Math.hypot(p.pos.x - MP.look[0], p.pos.z - MP.look[1]) < 8 && p.pos.y > 27 && !this.g.inDanger()) { this.play(this.seaScene()); return; } } if (p.pos.x < -590 && !p.dead) { if (this.flag('puerto_visto')) this.save(); if (this.has('faro') && this.has('diario') && !this.harborFree && !this.has('tiburon_listo') && this.g.arenas.active === null && Math.hypot(p.pos.x - OLD.x, p.pos.z - OLD.z) > 20) this.flag('tiburon_listo'); }
+  private wake2(): void { this.wakeShip(); if (this.scene) return; this.wakeKeep(); if (this.scene) return; this.wakeTheater(); if (this.scene) return; this.wakeLair(); if (this.scene) return; const p = this.g.player; if (!this.scene && !p.dead && p.onGround && this.g.level.region(p.pos.x, p.pos.z)?.id === 'paramo') { if (this.flag('paramo_visto')) { this.flag('gate:brecha'); this.checkQuests(); this.save(); } if (!this.has('costa_vista') && this.has('gate:costa') && Math.hypot(p.pos.x - MP.look[0], p.pos.z - MP.look[1]) < 8 && p.pos.y > 27 && !this.g.inDanger()) { this.play(this.seaScene()); return; } } if (p.pos.x < -590 && !p.dead) { if (this.flag('puerto_visto')) this.save(); if (this.has('faro') && this.has('diario') && !this.harborFree && !this.has('tiburon_listo') && this.g.arenas.active === null && Math.hypot(p.pos.x - OLD.x, p.pos.z - OLD.z) > 20) this.flag('tiburon_listo'); }
     if (this.has('gate:lagarto') && !this.has('arena:lagarto') && !this.has('lagarto_listo') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'lagarto')!; if (dist2(p.pos, a) > a.r + 1) this.flag('lagarto_listo'); } if (this.has('guarida_fin') && this.has('gate:cima') && !this.has('arena:bruja') && !this.has('bruja_lista') && !p.dead && this.g.arenas.active === null) { const a = this.g.level.arenas.find((k) => k.id === 'bruja')!; if (dist2(p.pos, a) > a.r + 2) this.flag('bruja_lista'); } if (this.scene || this.has('arena:mecha') || this.has('mecha_listo') || !this.has('gate:taller') || p.dead || !p.onGround) return; const a = this.g.level.arenas.find((k) => k.id === 'mecha')!; if (dist2(p.pos, a) < a.r - 3 && Math.abs(p.pos.y - a.y) < 4) this.play(this.bossScene()); }
   /** Tecla de usar. Devuelve true si aquí se ha hecho algo. */
   use(): boolean { if (!this.near || this.near.table) return false; this.near.act(); return true; }
@@ -1436,8 +1436,8 @@ export class Story {
   /** ¿Se ha pisado ya esta región? */
   visited(id: string): boolean { return this.fogOf(id).includes('1'); }
   private reveal(at: { x: number; z: number }, r: number): void {
-    const S = this.g.level.size, c = S / FOG;
     for (const q of this.g.level.regions) {
+      const S = q.size, c = S / FOG;
       if (Math.max(Math.abs(at.x - q.cx), Math.abs(at.z - q.cz)) > S / 2 + r) continue; const f = [...this.fogOf(q.id)]; let ch = false;
       for (let i = 0; i < FOG; i++) for (let j = 0; j < FOG; j++) if (f[i * FOG + j] === '0' && Math.hypot((i + 0.5) * c - S / 2 + q.cx - at.x, (j + 0.5) * c - S / 2 + q.cz - at.z) < r) { f[i * FOG + j] = '1'; ch = true; }
       if (!ch) continue; if (q.id === 'brisaclara') this.data.fog = f.join(''); else this.data.fogs[q.id] = f.join('');

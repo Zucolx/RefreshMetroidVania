@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeInput } from '../src/core/input.ts';
-import { applyExtras, LIMIT, PIECES, readExtras, type Extra } from '../src/data/extras.ts';
+import { applyExtras, LIMIT, packExtras, PIECES, readExtras, type Extra } from '../src/data/extras.ts';
 import { buildWorld } from '../src/data/world.ts';
 import { Game, STEP } from '../src/sim/game.ts';
 import { initPhysics } from '../src/sim/physics.ts';
@@ -9,7 +9,7 @@ import { newProgress } from '../src/sim/progress.ts';
 
 await initPhysics();
 const base = buildWorld(), X = 30, Z = -66, Y = base.height(X, Z);
-const piece = (k: string, o: Partial<Extra> = {}): Extra => readExtras(JSON.stringify([{ id: 'a1', k, x: X, y: Y, z: Z, yaw: 0, p: {}, ...o }]))[0];
+const piece = (k: string, o: Partial<Extra> = {}): Extra => readExtras(JSON.stringify(packExtras([{ id: 'a1', k, x: X, y: Y, z: Z, yaw: 0, p: {}, ...o } as Extra])))[0];
 const play = (list: Extra[]) => { const p = newProgress(); for (const f of ['intro', 'friends', 'friends2', 'equipo']) p.flags[f] = true; return new Game({ level: applyExtras(buildWorld(), list), progress: p, enemies: list.some((e) => PIECES.find((q) => q.k === e.k)!.group === 'Enemigos') }); };
 
 test('el editor descarta datos rotos y limita los valores', () => {
@@ -18,7 +18,7 @@ test('el editor descarta datos rotos y limita los valores', () => {
   assert.equal(a.x, 569); assert.deepEqual(a.p, { w: 24, h: 0.4, d: 4 }); assert.notEqual(a.id, b.id); assert.ok(!/[<>&]/.test(b.text!));
   assert.equal(readExtras(JSON.stringify(Array.from({ length: LIMIT + 50 }, () => ({ k: 'oak', x: 0, y: 0, z: 0 })))).length, LIMIT);
 });
-test('guardar y leer no cambia nada', () => { const l = PIECES.map((p, i) => piece(p.k, { id: 'k' + i, yaw: 1.2 })); assert.deepEqual(readExtras(JSON.stringify(l)), l); });
+test('guardar y leer no cambia nada', () => { const l = PIECES.map((p, i) => piece(p.k, { id: 'k' + i, yaw: 1.2 })); assert.deepEqual(readExtras(JSON.stringify(packExtras(l))), l); });
 test('todas las piezas entran en el nivel y la partida arranca y avanza con ellas', () => {
   const l = PIECES.map((p, i) => piece(p.k, { id: 'k' + i, x: 20 + (i % 6) * 6, z: -84 + Math.floor(i / 6) * 7, y: base.height(20 + (i % 6) * 6, -84 + Math.floor(i / 6) * 7) })), g = play(l), inp = new FakeInput();
   for (let i = 0; i < 180; i++) g.step(STEP, inp.step(), 0); assert.equal(g.level.spawns.length - base.spawns.length, 13); assert.ok(Number.isFinite(g.player.pos.y));

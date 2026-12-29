@@ -1,6 +1,7 @@
 // Lo que se añade al mundo desde el editor. Datos puros: se guardan en JSON y
 // se convierten en piezas normales del nivel antes de crear la partida.
 import { clamp } from '../core/math.ts';
+import { carry } from './atlas.ts';
 import type { EnemyType, Level, TreeKind } from './../sim/level.ts';
 
 export interface Extra { id: string; k: string; x: number; y: number; z: number; yaw: number; p: Record<string, number>; text?: string; elite?: boolean }
@@ -23,8 +24,8 @@ export const PIECES: Piece[] = [
 export const pieceOf = (k: string) => PIECES.find((p) => p.k === k);
 export const LIMIT = 400;
 /** Hasta dónde llega el continente (con un margen). */
-export const BOUNDS = { x0: -185, x1: 569, z0: -185, z1: 1337 };
-const LANDS = [[-185, 569, -185, 185], [-185, 185, -185, 1337]];
+export const BOUNDS = { x0: -230, x1: 1190, z0: -230, z1: 1670 };
+const LANDS = [[-230, 1190, -230, 230], [-230, 230, -230, 1670], [250, 710, 230, 710]];
 /** Lleva un punto dentro del continente. */
 export const keepIn = (x: number, z: number, m = 0) => LANDS.map(([a, b, c, d]) => ({ x: clamp(x, a + m, b - m), z: clamp(z, c + m, d - m) })).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0];
 const R = (v: number) => Math.round(v * 100) / 100;
@@ -32,17 +33,20 @@ const R = (v: number) => Math.round(v * 100) / 100;
 /** Lee lo guardado o importado: descarta lo que no entiende y limita lo demás. */
 export function readExtras(json: string | null | undefined): Extra[] {
   let d: unknown; try { d = JSON.parse(json || '[]'); } catch { return []; }
+  /** Lo guardado antes de que el mundo creciera lleva las posiciones de entonces. */ const old = (d as { map?: unknown } | null)?.map !== 2;
   const list = Array.isArray(d) ? d : (d as { extras?: unknown } | null)?.extras; if (!Array.isArray(list)) return [];
   const out: Extra[] = [], seen = new Set<string>(), num = (v: unknown, a: number, b: number) => (typeof v === 'number' && Number.isFinite(v) ? R(clamp(v, a, b)) : null);
   for (const e of list) {
     if (out.length >= LIMIT) break; const t = e && typeof e === 'object' ? pieceOf(e.k) : null; if (!t) continue;
-    const x = num(e.x, BOUNDS.x0, BOUNDS.x1), y = num(e.y, -20, 120), z = num(e.z, BOUNDS.z0, BOUNDS.z1); if (x === null || y === null || z === null) continue; const at = keepIn(x, z);
+    const x = num(e.x, BOUNDS.x0, BOUNDS.x1), y = num(e.y, -20, 120), z = num(e.z, BOUNDS.z0, BOUNDS.z1); if (x === null || y === null || z === null) continue; const [X, Z] = old ? carry(x, z) : [x, z], at = keepIn(X, Z);
     let id = typeof e.id === 'string' && /^[a-z0-9]{1,12}$/.test(e.id) ? e.id : `x${out.length}`; while (seen.has(id)) id = `${id.slice(0, 8)}${seen.size}`; seen.add(id);
     const p: Record<string, number> = {}; for (const q of t.params ?? []) p[q.key] = num(e.p?.[q.key], q.min, q.max) ?? q.def;
     out.push({ id, k: t.k, x: at.x, y, z: at.z, yaw: num(e.yaw, -7, 7) ?? 0, p, ...(t.text ? { text: cleanText(e.text) || t.text } : {}), ...(t.elite && e.elite === true ? { elite: true } : {}) });
   }
   return out;
 }
+/** Cómo se guarda y se exporta. */
+export const packExtras = (l: Extra[]) => ({ map: 2, extras: l });
 export const cleanText = (v: unknown): string => (typeof v === 'string' ? v.replace(/[<>&]/g, '').slice(0, 240).trim() : '');
 
 /** Añade las piezas al nivel (en su sitio) y lo devuelve. */

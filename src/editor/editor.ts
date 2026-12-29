@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, type V3 } from '../core/math.ts';
 import { goMode } from '../core/mode.ts';
 import { loadExtras, loadSettings, saveExtras } from '../core/save.ts';
-import { cleanText, keepIn, LIMIT, PIECES, pieceOf, readExtras, type Extra } from '../data/extras.ts';
+import { cleanText, keepIn, LIMIT, packExtras, PIECES, pieceOf, readExtras, type Extra } from '../data/extras.ts';
 import { buildWorld } from '../data/world.ts';
 import { GameView } from '../render/view.ts';
 import { Game } from '../sim/game.ts';
@@ -40,15 +40,15 @@ export class Editor {
   // --- Cambios (cada uno se guarda y se puede deshacer) ---
   private mark = ''; private markT = 0;
   /** Apunta el estado anterior; con la misma `tag` seguida cuenta como un solo cambio. */
-  private before(tag = ''): void { const same = tag && tag === this.mark && this.t - this.markT < 1.2; this.mark = tag; this.markT = this.t; if (same) return; this.undo.push(JSON.stringify(this.list)); if (this.undo.length > 100) this.undo.shift(); this.redo = []; }
+  private before(tag = ''): void { const same = tag && tag === this.mark && this.t - this.markT < 1.2; this.mark = tag; this.markT = this.t; if (same) return; this.undo.push(JSON.stringify(packExtras(this.list))); if (this.undo.length > 100) this.undo.shift(); this.redo = []; }
   private commit(full = true): void { saveExtras(this.list); if (full) this.refresh(); else this.status(); }
-  step(d: -1 | 1): void { const from = d < 0 ? this.undo : this.redo, to = d < 0 ? this.redo : this.undo, s = from.pop(); if (s === undefined) return; to.push(JSON.stringify(this.list)); this.list = readExtras(s); this.mark = ''; this.commit(); }
+  step(d: -1 | 1): void { const from = d < 0 ? this.undo : this.redo, to = d < 0 ? this.redo : this.undo, s = from.pop(); if (s === undefined) return; to.push(JSON.stringify(packExtras(this.list))); this.list = readExtras(s); this.mark = ''; this.commit(); }
   pick(k: string | null): void { this.tool = k; this.selected = null; this.dropGhost(); this.refresh(); if (k) this.say(`Toca el suelo para colocar: ${pieceOf(k)!.name}`); }
   private fresh(k: string, at: V3): Extra { const t = pieceOf(k)!; return { id: 'n' + Math.floor(Math.random() * 1e9).toString(36), k, x: R(at.x), y: R(at.y + (t.lift ?? 0)), z: R(at.z), yaw: 0, p: Object.fromEntries((t.params ?? []).map((q) => [q.key, q.def])), ...(t.text ? { text: t.text } : {}) }; }
   place(k: string, at: V3): Extra | null { if (this.list.length >= LIMIT) { this.say(`Has llegado al máximo de ${LIMIT} piezas`); return null; } this.before(); const e = this.fresh(k, at); this.list.push(e); this.selected = e.id; this.commit(); return e; }
   remove(): void { if (!this.current) return; this.before(); this.list = this.list.filter((e) => e.id !== this.selected); this.selected = null; this.commit(); }
   duplicate(): void { const c = this.current; if (!c || this.list.length >= LIMIT) return; this.before(); const e: Extra = { ...structuredClone(c), id: 'n' + Math.floor(Math.random() * 1e9).toString(36), ...near(c.x + Math.cos(this.yaw) * 3, c.z - Math.sin(this.yaw) * 3) }; this.list.push(e); this.selected = e.id; this.commit(); }
-  edit(f: (e: Extra) => void, tag: string, full = false): void { const c = this.current; if (!c) return; this.before(c.id + tag); f(c); const t = readExtras(JSON.stringify([c]))[0]; if (t) Object.assign(c, t); this.commit(full); }
+  edit(f: (e: Extra) => void, tag: string, full = false): void { const c = this.current; if (!c) return; this.before(c.id + tag); f(c); const t = readExtras(JSON.stringify(packExtras([c])))[0]; if (t) Object.assign(c, t); this.commit(full); }
   private say(t: string): void { this.note.textContent = t; this.note.classList.add('on'); this.noteT = 3; }
 
   // --- Salir, probar, compartir ---
@@ -59,7 +59,7 @@ export class Editor {
     const close = () => { m.remove(); this.dialog = null; }; button(ok, 'btn pri', () => { const e = on(a.value); if (e) err.textContent = e; else close(); }, s); if (extra) button(extra[0], 'btn', extra[1], s); button('Cerrar', 'btn', close, s); a.focus(); if (value) a.select(); m.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); };
   }
   private exportar(): void {
-    const v = JSON.stringify({ juego: 'RE·IMAGE 3D', extras: this.list }); this.box('Exportar', `${this.list.length} piezas. Copia el texto o descárgalo para compartirlo.`, v, 'Copiar', (t) => { navigator.clipboard?.writeText(t).then(() => this.say('Copiado'), () => this.say('No se pudo copiar: selecciona el texto y usa Ctrl+C')); return null; },
+    const v = JSON.stringify({ juego: 'RE·IMAGE 3D', ...packExtras(this.list) }); this.box('Exportar', `${this.list.length} piezas. Copia el texto o descárgalo para compartirlo.`, v, 'Copiar', (t) => { navigator.clipboard?.writeText(t).then(() => this.say('Copiado'), () => this.say('No se pudo copiar: selecciona el texto y usa Ctrl+C')); return null; },
       ['Descargar', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([v], { type: 'application/json' })); a.download = 'brisaclara.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }]);
   }
   private importar(): void { this.box('Importar', 'Pega aquí un texto exportado. Sustituye a lo que hay ahora; se puede deshacer.', '', 'Importar', (v) => { const l = readExtras(v); if (!l.length) return 'Ese texto no contiene piezas del editor.'; this.before(); this.list = l; this.selected = null; this.commit(); this.say(`${l.length} piezas importadas`); return null; }); }

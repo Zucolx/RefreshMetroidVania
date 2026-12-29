@@ -2,8 +2,8 @@
 import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
 import type { ArenaDef, Block, Building, Kind, Level, LiftDef, NpcDef, Pillar, PropDef, Spawn, Table, Tree } from '../sim/level.ts';
 
-/** Lado de una región (m) y casillas de su malla. */
-export const SIZE = 384, CELLS = 256, CELL = SIZE / CELLS, HALF = SIZE / 2;
+/** Paso de la malla del suelo, y lado de una tierra en su plano: las del este son grandes; el macizo del oeste guarda su medida. */
+export const CELL = 1.5, SIZE = 480, HALF = SIZE / 2, SMALL = 384, SMALL_HALF = SMALL / 2;
 export type P2 = [number, number];
 
 export function hash(x: number, z: number): number { let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -17,20 +17,33 @@ export function segDist(x: number, z: number, a: P2, b: P2): { d: number; t: num
   return { d: Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), t };
 }
 export const distTo = (paths: P2[][]) => (x: number, z: number): number => { let best = 99; for (const p of paths) for (let i = 1; i < p.length; i++) best = Math.min(best, segDist(x, z, p[i - 1], p[i]).d); return best; };
+/** Lados de una tierra que dan al mar: n (+x), s (−x), e (+z), o (−z). `alto`: cuánto cae en el último tramo; poco es playa y mucho, acantilado. */
+export interface Shore { sides: string; cliff: number; dx: number; dz: number; cx: number; cz: number }
+/** A qué distancia del centro queda un punto, contando solo los lados que dan al mar (las esquinas, redondeadas). */
+export function rim(s: Shore, x: number, z: number): number {
+  const a = x - s.cx, b = z - s.cz, u = Math.max(0, s.sides.includes('n') ? a : 0, s.sides.includes('s') ? -a : 0), v = Math.max(0, s.sides.includes('e') ? b : 0, s.sides.includes('o') ? -b : 0); return u && v ? (u ** 5 + v ** 5) ** 0.2 : Math.max(u, v);
+}
+/** Línea de costa: ondula con el mundo, no con la tierra, para que siga de una a otra. */
+export const beach = (s: Shore, x: number, z: number): number => { const X = x + s.dx, Z = z + s.dz; return clamp(211 + (noise(X / 104 + 21, Z / 104 + 40) - 0.5) * 58 + (noise(X / 40 + 3, Z / 40 + 90) - 0.5) * 24 + (noise(X / 13, Z / 13) - 0.5) * 7, 176, 232); };
+/** Baja la tierra hasta el mar. */
+export function shore(s: Shore, x: number, z: number, h: number): number {
+  const e = rim(s, x, z); if (e < 170) return h; const c = beach(s, x, z), bed = -1.6 - clamp((e - c) * 0.22, 0, 6.5), w = lerp(34, 8, s.cliff), k = smooth(clamp((c - e) / w, 0, 1));
+  // Playa: el campo se tiende antes de llegar. Acantilado: llega alto y cae
+  const low = lerp(2.6 + (h - 2.6) * 0.35, h, Math.max(s.cliff, smooth(clamp((c - e - w * 0.6) / 40, 0, 1)))); return lerp(bed, low, k);
+}
 /** Montañas del borde de una región: un pie suave y, encima, pared de roca que no se escala. */
 export const ridge = (x: number, z: number, e: number) => (4 * smooth(clamp((e - 148) / 12, 0, 1)) + 26 * smooth(clamp((e - 160) / 6, 0, 1)) + 8 * clamp((e - 166) / 20, 0, 1) * noise(x / 14, z / 14)) * (0.85 + 0.3 * noise(x / 24, z / 24));
 
-/** Alturas de una región calculadas una vez, y su valor en cualquier punto. */
-export function bakeHeights(cx: number, cz: number, terrain: (x: number, z: number) => number) {
-  const h = new Float32Array((CELLS + 1) ** 2), W = CELLS + 1;
-  for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) h[i * W + j] = terrain(cx - HALF + i * CELL, cz - HALF + j * CELL);
-  return {
-    node: (i: number, j: number) => h[i * W + j],
-    height: (x: number, z: number) => {
-      const fx = clamp((x - cx + HALF) / CELL, 0, CELLS - 0.001), fz = clamp((z - cz + HALF) / CELL, 0, CELLS - 0.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = i * W + j;
-      return (h[k] * (1 - u) + h[k + W] * u) * (1 - v) + (h[k + 1] * (1 - u) + h[k + W + 1] * u) * v;
-    },
-  };
+/** Altura de una malla en cualquier punto (la misma cuenta que la física). */
+export const surfaceOf = (h: Float32Array, n: number, cx: number, cz: number, size: number) => { const W = n + 1, HALF = size / 2; return (x: number, z: number): number => {
+  const fx = clamp((x - cx + HALF) / CELL, 0, n - 0.001), fz = clamp((z - cz + HALF) / CELL, 0, n - 0.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = i * W + j;
+  return (h[k] * (1 - u) + h[k + W] * u) * (1 - v) + (h[k + 1] * (1 - u) + h[k + W + 1] * u) * v;
+}; };
+/** Alturas de una región calculadas una vez, y su valor en cualquier punto. `grid`: los nudos, que quien monta el mundo casa con los de al lado. */
+export function bakeHeights(cx: number, cz: number, terrain: (x: number, z: number) => number, size = SIZE) {
+  const n = Math.round(size / CELL), W = n + 1, grid = new Float32Array(W * W);
+  for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) grid[i * W + j] = terrain(cx - size / 2 + i * CELL, cz - size / 2 + j * CELL);
+  return { grid, node: (i: number, j: number) => grid[i * W + j], height: surfaceOf(grid, n, cx, cz, size) };
 }
 
 /** Separación mínima entre troncos en las zonas por las que se corre: cabe una montura con holgura. */

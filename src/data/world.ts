@@ -1,42 +1,48 @@
 // Brisaclara, la pradera y el Bosque mágico: un solo terreno sin cortes.
 // Orientación: +z es el este (hacia el bosque y el Ojo) y +x es el norte.
-import { DROWNED } from './story.ts';
 import { clamp, lerp, smooth, type V3 } from '../core/math.ts';
-import { disc, PLAIN, type Block, type Level, type Paint, type Region, type TreeKind } from '../sim/level.ts';
-import { bakeHeights, CELLS, distTo, emptyParts, fbm, HALF, hash, noise, placer, ridge, roomy, segDist, SIZE, type P2, type Parts } from './terrain.ts';
-import { BOGLAND, bogRegion } from './bog.ts';
-import { SLIMELAND, slimeRegion } from './slimes.ts';
-import { GLADE, gladeRegion } from './glade.ts';
-import { VALLEY, valleyRegion, valleyTerrain } from './valley.ts';
-import { FAIR, theaterRegion } from './theater.ts';
-import { THORNLAND, thornRegion } from './thorn.ts';
-import { LAIR_ZONES, lairHouse } from './lair.ts';
-import { FORGELAND, forgeRegion } from './forge.ts';
-import { MOORLAND, moorRegion } from './moor.ts';
-import { HARBORLAND, harborRegion } from './harbor.ts';
+import { disc, PLAIN, type Block, type Hazard, type Level, type Paint, type Region, type TreeKind } from '../sim/level.ts';
+import { moved, SHIFT, type Land } from './atlas.ts';
+import { BORDERS, SEAMS } from './borders.ts';
+import { frontier } from './frontier.ts';
+import { assemble, type Plan } from './continent.ts';
+import { bakeHeights, CELL, distTo, emptyParts, fbm, HALF, hash, noise, placer, ridge, rim, roomy, segDist, shore, SIZE, SMALL, SMALL_HALF, type P2, type Parts, type Shore } from './terrain.ts';
+import { BOGLAND, bogRegion, COAST as BOG_COAST } from './plano/bog.ts';
+import { COAST as SLIME_COAST, SLIMELAND, slimeRegion } from './plano/slimes.ts';
+import { COAST as GLADE_COAST, GLADE, gladeRegion } from './plano/glade.ts';
+import { COAST as VALLEY_COAST, VALLEY, valleyRegion } from './plano/valley.ts';
+import { COAST as CAPE, FAIR, theaterRegion } from './plano/theater.ts';
+import { COAST as THORN_COAST, THORNLAND, thornRegion } from './plano/thorn.ts';
+import { LAIR_ZONES, lairHouse } from './plano/lair.ts';
+import { FORGELAND, forgeRegion } from './plano/forge.ts';
+import { MOORLAND, moorRegion } from './plano/moor.ts';
+import { HARBORLAND, harborRegion } from './plano/harbor.ts';
 export { hash, noise } from './terrain.ts';
-import { TEXTS } from './story.ts';
+import { DROWNED, TEXTS } from './story.ts';
 
 // --- Lugares ---
 export const PLACES = {
   town: [0, -122], arch: [62, -122], mill: [-46, -138], tree: [8, 62], mound: [84, 14], trunk: [-74, 30], hall: [54, 124],
-  lake: [-86, 92], ruins: [-60, 134], pillar: [118, 58], exit: [-20, 170], west: [0, -172], north: [168, -108],
+  lake: [-86, 92], ruins: [-60, 134], pillar: [118, 58], exit: [-20, 224], west: [0, -219], north: [221, -108],
   quarry: [-128, -118], spire: [-84, -150], nest: [-140, 40], pit1: [-40, 58], pit2: [-58, -78], tower: [58, -4], perch: [46, 86],
 } satisfies Record<string, P2>;
 const [TX, TZ] = PLACES.tree, [MX, MZ] = PLACES.mound, [LX, LZ] = PLACES.trunk, [HX, HZ] = PLACES.hall, [WX, WZ] = PLACES.lake, [RX, RZ] = PLACES.ruins, [QX, QZ] = PLACES.quarry, [VX, VZ] = PLACES.spire, [NX, NZ] = PLACES.nest;
 export const PITS: { id: string; x: number; z: number; y: number }[] = [{ id: 'hondo1', x: PLACES.pit1[0], z: PLACES.pit1[1], y: 4 }, { id: 'hondo2', x: PLACES.pit2[0], z: PLACES.pit2[1], y: 7.3 }];
 
+/** Al sur, una playa larga donde desemboca el río. */
+export const COAST: Shore = { sides: 's', cliff: 0.2, dx: 0, dz: 0, cx: 0, cz: 0 };
 export const PATHS: P2[][] = [
-  [[0, -178], [1, -150], [0, -122], [0, -86], [7, -62], [2, -42], [2, -13], [12, 6], [4, 26], [-10, 44], [-12, 66], [-8, 90], [-22, 118], [-20, 150], [-20, 182]],
+  [[0, -242], [0, -178], [1, -150], [0, -122], [0, -86], [7, -62], [2, -42], [2, -13], [12, 6], [4, 26], [-10, 44], [-12, 66], [-8, 90], [-22, 118], [-20, 150], [-20, 182], [-20, 242]],
   [[12, 6], [30, 2], [46, 11], [60, 13]], [[12, 6], [-20, 10], [-48, 22], [-66, 28]],
   [[-8, 90], [0, 102], [8, 106]], [[0, -122], [26, -122], [46, -122], [58, -122]],
-  [[26, -122], [40, -106], [76, -102], [120, -108], [180, -108], [200, -108]], [[-22, 118], [-40, 130], [-52, 133]],
+  [[26, -122], [40, -106], [76, -102], [120, -108], [180, -108], [242, -108]], [[-22, 118], [-40, 130], [-52, 133]],
   [[-12, 66], [-36, 74], [-62, 86]],
   [[0, -122], [-12, -127], [-30, -121], [-62, -112], [-88, -116], [-112, -117]], [[-62, -112], [-70, -128], [-76, -141]], [[-66, 28], [-86, 38], [-102, 43], [-122, 42]],
 ];
 export const pathDist = distTo(PATHS);
 export const riverZ = (x: number) => -31.3 + 9 * Math.sin(x * 0.035) + 4 * Math.sin(x * 0.09 + 1);
-export const WATER = { river: -0.5, lake: 2, hall: -9.7 };
+/** El río baja del tajo y sale al mar: están al mismo nivel. */
+export const WATER = { river: 0, lake: 2, hall: -9.7 };
 
 /** Altura general según el avance hacia el este: aldea en alto, pradera, bosque. */
 const slope = (z: number) => z < -86 ? 8 : z < -48 ? lerp(8, 2.2, smooth((z + 86) / 38)) : z < 0 ? 2.2 : z < 60 ? lerp(2.2, 4, z / 60) : lerp(4, 7, clamp((z - 60) / 100, 0, 1));
@@ -46,11 +52,8 @@ function terrain(x: number, z: number): number {
   let h = base + (fbm(x / 46, z / 46) - 0.5) * 11 * amp + (noise(x / 9, z / 9) - 0.5) * 0.9 * amp;
   const pd = pathDist(x, z);
   h = lerp(h, base, smooth(clamp(1.25 - pd / 14, 0, 1)) * 0.85);
-  // Montañas del borde, abiertas en los tres pasos
-  const e = Math.max(Math.abs(x), Math.abs(z)) + (noise(x / 18, z / 18) - 0.5) * 12;
-  const pass = Math.max(z < -140 ? clamp((13 - Math.abs(x)) / 7, 0, 1) : 0, x > 130 ? clamp((13 - Math.abs(z + 108)) / 7, 0, 1) : 0, z > 140 ? clamp((13 - Math.abs(x + 20)) / 7, 0, 1) : 0);
-  // Un pie suave y, encima, pared de roca: no se escala.
-  h += ridge(x, z, e) * (1 - smooth(pass));
+  // Al oeste, el macizo de la Fragua: un pie suave y, encima, pared de roca. Solo lo corta la cañada del camino
+  if (z < -130) h += ridge(x, z, -z - 44 + (noise(x / 18, z / 18) - 0.5) * 12) * (1 - smooth(clamp((13 - Math.abs(x)) / 7, 0, 1))) * smooth(clamp((222 - Math.abs(x)) / 26, 0, 1));
   h = lerp(h, 8, disc(x, z, 0, -126, 47, 13));
   h = lerp(h, 16, disc(x, z, 62, -122, 9, 24)); h = lerp(h, 13, disc(x, z, -46, -138, 7, 18));
   // Cantera, peñón, nido y pozos (fase 3)
@@ -59,7 +62,7 @@ function terrain(x: number, z: number): number {
   h = lerp(h, 27 + wallN, disc(x, z, QX, QZ, 28, 3)); h = lerp(h, 8, disc(x, z, QX, QZ, 20, 2.5)); const qc = segDist(x, z, [-84, -115], [QX, QZ]); h = lerp(h, 8, smooth(clamp((5.6 - qc.d) / 1.8, 0, 1)));
   h = lerp(h, 24 + wallN, disc(x, z, NX, NZ, 25, 3)); h = lerp(h, 3.5, disc(x, z, NX, NZ, 17, 2.5)); const nc = segDist(x, z, [-98, 44], [NX, NZ]); h = lerp(h, 3.5, smooth(clamp((5.4 - nc.d) / 1.8, 0, 1)));
   // Río: el cauce se cierra en las montañas
-  const rv = smooth(clamp((11.5 - Math.abs(z - riverZ(x))) / 6, 0, 1)) * clamp((174 - Math.abs(x)) / 6, 0, 1);
+  const rv = smooth(clamp((11.5 - Math.abs(z - riverZ(x))) / 6, 0, 1));
   h = lerp(h, 1.6, Math.max(disc(x, z, 2, -42, 5, 5), disc(x, z, 2, -13, 5, 5)));
   h = lerp(h, -3, rv);
   // Montículo con su hueco y la grieta de entrada
@@ -75,7 +78,7 @@ function terrain(x: number, z: number): number {
   const rp = segDist(x, z, [5, 105], [36, 119]);
   for (const p of PITS) { h = lerp(h, p.y, disc(x, z, p.x, p.z, 11, 4)); h = lerp(h, p.y - 9, disc(x, z, p.x, p.z, 5.8, 0.9)); }
   if (rp.d < 6.5) h = lerp(h, lerp(5.2, -9, rp.t), smooth(clamp((6 - rp.d) / 2.5, 0, 1)));
-  return h;
+  return shore(COAST, x, z, h);
 }
 
 function paint(x: number, z: number): Paint {
@@ -92,7 +95,7 @@ const water = (x: number, z: number) => Math.abs(z + 31) < 26 ? WATER.river : Ma
 
 /** Brisaclara, la pradera y el Bosque mágico. */
 function homeRegion(o: Parts): Region {
-  const { node, height } = bakeHeights(0, 0, terrain);
+  const { node, height, grid } = bakeHeights(0, 0, terrain);
   const { blocks, solids, posts, props, trees, spawns, arenas, tables } = o;
   const { local, wall, build, prop, pillar, chest, ring, bounce, table, npc, foe, vault, tower } = placer(height, o);
   const cottage = (x: number, z: number, yaw: number, color: string, roof: string) => { const b = build('cottage', x, z, yaw, { color, roof }); wall(b, 0, -1, 0, 7.4, 4.6, 6.2); roofSolid(b, 8.4, 7.4, 3.4, 2.9); return b; };
@@ -115,16 +118,6 @@ function homeRegion(o: Parts): Region {
   const counter = build('counter', 17, -112.6, -Math.PI / 2 - 0.25); wall(counter, 0, 0, 0, 2.6, 1.05, 0.8);
   for (const [x, z] of [[8, -136], [-8, -138], [9.5, -106], [-9, -104.5], [5, -86], [-5.5, -86], [32, -117], [6, -168]] as P2[]) { build('lamp', x, z); posts.push({ x, y: height(x, z) + 1.6, z, r: 0.14, h: 3.4, kind: 'wood', thin: true }); }
   for (const [x, z, y, len] of [[6.5, -78, 1.35, 9], [-3, -78, 1.75, 9], [-12, -90, 0.35, 10], [14, -84, 2.7, 9], [-31, -148, 0.1, 9], [30, -133, 0.5, 8], [44, -113, 0.35, 10], [-34, -110, 1.5, 9]] as const) { const b = build('fence', x, z, y, { len }); wall(b, 0, -0.4, 0, len, 1.5, 0.2); }
-  // Pasos del borde
-  for (const [id, p, y] of [['west', PLACES.west, 0], ['north', PLACES.north, -Math.PI / 2], ['exit', PLACES.exit, Math.PI]] as [string, P2, number][]) {
-    const b = build('passage', p[0], p[1], y, { sign: id });
-    if (id === 'north') { for (const s of [-1, 1]) wall(b, s * 9.6, -2, -1.6, 13.2, 16, 3.2); wall(b, 0, 7.8, -1.6, 6, 4, 3.2); props.push({ kind: 'portcullis', id: 'valle', ...local(b, 0, 0, -1.2), yaw: y, r: 3, h: 8 }); continue; }
-    // La senda del claro la cierra un velo de luz: lo aparta Lila (ver story.ts)
-    if (id === 'exit') { for (const s of [-1, 1]) wall(b, s * 9.6, -2, -1.5, 10.8, 16, 2.5); props.push({ kind: 'mist', id: 'claro', ...local(b, 0, 0, -1.5), yaw: y, r: 4.2, h: 9 }); continue; }
-    // El desprendimiento de la fragua: cede con bombas
-    for (const s of [-1, 1]) wall(b, s * 9.6, -2, -1.5, 10.8, 16, 2.5); props.push({ kind: 'rubble', id: 'fragua', ...local(b, 0, 0, -1.5), yaw: y, r: 4.6, h: 9 });
-    prop('inspect', 'paso-' + id, p[0] + Math.sin(y) * 4 + 4.4, p[1] + Math.cos(y) * 4, { text: TEXTS.passages[id], name: TEXTS.passageNames[id], r: 4 });
-  }
   prop('inspect', 'arco', arch.x - 2.4, arch.z, { text: TEXTS.arch, name: 'Arco viejo', r: 3 });
 
   // ================= Río =================
@@ -238,46 +231,54 @@ function homeRegion(o: Parts): Region {
   for (const t of tables) clear.push([t.x, t.z, 4]);
   const axis = { x: Math.sin(ty), z: Math.cos(ty) };
   const step = 5.4;
-  for (let i = 0; i < SIZE / step; i++) for (let j = 0; j < SIZE / step; j++) {
-    const r = hash(i + 900, j + 77), x = -HALF + (i + 0.15 + 0.7 * hash(i, j + 500)) * step, z = -HALF + (j + 0.15 + 0.7 * hash(i + 300, j)) * step, e = Math.max(Math.abs(x), Math.abs(z));
-    if (e > 187) continue;
-    const forest = z > -6, edge = e > 150, dens = edge ? 0.55 : forest ? 0.2 + 0.55 * smooth(clamp((noise(x / 21 + 9, z / 21) - 0.3) * 2.2, 0, 1)) : z < -90 ? 0.12 : 0.05;
-    if (r > dens || pathDist(x, z) < 7 || !edge && !roomy(trees, x, z) || Math.abs(z - riverZ(x)) < 12 || clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) continue;
+  for (let i = -9; i < SMALL / step + 9; i++) for (let j = -9; j < SMALL / step + 9; j++) {
+    const r = hash(i + 900, j + 77), x = -SMALL_HALF + (i + 0.15 + 0.7 * hash(i, j + 500)) * step, z = -SMALL_HALF + (j + 0.15 + 0.7 * hash(i + 300, j)) * step, e = Math.max(Math.abs(x), Math.abs(z));
+    if (e > HALF - 3) continue;
+    const forest = z > -6, dens = forest ? 0.2 + 0.55 * smooth(clamp((noise(x / 21 + 9, z / 21) - 0.3) * 2.2, 0, 1)) : z < -90 ? 0.12 : 0.05;
+    if (r > dens || pathDist(x, z) < 7 || !roomy(trees, x, z) || Math.abs(z - riverZ(x)) < 12 || clear.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) continue;
     const al = (x - LX) * axis.x + (z - LZ) * axis.z, ac = Math.abs((x - LX) * axis.z - (z - LZ) * axis.x); if (Math.abs(al) < 38 && ac < 9) continue;
-    const y = height(x, z), sl = Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3; if (sl > (edge ? 1.1 : 0.75)) continue;
-    const q = hash(i + 31, j + 41), kind: TreeKind = edge && y > 12 ? 'pine' : z < -90 ? (q < 0.45 ? 'blossom' : 'oak') : forest ? (q < 0.5 ? 'tall' : q < 0.88 ? 'oak' : 'pine') : 'oak';
-    trees.push({ x, y: y - 0.1, z, s: (edge ? 0.8 : 0.92) + hash(i + 5, j + 8) * 0.6, yaw: q * 40, kind });
+    const y = height(x, z), sl = Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3; if (y < 1.4 || sl > 0.75) continue;
+    const q = hash(i + 31, j + 41), kind: TreeKind = z < -90 ? (q < 0.45 ? 'blossom' : 'oak') : forest ? (q < 0.5 ? 'tall' : q < 0.88 ? 'oak' : 'pine') : 'oak';
+    trees.push({ x, y: y - 0.1, z, s: 0.92 + hash(i + 5, j + 8) * 0.6, yaw: q * 40, kind });
   }
-  for (const t of trees) if (Math.max(Math.abs(t.x), Math.abs(t.z)) < 180 && t.s < 2) posts.push({ x: t.x, y: t.y + 3, z: t.z, r: (t.kind === 'tall' ? 0.42 : 0.38) * t.s, h: 7, kind: 'bark', thin: true });
+  for (const t of trees) if (t.s < 2) posts.push({ x: t.x, y: t.y + 3, z: t.z, r: (t.kind === 'tall' ? 0.42 : 0.38) * t.s, h: 7, kind: 'bark', thin: true });
 
-  return { id: 'brisaclara', name: 'Brisaclara y su bosque', cx: 0, cz: 0, node, height, paint, water };
+  return { id: 'brisaclara', name: 'Brisaclara y su bosque', cx: 0, cz: 0, size: SIZE, grid, node, height, paint, water };
 }
 
-/** Todo el exterior: las regiones comparten borde, sin cortes ni cargas. */
+/** ¿Se pasa de una a otra? */
+const joined = (a: Region, b: Region): boolean => [...BORDERS, ...MASSIF].some((q) => q.a === a.id && q.b === b.id || q.a === b.id && q.b === a.id);
+const MASSIF: { a: Land; b: Land }[] = [{ a: 'fragua', b: 'paramo' }, { a: 'paramo', b: 'puerto' }];
+/** Todo el exterior: las tierras comparten borde, sin cortes ni cargas. */
 export function buildWorld(): Level {
-  const o = emptyParts(), home = homeRegion(o), valle = valleyRegion(o, { terrain, paint, height: home.height }), claro = gladeRegion(o, { terrain, paint }), regions = [home, valle, claro, bogRegion(o), slimeRegion(o), thornRegion(o, claro, valle), forgeRegion(o, { height: home.height })];
-  regions.push(moorRegion(o, regions[regions.length - 1])); regions.push(harborRegion(o, regions[regions.length - 1])); regions.push(theaterRegion(o, { terrain: valleyTerrain }));
-  lairHouse(o); for (const d of DROWNED) { const r = regions.find((q) => Math.abs(d.x - q.cx) <= SIZE / 2 && Math.abs(d.z - q.cz) <= SIZE / 2)!; o.props.push({ kind: 'chest', id: d.id, x: d.x, y: r.height(d.x, d.z), z: d.z, yaw: d.x, gives: d.gives, coins: d.coins }); }
-  const G = 9, grid: (Region | undefined)[] = new Array(G * G); for (const r of regions) grid[(Math.round(r.cx / SIZE) + 4) * G + Math.round(r.cz / SIZE) + 4] = r;
+  const o = emptyParts(), plans: Plan[] = [], plan = (draw: (q: Parts) => Region, coast?: Shore): Region => { const parts = emptyParts(), region = draw(parts); for (const d of DROWNED) if (d.land === region.id) parts.props.push({ kind: 'chest', id: d.id, x: d.x, y: region.height(d.x, d.z), z: d.z, yaw: d.x, gives: d.gives, coins: d.coins }); plans.push({ region, parts, ...(coast ? { rim: (x: number, z: number) => rim(coast, x, z) } : {}) }); return region; };
+  plan(homeRegion, COAST); plan(valleyRegion, VALLEY_COAST); plan(gladeRegion, GLADE_COAST); plan(bogRegion, BOG_COAST); plan(slimeRegion, SLIME_COAST); plan((q) => { const r = thornRegion(q); lairHouse(q); return r; }, THORN_COAST); plan(theaterRegion, CAPE);
+  const fragua = plan(forgeRegion), paramo = plan((q) => moorRegion(q, fragua)); plan((q) => harborRegion(q, paramo));
+  const regions = assemble(plans, o), edge = 6, box = (r: Region, m: number, x: number, z: number) => Math.abs(x - r.cx) <= r.size / 2 - m && Math.abs(z - r.cz) <= r.size / 2 - m;
   /** Región de un punto; fuera del continente, la más cercana. */
-  const at = (x: number, z: number): Region => {
-    const r = grid[(clamp(Math.round(x / SIZE), -4, 4) + 4) * G + clamp(Math.round(z / SIZE), -4, 4) + 4]; if (r) return r;
-    let best = regions[0], bd = Infinity; for (const q of regions) { const d = Math.max(Math.abs(x - q.cx), Math.abs(z - q.cz)); if (d < bd) { bd = d; best = q; } } return best;
+  let last = regions[0]; const at = (x: number, z: number): Region => {
+    if (box(last, 0.01, x, z)) return last; let best = regions[0], bd = Infinity; for (const q of regions) { const d = Math.max(Math.abs(x - q.cx), Math.abs(z - q.cz)) - q.size / 2; if (d < bd) { bd = d; best = q; } } return (last = best);
   };
+  frontier(o, (x, z) => at(x, z).height(x, z));
+  const put = <T,>(land: Land, v: T): T => moved(v, SHIFT[land]), sea = regions.flatMap((r, k): Hazard[] => { const c = [COAST, VALLEY_COAST, GLADE_COAST, BOG_COAST, SLIME_COAST, THORN_COAST, CAPE][k]; return c ? [...c.sides].map((q) => { const d = r.size / 2 - 30, x = q === 'n' ? 1 : q === 's' ? -1 : 0, z = q === 'e' ? 1 : q === 'o' ? -1 : 0; return { kind: 'water', x: r.cx + x * d, z: r.cz + z * d, w: x ? 60 : r.size, d: z ? 60 : r.size, y: 0, sea: true }; }) : []; });
   return {
-    ...PLAIN, ...o, name: 'Continente', style: 'mundo', size: SIZE, cells: CELLS, limit: 186, regions, region: at, signs: [],
-    height: (x, z) => at(x, z).height(x, z), node: home.node, paint: (x, z) => at(x, z).paint(x, z), water: (x, z) => at(x, z).water(x, z), mud: (x, z) => at(x, z).mud?.(x, z) ?? 0, slick: (x, z) => at(x, z).slick?.(x, z) ?? 0, lava: (x, z) => at(x, z).lava?.(x, z) ?? -99,
-    inside: (x, z) => { if (!grid[(clamp(Math.round(x / SIZE), -4, 4) + 4) * G + clamp(Math.round(z / SIZE), -4, 4) + 4]) return false; const r = at(x, z), L = 186, dx = x - r.cx, dz = z - r.cz, open = (i: number, j: number) => !!grid[(Math.round(r.cx / SIZE) + i + 4) * G + Math.round(r.cz / SIZE) + j + 4]; return !(dx > L && !open(1, 0) || dx < -L && !open(-1, 0) || dz > L && !open(0, 1) || dz < -L && !open(0, -1)); },
+    ...PLAIN, ...o, name: 'Continente', style: 'mundo', size: SIZE, cells: SIZE / CELL, limit: SIZE / 2 - edge, regions, region: at, signs: [],
+    joined: (a, b) => joined(a, b), height: (x, z) => at(x, z).height(x, z), node: regions[0].node, paint: (x, z) => at(x, z).paint(x, z), water: (x, z) => at(x, z).water(x, z), mud: (x, z) => at(x, z).mud?.(x, z) ?? 0, slick: (x, z) => at(x, z).slick?.(x, z) ?? 0, lava: (x, z) => at(x, z).lava?.(x, z) ?? -99,
+    inside: (x, z) => {
+      const r = regions.find((q) => box(q, 0, x, z)); if (!r) return false; const L = r.size / 2 - edge, a = x - r.cx, b = z - r.cz, open = (u: number, v: number) => regions.some((q) => q !== r && joined(r, q) && box(q, 0, u, v));
+      return (Math.abs(a) <= L || open(x + Math.sign(a) * edge * 1.5, z)) && (Math.abs(b) <= L || open(x, z + Math.sign(b) * edge * 1.5));
+    },
     hazards: [
-      { kind: 'water', x: 0, z: -31, w: SIZE, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall }, ...VALLEY.water, ...GLADE.water, ...BOGLAND.water, ...SLIMELAND.water, ...THORNLAND.water, ...FORGELAND.lava, ...MOORLAND.water, ...HARBORLAND.water,
+      { kind: 'water', x: 12, z: -31, w: 384, d: 50, y: WATER.river }, { kind: 'water', x: WX, z: WZ, w: 44, d: 44, y: WATER.lake }, { kind: 'water', x: HX, z: HZ, w: 32, d: 32, y: WATER.hall }, ...sea, ...SEAMS.map((s): Hazard => ({ kind: 'water', ...s })),
+      ...put('valle', VALLEY.water), ...put('claro', GLADE.water), ...put('pantano', BOGLAND.water), ...put('slimes', SLIMELAND.water), ...put('espinoso', THORNLAND.water), ...put('fragua', FORGELAND.lava), ...put('paramo', MOORLAND.water), ...put('puerto', HARBORLAND.water),
     ],
     zones: [
-      ...LAIR_ZONES,
+      ...put('espinoso', LAIR_ZONES),
       { name: 'Cantera', x: QX, z: QZ, r: 24 }, { name: 'Peñón del Viento', x: VX, z: VZ, r: 14 }, { name: 'Nido de la Tejedora', x: NX, z: NZ, r: 22 }, { name: 'Torre del río', x: PLACES.tower[0], z: PLACES.tower[1], r: 10 },
-      ...FAIR.zones, ...VALLEY.zones, ...GLADE.zones, ...BOGLAND.zones, ...SLIMELAND.zones, ...THORNLAND.zones, ...FORGELAND.zones, ...MOORLAND.zones, ...HARBORLAND.zones,
+      ...put('teatro', FAIR.zones), ...put('valle', VALLEY.zones), ...put('claro', GLADE.zones), ...put('pantano', BOGLAND.zones), ...put('slimes', SLIMELAND.zones), ...put('espinoso', THORNLAND.zones), ...put('fragua', FORGELAND.zones), ...put('paramo', MOORLAND.zones), ...put('puerto', HARBORLAND.zones),
       { name: 'Copas del bosque', x: TX, z: TZ, r: 40, y: 26 }, { name: 'Gran Árbol', x: TX, z: TZ, r: 22 }, { name: 'Gran sala', x: HX, z: HZ, r: 27, below: 3 }, { name: 'Mirador del arco', x: 62, z: -122, r: 16 }, { name: 'Molino de la brisa', x: -46, z: -138, r: 15 },
       { name: 'Aldea de Brisaclara', x: 0, z: -124, r: 48 }, { name: 'Montículo', x: MX, z: MZ, r: 26 }, { name: 'Claro del tronco caído', x: LX, z: LZ, r: 27 }, { name: 'Laguna callada', x: WX, z: WZ, r: 27 }, { name: 'Ruinas de las campanas', x: RX, z: RZ, r: 18 },
-      { name: 'Pilar de las setas', x: PLACES.pillar[0], z: PLACES.pillar[1], r: 18 }, { name: 'Senda del velo', x: -20, z: 160, r: 24 }, { name: 'Camino del valle', x: 116, z: -92, r: 42 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },
+      { name: 'Pilar de las setas', x: PLACES.pillar[0], z: PLACES.pillar[1], r: 18 }, { name: 'Senda del velo', x: -20, z: 200, r: 34 }, { name: 'Camino del valle', x: 150, z: -96, r: 60 }, { name: 'Linde del bosque', x: 12, z: 8, r: 26 }, { name: 'Pradera del río', x: 0, z: -55, r: 90, below: 30 },
     ],
     start: { x: 2, y: 8, z: -156, yaw: 0 },
   };

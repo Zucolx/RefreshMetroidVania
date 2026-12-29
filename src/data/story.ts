@@ -194,9 +194,10 @@ export const SEALED: Record<string, [string, string]> = {
 };
 /** Tesoros que están bajo el agua: hay que saber bucear. */
 /** Cofres hundidos en las aguas de las primeras tierras: esperan al amuleto de las mareas. */
-export const DROWNED: { id: string; x: number; z: number; gives: 'heart' | 'mana'; coins: number }[] = [
-  { id: 'hundido-brisa', x: -97, z: 86, gives: 'heart', coins: 60 }, { id: 'hundido-valle', x: 354, z: 137, gives: 'mana', coins: 60 }, { id: 'hundido-claro', x: -121, z: 329, gives: 'heart', coins: 70 }, { id: 'hundido-pantano', x: -28, z: 755, gives: 'mana', coins: 70 },
-  { id: 'hundido-slimes', x: 107, z: 1208, gives: 'mana', coins: 70 }, { id: 'hundido-espinas', x: 242, z: 296, gives: 'heart', coins: 80 }, { id: 'hundido-paramo', x: -566, z: -440, gives: 'heart', coins: 80 },
+/** Arcas hundidas, en el plano de su tierra. */
+export const DROWNED: { id: string; land: string; x: number; z: number; gives: 'heart' | 'mana'; coins: number }[] = [
+  { id: 'hundido-brisa', land: 'brisaclara', x: -97, z: 86, gives: 'heart', coins: 60 }, { id: 'hundido-valle', land: 'valle', x: 354, z: 137, gives: 'mana', coins: 60 }, { id: 'hundido-claro', land: 'claro', x: -121, z: 329, gives: 'heart', coins: 70 }, { id: 'hundido-pantano', land: 'pantano', x: -28, z: 755, gives: 'mana', coins: 70 },
+  { id: 'hundido-slimes', land: 'slimes', x: 107, z: 1208, gives: 'mana', coins: 70 }, { id: 'hundido-espinas', land: 'espinoso', x: 242, z: 296, gives: 'heart', coins: 80 }, { id: 'hundido-paramo', land: 'paramo', x: -566, z: -440, gives: 'heart', coins: 80 },
 ];
 export const SUNKEN = new Set(['pecio', 'arrecife', 'pilotes', 'cenote', ...DROWNED.map((d) => d.id)]);
 /** Páginas del diario del capitán. */

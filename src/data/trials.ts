@@ -1,5 +1,6 @@
 // «Probar un bioma»: partidas de prueba que empiezan donde empieza cada bioma,
 // con lo anterior hecho. Se guardan aparte y nunca tocan la partida normal.
+import { carry } from './atlas.ts';
 import { newProgress, type Progress } from '../sim/progress.ts';
 
 export interface Trial { id: string; name: string; text: string; /** x, z, rumbo y, si no es a ras de suelo, altura. */ at: [number, number, number, number?]; flags: string[]; team: string[]; /** Misión que se sigue al empezar. */ track?: string }
@@ -22,7 +23,7 @@ const EXTERIORES = [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL,
 /** La puerta de la cima, abierta, y la casa sin pisar. */
 const CASA = ['linde', 'arena:zarzas', 'raiz:linde', 'raiz:rosaleda', 'raiz:zarzal', 'gate:cima', 'cima_habla'], COCINA = [...CASA, ...BRUJA.slice(BRUJA.indexOf('guarida_visto'), BRUJA.indexOf('gato_visto'))];
 
-export const TRIALS: Trial[] = [
+const PLAN: Trial[] = [
   { id: 'guarida', name: 'La Guarida: la casa que encoge', text: 'ante la puerta de zarzas de la cima', at: [478.8, 360, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...CASA], team: ['espadachin', 'maga', 'artificiero'], track: 'guarida' },
   { id: 'gato', name: 'Duelo con el Gato', text: 'en la cocina, con la olla ya al fuego', at: [470, 409, 3.14, 300.05], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...COCINA], team: ['espadachin', 'maga', 'artificiero'], track: 'guarida' },
   { id: 'teatro', name: 'Gran Teatro de Marionetas', text: 'desde la verja de los carruajes, con el abono del Conde', at: [586, 82, 1.57], flags: [...EXTERIORES, ...RELOJES, ...ABONO], team: ['espadachin', 'maga', 'artificiero'], track: 'abono' },
@@ -39,12 +40,14 @@ export const TRIALS: Trial[] = [
   { id: 'lobodragon', name: 'Volcán con el Lobo-Dragón', text: 'ya unido al equipo, en la plaza de los enanos', at: [6, -272, 3.14], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN], team: ['lobodragon', 'maga', 'espadachin'], track: 'yunque' },
   { id: 'espinoso', name: 'Bosque espinoso', text: 'desde el sendero de las zarzas', at: [170, 404, 1.57], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO], team: ['espadachin', 'maga', 'metal'], track: 'raices' },
   { id: 'esgrimista', name: 'Bosque con el Esgrimista', text: 'ya unido al equipo', at: [430, 458, 0.3], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA], team: ['esgrimista', 'maga', 'espadachin'], track: 'rosas' },
-  { id: 'slimes', name: 'Asentamiento slime', text: 'desde el portón del taller', at: [30, 938, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON], team: ['rosa', 'espadachin', 'maga'] },
+  { id: 'slimes', name: 'Asentamiento slime', text: 'desde el portón del taller', at: [30, 958, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON], team: ['rosa', 'espadachin', 'maga'] },
   { id: 'metal', name: 'Asentamiento con el Slime Metálico', text: 'ya unido al equipo', at: [-14, 1072, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL], team: ['metal', 'rosa', 'espadachin'] },
   { id: 'pantano', name: 'Pantano', text: 'desde el puente hundido', at: [-44, 551, 0], flags: [...BOSQUE, ...VALLE, ...CLARO], team: TEAM },
   { id: 'rosa', name: 'Pantano con la Slime Rosa', text: 'ya unida al equipo', at: [-30, 650, 0.4], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA], team: ['rosa', 'maga', 'artificiero'] },
   { id: 'claro', name: 'Claro de las hadas', text: 'desde el velo de luz', at: [-20, 162, 0], flags: [...BOSQUE, ...VALLE], team: TEAM },
   { id: 'valle', name: 'Valle del castillo', text: 'desde la aldea, junto a la Guardia', at: [29, -107, 2.1], flags: BOSQUE, team: TEAM },
 ];
+/** Los sitios se apuntan en el plano de cada tierra; aquí, ya en el mundo. */
+export const TRIALS: Trial[] = PLAN.map((t) => { const [x, z, ...q] = t.at; return { ...t, at: [...carry(x, z), ...q] as Trial['at'] }; });
 export const trialOf = (id: string | null): Trial | null => TRIALS.find((t) => t.id === id) ?? null;
 export function trialProgress(t: Trial): Progress { const p = newProgress(); for (const f of t.flags) p.flags[f] = true; p.team = [...t.team]; p.who = t.team[0]; p.coins = 150; p.potions = 3; p.shards = 2; if (t.track) p.track = t.track; return p; }

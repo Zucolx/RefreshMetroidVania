@@ -1,7 +1,7 @@
 // Partida y ajustes. Clave propia: no lee ni pisa lo guardado por RE·IMAGE.
 import { CONFIG, overrides, setPath } from '../data/config.ts';
 import { controls, loadControls } from './controls.ts';
-import { readExtras, type Extra } from '../data/extras.ts';
+import { packExtras, readExtras, type Extra } from '../data/extras.ts';
 import { readProgress, type Progress } from '../sim/progress.ts';
 // @ts-ignore — módulo JS heredado del laboratorio (Web / Android / Steam).
 import { platform } from './platform.js';
@@ -15,7 +15,7 @@ export const saveProgress = (p: Progress, slot?: string): void => { platform.sto
 export const clearProgress = (slot?: string): void => { platform.storage.removeItem(key(slot)); };
 
 export const loadExtras = (): Extra[] => readExtras(platform.storage.getItem(EDITOR));
-export const saveExtras = (l: Extra[]): void => { platform.storage.setItem(EDITOR, JSON.stringify(l)); };
+export const saveExtras = (l: Extra[]): void => { platform.storage.setItem(EDITOR, JSON.stringify(packExtras(l))); };
 
 export function loadSettings(): void {
   try {

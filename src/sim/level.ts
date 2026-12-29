@@ -6,7 +6,7 @@ import type { Physics } from './physics.ts';
 export type Kind = 'stone' | 'dark' | 'gold' | 'red' | 'light' | 'shelf' | 'moss' | 'wood' | 'bark' | 'rock' | 'lily' | 'jelly' | 'basalt' | 'sandstone';
 export interface Block { x: number; y: number; z: number; w: number; h: number; d: number; yaw?: number; pitch?: number; roll?: number; kind: Kind }
 export interface Pillar { x: number; y: number; z: number; r: number; h: number; kind: Kind }
-export interface Hazard { kind: 'spike' | 'lava' | 'water'; x: number; z: number; w: number; d: number; y: number }
+export interface Hazard { kind: 'spike' | 'lava' | 'water'; x: number; z: number; w: number; d: number; y: number; /** Mar abierto, no charca. */ sea?: boolean }
 export type EnemyType = 'patroller' | 'wolf' | 'shooter' | 'treant' | 'spider' | 'spiderling' | 'fairy' | 'frog' | 'blackFairy' | 'orc' | 'moth' | 'fencer' | 'goblin' | 'greenSlime' | 'bug' | 'scrapbot' | 'sparkgob' | 'mecha' | 'bramble' | 'vinetreant' | 'palegob' | 'witch' | 'cage' | 'lizard' | 'golem' | 'hyena' | 'fatlizard' | 'armadillo' | 'troll' | 'eagle' | 'scorpion' | 'pirata' | 'canonero' | 'pirana' | 'tiburon' | 'sunny' | 'bat' | 'ghost' | 'armor' | 'conde' | 'marioneta' | 'sombra' | 'mascara' | 'payaso' | 'titere' | 'frasco' | 'cepillo' | 'gato';
 /** `camp`: grupo que, al vencerlo entero, no vuelve y abre su cofre. */
 export interface Spawn { type: EnemyType; x: number; z: number; y?: number; camp?: string; summoned?: boolean;
@@ -22,7 +22,7 @@ export interface Sign { x: number; y: number; z: number; title: string; text: st
 export interface Zone { name: string; x: number; z: number; r: number; y?: number; below?: number }
 export type TreeKind = 'oak' | 'tall' | 'pine' | 'blossom' | 'autumn' | 'cypress' | 'bare' | 'luna' | 'lila' | 'mangle' | 'sauce' | 'chicle' | 'menta' | 'espino' | 'rosal' | 'brasa' | 'cardon' | 'drago' | 'palmera' | 'olivo';
 export interface Tree { x: number; y: number; z: number; s: number; yaw: number; kind: TreeKind }
-export type BuildingType = 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost' | 'vault' | 'ruinhouse' | 'belfry' | 'well' | 'aqueduct' | 'crypt' | 'grave' | 'palisade' | 'watchtower' | 'tent' | 'bonfire' | 'totem' | 'castle' | 'watchruin' | 'hay' | 'scarecrow' | 'cart' | 'brokenbridge' | 'mushhouse' | 'lightfount' | 'bloomlamp' | 'dewtree' | 'bigshroom' | 'chrysalis' | 'moonarch' | 'crystals' | 'moonstones' | 'boat' | 'thorngate' | 'mudgate' | 'duelring' | 'stilthouse' | 'dock' | 'boardwalk' | 'mangrove' | 'biglog' | 'stump' | 'vent' | 'umbrella' | 'lectern' | 'mudcave' | 'mudpillar' | 'gobhut' | 'gobtower' | 'cauldron' | 'workgate' | 'scrapheap' | 'conveyor' | 'goblincrane' | 'rainbench' | 'slimedome' | 'slimeinn' | 'jellyfount' | 'flask' | 'bigbook' | 'bubblevent' | 'crusher' | 'workshop' | 'cable' | 'starthoop' | 'rosebush' | 'hedge' | 'roundstone' | 'stems' | 'thornhall' | 'elfhouse' | 'rosetemper' | 'elflamp' | 'dwarfforge' | 'dwarfhouse' | 'hatchery' | 'brazier' | 'dwarfstatue' | 'lavacanal' | 'minegate' | 'minetunnel' | 'volcano' | 'railway' | 'fireshrine' | 'bonepile' | 'magmahall' | 'oldforge' | 'obsidian' | 'clawtower' | 'saltcart' | 'ropebridge' | 'needle' | 'shipwreck' | 'whale' | 'nesthall' | 'burrow' | 'trollhut' | 'trolldeck' | 'trollpot' | 'trolltomb' | 'trollring' | 'niche' | 'lane' | 'seaarch' | 'eaglenest' | 'spyglass' | 'monolith' | 'seagate' | 'barricade' | 'seahouse' | 'anchorstone' | 'customs' | 'fishhall' | 'quay' | 'bollard' | 'pier' | 'raft' | 'oldpier' | 'skiff' | 'slipway' | 'rig' | 'rigbridge' | 'dockforge' | 'saltpan' | 'saltheap' | 'saltshed' | 'saltmill' | 'lighthouse' | 'breakwater' | 'fishrod' | 'battery' | 'beachbar' | 'barrels' | 'galleon' | 'sunkship' | 'reefarch' | 'siphon' | 'theater' | 'coachgate' | 'showarch' | 'postercolumn' | 'fairlamp' | 'ticketbooth' | 'showfountain' | 'carousel' | 'bigtent' | 'fairstall' | 'wagon' | 'topiary' | 'lairhouse' | 'witchhouse';
+export type BuildingType = 'spanbridge' | 'thicket' | 'cottage' | 'tavern' | 'stall' | 'mill' | 'fountain' | 'arch' | 'bridge' | 'greatTree' | 'fallenTrunk' | 'ruins' | 'roots' | 'caldron' | 'counter' | 'passage' | 'nest' | 'fence' | 'lamp' | 'quarry' | 'block' | 'signpost' | 'vault' | 'ruinhouse' | 'belfry' | 'well' | 'aqueduct' | 'crypt' | 'grave' | 'palisade' | 'watchtower' | 'tent' | 'bonfire' | 'totem' | 'castle' | 'watchruin' | 'hay' | 'scarecrow' | 'cart' | 'brokenbridge' | 'mushhouse' | 'lightfount' | 'bloomlamp' | 'dewtree' | 'bigshroom' | 'chrysalis' | 'moonarch' | 'crystals' | 'moonstones' | 'boat' | 'thorngate' | 'mudgate' | 'duelring' | 'stilthouse' | 'dock' | 'boardwalk' | 'mangrove' | 'biglog' | 'stump' | 'vent' | 'umbrella' | 'lectern' | 'mudcave' | 'mudpillar' | 'gobhut' | 'gobtower' | 'cauldron' | 'workgate' | 'scrapheap' | 'conveyor' | 'goblincrane' | 'rainbench' | 'slimedome' | 'slimeinn' | 'jellyfount' | 'flask' | 'bigbook' | 'bubblevent' | 'crusher' | 'workshop' | 'cable' | 'starthoop' | 'rosebush' | 'hedge' | 'roundstone' | 'stems' | 'thornhall' | 'elfhouse' | 'rosetemper' | 'elflamp' | 'dwarfforge' | 'dwarfhouse' | 'hatchery' | 'brazier' | 'dwarfstatue' | 'lavacanal' | 'minegate' | 'minetunnel' | 'volcano' | 'railway' | 'fireshrine' | 'bonepile' | 'magmahall' | 'oldforge' | 'obsidian' | 'clawtower' | 'saltcart' | 'ropebridge' | 'needle' | 'shipwreck' | 'whale' | 'nesthall' | 'burrow' | 'trollhut' | 'trolldeck' | 'trollpot' | 'trolltomb' | 'trollring' | 'niche' | 'lane' | 'seaarch' | 'eaglenest' | 'spyglass' | 'monolith' | 'seagate' | 'barricade' | 'seahouse' | 'anchorstone' | 'customs' | 'fishhall' | 'quay' | 'bollard' | 'pier' | 'raft' | 'oldpier' | 'skiff' | 'slipway' | 'rig' | 'rigbridge' | 'dockforge' | 'saltpan' | 'saltheap' | 'saltshed' | 'saltmill' | 'lighthouse' | 'breakwater' | 'fishrod' | 'battery' | 'beachbar' | 'barrels' | 'galleon' | 'sunkship' | 'reefarch' | 'siphon' | 'theater' | 'coachgate' | 'showarch' | 'postercolumn' | 'fairlamp' | 'ticketbooth' | 'showfountain' | 'carousel' | 'bigtent' | 'fairstall' | 'wagon' | 'topiary' | 'lairhouse' | 'witchhouse';
 export interface Building { type: BuildingType; x: number; y: number; z: number; yaw: number; s?: number; color?: string; roof?: string; len?: number; sign?: string; w?: number; h?: number; d?: number; r?: number }
 export interface PropDef {
   kind: 'chest' | 'heart' | 'mana' | 'score' | 'ingredient' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'amulet' | 'magicDoor' | 'shop' | 'inspect' | 'anchor' | 'rubble' | 'web' | 'slab' | 'anvil' | 'gem' | 'rust' | 'veil' | 'portcullis' | 'relic' | 'townbell' | 'seed' | 'lantern' | 'racer' | 'mist' | 'fount' | 'mudbridge' | 'crack' | 'piece' | 'croaker' | 'pond' | 'volt' | 'workdoor' | 'arc' | 'coil' | 'bubble' | 'page' | 'hoops' | 'hopper' | 'flask' | 'mecha' | 'ember' | 'root' | 'thornlock' | 'thorndoor' | 'memory' | 'tomb' | 'temper' | 'hat' | 'minedoor' | 'plug' | 'cart' | 'cartstop' | 'nest' | 'cria' | 'geyser' | 'clawwall' | 'breach' | 'bonegate' | 'boulder' | 'drift' | 'shell' | 'pins' | 'ball' | 'customs' | 'diary' | 'bottle' | 'beacon' | 'fogbank' | 'shipdoor' | 'shipgun' | 'helm' | 'keepdoor' | 'clock' | 'tictac' | 'stagedoor' | 'trapdoor' | 'tramoya' | 'spot' | 'rope' | 'cartel' | 'cerrojo' | 'casita' | 'remedio' | 'olla' | 'jaula' | 'zocalo' | 'grifo';
@@ -39,6 +39,7 @@ export interface Paint { path: number; stone: number; grass: number; forest: num
 /** Trozo de continente de 384 m con su propio relieve. Las vecinas coinciden en el borde. */
 export interface Region {
   id: string; name: string; cx: number; cz: number;
+  /** Lado (m) y alturas de los nudos, cada `CELL` metros. */ size: number; grid: Float32Array;
   node(ix: number, iz: number): number; height(x: number, z: number): number; paint(x: number, z: number): Paint;
   /** Altura del agua en ese punto, o -99. */
   water(x: number, z: number): number;
@@ -65,10 +66,11 @@ export interface Level {
   paint(x: number, z: number): Paint;
   /** Regiones del continente (vacío en el campo de pruebas). */
   regions: Region[]; region(x: number, z: number): Region | null; water(x: number, z: number): number; mud(x: number, z: number): number; slick(x: number, z: number): number; lava(x: number, z: number): number;
+  /** ¿Se pasa a pie de una tierra a la otra? */ joined(a: Region, b: Region): boolean;
   /** ¿Está dentro de los límites del mundo? */
   inside(x: number, z: number): boolean;
 }
-export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], lifts: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }), regions: [], region: () => null, water: () => -99, mud: () => 0, slick: () => 0, lava: () => -99, inside: (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 92 };
+export const PLAIN = { style: 'gris' as const, limit: 92, solids: [], posts: [], trees: [], buildings: [], props: [], npcs: [], arenas: [], lifts: [], paint: () => ({ path: 0, stone: 0, grass: 0, forest: 0 }), regions: [], region: () => null, water: () => -99, mud: () => 0, slick: () => 0, lava: () => -99, joined: () => false, inside: (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 92 };
 
 const SIZE = 192, CELLS = 128, CELL = SIZE / CELLS;
 /** 1 dentro del círculo, 0 fuera, con borde suave. */
@@ -176,16 +178,17 @@ export function buildTestLevel(): Level {
 }
 
 export function addToPhysics(l: Level, ph: Physics): void {
-  if (l.regions.length) for (const r of l.regions) ph.heightfield(l.cells, l.size, r.node, r.cx, r.cz); else ph.heightfield(l.cells, l.size, l.node);
+  if (l.regions.length) for (const r of l.regions) ph.heightfield(r.size / 1.5, r.size, r.node, r.cx, r.cz); else ph.heightfield(l.cells, l.size, l.node);
   for (const b of l.blocks) ph.box(b, b.w, b.h, b.d, b.yaw, b.pitch);
   for (const p of l.pillars) ph.cylinder(p, p.r, p.h);
   for (const b of l.solids) ph.box(b, b.w, b.h, b.d, b.yaw, b.pitch, b.roll);
   for (const p of l.posts) ph.cylinder(p, p.r, p.h, p.thin);
   // Muros invisibles donde se acaba el continente.
-  const E = l.limit + 1, all = l.regions.length ? l.regions : [{ cx: 0, cz: 0 }], next = (x: number, z: number) => all.some((q) => q.cx === x && q.cz === z);
-  for (const r of all) for (const s of [-1, 1]) {
-    if (!next(r.cx + s * l.size, r.cz)) ph.box({ x: r.cx + s * E, y: 40, z: r.cz }, 2, 160, l.size);
-    if (!next(r.cx, r.cz + s * l.size)) ph.box({ x: r.cx, y: 40, z: r.cz + s * E }, l.size, 160, 2);
+  if (!l.regions.length) for (const s of [-1, 1]) { ph.box({ x: s * (l.limit + 1), y: 40, z: 0 }, 2, 160, l.size); ph.box({ x: 0, y: 40, z: s * (l.limit + 1) }, l.size, 160, 2); }
+  for (const r of l.regions) for (const s of [-1, 1]) for (const wide of [true, false]) {
+    // Cada lado, menos el tramo que comparte con una vecina a la que se puede pasar
+    const H = r.size / 2, E = H - 5, c = wide ? r.cz : r.cx, open = l.regions.filter((q) => q !== r && l.joined(r, q) && Math.abs((wide ? q.cx - r.cx : q.cz - r.cz) * s - H - q.size / 2) < 1).map((q) => { const m = wide ? q.cz : q.cx; return [Math.max(c - H, m - q.size / 2), Math.min(c + H, m + q.size / 2)]; }).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+    const put = (a: number, b: number) => { if (b - a > 0.5) ph.box(wide ? { x: r.cx + s * E, y: 40, z: (a + b) / 2 } : { x: (a + b) / 2, y: 40, z: r.cz + s * E }, wide ? 2 : b - a, 160, wide ? b - a : 2); }; let at = c - H; for (const [a, b] of open) { put(at, a); at = b; } put(at, c + H);
   }
   ph.commit();
 }
