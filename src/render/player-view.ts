@@ -11,6 +11,7 @@ import { applyPose, arm, KEYS, REST, type Pose } from './pose.ts';
 import { Chain } from './springs.ts';
 import { held } from './npc-view.ts';
 import { buildBroom, buildGale, buildRocket, buildWave } from './rides.ts';
+import { MouseParts } from './lair-props.ts';
 import { elfEars, rapier } from './glade-view.ts';
 import type { Duelist } from '../sim/kits/duelist.ts';
 import { halo } from './props-view.ts';
@@ -117,6 +118,9 @@ export class PlayerView {
   flip(dir: number): void { this.flipT = 0; this.flipDir = dir; }
 
   // --- Para dibujar también al resto del equipo (`crew.ts`) ---
+  /** Orejas y cola que salen dentro de la casa de la bruja. */ private mice: Partial<Record<CharId, MouseParts>> = {};
+  /** Encogido (o no): lo llevan todos los del equipo a la vez. */
+  shrink(on: boolean, t: number, run: number): void { for (const id of CHAR_IDS) { let m = this.mice[id]; if (!m) { if (!on) continue; const b = this.bodies[id].model.rig.bones, L: Look = LOOKS[id]; m = this.mice[id] = new MouseParts('#b09a90', L.hat ? 0.3 : 0.235, L.hat ? 0.13 : 0.105); b.head.add(m.ears); m.tail.position.set(0, 0.02, -0.13); b.hips.add(m.tail); } m.set(on); if (on) m.update(t, run); } }
   private rests: Partial<Record<CharId, IdleProps>> = {}; private stage!: THREE.Scene; private gaze = 0;
   body(id: CharId): Body { return this.bodies[id]; }
   private weapon(id: CharId): THREE.Object3D | null { return id === 'espadachin' ? this.sword.group : id === 'maga' ? this.staff.group : id === 'rosa' ? this.brush.group : id === 'alquimista' ? this.flask : id === 'esgrimista' ? this.foil : id === 'sunny' ? this.arms.sword : id === 'relojero' ? this.clock.key : null; }

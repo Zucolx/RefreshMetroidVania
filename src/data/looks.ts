@@ -212,6 +212,22 @@ export const LOOKS = {
     family: { ...FAMILIES.media, girth: 1.1 }, skin: '#e8bf98', hair: '#7a5a2a', hairLight: '#a07c40', eyes: '#4a9a5a',
     torso: '#5a8a4a', trim: '#e8d8b0', belt: '#6a4a2a', pants: '#6a5038', boots: '#4a3526', cuff: '#5a8a4a', glove: '#c8a070', hairStyle: 'messy', apron: '#b8895a', hat: { kind: 'paja', color: '#e0c684', band: '#8f1638' },
   },
+  // La gente a la que la bruja convirtió en ratón
+  cartero: {
+    face: { jaw: 0.98, chin: 0.55, nose: 1.15, noseW: 1.1, eye: { tilt: 0.02, h: 1.05 }, brow: { thick: 1.1, tilt: -0.1, arch: 0.009, color: '#b8a88a' }, mouth: { w: 0.9, curve: 0.0018 }, lips: 0.12, marks: ['arrugas', 'colorete'] },
+    family: { ...FAMILIES.media, height: 0.93, girth: 0.92 }, skin: '#ecc49c', hair: '#c8b896', hairLight: '#e4d8bc', eyes: '#5a7a4a', old: true,
+    torso: '#3a5a8a', trim: '#e6c37c', belt: '#6a4a2e', pants: '#4a4a5c', boots: '#4a3526', cuff: '#2c4468', glove: '#ecc49c', hairStyle: 'short', scarf: '#c23a4a',
+  },
+  costurera: {
+    face: { jaw: 0.94, chin: 0.6, nose: 0.85, noseW: 0.95, lips: 0.4, eye: { tilt: 0.06, h: 0.94, w: 1.04 }, brow: { thick: 0.7, tilt: 0.02, arch: 0.008 }, mouth: { w: 0.95, curve: 0.0022 }, marks: ['colorete', 'pecas'] },
+    family: { ...FAMILIES.menuda, height: 0.92, girth: 1.04 }, skin: '#e2b088', hair: '#7a3a2a', hairLight: '#a85a3c', eyes: '#7a5230', lashes: true,
+    torso: '#7a3f6a', trim: '#f2e6d0', belt: '#4a2a44', pants: '#5a3a54', boots: '#4a3040', cuff: '#7a3f6a', glove: '#e2b088', hairStyle: 'bun', robe: 0.85, apron: '#e8dcc8',
+  },
+  guardabosques: {
+    face: { jaw: 1.06, chin: 0.9, nose: 1.05, noseW: 1.15, eye: { tilt: 0.04, h: 0.88 }, brow: { thick: 1.2, tilt: 0.06, arch: 0.005 }, mouth: { w: 1.02, curve: 0.0004 }, lips: 0.12, marks: ['cicatriz'] },
+    family: { ...FAMILIES.robusta, height: 0.96 }, skin: '#d29a70', hair: '#4a3a24', hairLight: '#6e5838', eyes: '#4a7a52',
+    torso: '#4f6a3e', trim: '#c8a86a', belt: '#5a3e28', pants: '#5c4a34', boots: '#3e2e20', cuff: '#3e5432', glove: '#6a4a30', hairStyle: 'messy', vest: '#6e5030',
+  },
   cardo: {
     face: { jaw: 0.97, chin: 0.2, long: 0.92, nose: 0.6, noseW: 0.9, ear: 1.8, lips: 0.2, eye: { tilt: 0.04, h: 1.18, w: 1.12 }, brow: { thick: 0.75, tilt: -0.04, arch: 0.009 }, mouth: { w: 0.9, curve: 0.003 }, marks: ['colorete'] },
     family: { ...FAMILIES.menuda, height: 0.68, girth: 0.92, head: 1.18 }, skin: '#f4d0b0', hair: '#2c2448', hairLight: '#463a6c', eyes: '#3a9ad0',

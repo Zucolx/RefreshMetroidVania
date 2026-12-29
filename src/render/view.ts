@@ -38,6 +38,9 @@ import { LiftsView } from './castle-props.ts';
 import { ClockFx } from './clock-view.ts';
 import { TheaterFx } from './theater-props.ts';
 import { SIGHT } from './theater-sight.ts';
+import { DEN } from './lair-sight.ts';
+import { shrunk } from '../data/lair.ts';
+import type { Cat } from '../sim/enemies/lair.ts';
 import { moorSamples } from './moor-buildings.ts';
 import { lavaSamples } from './forge-buildings.ts';
 import { foliage, leafDepth, leafMaterial } from './trees.ts';
@@ -102,7 +105,7 @@ export class GameView {
     for (const e of g.threats) if (!e.dead) { const c = e.center; if (e === main) focus = c; foes.push(c); }
     if (main && !focus) foes.push(focus = main.center);
     this.interest = g.player.who === 'artificiero' ? (g.player.kits.artificiero as Artificer).interest(g) : null;
-    const t = g.enemies.find((e) => e.type === 'titere' && !e.dead) as Puppet | undefined, giant = t ? { ...t.pos, h: 6.5, up: t.flying || t.state === 'drop', wide: Math.min(1, Math.max(0, this.camera.aspect - 0.45)) } : null; return { giant, combat: g.aimT > 0 && g.combatT > 0, size: main ? main.radius : 0, tall: main && !main.dead ? main.height * main.scale : 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
+    const cat = g.enemies.find((e) => e.type === 'gato' && !e.dead && !!e.spawn.arena) as Cat | undefined, t = g.enemies.find((e) => e.type === 'titere' && !e.dead) as Puppet | undefined, giant = t ? { ...t.pos, h: 6.5, up: t.flying || t.state === 'drop', wide: Math.min(1, Math.max(0, this.camera.aspect - 0.45)) } : cat ? { ...cat.pos, y: cat.pos.y - (cat.flying ? 2 : 0), h: 4.2, up: cat.state === 'drop', wide: Math.min(1, Math.max(0, this.camera.aspect - 0.45)) } : null; return { giant, combat: g.aimT > 0 && g.combatT > 0, size: main ? main.radius : 0, tall: main && !main.dead ? main.height * main.scale : 0, focus, foes, interest: this.interest, aim: g.player.kit.sighting !== null };
   }
   private subject(g: Game) { const p = g.player; return { pos: p.pos, vel: p.vel, yaw: p.yaw, grounded: p.onGround || p.swim !== null, target: g.lock ? g.lock.center : null, ...this.attention(g), rail: !!p.cart, free: this.mouse, busy: !!p.kit.atk || p.hurtT > 0 || p.kit.hook?.phase === 'swing' }; }
   /** La cámara no se mete bajo el agua: la superficie la frena como si fuera suelo. */
@@ -161,7 +164,7 @@ export class GameView {
     if (cine) this.player.opacity = 1;
     const frozen = g.hitstop > 0 ? 0 : simDt;
     if (simDt > 0) {
-      this.player.update(frozen, g, frozen * C.general.speed); this.crew.update(frozen, this.t, g);
+      this.player.update(frozen, g, frozen * C.general.speed); this.player.shrink(shrunk(g.player.pos), this.t, Math.min(1, g.player.speed / 9)); this.crew.update(frozen, this.t, g);
       const alive = new Set(g.enemies), open = g.level.style === 'mundo'; for (const [e, v] of this.enemies) if (!alive.has(e)) this.drop(e, v);
       this.stock(g);
       for (const e of g.enemies) {
@@ -176,7 +179,7 @@ export class GameView {
     this.camera.fov = cine?.cut && g.story?.stage.frame ? fov : damp(this.camera.fov, fov, 7, dt); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     // Quien bucea se lleva la cámara debajo: la superficie hace de techo. Al salir, vuelve a hacer de suelo.
     { const p = g.player, w = surface(g.level, this.cam.pos.x, this.cam.pos.z), under = p.diving && !cine; this.dip = damp(this.dip, under ? 1 : 0, under ? 7 : 11, dt); if (w > -90 && this.dip > 0.01 && this.cam.pos.y > w - 0.5) { const k = this.dip > 0.98 ? 1 : this.dip; this.cam.pos.y += (w - 0.5 - this.cam.pos.y) * k; } const W = this.world as Partial<OpenWorld>; if ('dive' in W) W.dive = w > -90 && this.cam.pos.y < w - 0.02 ? w : null; }
-    this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z); SIGHT.update(this.camera, g.player.pos);
+    this.camera.position.set(this.cam.pos.x, this.cam.pos.y, this.cam.pos.z); this.camera.lookAt(this.cam.look.x, this.cam.look.y, this.cam.look.z); SIGHT.update(this.camera, g.player.pos); DEN.update(this.camera, g.player.pos);
 
     // Fijado: marca grande que gira. Enfoque automático: la misma, pequeña y discreta.
     // El apuntado se ve en su propia silueta: un aura del color que contrasta con el lugar.
@@ -195,7 +198,7 @@ export class GameView {
     this.t += dt; g.player.pos = { ...focus }; this.player.group.visible = false; this.player.group.position.set(focus.x, focus.y, focus.z);
     for (const e of g.enemies) { const v = this.enemies.get(e) ?? this.take(e); v.group.visible = Math.hypot(e.pos.x - focus.x, e.pos.z - focus.z) < 80; if (v.group.visible) v.update(dt, dt, g); }
     this.props.update(dt, this.t, g); this.npcs.update(dt, g);
-    this.camera.aspect = w / h; this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(); SIGHT.update(this.camera, focus);
+    this.camera.aspect = w / h; this.camera.fov = 50; this.camera.updateProjectionMatrix(); this.camera.updateMatrixWorld(); SIGHT.update(this.camera, focus); DEN.update(this.camera, focus);
     this.world.update(this.t, this.player.group.position, this.camera.position, this.camera.getWorldDirection(this.tmp)); this.fit(); this.renderer.shadowMap.autoUpdate = true; this.renderer.render(this.scene, this.camera);
   }
 
@@ -273,7 +276,7 @@ export class GameView {
   private frame = 0; /** Cuánto manda ya el agua sobre la cámara (0…1). */ private dip = 0;
   /** ¿Puede verse una bola de radio r? (con margen para las sombras cercanas) */
   private inSight(p: V3, r: number, d: number): boolean {
-    if (!SIGHT.sees(p)) return false; if (d < 9) return true; const c = this.camera.position, e = this.camera.matrixWorld.elements, x = p.x - c.x, y = p.y + 1 - c.y, z = p.z - c.z, f = -(x * e[8] + y * e[9] + z * e[10]); if (f < -r) return false;
+    if (!SIGHT.sees(p) || !DEN.sees(p)) return false; if (d < 9) return true; const c = this.camera.position, e = this.camera.matrixWorld.elements, x = p.x - c.x, y = p.y + 1 - c.y, z = p.z - c.z, f = -(x * e[8] + y * e[9] + z * e[10]); if (f < -r) return false;
     const k = Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect, side = Math.abs(x * e[0] + y * e[1] + z * e[2]); return side < f * k + (r + 1.5) * Math.sqrt(1 + k * k);
   }
   /** Punto del mundo → píxeles; null si queda detrás. */
@@ -283,5 +286,5 @@ export class GameView {
   }
 }
 /** Modelos listos de cada tipo ('*': versión enorme). */
-const STOCK: [string, number][] = [['marioneta', 5], ['marioneta*', 1], ['sombra', 3], ['mascara', 3], ['payaso', 4], ['titere*', 1], ['bat', 4], ['ghost', 3], ['armor', 3], ['conde*', 1], ['pirata', 5], ['pirata*', 1], ['canonero', 3], ['pirana', 6], ['tiburon*', 1], ['armadillo', 4], ['troll', 3], ['eagle', 3], ['scorpion*', 1], ['lizard', 3], ['golem', 3], ['hyena', 3], ['fatlizard*', 1], ['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1], ['moth', 3], ['moth*', 1], ['fencer*', 1], ['goblin', 4], ['greenSlime', 4], ['greenSlime*', 1], ['bug', 3], ['scrapbot', 3], ['scrapbot*', 1], ['sparkgob', 2], ['mecha*', 1], ['bramble', 6], ['vinetreant', 3], ['palegob', 4], ['witch', 1], ['cage', 1], ['fencer', 1]];
+const STOCK: [string, number][] = [['gato', 1], ['gato*', 1], ['frasco', 4], ['cepillo', 3], ['marioneta', 5], ['marioneta*', 1], ['sombra', 3], ['mascara', 3], ['payaso', 4], ['titere*', 1], ['bat', 4], ['ghost', 3], ['armor', 3], ['conde*', 1], ['pirata', 5], ['pirata*', 1], ['canonero', 3], ['pirana', 6], ['tiburon*', 1], ['armadillo', 4], ['troll', 3], ['eagle', 3], ['scorpion*', 1], ['lizard', 3], ['golem', 3], ['hyena', 3], ['fatlizard*', 1], ['patroller', 3], ['wolf', 3], ['shooter', 2], ['treant', 1], ['spider', 2], ['fairy', 2], ['blackFairy', 1], ['orc', 3], ['spiderling', 4], ['frog', 1], ['orc*', 1], ['spider*', 1], ['moth', 3], ['moth*', 1], ['fencer*', 1], ['goblin', 4], ['greenSlime', 4], ['greenSlime*', 1], ['bug', 3], ['scrapbot', 3], ['scrapbot*', 1], ['sparkgob', 2], ['mecha*', 1], ['bramble', 6], ['vinetreant', 3], ['palegob', 4], ['witch', 1], ['cage', 1], ['fencer', 1]];
 const P = new THREE.Vector3(), ACCENT = new THREE.Color('#ff2f78');

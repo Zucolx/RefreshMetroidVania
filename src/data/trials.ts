@@ -8,7 +8,7 @@ const BOSQUE = ['intro', 'friends', 'friends2', 'sala', 'amulet_agua', 'brujula'
 const VALLE = ['gate:valle', 'alq_une', 'gate:cripta'], CLARO = ['gate:claro', 'q_luz', 'farol:lago', 'farol:setario', 'farol:luna', 'arena:crisalida', 'claro_luz'];
 const ROSA = ['gate:pantano', 'juncia', 'q_rosa', 'pieza:orilla', 'pieza:troncos', 'pieza:islote', 'pieza:coro', 'pieza:cuevas', 'pieza:olla', 'rosa_viva', 'rosa_une'], PORTON = ['coro:pantano', 'arena:olla', 'metal_habla', 'pantano_fin'], METAL = ['gate:taller-puerta', 'guardiana', 'bobina:farallon', 'bobina:isla', 'bobina:trituradora', 'arena:trituradora', 'gate:taller', 'mecha_visto', 'arena:mecha', 'metal_libre', 'metal_une', 'q_vuelta'], TEAM = ['espadachin', 'maga', 'artificiero'];
 
-const SENDERO = ['q_duelo', 'duelo_si', 'arena:duelo', 'gate:bosque', 'claro_fin'], BRUJA = ['linde', 'arena:zarzas', 'raiz:linde', 'raiz:rosaleda', 'raiz:zarzal', 'gate:cima', 'cima_habla', 'bruja_vista', 'arena:bruja', 'gate:rosas', 'esgrimista_une'];
+const SENDERO = ['q_duelo', 'duelo_si', 'arena:duelo', 'gate:bosque', 'claro_fin'], BRUJA = ['linde', 'arena:zarzas', 'raiz:linde', 'raiz:rosaleda', 'raiz:zarzal', 'gate:cima', 'cima_habla', 'guarida_visto', 'guarida_dentro', 'q_guarida', 'raton_cartero', 'remedio:raiz', 'remedio:polvo', 'sartenes', 'remedio:lagrima', 'gate:tabla', 'gate:tiro', 'olla', 'gato_visto', 'arena:gato', 'guarida_fin', 'bruja_vista', 'arena:bruja', 'gate:rosas', 'esgrimista_une'];
 
 const FRAGUA = ['gate:fragua', 'rosas_visto'], VOLCAN = ['q_mina', 'gate:mina', 'amulet_magma', 'gate:lagarto', 'arena:lagarto', 'lobo_une'], PARAMO = ['fragua_viva', 'crias_fin', 'fragua_fin', 'gate:brecha', 'q_crias'];
 
@@ -19,7 +19,12 @@ const CAMPANA = ['q_campana', 'campana', 'arena:cuartel', 'campana_puesta', 'val
 const ABONO = ['abono', 'gate:cochera'], FUNCION = ['entrada', 'gate:teatro', 'q_cartel', 'teatro_visto', 'arena:acto1', 'gate:bastidores', 'tramoya:mar', 'arena:acto2', 'tramoya:luna', 'gate:utileria', 'arena:acto3', 'gate:telares', 'tramoya:final', 'arena:titere', 'titiritero_une', 'camp:w2', 'camp:w3', 'camp:w4'];
 const EXTERIORES = [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA, ...FRAGUA, ...VOLCAN, ...PARAMO, ...MAR, ...MAREAS, ...CANONES.filter((f) => f !== 'noche_puerto'), ...SUNNY, ...CAMPANA];
 
+/** La puerta de la cima, abierta, y la casa sin pisar. */
+const CASA = ['linde', 'arena:zarzas', 'raiz:linde', 'raiz:rosaleda', 'raiz:zarzal', 'gate:cima', 'cima_habla'], COCINA = [...CASA, ...BRUJA.slice(BRUJA.indexOf('guarida_visto'), BRUJA.indexOf('gato_visto'))];
+
 export const TRIALS: Trial[] = [
+  { id: 'guarida', name: 'La Guarida: la casa que encoge', text: 'ante la puerta de zarzas de la cima', at: [478.8, 360, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...CASA], team: ['espadachin', 'maga', 'artificiero'], track: 'guarida' },
+  { id: 'gato', name: 'Duelo con el Gato', text: 'en la cocina, con la olla ya al fuego', at: [470, 409, 3.14, 300.05], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...COCINA], team: ['espadachin', 'maga', 'artificiero'], track: 'guarida' },
   { id: 'teatro', name: 'Gran Teatro de Marionetas', text: 'desde la verja de los carruajes, con el abono del Conde', at: [586, 82, 1.57], flags: [...EXTERIORES, ...RELOJES, ...ABONO], team: ['espadachin', 'maga', 'artificiero'], track: 'abono' },
   { id: 'titere', name: 'Duelo con el Títere Gigante', text: 'a oscuras, al pie del escenario', at: [843, 4, 1.57, 28.05], flags: [...EXTERIORES, ...RELOJES, ...ABONO, ...FUNCION.slice(0, FUNCION.indexOf('arena:titere'))], team: ['espadachin', 'maga', 'artificiero'], track: 'funcion' },
   { id: 'titiritero', name: 'Teatro con el Titiritero', text: 'ya unido al equipo, sobre las tablas', at: [863, 4, -1.57, 29.45], flags: [...EXTERIORES, ...RELOJES, ...ABONO, ...FUNCION], team: ['titiritero', 'espadachin', 'maga'], track: 'cartel' },

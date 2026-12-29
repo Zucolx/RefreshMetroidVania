@@ -3,6 +3,7 @@
 // dibujado con la escena: como capa de la página frenaba los equipos modestos.
 import * as THREE from 'three';
 import { damp } from '../core/math.ts';
+import type { Cat } from '../sim/enemies/lair.ts';
 import type { Puppet } from '../sim/enemies/theater.ts';
 import type { Game } from '../sim/game.ts';
 
@@ -16,7 +17,7 @@ export class FearView {
     this.m.frustumCulled = false; this.m.renderOrder = 9999; this.m.visible = false; scene.add(this.m);
   }
   update(dt: number, t: number, g: Game, cam: THREE.PerspectiveCamera): void {
-    const e = g.enemies.find((q) => q.type === 'titere') as Puppet | undefined, p = g.player, busy = !!g.story?.busy, held = !p.dead && !!e && p.captured?.by === e; this.k = damp(this.k, e && !busy ? e.gloom : 0, 4, dt); this.red = damp(this.red, e && e.headless && e.state !== 'ending' && !busy ? 1 : held ? 0.8 : 0, 4, dt); this.pipe = damp(this.pipe, held ? 1 : 0, 7, dt); this.m.visible = this.k > 0.02 || this.pipe > 0.02; if (!this.m.visible) return;
+    const e = g.enemies.find((q) => q.type === 'titere') as Puppet | undefined, p = g.player, busy = !!g.story?.busy, held = !p.dead && !!e && p.captured?.by === e; const cat = g.enemies.find((q) => q.type === 'gato' && !!q.spawn.arena && !q.dead) as Cat | undefined; this.k = damp(this.k, busy ? 0 : e ? e.gloom : cat ? 0.25 + cat.dark * 0.75 : 0, 4, dt); this.red = damp(this.red, e && e.headless && e.state !== 'ending' && !busy ? 1 : held ? 0.8 : 0, 4, dt); this.pipe = damp(this.pipe, held ? 1 : 0, 7, dt); this.m.visible = this.k > 0.02 || this.pipe > 0.02; if (!this.m.visible) return;
     const u = this.m.material.uniforms; u.k.value = this.k; u.red.value = this.red * (0.7 + 0.3 * Math.sin(t * (held ? 9 : 4))); u.pipe.value = this.pipe; u.ratio.value = cam.aspect; P.set(p.pos.x, p.pos.y + 1, p.pos.z).project(cam); (u.c.value as THREE.Vector2).set(P.x, P.y);
   }
 }

@@ -21,7 +21,7 @@ import { Explorer } from './explorador.ts';
 await initPhysics();
 const level = buildWorld(), FIELD: V3 = { x: 256, y: 12, z: 504 }, R = level.regions.find((r) => r.id === 'espinoso')!;
 const BASE = ['intro', 'friends', 'friends2', 'equipo', 'gate:claro', 'claro_luz', 'q_duelo', 'duelo_si', 'arena:duelo', 'gate:bosque', 'arena:zarzas'], progress = (...f: string[]): Progress => { const p = newProgress(); for (const k of [...BASE, ...f]) p.flags[k] = true; p.team = ['espadachin', 'maga', 'artificiero']; p.who = 'espadachin'; return p; };
-const DONE = ['raiz:linde', 'raiz:rosaleda', 'raiz:zarzal', 'gate:cima', 'arena:bruja', 'gate:rosas', 'esgrimista_une'], elf = (...f: string[]): Progress => { const p = progress(...DONE, ...f); p.team = ['esgrimista', 'maga', 'espadachin']; p.who = 'esgrimista'; return p; };
+const DONE = ['raiz:linde', 'raiz:rosaleda', 'raiz:zarzal', 'gate:cima', 'guarida_visto', 'guarida_fin', 'arena:bruja', 'gate:rosas', 'esgrimista_une'], elf = (...f: string[]): Progress => { const p = progress(...DONE, ...f); p.team = ['esgrimista', 'maga', 'espadachin']; p.who = 'esgrimista'; return p; };
 class Trip {
   g: Game; inp = new FakeInput(); ev: string[] = []; cam = 0;
   constructor(d: Progress = progress(), enemies = false, at: V3 = FIELD) { Object.assign(C, structuredClone(DEFAULTS)); C.general.speed = 1; C.enemies.meleeStunChance = 0; this.g = new Game({ level, enemies, progress: d }); this.put(at); }
@@ -36,7 +36,7 @@ class Trip {
   prop(kind: string, id: string) { return this.g.props.list.find((p) => p.def.kind === kind && p.def.id === id)!; }
   walk(to: readonly (readonly number[])[], max = 60) { let t = 0; for (const [x, z] of to) while (Math.hypot(x - this.p.pos.x, z - this.p.pos.z) > 1.6 && t < max) { this.cam = yawOf(x - this.p.pos.x, z - this.p.pos.z); this.inp.stick = { x: 0, y: 1 }; this.run(STEP); t += STEP; } this.inp.stick = { x: 0, y: 0 }; return t < max; }
 }
-const IN = (o: { x: number; z: number }) => Math.abs(o.x - 384) < 192 && Math.abs(o.z - 384) < 192;
+const IN = (o: { x: number; z: number; y?: number }) => (o.y ?? 0) < 250 && Math.abs(o.x - 384) < 192 && Math.abs(o.z - 384) < 192;
 
 test('Bosque: encaja con el Claro y con el Valle, sin costuras', () => {
   const claro = level.regions.find((r) => r.id === 'claro')!, valle = level.regions.find((r) => r.id === 'valle')!, N = level.cells; let a = 0, b = 0; for (let i = 0; i <= N; i++) { a = Math.max(a, Math.abs(claro.node(N, i) - R.node(0, i))); b = Math.max(b, Math.abs(valle.node(i, N) - R.node(i, 0))); }
@@ -49,7 +49,7 @@ test('Bosque: se recorren andando todos los caminos, de ida y de vuelta', () => 
 test('Bosque: los dos tallos gigantes se suben a pie y sin caerse', () => {
   const w = new Trip(); for (const [i, s] of STEMS.entries()) { const a = s.path[0]; w.put({ x: a.x, y: a.y, z: a.z }); const ok = w.walk(s.path.slice(1).map((p) => [p.x, p.z]), 40), e = s.path[s.path.length - 1]; assert.ok(ok && Math.abs(w.p.pos.y - e.y) < 1.6, `tallo ${i}: acaba a ${w.p.pos.y.toFixed(1)} y no a ${e.y.toFixed(1)}`); }
 });
-const GATED = ['esqueje', 'trepadora', 'sepia', 'dedal', 'corchete'].flatMap((k) => [k, 'vault-' + k]).concat(['hoyo']), TOWN = ['pueblo', 'corral', 'rosas', 'tienda-rosas', 'espina', 'zarzamora', 'jardinero2', 'cardo', 'mesa Pueblo de las Rosas'], LAIR = ['bruja', 'guarida', 'cardo_cima', 'esgri_fin'];
+const GATED = ['esqueje', 'trepadora', 'sepia', 'dedal', 'corchete'].flatMap((k) => [k, 'vault-' + k]).concat(['hoyo']), TOWN = ['pueblo', 'corral', 'rosas', 'tienda-rosas', 'espina', 'zarzamora', 'jardinero2', 'cardo', 'cartero2', 'guarda2', 'mesa Pueblo de las Rosas'], LAIR = ['entrar', 'bruja', 'guarida', 'cardo_cima', 'esgri_fin'];
 const spots = () => [...level.tables.map((t) => ({ n: 'mesa ' + t.name, o: t as V3, id: 'mesa ' + t.name })), ...level.npcs.map((t) => ({ n: t.name, o: t as V3, id: t.id })), ...level.props.filter((p) => !GATES.has(p.kind) && !p.id.startsWith('hundido') && !['anchor', 'wisp', 'wind'].includes(p.kind)).map((p) => ({ n: p.kind + ' ' + p.id, o: p as V3, id: p.kind === 'score' ? 'hoyo' : p.id }))].filter((s) => IN(s.o));
 test('Bosque: se llega a todo lo abierto, a nada de lo sellado y nada flota', () => {
   const w = new Trip(), ex = new Explorer(w.g).run({ x: 214, y: 11.2, z: 404 }), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
@@ -90,7 +90,7 @@ test('goblin pálido: dispara de lejos y huye de cerca', () => {
   const w = new Trip(), e = w.foe('palegob', 12, 0, false) as PaleGoblin; let shots = 0; w.run(6, () => { safe(w); shots = Math.max(shots, w.ev.filter((x) => x === 'throw:tirachinas').length); }); assert.ok(shots >= 2, `${shots} pedradas`); w.put(e.pos, 0, -3); const d0 = dist2(e.pos, w.p.pos); w.run(1.1, () => safe(w)); assert.ok(dist2(e.pos, w.p.pos) > d0 + 2.5, 'se aparta'); const v = new Trip(), q = v.foe('palegob', 9, 0, false); q.onHurt(v.g); const hp = (v.p.hp = v.p.maxHp); v.run(5); assert.ok(v.p.hp < hp, 'acierta a quien no se mueve');
 });
 
-const den: V3 = { x: TP.cima[0], y: 46, z: TP.cima[1] }, CIMA = [...DONE.slice(0, 4), 'cima_habla', 'bruja_vista'];
+const den: V3 = { x: TP.cima[0], y: 46, z: TP.cima[1] }, CIMA = [...DONE.slice(0, 6), 'cima_habla', 'bruja_vista'];
 const witch = (...f: string[]) => { const w = new Trip(progress(...CIMA, ...f)); w.put(den, 0, -8); w.run(1.6).finish(); const e = w.g.enemies.find((x): x is Witch => x instanceof Witch)!; assert.ok(e && e.state !== 'wait', 'empieza la pelea'); return { w, e }; };
 test('bruja: tres golpes a la jaula la tiran al suelo; mientras cae no cuentan, y en el suelo duele más', () => {
   const { w, e } = witch(); assert.ok(e.ally && !e.ally.dead, 'el Esgrimista os cubre'); assert.ok(e.pos.y > den.y + 4, 'vuela alto'); const c = e.cage!; assert.ok(c.pos.y < e.pos.y - 1.5 && c.pos.y > den.y + 1.4, `la jaula cuelga a ${(c.pos.y - den.y).toFixed(1)} m`);
@@ -110,7 +110,7 @@ test('bruja: sus proyectiles se bloquean con el escudo y la poción roja quema s
 });
 test('historia: del campamento a la cima, la bruja cae y el Esgrimista se une', () => {
   const w = new Trip(); let saved: Progress | null = null; w.s.onSave = (p) => { saved = structuredClone(p); }; w.npc('esgri_linde'); assert.ok(w.s.has('linde')); assert.equal(w.s.quests().find((q) => q.id === 'raices')!.done, false); for (const id of Object.keys(ROOTS)) { const r = w.prop('root', id); w.g.props.scorch(w.g, r.pos, 4); assert.ok(r.on, id); w.run(0.2).finish(); } assert.ok(w.s.has('gate:cima') && w.prop('thorndoor', 'cima').on);
-  w.npc('esgri_cima'); assert.ok(w.walk([[478.6, 372], [476, 384]], 12), 'se entra en la guarida'); w.run(1.6).finish(); const e = w.g.enemies.find((x): x is Witch => x instanceof Witch)!; assert.equal(w.g.arenas.active?.def.id, 'bruja'); safe(w); w.p.invulnT = 99; e.takeDamage(99999, { x: 0, z: 0 }, 0, w.g, { source: 'x' }); assert.ok(w.s.busy, 'escena final'); let bound = 0, ball = 0; for (let i = 0; i < 1500 && w.s.busy; i++) { w.tap('jump', 0.1); bound = Math.max(bound, w.s.bound); ball = Math.max(ball, e.finale?.ball ?? 0); } assert.ok(!w.s.busy, 'termina'); assert.ok(bound > 0.95 && ball > 2.4, 'lianas y bola de fuego'); assert.equal(w.s.bound, 0);
+  w.npc('esgri_cima'); /* la casa se prueba en guarida.test.ts */ for (const f of ['guarida_visto', 'guarida_fin']) w.s.flag(f); assert.ok(w.walk([[478.6, 372], [476, 384]], 12), 'se entra en la guarida'); w.run(1.6).finish(); const e = w.g.enemies.find((x): x is Witch => x instanceof Witch)!; assert.equal(w.g.arenas.active?.def.id, 'bruja'); safe(w); w.p.invulnT = 99; e.takeDamage(99999, { x: 0, z: 0 }, 0, w.g, { source: 'x' }); assert.ok(w.s.busy, 'escena final'); let bound = 0, ball = 0; for (let i = 0; i < 1500 && w.s.busy; i++) { w.tap('jump', 0.1); bound = Math.max(bound, w.s.bound); ball = Math.max(ball, e.finale?.ball ?? 0); } assert.ok(!w.s.busy, 'termina'); assert.ok(bound > 0.95 && ball > 2.4, 'lianas y bola de fuego'); assert.equal(w.s.bound, 0);
   assert.ok(w.s.has('esgrimista_une') && w.s.has('arena:bruja') && w.s.has('gate:rosas')); assert.ok(w.s.roster.includes('esgrimista')); assert.ok(w.prop('thorndoor', 'rosas').on && w.prop('hat', 'bruja').on); assert.ok(!w.g.enemies.some((x) => ['witch', 'cage', 'fencer', 'bramble'].includes(x.type) && !x.dead && x.spawn.arena === 'bruja')); assert.ok(readProgress(JSON.stringify(saved))!.flags.esgrimista_une);
 });
 test('historia: si caes contra la bruja, vuelve a esperar y no repite la presentación larga', () => {

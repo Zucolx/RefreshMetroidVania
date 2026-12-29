@@ -11,16 +11,17 @@ export class Explorer {
   private layers = new Map<string, Spot[]>(); reached = new Set<Spot>();
   private g: Game;
   /** Hasta dónde se mira (para no recorrer el continente entero). */ private within: (x: number, z: number) => boolean;
-  constructor(g: Game, within: (x: number, z: number) => boolean = () => true) { this.within = within; this.g = g; for (const p of g.props.list) p.t = 0; }
+  /** De qué altura a qué altura se busca suelo. */ private span: [number, number];
+  constructor(g: Game, within: (x: number, z: number) => boolean = () => true, span: [number, number] = [95, -20]) { this.within = within; this.span = span; this.g = g; for (const p of g.props.list) p.t = 0; }
   private at(i: number, j: number): Spot[] {
     const k = i + ',' + j; let l = this.layers.get(k); if (l) return l;
-    l = []; const x = i * CELL, z = j * CELL; let y = 95;
+    l = []; const x = i * CELL, z = j * CELL; let y = this.span[0];
     if (!this.within(x, z)) { this.layers.set(k, l); return l; }
     if (this.g.level.inside(x, z)) for (let n = 0, k = 0; n < 14 && k < 90; k++) {
       const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break; if (h.y > y - 0.01) { y -= 1; continue; } n++; // dentro de una roca gruesa: sigue bajando
       // Suelo pisable, con sitio para estar de pie y sin peligro.
       if (h.ny > 0.62 && !this.g.physics.cast({ x, y: h.y + 0.15, z }, 0, 1, 0, 1.6) && !hazardAt(this.g.level, { x, y: h.y, z })) l.push({ x, y: h.y, z });
-      y = h.y - 0.9; if (y < -20) break;
+      y = h.y - 0.9; if (y < this.span[1]) break;
     }
     // El agua honda también se cruza: se nada por arriba y se sale de un salto.
     const w = surface(this.g.level, x, z); if (w > -90 && this.g.level.inside(x, z)) { const f = w - C.swim.float, b = this.g.physics.ground(x, w + 0.5, z, 12); if ((!b || b.y < w - C.swim.deep) && w - this.g.level.height(x, z) < (x < -576 ? 24 : 9) && !this.g.physics.cast({ x, y: w, z }, 0, 1, 0, 0.9)) l.push({ x, y: f, z, swim: true }); }

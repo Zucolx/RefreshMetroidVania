@@ -15,6 +15,8 @@ import { detail } from './detail.ts';
 import { halo } from './props-view.ts';
 import { elfEars, rapier } from './glade-view.ts';
 import { GelView } from './slime-props.ts';
+import { shrunk } from '../data/lair.ts';
+import { MouseParts } from './lair-props.ts';
 import { GrumView } from './moor-props.ts';
 import { ParrotView } from './harbor-view.ts';
 import { Chain } from './springs.ts';
@@ -97,6 +99,7 @@ const PIC = Math.PI / 2 - 0.75;
 const fairyWing = (s: number) => { const p = new THREE.Shape(); p.moveTo(0, 0); p.bezierCurveTo(0.12, 0.42, 0.62, 0.62, 0.74, 0.4); p.bezierCurveTo(0.76, 0.16, 0.4, -0.02, 0, 0); return new THREE.ShapeGeometry(p, 10).scale(s, 1, 1); };
 const ELVES = new Set(['esgrimista', 'zarzamora', 'espina', 'jardinero', 'cardo']);
 class NpcView {
+  /** Los que la bruja convirtió en ratón. */ private mouse: MouseParts | null = null;
   private weaver: WeaverParts | null = null; readonly m: HumanoidModel; private pose: Pose = { ...REST }; private chains: Chain[] = []; private yaw: number; private t = Math.random() * 9; private blinkT = 2; private look = 0; readonly d: NpcDef; private wings: THREE.Mesh[] = []; private beast: WolfParts | null = null; private pirate: ArrivingSunny | null = null;
   constructor(d: NpcDef) {
     this.d = d; this.m = buildHumanoid(LOOKS[d.look as keyof typeof LOOKS]); this.yaw = d.yaw; const o = { gravity: 26, drag: 2.3, back: 0.12, flutter: 1 }, r = this.m.rig, L = this.m.look;
@@ -107,6 +110,7 @@ class NpcView {
     if (L.wings) { const wm = new THREE.MeshBasicMaterial({ color: L.wings, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }); for (const s of [1, -1]) for (const [q, y, a] of [[0.95, 0.06, 0.35], [0.66, -0.06, -0.55]] as const) { const w = new THREE.Mesh(fairyWing(s), wm); w.scale.setScalar(q); w.position.set(s * 0.03, y, -0.11); w.rotation.z = s * a; this.wings.push(w); r.bones.chest.add(w); } const h = halo(L.wings, 2.6, 0.13); h.position.y = 1; this.m.group.add(h); }
     if (d.look === 'titiritero') this.weaver = new WeaverParts(this.m);
     if (L.beast) this.beast = dressWolf(this.m); if (d.id === 'sunny') this.pirate = new ArrivingSunny(this.m);
+    if (shrunk(d)) { this.mouse = new MouseParts('#a8928a', 0.235, 0.105); this.mouse.set(true); r.bones.head.add(this.mouse.ears); this.mouse.tail.position.set(0, 0.02, -0.13); r.bones.hips.add(this.mouse.tail); }
     if (L.wings || ELVES.has(d.look)) r.bones.head.add(elfEars(L.skin, d.look === 'reina' ? L.trim : undefined));
   }
   update(dt: number, g: Game): void {
@@ -127,7 +131,7 @@ class NpcView {
     if (this.beast) { const w = s?.wolfT ?? 9, k = clamp(1 - w / 0.55, 0, 1); this.m.group.position.y = this.d.y + k * 11; this.beast.update(dt, t, { glow: 0.25, fury: w < 2.4 ? 1 : 0, wings: 0, flap: 0, speed: 0, turn: 0, up: 0, gape: w > 0.9 && w < 2 ? 1 : talking ? Math.max(0, Math.sin(t * 13)) * 0.5 : 0, prone: 0 }); }
     this.weaver?.update(dt, t, talking && s!.dialog!.text.includes('Tejedora') ? 1 : 0, talking ? 0.6 : 0.15, 'teje');
     if (this.pirate) this.m.group.position.y = this.d.y + this.pirate.update(dt, t, s?.sunnyT ?? 9, this.d, this.yaw, this.pose);
-    this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3; this.m.blink(this.blinkT < 0 ? 1 : 0);
+    this.mouse?.update(t, talking ? 0.3 : 0); this.blinkT -= dt; if (this.blinkT < -0.13) this.blinkT = 2 + Math.random() * 3; this.m.blink(this.blinkT < 0 ? 1 : 0);
   }
 }
 /** Pizpireta: una marioneta que se mueve sola, a saltitos, y saluda a todo el que pasa. */

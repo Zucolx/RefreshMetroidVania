@@ -27,6 +27,7 @@ export const TEXTS = {
   ember: 'Una rosa roja que humea por los bordes. Está caliente. Un golpe y prendería todo lo que tenga cerca.',
   hat: 'El sombrero de la bruja, con su cinta de espinas y una rosa roja. Por dentro lleva bordada una letra muy pequeña: una ele.',
   hatKnown: 'El sombrero de Rosaura. Por dentro lleva bordada una ele. Alguien le ha cambiado la rosa por una fresca.',
+  scoreLair: ['Vals de la aguja y el dedal', 'Se tararea remendando. A media página, la letra cambia: una mano de niño ha escrito «otra vez» en cada repetición. No hay nada tachado.'],
   scoreThorn: ['Nana de las zarzas', 'La bruja no siempre fue bruja. Esta nana se cantaba de día, con la ventana abierta. Al dorso, una lista: «agua, abono, cinta azul, que no se me olvide preguntar si hay carta».'],
   volt: 'Una puerta de chapa goblin sin tirador ni cerradura. Al lado sobresalen dos bornes pelados. Con corriente de sobra, quizá alguien pudiera convencerla.',
   arc: 'Tres arcos de electricidad cierran el taller. Los cables salen por encima del muro, cada uno hacia un lado del valle. Sin bobinas, no hay valla.',
@@ -132,6 +133,12 @@ export const VILLAGERS: Record<string, [(has: Ask) => boolean, string[]][]> = {
     [(h) => h('crias_fin'), ['Brasa se me ha metido en la olla. Dice Runa que es buena señal. La sopa opina otra cosa.', 'El pan de los enanos es duro como la piedra. No es un insulto: es la receta.']],
     [() => true, ['El pan de los enanos es duro como la piedra. No es un insulto: es la receta.', 'Sin fuego en los hornos solo puedo servir cosas frías. Sopa fría. Asado frío. Té frío. Empiezan a mirarme mal.', 'Si subís al volcán, no piséis donde borbotea. O pisad, si tenéis prisa por subir.']],
   ],
+  cartero2: [
+    [() => true, ['He entregado una carta con cuarenta años de retraso. Me han firmado el recibo igual.', 'Lo peor de ser grande otra vez es el queso. Ahora sabe a queso.', 'La costurera no ha querido salir. Dice que fuera todo le viene grande.']],
+  ],
+  guarda2: [
+    [() => true, ['Los árboles se ven distintos por arriba. Me he subido a uno por la costumbre y no sé bajar con estos pies.', 'He medido la linde. Son cuatro mil doscientos pasos. De los de antes, ochenta mil.', 'Si veis al gato, rascadle detrás de la oreja izquierda. La derecha no le gusta.']],
+  ],
   zarzamora: [
     [(h) => h('lino_fin'), ['Rosaura. Claro que me acuerdo. Me enseñó a injertar cuando yo ya era vieja y ella todavía no.', 'Un día dejó de bajar al mercado. Y ninguno subimos a preguntar. Eso también es una espina.']],
     [() => true, ['Los elfos cuidamos estas rosas desde antes de que el cielo tuviera ojos.', 'La bruja sembró zarzas en el camino y nos dejó aislados. Gracias por abrirlo.', 'El rosal templador de la plaza afila las hojas élficas. Pregunta a la maestra Espina.']],
@@ -174,7 +181,7 @@ export const SEALED: Record<string, [string, string]> = {
   'vault-bodega': ['bodega', 'Tras una reja oxidada'], 'vault-celda': ['celda', 'Tras una reja oxidada'], cripta: ['cripta', 'Tras un velo de ánimas'], valle: ['cripta', 'Tras un velo de ánimas'], sima: ['sima', 'Bajo un suelo agrietado'],
   'vault-cienaga': ['cienaga', 'Tras una reja oxidada'], 'vault-hondon': ['hondon', 'Tras un velo de ánimas'], 'vault-desague': ['desague', 'Por una rendija estrecha'], 'vault-raicilla': ['raicilla', 'Por una rendija estrecha'], 'vault-madriguera': ['madriguera', 'Por una rendija estrecha'], 'vault-grieta': ['grieta', 'Por una rendija estrecha'],
   taller: ['taller', 'Tras la valla de rayos del taller'],
-  espinas: ['zarzal', 'Bajo un suelo agrietado'], hoyo: ['zarzal', 'Bajo un suelo agrietado'], guarida: ['cima', 'En la guarida de la bruja'], pueblo: ['rosas', 'En el Pueblo de las Rosas'], corral: ['rosas', 'En el Pueblo de las Rosas'],
+  espinas: ['zarzal', 'Bajo un suelo agrietado'], hoyo: ['zarzal', 'Bajo un suelo agrietado'], guarida: ['cima', 'En la guarida de la bruja'], 'guarida-alacena': ['cima', 'En la cocina de la bruja'], 'guarida-pan': ['cima', 'En la mesa de la bruja'], 'guarida-reloj': ['reloj-casa', 'Tras un mecanismo que no para nunca'], 'guarida-regadera': ['cima', 'En el semillero de la bruja'], 'guarida-escritorio': ['cima', 'En la botica de la bruja'], 'guarida-repisa': ['cima', 'En el semillero de la bruja'], 'guarida-fuerte': ['cima', 'En la casa de la bruja, arriba'], 'guarida-lino': ['cima', 'En la casa de la bruja, arriba'], pueblo: ['rosas', 'En el Pueblo de las Rosas'], corral: ['rosas', 'En el Pueblo de las Rosas'],
   'vault-estoque': ['estoque', 'Tras una cerradura de espino'], 'vault-duelista': ['duelista', 'Tras una cerradura de espino'], 'vault-aguja': ['aguja', 'Tras una cerradura de espino'], 'vault-aguijon': ['aguijon', 'Tras una cerradura de espino'], 'vault-alfiler': ['alfiler', 'Tras una cerradura de espino'],
   boca: ['mina', 'Dentro del volcán'], superior: ['mina', 'Dentro del volcán'], camara: ['mina', 'Dentro del volcán'], osario: ['mina', 'Dentro del volcán'], losas: ['mina', 'Dentro del volcán'], chimenea: ['mina', 'Dentro del volcán'], volcan: ['mina', 'Dentro del volcán'], lagarto: ['lagarto', 'Tras un tapón de magma'],
   tumba: ['tumba', 'Bajo un suelo agrietado'], hornacina: ['hornacina', 'Tras un peñasco redondo'], 'bodega-barco': ['bodega-barco', 'Tras una duna que no se deja apartar'], cala: ['costa', 'Más allá de la muralla de roca'], 'mirador-mar': ['costa', 'Más allá de la muralla de roca'], 'vault-ostra': ['ostra', 'Por una rendija estrecha'],
@@ -211,6 +218,12 @@ export const LETTERS = [
 /** Tesoros que se ganan hablando: se suman al recuento. */
 export const GIFTS = { heart: 4, gem: 6 };
 export const TIPS: Record<string, string> = {
+  gato: '¡El Gato te ha visto! Solo caza a ras de suelo: métete en un agujero, súbete a un mueble o corre con {dash}. Desde lo alto no te mira.',
+  gatojefe: 'Cuando le brille la zarpa, ataca: tres paradas seguidas lo tumban. A media vida apaga las velas: mira dónde se encienden los ojos y para el salto.',
+  ovillo: 'Un golpe manda rodando el ovillo. Si pasa cerca del Gato mientras acecha, se le olvida todo lo demás.',
+  frasco: 'Un buen golpe manda volando al frasco con patas: estalla donde caiga. Los rojos queman telarañas; los verdes dejan un charco de veneno.',
+  cepillo: 'El cepillo embiste en línea recta. Páralo cuando venga encima, o haz que choque: panza arriba recibe mucho más daño.',
+  brote: 'Cada llave de agua hace crecer una planta. Las hojas grandes aguantan tu peso.',
   poseido: 'Un ojo en rombo sobre la cabeza: el Ojo lo mira a él y él te mira a ti. Los poseídos aguantan más y lanzan esquirlas, pero sueltan el doble de monedas.',
   brujula: 'La Destinofortuna señala el tesoro más cercano y late más deprisa al acercarte. {compass} la guarda o la saca; en Amuletos eliges qué busca.',
   alquimista: 'Alquimista: {attack} lanza frascos en arco; mantén y suelta para dejar ácido, que también disuelve rejas oxidadas. {special}: piel de piedra. Mantén {special}: piel etérea, y los golpes te atraviesan.',

@@ -14,6 +14,7 @@ import { bushes, thornBuilding, type Bush } from './thorn-buildings.ts';
 import { valleyBuilding } from './valley-buildings.ts';
 import { castleLive, drawCastle } from './castle-view.ts';
 import { cellAt } from './theater-sight.ts';
+import { drawLair, lairLive, witchHouse } from './lair-view.ts';
 import { drawTheater, HALLS, sortRooms, theaterBuilding, theaterLive, type Hall } from './theater-view.ts';
 import { forgeBuilding, forgeLive } from './forge-buildings.ts';
 import { moorBuilding, moorLive, spire } from './moor-buildings.ts';
@@ -176,6 +177,7 @@ export class Buildings {
       yield;
       const k = wildAt(b.x, b.z), G = cell(wglow, b.x, b.z);
       if (b.type === 'castle') { yield* drawCastle(k, G, b, this.castle); continue; }
+      if (b.type === 'lairhouse') { yield* drawLair(this.lair, g); continue; } if (b.type === 'witchhouse') { witchHouse(k, G, b, lit); continue; }
       if (b.type === 'theater') { yield* drawTheater(k, G, b, this.theater); continue; }
       if (theaterBuilding(k, G, b, g, lit, this.theater)) continue;
       if (valleyBuilding(k, G, b, l) || gladeBuilding(k, G, b, l, g, lit) || bogBuilding(k, G, b, g, lit) || slimeBuilding(k, G, cell(gels, b.x, b.z), b, l, g, lit, live) || thornBuilding(k, G, b, l, lit, leafy) || forgeBuilding(k, G, b, l, g, lit, this.forge) || moorBuilding(k, G, b, l, g, lit, this.moor) || harborBuilding(k, G, b, l, g, lit, this.harbor)) continue; k.at(0, 0, 0); G.at(0, 0, 0);
@@ -247,6 +249,7 @@ export class Buildings {
     if (this.harbor.kits) { const H = this.harbor, K = H.kits!; for (const [q, to, m] of [[K.shut, H.shut, mat], [K.free, H.free, mat], [K.night, H.night, mat], [K.nightGlow, H.night, gm], [K.grim, H.grim, mat], [K.heart, H.heart, mat], [K.heartGlow, H.heart, gm], [K.lid, H.lid, mat], [K.poles, g, poleMat]] as const) if (!q.empty) { const o = new THREE.Mesh(q.build(), m); if (m !== gm) o.castShadow = o.receiveShadow = true; to.add(o); yield; } if (H.lamps.length) H.night.add(halos(H.lamps)); H.free.visible = H.night.visible = H.heart.visible = H.lid.visible = false; g.add(H.shut, H.free, H.night, H.grim, H.heart, H.lid); H.kits = null; }
   }
   /** Las dos caras de cada ala del castillo. */ readonly castle = castleLive(); /** Interior del Gran Teatro y sus luces de sala. */ readonly theater = theaterLive();
+  /** La casa de la bruja por dentro. */ readonly lair = lairLive();
   /** Canal y horno de la Fragua enana. */ readonly forge = forgeLive(); /** Rueda de la caravana del Páramo. */ readonly moor = moorLive(); /** Tablones, banderines y farolillos del puerto. */ readonly harbor = harborLive();
   /** Gira el molino (0 parado … 1). */ wind = 0; private turn = 0; private lastT = 0;
   /** Tendidos de las bobinas: 1 mientras llevan corriente. */ readonly wires: THREE.ShaderMaterial[] = [];

@@ -1,5 +1,6 @@
 // Mapa de pantalla: redondo, siempre a la vista y con dos modos. Fijo: el norte
 // arriba y la flecha gira. Giratorio: arriba es hacia donde miras y gira el mapa.
+import { HEARTH, HOLES, lairAt, LAIRHOUSE, ROOMS, shrunk } from '../data/lair.ts';
 import { controls } from '../core/controls.ts';
 import type { Input } from '../core/input.ts';
 import { damp } from '../core/math.ts';
@@ -52,12 +53,17 @@ export class Minimap {
     const fog = g.story!.fogOf(g.level.region(p.pos.x, p.pos.z)?.id ?? ''); if (key === this.last && fog === this.fog) return; this.last = key; this.fog = fog; this.draw(css, dpr, view);
   }
 
+  /** Dentro de la casa de la bruja no hay terreno: se dibuja su planta. */
+  private plan(s: number, a: number): void {
+    const x = this.x, p = this.g.player.pos, here = lairAt(p); x.fillStyle = '#2a2028'; x.fillRect(-999, -999, 1998, 1998); x.save(); x.rotate(a); x.scale(s, s); x.translate(-(p.z - LAIRHOUSE.z), p.x - LAIRHOUSE.x); for (const [k, r] of [...Object.entries(ROOMS), ['cocina', HEARTH] as const]) { x.fillStyle = k === here ? '#d8b98a' : '#8a7060'; x.fillRect(r.z0, -r.x1, r.z1 - r.z0, r.x1 - r.x0); } x.fillStyle = '#d8b98a'; const h = HOLES; for (const [X, z0, z1] of [[26.5, h.ratonera[0], h.ratonera[1]], [26.5, h.tabla[0], h.tabla[1]], [-26.5, h.lino[0], h.lino[1]], [11.5, h.tiro[0], h.tiro[1]]]) x.fillRect(z0, -X - 1.6, z1 - z0, 3.2); for (const [Z, x0, x1] of [[4.5, h.sur[0], h.sur[1]], [20.5, h.norte[0], h.norte[1]]]) x.fillRect(Z - 0.6, -x1, 1.2, x1 - x0); x.restore();
+  }
   private draw(css: number, dpr: number, view: number): void {
     const g = this.g, x = this.x, p = g.player, s0 = g.story!, L = g.level, S = L.size, H = css / 2, R0 = H - PAD, s = R0 / this.r, a = this.turn, at = (o: { x: number; z: number }) => onMap(o.x - p.pos.x, o.z - p.pos.z, a, s), near = (o: { x: number; z: number }, m = 6) => Math.hypot(o.x - p.pos.x, o.z - p.pos.z) < this.r + m;
     x.setTransform(dpr, 0, 0, dpr, H * dpr, H * dpr); x.clearRect(-H, -H, css, css); x.save(); x.beginPath(); x.arc(0, 0, R0, 0, 7); x.clip(); x.fillStyle = '#e4e0d6'; x.fillRect(-H, -H, css, css);
     // Terreno y, encima, lo que falta por descubrir
     x.save(); x.rotate(a); x.scale(s, s); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; const seen = L.regions.filter((R) => Math.max(Math.abs(p.pos.x - R.cx), Math.abs(p.pos.z - R.cz)) < S / 2 + this.r * 1.45);
     for (const R of seen) { const c = this.art.peek(R.id); if (c) x.drawImage(c, R.cz - p.pos.z - S / 2, p.pos.x - R.cx - S / 2, S, S); } x.globalAlpha = 0.72; for (const R of seen) x.drawImage(this.art.fog(R.id), R.cz - p.pos.z - S / 2, p.pos.x - R.cx - S / 2, S, S); x.restore(); x.globalAlpha = 1;
+    if (shrunk(p.pos)) this.plan(s, a);
     const dot = (q: { x: number; y: number }, r: number, fill: string, line = '#1e1e1e', w = 1.5) => { x.beginPath(); x.arc(q.x, q.y, r, 0, 7); x.fillStyle = fill; x.fill(); x.strokeStyle = line; x.lineWidth = w; x.stroke(); }, rhomb = (q: { x: number; y: number }, r: number, fill: string, line: string, w = 2) => { x.beginPath(); x.moveTo(q.x, q.y - r); x.lineTo(q.x + r, q.y); x.lineTo(q.x, q.y + r); x.lineTo(q.x - r, q.y); x.closePath(); x.fillStyle = fill; x.fill(); x.strokeStyle = line; x.lineWidth = w; x.stroke(); };
     // Sala en la que se pelea, cofres vistos, mesas y quien te ataca
     const A = g.arenas.active?.def; if (A) { const q = at(A); x.beginPath(); x.arc(q.x, q.y, A.r * s, 0, 7); x.strokeStyle = '#c5a059'; x.lineWidth = 2.5; x.stroke(); }
