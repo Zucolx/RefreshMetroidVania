@@ -194,6 +194,7 @@ export class OpenWorld implements WorldLike {
   /** Avanza las regiones pendientes, primero la más cercana, sin pasarse del tiempo (de golpe si se acaba de viajar junto a una). */
   private prepare(p: { x: number; z: number }, dt: number): void {
     const went = Math.hypot(p.x - this.seen.x, p.z - this.seen.z), jump = went > 20; this.seen = { x: p.x, z: p.z }; if (!jump) this.pace += (went / Math.max(dt, 0.004) - this.pace) * 0.05;
+    if (jump) for (const q of this.regions) if (!q.ready && q.far(p) < 45) { q.step(Infinity); this.scene.add(q.group); }
     const soon = this.soon(); this.tidy(p); const want = (r: RegionView) => (r.region.id === soon ? Math.min(35, r.far(p)) : r.far(p)), todo = this.regions.filter((r) => !r.ready && want(r) < 150); if (!todo.length) return; todo.sort((a, b) => want(a) - want(b)); const r = todo[0], d = want(r);
     if (r.step(d === 0 || (jump && d < 90) ? Infinity : r.budget(Math.max(0, d - 12) / Math.max(7, this.pace), dt))) { this.scene.add(r.group); }
   }

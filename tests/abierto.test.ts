@@ -62,3 +62,8 @@ test('amuletos de tierra: se enseñan al darlos, se cuelga el de la tierra en qu
 test('partidas antiguas: el mapa descubierto se muda con su tierra', () => {
   const p = start('gate:valle'); p.rests.push('Puente del río'); const same = readProgress(JSON.stringify(p))!; assert.deepEqual(same, readProgress(JSON.stringify(same))); assert.deepEqual(carry(384, 0), [480, 0]); assert.ok(same.rests.includes('Puente del río'));
 });
+test('el Ojo os señala: sin amuleto vienen a buscaros aunque no os vean; con él, o junto a un cristal despierto, no', () => {
+  const far = (p: Progress, prep?: (g: Game) => void) => { const g = fresh(p), r = level.regions.find((q) => q.id === 'pantano')!, x = r.cx - 20, z = r.cz - 120; put(g, x, z); const e = g.spawn({ type: 'goblin', x: x + 38, z }); e.yaw = 1.57; C.enemies.frozen = false; prep?.(g); let near = 99, seen = false; for (let i = 0; i < 660; i++) { g.player.hp = 100; if (run(g, STEP).includes('gaze')) seen = true; near = Math.min(near, Math.hypot(e.pos.x - g.player.pos.x, e.pos.z - g.player.pos.z)); } return { near, seen }; };
+  const bare = far(start()); assert.ok(bare.seen && bare.near < 6, `llega a ${bare.near.toFixed(0)} m`); const safe = far(start('gate:pantano')); assert.ok(!safe.seen && safe.near > 25, `con amuleto, a ${safe.near.toFixed(0)} m`);
+  const g = fresh(start()), t = level.tables.find((q) => level.region(q.x, q.z)?.id === 'pantano' && q.crystal!.kind !== 'altar')!; g.story!.data.rests.push(t.name); g.light(); put(g, t.x + 1.5, t.z, t.y); C.enemies.frozen = true; g.spawn({ type: 'goblin', x: t.x + 34, z: t.z }); assert.ok(!run(g, 14).includes('gaze'), 'la luz del cristal os esconde');
+});

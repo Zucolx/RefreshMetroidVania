@@ -4,7 +4,7 @@ import { Actor } from '../actor.ts';
 import { hazardAt, hazardNear, type Spawn } from '../level.ts';
 import type { Game } from '../game.ts';
 import { Projectile } from '../projectile.ts';
-import { keen, Mind } from './mind.ts';
+import { atPeace, keen, Mind } from './mind.ts';
 
 export interface DamageOpts { source: string; melee?: boolean; lift?: number; stun?: number; fling?: number }
 type Dir = { x: number; z: number };
@@ -55,7 +55,8 @@ export class Enemy extends Actor {
   /** Lo que era antes de ser rana. */
   origin: Spawn['type'] | null = null;
   /** Poseído por la mirada del Ojo: aguanta más y lanza esquirlas. */
-  possessed = false; /** Lleva encima la pupila del Ojo. */ get haunted(): boolean { return this.possessed || this.cursed; } /** El Ojo mira esta tierra y quien la pisa no lleva su amuleto: aguanta y pega mucho más. */ cursed = false; /** Tierra en la que vive, y su fiereza de siempre. */ homeland = ''; calmFierce: Fierce = CALM; private shardT = 2;
+  possessed = false; /** Lleva encima la pupila del Ojo. */ get haunted(): boolean { return this.possessed || this.cursed; } /** El Ojo mira esta tierra y quien la pisa no lleva su amuleto: aguanta y pega mucho más. */ cursed = false; /** Segundos que le quedan yendo a por quien el Ojo le ha señalado. */ huntT = 0; /** Cuánto más lejos persigue de lo normal. */ get chaseMult(): number { return this.huntT > 0 && this.cursed ? C.gaze.reach : 1; } /** ¿Está sin pelear? */ get resting(): boolean { return atPeace(this.state); }
+  /** Tierra en la que vive, y su fiereza de siempre. */ homeland = ''; calmFierce: Fierce = CALM; private shardT = 2;
   possess(): void { this.possessed = true; this.hp = this.maxHp = Math.round(this.maxHp * C.possessed.hpMult); }
   private haunt(dt: number, g: Game): void {
     const P = C.possessed, p = g.player; this.shardT -= dt; if (this.shardT > 0) return; if (p.dead || this.concealed || g.story?.busy || !this.seesPlayer(g, P.shardRange)) { this.shardT = 0.4; return; }
@@ -156,13 +157,13 @@ export class Enemy extends Actor {
     if (o.source !== 'drenaje') this.flash = 0.12; this.showHp = 4;
     if (o.melee && this.hp > 0 && !this.boss && g.player.amulets.has('hilos')) g.tangle(this);
     // Los golpes empujan un poco, pero no interrumpen (como en RE·IMAGE).
-    let k = knock * C.enemies.knockScale * this.knockMult;
-    if (o.melee && this.stunCd <= 0 && g.rng.chance(C.enemies.meleeStunChance)) {
+    let k = knock * C.enemies.knockScale * this.knockMult * (this.cursed ? C.gaze.poise : 1);
+    if (o.melee && this.stunCd <= 0 && g.rng.chance(C.enemies.meleeStunChance * (this.cursed ? C.gaze.poise : 1))) {
       this.stun = C.enemies.meleeStunTime; this.stunCd = C.enemies.meleeStunCooldown; k = knock;
       g.releaseToken(this);
       g.emit('stun', this.center, { text: '¡Aturdido!' });
     }
-    if (o.stun) { this.stun = Math.max(this.stun, o.stun); g.releaseToken(this); }
+    if (o.stun) { this.stun = Math.max(this.stun, o.stun * (this.cursed ? 0.55 : 1)); g.releaseToken(this); }
     if (this.flying) k = 0;
     if (o.fling && !this.flying) { this.flung = 1.2; this.flungHit.clear(); k = o.fling; this.vel.y = o.fling * 0.75; this.onGround = false; }
     this.vel.x += dir.x * k; this.vel.z += dir.z * k;

@@ -154,7 +154,7 @@ export const CONFIG = {
   /** Fiereza del Valle: vista, carrera, prisa por volver a atacar, aviso antes del golpe, cuántos atacan a la vez y hasta dónde se llaman unos a otros. */
   valleyFierce: { sight: 1.5, speed: 1.28, haste: 2.1, warn: 0.82, tokens: 3, pack: 18 },
   /** Bajo la mirada del Ojo (tierra protegida, sin su amuleto): cuánto del daño les llega, cuánto pegan de más y su fiereza. */
-  gaze: { guard: 0.4, hit: 1.75, fierce: { sight: 2.1, speed: 1.5, haste: 2.7, warn: 0.68, tokens: 5, pack: 30 } },
+  gaze: { guard: 0.3, hit: 1.9, /** Cuánto les empujan y aturden los golpes. */ poise: 0.35, /** Cada cuánto señala a quien anda sin amuleto, desde dónde acuden, cuántos a la vez, cuántos juntos como mucho, cuánto dura y cuánto más lejos persiguen. */ first: 3.5, every: 5.5, call: 60, send: 3, most: 7, hunt: 16, reach: 2.6, /** Velocidad al ir a buscaros (a pie se corre a 9,5), la de los pesados y a qué distancia dejan de correr y pelean. */ run: 12, heavy: 10.4, near: 12, fierce: { sight: 2.1, speed: 1.5, haste: 2.7, warn: 0.68, tokens: 5, pack: 30 } },
   /** Cristales despiertos: metros por segundo a los que echan a quien se acerque. */
   ward: { push: 15 },
   patroller: { hp: 45, speed: 3.2, contactDamage: 10, /** Veces más deprisa cuando carga (solo en tierras fieras). */ charge: 2.1 },

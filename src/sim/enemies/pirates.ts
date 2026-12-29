@@ -29,7 +29,7 @@ export class Pirata extends Enemy {
         if (!g.story?.busy && this.sees(g)) { this.state = 'chase'; this.cd = Math.max(this.cd, 0.25); g.emit('alert', this.center); g.story?.tip(sea ? 'ahogados' : 'pirata'); for (const e of g.enemies) if (e !== this && !e.dead && e instanceof Pirata && e.aquatic === sea && dist2(e.pos, this.pos) < 11) e.onHurt(g); } return;
       }
       case 'chase': {
-        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > P.leash || d > P.leash) || sea !== p.diving) { this.state = 'return'; g.releaseToken(this); return; }
+        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > P.leash * this.chaseMult || d > P.leash * this.chaseMult) || sea !== p.diving) { this.state = 'return'; g.releaseToken(this); return; }
         this.face(p.pos.x, p.pos.z, 9, dt); const v = P.speed * (sea ? 0.62 : 1), wet = !sea && surface(g.level, p.pos.x, p.pos.z) > p.pos.y - 0.3;
         // A quien está en el agua, ni acercarse: los muertos no nadan.
         const k = wet ? (d < 5 ? -0.6 : 0) : d > 1.9 ? 1 : 0, x = dx / d * k + dz / d * this.side * (d < 5 ? 0.35 : 0), z = dz / d * k - dx / d * this.side * (d < 5 ? 0.35 : 0), b = k ? this.blocked(g, x, z, 3) : null;

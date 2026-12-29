@@ -42,7 +42,7 @@ export function carve(x: number, z: number, h0: number): number {
       // Una vaguada con el arroyo en el fondo: nace junto al zarzal y acaba en el mar
       const open = smooth(clamp((186 - t) / 34, 0, 1)); h = lerp(h, 1.9 + n * 1.5 + d * 0.05, smooth(clamp((56 - d) / 36, 0, 1)) * open); h = lerp(h, -1.5, smooth(clamp((6.6 - d + n * 2.6) / 5, 0, 1)) * open);
     } else if (b.kind === 'tajo') {
-      const f = ford(t), end = smooth(clamp((214 - t) / 24, 0, 1)), w = 12.5 + (noise(t / 9, 4) - 0.5) * 5, edge = lerp(3.4, 26, f); h = lerp(h, lerp(-3.4, -0.55, f) + n * 0.6, smooth(clamp((w + edge - d) / edge, 0, 1)) * end);
+      const f = ford(t), end = smooth(clamp((214 - t) / 24, 0, 1)), w = 12.5 + (noise(t / 9, 4) - 0.5) * 5, edge = lerp(3.4, 26, f); h = lerp(h, lerp(-3.4, -0.86, f) + n * 0.6, smooth(clamp((w + edge - d) / edge, 0, 1)) * end);
     } else if (b.kind === 'zarzal') {
       // Lomas bajas entre las que crecen las zarzas
       h += 3.4 * smooth(clamp((30 - d) / 26, 0, 1)) * smooth(clamp((noise(x / 21 + 7, z / 21) - 0.4) * 3, 0, 1)) * smooth(clamp((Math.abs(t - b.road) - 9) / 12, 0, 1));
@@ -72,14 +72,20 @@ export function clearing(x: number, z: number): boolean {
   for (const b of near(x, z, 60)) { const { u, t } = across(b, x, z), d = Math.abs(u); if (Math.abs(t - b.road) < 8) return true; if (b.kind === 'arroyo' && d < 11 || b.kind === 'tajo' && d < (ford(t) > 0.3 ? 30 : 19) || b.kind === 'dique' && u > -26 && u < 13 || b.kind === 'dique' && Math.abs(t - SPILL.x) < 14 && d < 30) return true; }
   return false;
 }
-/** Cuánto pesa la tierra vecina en un punto (0…0,5): suelo, luz y árboles se mezclan alrededor de la frontera. */
-export function blendAt(x: number, z: number, band = 46): { land: Land; w: number } | null {
-  let best: { land: Land; w: number } | null = null; for (const b of near(x, z, band + 14)) { if (b.kind === 'sierra') continue; const { u } = across(b, x, z), q = u + (noise(x / 15 + 60, z / 15) - 0.5) * 26, w = 0.5 * smooth(clamp(1 - Math.abs(q) / band, 0, 1)); if (w > 0 && (!best || w > best.w)) best = { land: q < 0 ? b.b : b.a, w }; } return best;
+/** Tierras de la rejilla grande por columna y fila; en blanco, mar. */
+const GRID: (Land | null)[][] = [['brisaclara', 'claro', 'pantano', 'slimes'], ['valle', 'espinoso', null, null], ['teatro', null, null, null]];
+/** Reparto de un punto entre las tierras que se tocan cerca de él (suman 1). Es la misma cuenta a los dos lados de cada línea, también donde coinciden cuatro: por eso no se ven cortes. */
+export function mixAt(x: number, z: number, band = 46): [Land, number][] {
+  const n = (noise(x / 15 + 60, z / 15) - 0.5) * 30, m = (noise(x / 15 + 9, z / 15 + 70) - 0.5) * 30, split = (v: number, last: number): [number, number, number] => { const k = clamp(Math.round((v + 240) / 480), 1, last), t = smooth(clamp((v - (k * 480 - 240)) / band * 0.5 + 0.5, 0, 1)); return [k - 1, k, t]; };
+  const [i0, i1, u] = split(x + n, 2), [j0, j1, w] = split(z + m, 3), out: [Land, number][] = []; let sum = 0;
+  for (const [i, a] of [[i0, 1 - u], [i1, u]]) for (const [j, b] of [[j0, 1 - w], [j1, w]]) { const l = GRID[i][j], k = a * b; if (l && k > 0.002) { out.push([l, k]); sum += k; } }
+  if (!out.length) return [[nearest(x, z), 1]]; for (const q of out) q[1] /= sum; return out;
 }
+const nearest = (x: number, z: number): Land => { let own: Land = 'brisaclara', bd = Infinity; for (const [id, cx, cz] of SQUARES) { const d = Math.max(Math.abs(x - cx), Math.abs(z - cz)); if (d < bd) { bd = d; own = id; } } return own; };
 /** Cuánto pesa cada tierra en un punto (suman 1): cielo, luz, niebla y música se funden con esto. */
 export function landWeights(x: number, z: number): Record<Land, number> {
   const w: Record<Land, number> = { brisaclara: 0, valle: 0, claro: 0, espinoso: 0, pantano: 0, slimes: 0, teatro: 0, fragua: 0, paramo: 0, puerto: 0 }; if (z < -196 && x < 212) { const k = smooth(clamp((-z - 232) / 30, 0, 1)); w.fragua = k; w.brisaclara = 1 - k; return w; }
-  let own: Land = 'brisaclara', bd = Infinity; for (const [id, cx, cz] of SQUARES) { const d = Math.max(Math.abs(x - cx), Math.abs(z - cz)); if (d < bd) { bd = d; own = id; } } const b = blendAt(x, z); w[own] = 1; if (b) { const q = b.land === own ? BORDERS.find((k) => (k.a === own || k.b === own) && Math.abs((k.axis === 'x' ? x : z) - k.at) < 70 && (k.axis === 'x' ? z : x) >= k.from && (k.axis === 'x' ? z : x) <= k.to && k.kind !== 'sierra') : null, other = q ? (q.a === own ? q.b : q.a) : b.land; const k = b.land === own ? 1 - b.w : b.w; w[own] = 1 - k; w[other] += k; } return w;
+  for (const [l, k] of mixAt(x, z)) w[l] += k; return w;
 }
 const SQUARES: [Land, number, number][] = [['brisaclara', 0, 0], ['valle', 480, 0], ['claro', 0, 480], ['espinoso', 480, 480], ['pantano', 0, 960], ['slimes', 0, 1440], ['teatro', 960, 0]];
 export const roadAt = (id: Crossing, a?: Land): P2 => { const b = BORDERS.find((q) => q.kind === id && (!a || q.a === a))!, v = b.at + bend(b, b.road); return b.axis === 'x' ? [v, b.road] : [b.road, v]; };

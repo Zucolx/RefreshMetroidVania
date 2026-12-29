@@ -80,7 +80,7 @@ El mundo ya no es una rejilla de cuadros con murallas. Se monta en este orden (`
 
 1. **Planos** (`data/plano/*`): cada tierra se dibuja en sus coordenadas de siempre. `data/atlas.ts` dice cuánto se mueve (`SHIFT`) y la lleva al mundo; las fachadas `data/<tierra>.ts` exportan lo mismo, ya movido. **Fuera de `plano/` todo son coordenadas del mundo**; `carry(x, z)` convierte un punto apuntado en el plano.
 2. **Juntas** (`data/continent.ts`): `assemble` casa las alturas de dos tierras vecinas en 52 m y apoya otra vez las piezas en el suelo resultante.
-3. **Fronteras** (`data/borders.ts`): arroyo, tajo, zarzal, ciénaga, dique y campos. `carve` les da forma, `seamWater` su agua y `landWeights` reparte ambiente, suelo y música.
+3. **Fronteras** (`data/borders.ts`): arroyo, tajo, zarzal, ciénaga, dique y campos. `carve` les da forma, `seamWater` su agua y `mixAt` reparte suelo, ambiente y música entre las tierras que se tocan.
 4. **Pasos** (`data/frontier.ts`): puentes, puertas, vado y boquetes.
 5. **Campo abierto** (`data/wilds.ts`): campamentos, miradores, restos y manadas. Se apunta un sitio aproximado y `settle` busca al lado un trozo llano, seco y libre.
 6. **Cristales** (`data/crystals.ts`): `plant` pone uno junto a cada mesa y `clearFoes` saca a los enemigos de su luz.

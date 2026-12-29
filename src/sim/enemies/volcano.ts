@@ -35,7 +35,7 @@ export class Lizard extends Enemy {
     switch (this.state) {
       case 'idle': this.walk -= dt; if (this.walk < 0) { this.walk = g.rng.range(1, 2.4); this.yaw = dist2(this.pos, this.home) > 4 ? yawOf(this.home.x - this.pos.x, this.home.z - this.pos.z) : g.rng.range(-3, 3); const f = this.forward; leap(f.x, f.z, 3); } else if (this.onGround) this.brake(dt, 30); if (!g.story?.busy && this.seesPlayer(g, S.range)) { this.state = 'chase'; g.emit('alert', this.center); } break;
       case 'chase': {
-        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash || d > S.leash)) { this.state = 'return'; break; }
+        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash * this.chaseMult || d > S.leash * this.chaseMult)) { this.state = 'return'; break; }
         this.face(p.pos.x, p.pos.z, 9, dt); const k = clamp((d - S.keep) * 0.8, -1, 1), x = dx / d, z = dz / d, l = Math.hypot(k, 0.5) || 1; leap((x * k + z * this.dir * 0.5) / l, (z * k - x * this.dir * 0.5) / l, S.speed);
         if (this.cd <= 0 && d < S.reach * 0.92 && this.onGround && Math.abs(p.pos.y - this.pos.y) < 1.8 && g.takeToken(this)) { this.state = 'windup'; this.timer = S.windup; g.emit('aim', this.center, { kind: 'fuego' }); } break;
       }
@@ -71,7 +71,7 @@ export class Golem extends Enemy {
     switch (this.state) {
       case 'idle': this.walk -= dt; this.brake(dt, 20); if (this.walk < 0) { this.walk = g.rng.range(2, 4); this.yaw += g.rng.range(-0.8, 0.8); } if (!g.story?.busy && this.seesPlayer(g, S.range)) { this.state = 'chase'; g.emit('alert', this.center); } break;
       case 'chase': {
-        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash || d > S.leash)) { this.state = 'return'; break; } this.face(p.pos.x, p.pos.z, 3, dt); const b = this.blocked(g, dx, dz, 2.2), v = d > 1.9 && !b ? S.speed : 0; this.steer(dx / d * v, dz / d * v, 12, dt);
+        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash * this.chaseMult || d > S.leash * this.chaseMult)) { this.state = 'return'; break; } this.face(p.pos.x, p.pos.z, 3, dt); const b = this.blocked(g, dx, dz, 2.2), v = d > 1.9 && !b ? S.speed : 0; this.steer(dx / d * v, dz / d * v, 12, dt);
         if (this.cd <= 0 && d < S.slamRadius + 0.7 && Math.abs(p.pos.y - this.pos.y) < 2 && g.takeToken(this)) { this.state = 'windup'; this.timer = S.windup; g.emit('aim', this.center); } break;
       }
       case 'windup': this.brake(dt, 30); this.face(p.pos.x, p.pos.z, 2, dt); if (this.timer < 0.26) this.parryT = Math.max(this.parryT, 0.08); if (this.timer > 0) break; this.state = 'recover'; this.timer = S.rest; this.cd = S.cooldown; this.attackId++; g.releaseToken(this); { const f = this.forward, at = { x: this.pos.x + f.x * 1.4, y: this.pos.y, z: this.pos.z + f.z * 1.4 }; g.emit('slam', at, { r: S.slamRadius, kind: 'suelo' }); if (!p.dead && dist2(p.pos, at) < S.slamRadius && p.pos.y < this.pos.y + 0.9) p.hurt(S.damage, this.center, g, { attacker: this }); } break;
@@ -96,7 +96,7 @@ export class Hyena extends Enemy {
     switch (this.state) {
       case 'idle': this.walk -= dt; if (this.walk < -1.4) { this.walk = g.rng.range(0.8, 2); this.yaw = dist2(this.pos, this.home) > 5 ? yawOf(this.home.x - this.pos.x, this.home.z - this.pos.z) : g.rng.range(-3, 3); } { const f = this.forward, v = this.walk > 0 && !this.blocked(g, f.x, f.z) ? 2.4 : 0; this.steer(f.x * v, f.z * v, 16, dt); } if (!g.story?.busy && this.seesPlayer(g, S.range)) this.alert(g); break;
       case 'chase': {
-        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash || d > S.leash)) { this.state = 'return'; break; }
+        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash * this.chaseMult || d > S.leash * this.chaseMult)) { this.state = 'return'; break; }
         this.face(p.pos.x, p.pos.z, 10, dt); const near = this.cd <= 0 ? 1.4 : 5.2, k = clamp((d - near) * 0.7, -1, 1); let vx = x * k + z * this.side * (this.cd <= 0 ? 0.15 : 0.7), vz = z * k - x * this.side * (this.cd <= 0 ? 0.15 : 0.7); const b = this.onGround ? this.blocked(g, vx, vz, 3) : null; if (b) { this.side *= -1; if (b === 'ledge') vx = vz = 0; else if (d > 4) this.vel.y = 15; } this.steer(vx * S.speed, vz * S.speed, 46, dt);
         if (Math.abs(p.pos.y - this.pos.y) > 2.4 || !this.onGround) break;
         if (this.cd <= 0 && d < S.reach + 0.3 && g.takeToken(this)) { this.state = 'windup'; this.timer = S.windup; this.parryT = S.windup + 0.08; g.emit('bite', this.center, { kind: 'aviso' }); }

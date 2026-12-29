@@ -12,7 +12,7 @@ import { HP } from '../data/harbor.ts';
 import { OPEN_SEA, seaU } from './sea.ts';
 import { SP, slickAt, trackAt, TRACK_W } from '../data/slimes.ts';
 import { PLACES } from '../data/world.ts';
-import { blendAt } from '../data/borders.ts';
+import { mixAt } from '../data/borders.ts';
 import { CELL } from '../data/terrain.ts';
 import type { Level, Paint, Region } from '../sim/level.ts';
 import { noiseGLSL, noiseTexture } from './noise-tex.ts';
@@ -47,7 +47,7 @@ const SHADES: Record<string, Shade> = {
     const [rx, rz] = PLACES.ruins, dr = Math.hypot(x - rx, z - rz); if (dr < 15) c = mixc(c, PAL.ruin, smooth(clamp((14 - dr) / 5, 0, 1)) * 0.8); return c;
   },
   valle: (x, z, p, h, n, n2) => {
-    let c = mixc(mixc(V.dry, V.gold, clamp(n * 1.3 - 0.2, 0, 1)), V.shade, smooth(clamp(n2 * 1.9 - 0.75, 0, 1))); c = mixc(c, V.north, smooth(clamp((x - 526) / 40, 0, 1)) * 0.75);
+    let c = mixc(mixc(V.dry, V.gold, clamp(n * 1.3 - 0.2, 0, 1)), V.shade, smooth(clamp(n2 * 1.9 - 0.75, 0, 1))); c = mixc(c, V.north, smooth(clamp((x - 622) / 40, 0, 1)) * 0.75);
     c = mixc(c, V.wheat, p.forest * 0.85); c = mixc(c, h < 0 ? V.gorge : V.dirt, p.path * 0.92); c = mixc(c, V.stone, p.stone * 0.9);
     return c;
   },
@@ -143,8 +143,8 @@ export class Ground {
     for (let j = 0; j < MAP; j++) { yield; for (let i = 0; i < MAP; i++) {
       const x = (i + 0.5) * px + X0, z = (j + 0.5) * px + Z0, p = R.paint(x, z), h = R.height(x, z), n = noise(x / 7, z / 7), n2 = noise(x / 19 + 40, z / 19);
       let c = color(x, z, p, h, n, n2);
-      // Cerca de la frontera, el suelo de las dos tierras se mezcla a manchas
-      const seam = big ? blendAt(x, z) : null; if (seam) c = mixc(c, SHADES[seam.land](x, z, { ...p, forest: seam.land === 'brisaclara' && z > -2 ? 1 : 0 }, h, n, n2), seam.w);
+      // Cerca de la frontera, el suelo de las tierras que se tocan se mezcla a manchas
+      const mix = big ? mixAt(x, z) : null; if (mix && (mix.length > 1 || mix[0][0] !== R.id)) { let sum = 0; for (const [id, w] of mix) { const q = id === R.id ? p : l.regions.find((r) => r.id === id)!.paint(x, z), e = id === R.id ? color(x, z, p, h, n, n2) : SHADES[id](x, z, id === 'brisaclara' ? { ...q, forest: z > -2 ? 1 : 0 } : q, h, n, n2); sum += w; c = mixc(c, e, w / sum); } }
       if (big && h < 3 && coast.some((q) => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2)) { c = mixc(c, mixc(H.sand, H.sandHi, clamp(n * 1.3 - 0.1, 0, 1)), smooth(clamp((2.5 - h) / 1.5, 0, 1)) * 0.92); if (h < 0.35) c = mixc(c, seabed(x, z, h, n, n2), smooth(clamp((0.35 - h) / 0.6, 0, 1))); const k = (j * MAP + i) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255 * p.grass * smooth(clamp((h - 1.7) / 0.8, 0, 1)); continue; }
       // Orillas de arena y fondos
       const wl = R.water(x, z), deep = wl < -5, sh = smooth(clamp((wl + 0.75 - h) / 0.6, 0, 1));
@@ -269,10 +269,10 @@ export class Ground {
 /** Láminas de agua: color por profundidad, espuma en la orilla y reflejos de dibujo. */
 export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: THREE.Group; mat: THREE.ShaderMaterial } {
   const group = new THREE.Group(), mat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: r.size }, uN: { value: r.size / CELL + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 }, night: { value: 0 }, bog: { value: r.id === 'pantano' ? 1 : 0 }, sea: { value: r.id === 'paramo' || r.id === 'puerto' ? 1 : 0 }, edge: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) }, gloom: seaU.gloom, party: seaU.night },
+    transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNoise: { value: noiseTexture() }, t: { value: 0 }, uH: { value: height }, uSize: { value: r.size }, uN: { value: r.size / CELL + 1 }, uO: { value: new THREE.Vector2(r.cx, r.cz) }, glow: { value: 0 }, night: { value: 0 }, bog: { value: r.id === 'pantano' ? 1 : 0 }, marsh: { value: r.id === 'claro' || r.id === 'pantano' ? 1 : 0 }, sea: { value: r.id === 'paramo' || r.id === 'puerto' ? 1 : 0 }, edge: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) }, gloom: seaU.gloom, party: seaU.night },
     vertexShader: '#include <fog_pars_vertex>\nvarying vec3 w; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); w = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `#include <fog_pars_fragment>
-      varying vec3 w; uniform float t, uSize, uN, glow, night, bog, sea, gloom, party; uniform vec4 edge; uniform sampler2D uH; uniform vec2 uO;
+      varying vec3 w; uniform float t, uSize, uN, glow, night, marsh, bog, sea, gloom, party; uniform vec4 edge; uniform sampler2D uH; uniform vec2 uO;
       ${noiseGLSL('n')} ${OPEN_SEA}
       void main(){
         float gy = texture2D(uH, (((w.xz - uO) / uSize + 0.5) * (uN - 1.0) + 0.5) / uN).r, dp = w.y - gy; if (dp < -0.05) discard;
@@ -281,28 +281,30 @@ export function waterMesh(l: Level, r: Region, height: THREE.Texture): { group: 
         vec2 p = w.xz * vec2(0.55, 0.9); float r = n(p + vec2(t * 0.35, t * 0.12)) * 0.6 + n(p * 2.3 - vec2(t * 0.5, 0.0)) * 0.4; float nr = 1.0 - sea * smoothstep(14.0, 75.0, distance(cameraPosition, w)), s = smoothstep(0.012, 0.0, abs(r - 0.52)) * (1.0 - 0.45 * sea) * nr; c += s * 0.34;
         c += vec3(1.0) * smoothstep(0.80, 0.83, n(w.xz * 3.1 + vec2(t * 0.9, -t * 0.4)) * n(w.xz * 1.3 - t * 0.3) + 0.12 - 0.05 * sea) * 0.7 * nr;
         float f = n(w.xz * 2.2 + t * 0.25) * 0.22, k = smoothstep(0.30, 0.24, dp + f * 0.6 - 0.05) + smoothstep(0.035, 0.0, abs(dp - 0.55 - f - sin(t * 0.8 + w.x * 0.2) * 0.12)) * 0.6; c = mix(c, vec3(0.97, 1.0, 1.0), clamp(k, 0.0, 1.0) * 0.85);
-        if (bog > 0.5) {
+        // Entre el Claro y el Pantano, la noche clara se enturbia poco a poco: la misma cuenta a los dos lados
+        float B = mix(bog, smoothstep(690.0, 748.0, w.z + (n(w.xz * 0.12) - 0.5) * 34.0), marsh), dusk = mix(night, 1.0 - B, marsh); vec3 c0 = c;
+        if (B > 0.01) {
           // Agua de ciénaga: turbia, con lentejas y los aros de la lluvia.
           vec3 d = mix(vec3(0.42, 0.45, 0.26), vec3(0.17, 0.24, 0.16), smoothstep(0.05, 1.4, dp)); d = mix(d, vec3(0.30, 0.38, 0.33), fr * 0.6); float al = n(w.xz * 0.16 + 3.0) * 0.6 + n(w.xz * 0.5) * 0.4, pad = smoothstep(0.60, 0.64, al + n(w.xz * 4.0) * 0.1 - smoothstep(0.0, 0.5, 0.35 - dp) * 0.2); d = mix(d, mix(vec3(0.42, 0.56, 0.20), vec3(0.62, 0.72, 0.30), n(w.xz * 6.0)), pad * 0.82);
           vec2 g0 = w.xz * 0.9; for (int i = 0; i < 2; i++) { vec2 g = g0 + float(i) * 17.3, gi = floor(g); float h = fract(sin(dot(gi, vec2(127.1, 311.7))) * 43758.5), q = fract(t * (0.7 + h * 0.5) + h * 11.0), rr = length(fract(g) - 0.5 - (vec2(fract(h * 17.0), fract(h * 53.0)) - 0.5) * 0.5); d += vec3(0.34, 0.38, 0.34) * smoothstep(0.035, 0.0, abs(rr - q * 0.34)) * (1.0 - q) * (1.0 - pad * 0.7); }
-          d += s * vec3(0.05, 0.06, 0.04); c = mix(d, vec3(0.50, 0.52, 0.36), clamp(k, 0.0, 1.0) * 0.22); k *= 0.3;
+          d += s * vec3(0.05, 0.06, 0.04); c = mix(d, vec3(0.50, 0.52, 0.36), clamp(k, 0.0, 1.0) * 0.22); c = mix(c0, c, B); k *= mix(1.0, 0.3, B);
         }
-        if (night > 0.01) {
+        if (dusk > 0.01) {
           // De noche el agua es un espejo oscuro: guarda las estrellas y la luna.
           vec3 d = mix(vec3(0.10, 0.20, 0.42), vec3(0.05, 0.09, 0.27), smoothstep(0.1, 2.2, dp)); d = mix(d, vec3(0.42, 0.50, 0.86), fr * 0.62); vec2 g = w.xz * 0.62 + vec2(n(p * 1.4 + t * 0.2), n(p * 1.4 + 9.0 - t * 0.2)) * 0.5, gi = floor(g), gf = fract(g) - 0.5; float h = fract(sin(dot(gi, vec2(127.1, 311.7))) * 43758.5); d += vec3(0.8, 0.95, 1.0) * smoothstep(0.13, 0.0, length(gf - (vec2(fract(h * 17.0), fract(h * 53.0)) - 0.5) * 0.7)) * step(0.55, h) * (0.55 + 0.45 * sin(t * 1.6 + h * 60.0));
-          vec3 rv = reflect(-v, normalize(vec3((r - 0.5) * 0.22, 1.0, (n(p * 1.9 + 3.0) - 0.5) * 0.22))); d += vec3(0.85, 0.92, 1.0) * pow(max(dot(rv, normalize(vec3(0.30, 0.42, 0.86))), 0.0), 60.0) * 1.1; d += s * vec3(0.10, 0.16, 0.26) + vec3(0.45, 0.8, 0.9) * clamp(k, 0.0, 1.0) * 0.4; c = mix(c, d, night);
+          vec3 rv = reflect(-v, normalize(vec3((r - 0.5) * 0.22, 1.0, (n(p * 1.9 + 3.0) - 0.5) * 0.22))); d += vec3(0.85, 0.92, 1.0) * pow(max(dot(rv, normalize(vec3(0.30, 0.42, 0.86))), 0.0), 60.0) * 1.1; d += s * vec3(0.10, 0.16, 0.26) + vec3(0.45, 0.8, 0.9) * clamp(k, 0.0, 1.0) * 0.4; c = mix(c, d, dusk);
         }
         if (sea * party > 0.01) c = mix(c, c * vec3(0.15, 0.22, 0.46) + vec3(0.40, 0.48, 0.84) * fr * 0.34 + s * vec3(0.10, 0.14, 0.24), party);
         c += glow * vec3(0.12, 0.42, 0.5) * (0.6 + 0.4 * r);
         // Mar abierto: hacia el borde de la tierra le deja el sitio al mar de fuera (moor-buildings).
         float open = sea * openSea(w.xz); vec2 e2 = min(edge.xy - w.xz, w.xz + edge.zw); open = max(open, sea * smoothstep(34.0, 6.0, min(e2.x, e2.y)));
-        gl_FragColor = vec4(c, (1.0 - open) * clamp(0.30 + bog * 0.22 + smoothstep(0.0, mix(4.5, 9.0, sea), dp) * mix(0.34, 0.30, sea) + s * 0.16 + k * 0.45 + fr * 0.34, 0.0, 0.92));
+        gl_FragColor = vec4(c, (1.0 - open) * clamp(0.30 + B * 0.22 + smoothstep(0.0, mix(4.5, 9.0, sea), dp) * mix(0.34, 0.30, sea) + s * 0.16 + k * 0.45 + fr * 0.34, 0.0, 0.92));
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });
   // Las playas del este llevan agua de mar, que se funde con el océano al llegar al borde de la tierra
-  const salt = l.hazards.some((z) => z.sea && l.region(z.x, z.z) === r) ? mat.clone() : null; if (salt) { salt.uniforms.uNoise = mat.uniforms.uNoise; salt.uniforms.uH = mat.uniforms.uH; salt.uniforms.t = mat.uniforms.t; salt.uniforms.sea.value = 1; salt.uniforms.bog.value = 0; salt.uniforms.gloom = { value: 0 }; salt.uniforms.party = { value: 0 }; const H = r.size / 2, on = (x: number, z: number) => l.hazards.some((q) => q.sea && Math.abs(q.x - (r.cx + x * (H - 30))) < 1 && Math.abs(q.z - (r.cz + z * (H - 30))) < 1); salt.uniforms.edge.value.set(on(1, 0) ? r.cx + H : 1e6, on(0, 1) ? r.cz + H : 1e6, on(-1, 0) ? H - r.cx : 1e6, on(0, -1) ? H - r.cz : 1e6); }
+  const salt = l.hazards.some((z) => z.sea && l.region(z.x, z.z) === r) ? mat.clone() : null; if (salt) { salt.uniforms.uNoise = mat.uniforms.uNoise; salt.uniforms.uH = mat.uniforms.uH; salt.uniforms.t = mat.uniforms.t; salt.uniforms.sea.value = 1; salt.uniforms.bog.value = 0; salt.uniforms.marsh.value = 0; salt.uniforms.gloom = { value: 0 }; salt.uniforms.party = { value: 0 }; const H = r.size / 2, on = (x: number, z: number) => l.hazards.some((q) => q.sea && Math.abs(q.x - (r.cx + x * (H - 30))) < 1 && Math.abs(q.z - (r.cz + z * (H - 30))) < 1); salt.uniforms.edge.value.set(on(1, 0) ? r.cx + H : 1e6, on(0, 1) ? r.cz + H : 1e6, on(-1, 0) ? H - r.cx : 1e6, on(0, -1) ? H - r.cz : 1e6); }
   for (const z of l.hazards) if (z.kind === 'water' && l.region(z.x, z.z) === r) { const m = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.d).rotateX(-Math.PI / 2), z.sea ? salt! : mat); m.position.set(z.x, z.y, z.z); m.renderOrder = 1; group.add(m); }
   return { group, mat };
 }

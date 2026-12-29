@@ -26,7 +26,7 @@ export class ScrapBot extends Enemy {
     switch (this.state) {
       case 'idle': this.walk -= dt; if (this.walk < -1.6) { this.walk = g.rng.range(0.5, 1.3); this.yaw = dist2(this.pos, this.home) > 4 ? yawOf(this.home.x - this.pos.x, this.home.z - this.pos.z) : g.rng.range(-3, 3); } { const f = this.forward, go = this.walk > 0 && !this.blocked(g, f.x, f.z) ? 2.4 : 0; this.steer(f.x * go, f.z * go, 40, dt); } if (!g.story?.busy && this.seesPlayer(g, S.range)) { this.state = 'chase'; g.emit('alert', this.center, { text: '¡Bip!' }); g.story?.tip('chatarrin'); } break;
       case 'chase': {
-        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash || d > S.leash)) { this.state = 'return'; g.releaseToken(this); break; }
+        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash * this.chaseMult || d > S.leash * this.chaseMult)) { this.state = 'return'; g.releaseToken(this); break; }
         this.face(p.pos.x, p.pos.z, 9, dt); const near = big ? 6.5 : 5, k = clamp((d - near) * 0.9, -1, 1), x = dx / d, z = dz / d, burst = Math.sin(this.t * 5 + this.id) > -0.35 ? 1 : 0.1; let vx = (x * k + z * this.dir * 0.8) * burst, vz = (z * k - x * this.dir * 0.8) * burst; const b = this.onGround ? this.blocked(g, vx, vz, 3) : null; if (b) { this.dir *= -1; if (b === 'ledge') vx = vz = 0; } this.steer(vx * S.speed, vz * S.speed, 60, dt);
         if (this.cd <= 0 && d < (big ? 14 : 9) && this.onGround && Math.abs(p.pos.y - this.pos.y) < 4 && g.takeToken(this)) { this.state = 'mark'; this.timer = S.mark; this.aim(g); g.emit('aim', this.center); } break;
       }
@@ -39,7 +39,7 @@ export class ScrapBot extends Enemy {
         if (big && ++this.hops % (this.angry ? 3 : 2)) { this.state = 'mark'; this.timer = 0.34; this.aim(g); break; } this.state = 'recover'; this.timer = big ? B.rest : S.rest; g.releaseToken(this); break;
       }
       case 'recover': this.brake(dt, 50); if (this.timer <= 0) { this.state = 'chase'; this.cd = S.cooldown * g.rng.range(0.7, 1.3); this.vel.y = 7; } break;
-      case 'return': { const hx = this.home.x - this.pos.x, hz = this.home.z - this.pos.z, h = Math.hypot(hx, hz); if (h < 1.6) { this.state = 'idle'; this.hp = this.maxHp; break; } this.face(this.home.x, this.home.z, 6, dt); this.steer(hx / h * S.speed * 0.8, hz / h * S.speed * 0.8, 30, dt); if (this.onGround && this.blocked(g, hx, hz) === 'wall') this.vel.y = 15; if (this.seesPlayer(g, S.range * 0.6) && dist2(p.pos, this.home) < S.leash) this.state = 'chase'; }
+      case 'return': { const hx = this.home.x - this.pos.x, hz = this.home.z - this.pos.z, h = Math.hypot(hx, hz); if (h < 1.6) { this.state = 'idle'; this.hp = this.maxHp; break; } this.face(this.home.x, this.home.z, 6, dt); this.steer(hx / h * S.speed * 0.8, hz / h * S.speed * 0.8, 30, dt); if (this.onGround && this.blocked(g, hx, hz) === 'wall') this.vel.y = 15; if (this.seesPlayer(g, S.range * 0.6) && dist2(p.pos, this.home) < S.leash * this.chaseMult) this.state = 'chase'; }
     }
   }
   private aim(g: Game): void { const p = g.player, y = g.physics.ground(p.pos.x, p.pos.y + 1, p.pos.z, 10)?.y ?? this.pos.y, lead = 0.2; this.to = { x: p.pos.x + p.vel.x * lead, y, z: p.pos.z + p.vel.z * lead }; const h = this.home, R = this.spawn.arena ? 13 : 40, d = dist2(this.to, h); if (d > R) { this.to.x = h.x + (this.to.x - h.x) * R / d; this.to.z = h.z + (this.to.z - h.z) * R / d; } g.emit('wave', { ...this.to, y: y + 0.1 }, { r: this.spawn.elite ? C.scrapBoss.radius : C.scrapbot.radius }); }
@@ -58,7 +58,7 @@ export class SparkGoblin extends Enemy {
     switch (this.state) {
       case 'idle': this.walk -= dt; if (this.walk < -2) { this.walk = g.rng.range(0.8, 2); this.yaw = dist2(this.pos, this.home) > 3 ? yawOf(this.home.x - this.pos.x, this.home.z - this.pos.z) : g.rng.range(-3, 3); } { const f = this.forward, go = this.walk > 0 && !this.blocked(g, f.x, f.z) ? 1.6 : 0; this.steer(f.x * go, f.z * go, 20, dt); } if (!g.story?.busy && this.seesPlayer(g, S.range)) { this.state = 'chase'; g.emit('alert', this.center, { text: '¡Zas!' }); } break;
       case 'chase': {
-        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash || d > S.leash)) { this.state = 'return'; break; } this.face(p.pos.x, p.pos.z, 9, dt);
+        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > S.leash * this.chaseMult || d > S.leash * this.chaseMult)) { this.state = 'return'; break; } this.face(p.pos.x, p.pos.z, 9, dt);
         const k = clamp((d - S.keep) * 0.6, -1, 1), s = Math.sin(this.t * 0.9 + this.id) * 0.8; let vx = x * k + z * s, vz = z * k - x * s; const b = this.onGround ? this.blocked(g, vx, vz, 3) : null; if (b) { vx = z * Math.sign(s || 1); vz = -x * Math.sign(s || 1); if (this.blocked(g, vx, vz, 3)) vx = vz = 0; } this.steer(vx * S.speed, vz * S.speed, 40, dt);
         if (this.cd <= 0 && d < S.range && this.seesPlayer(g, S.range)) { this.state = 'aim'; this.timer = S.aim; g.emit('aim', this.center); } break;
       }

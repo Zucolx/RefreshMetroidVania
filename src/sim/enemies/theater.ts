@@ -22,7 +22,7 @@ export class Marionette extends Enemy {
   get star(): boolean { return !!this.spawn.elite; }
   onHurt(g: Game): void { this.twitch = 1; if (this.state === 'idle') { this.state = 'chase'; this.timer = 0.3; g.emit('alert', this.center); } }
   onParried(g: Game): void { super.onParried(g); this.fall(1.4); }
-  private fall(t: number): void { this.state = 'limp'; this.timer = t; this.twitch = 0; }
+  private fall(t: number): void { this.state = 'limp'; this.timer = this.cursed ? t * 0.45 : t; this.twitch = 0; }
   private warn(g: Game, t: number): void { this.state = 'windup'; this.timer = t; this.parryT = t + 0.12; this.struck = false; g.emit('aim', this.center); }
   think(dt: number, g: Game): void {
     const M = C.marioneta, p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01, S = this.scale, reach = M.reach * S; this.timer -= dt; this.twitch = Math.max(0, this.twitch - dt * 4);
@@ -30,7 +30,7 @@ export class Marionette extends Enemy {
       case 'idle': this.brake(dt, 30); if (this.timer <= 0) { this.timer = g.rng.range(0.8, 2); this.twitch = 0.6; } if (!p.dead && !g.story?.busy && this.seesPlayer(g, M.range)) { this.state = 'chase'; this.timer = 0.35; this.twitch = 1; g.emit('alert', this.center); g.emit('jack', this.center, { kind: 'madera' }); g.story?.tip('marioneta'); } break;
       case 'return': case 'chase': {
         if (p.dead || d > M.lose) { this.brake(dt, 20); if (p.dead) this.state = 'idle'; break; } this.state = 'chase'; this.face(p.pos.x, p.pos.z, 7, dt); const wall = this.blocked(g, dx, dz, 2); if (wall === 'wall' && vault(this, g, dx / d, dz / d)) break; if (!this.onGround) break; this.steer(wall ? 0 : dx / d * M.slow, wall ? 0 : dz / d * M.slow, 26, dt); if (d < reach * 0.92 && g.takeToken(this)) { this.warn(g, M.windup); break; }
-        if (this.timer > 0) break; const r = g.rng.range(0, 1); if (r < 0.68 && d > reach * 0.8) { this.state = 'jerk'; this.timer = M.jerkTime; this.twitch = 1; const a = yawOf(dx, dz) + g.rng.range(-0.35, 0.35); this.way = { x: Math.sin(a), z: Math.cos(a) }; if (this.onGround) { this.vel.y = 5; this.onGround = false; } g.emit('jack', this.center, { kind: 'madera' }); } else if (r < 0.84 && !this.star) this.fall(g.rng.range(0.35, 0.8)); else this.timer = g.rng.range(0.25, 0.6); break;
+        if (this.timer > 0) break; const r = g.rng.range(0, 1); if (r < 0.68 && d > reach * 0.8) { this.state = 'jerk'; this.timer = M.jerkTime; this.twitch = 1; const a = yawOf(dx, dz) + g.rng.range(-0.35, 0.35); this.way = { x: Math.sin(a), z: Math.cos(a) }; if (this.onGround) { this.vel.y = 5; this.onGround = false; } g.emit('jack', this.center, { kind: 'madera' }); } else if (r < 0.84 && !this.star && !this.cursed) this.fall(g.rng.range(0.35, 0.8)); else this.timer = g.rng.range(0.25, 0.6); break;
       }
       case 'jerk': { const b = this.onGround ? this.blocked(g, this.way.x, this.way.z, 2.4) : null; this.steer(b ? 0 : this.way.x * M.jerk, b ? 0 : this.way.z * M.jerk, 90, dt); if (this.timer <= 0) { if (d < reach && g.takeToken(this)) this.warn(g, M.windup * 0.85); else { this.state = 'chase'; this.timer = g.rng.range(0.2, 0.6); } } break; }
       case 'windup': this.brake(dt, 44); this.face(p.pos.x, p.pos.z, 9, dt); if (this.timer <= 0) { this.state = 'axe'; this.timer = 0.24; this.attackId++; this.twitch = 1; g.emit('bite', this.center, { kind: 'latigo' }); } break;

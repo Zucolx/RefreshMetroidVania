@@ -77,7 +77,7 @@ export function wilds(o: Parts, height: (x: number, z: number) => number, wet: (
       else if (L === 'hueso') { deco('bonepile', ...back, face, 1.4, 1.2); deco('totem', ...around(2.2, 5.4), face, 0.5, 4.5); deco('totem', ...around(-2.2, 5.4), face, 0.5, 4.5); deco('bonfire', x, z, 0, 0.9, 0.7); }
       else if (L === 'feria') { deco('postercolumn', ...around(2.3, 6), yaw, 0.9, 4.2); deco('fairlamp', ...around(-2.2, 5.6), 0, 0.25, 4); deco('fairlamp', ...around(PI, 6), 0, 0.25, 4); }
       else if (L === 'chatarra') { for (const [a, d, k] of [[PI, 6.4, 1.1], [2.1, 6.4, 0.8]] as const) { const q = around(a, d); deco('scrapheap', ...q, a * 3, 2.7 * k, 3.2 * k, { s: k }); } deco('bonfire', x, z, 0, 0.9, 0.7); }
-      else for (let i = 0; i < 7; i++) { const q = around(0.55 + i * 0.86, 6.6), r = 0.7 + hash(n, i) * 0.4, h = 2.4 + hash(i, n) * 2.6; deco('monolith', ...q, i, r, h, { r, h }); }
+      else for (let i = 0; i < 7; i++) { const q = around(0.55 + i * 0.86, 6.6), r = 0.7 + hash(n, i) * 0.4, h = 2.4 + hash(i, n) * 2.6; pillar(q[0], height(...q) + h, q[1], r, h + 1, 'rock'); }
       if (s.boss) foe(s.boss, x, z, { elite: true, camp }); s.foes.forEach((t, i) => foe(t, ...around(i * 2.1 - 1.4, 3.6), { camp }));
     } else if (s.k === 'mirador') {
       const N = s.n ?? 5, base = height(x, z); for (let i = 0; i < N; i++) { const a = i * 1.18, d = i === N - 1 ? 0 : 4.1, q = around(a, d), r = i === N - 1 ? 1.9 : 1.15, y = base + 1.3 + i * 1.75; pillar(q[0], y, q[1], r, y - height(...q) + 1.2, 'rock'); if (i === N - 1) { o.props.push({ kind: 'chest', id: 'mirador-' + s.id, x: q[0], y, z: q[1], yaw, coins: s.coins }); post(q[0], y, q[1], 0.55, 0.8); } }
@@ -86,7 +86,7 @@ export function wilds(o: Parts, height: (x: number, z: number) => number, wet: (
       if (L === 'carro') { const b = build('cart', x, z, yaw); wall(b, 0, 0, 0, 2.6, 1.2, 1.4); } else if (L === 'pajar') { deco('hay', x, z, yaw, 1.1, 1.5); deco('hay', ...around(2.4, 2.7), yaw + 1, 1.1, 1.5); deco('scarecrow', ...around(-1.6, 2.9), yaw, 0.2, 2.4); }
       else if (L === 'tumba') { const b = build('grave', x, z, yaw); wall(b, 0, 0, 0, 1.1, 1.2, 0.3); } else if (L === 'pozo') deco('well', x, z, yaw, 1.3, 1);
       else if (L === 'setas') for (const [a, d, h, k] of [[0, 0, 5.4, 2.6], [2, 3.2, 3.2, 1.7], [4.2, 3, 4.2, 2]] as const) { const q = around(a, d); build('bigshroom', ...q, a, { h, s: k, color: ['#8a5fd0', '#d05f7a', '#5f8ad0'][n % 3] }); post(q[0], height(...q) - 1, q[1], k * 0.24 + 0.2, h + 0.4, true, 'shelf'); }
-      else if (L === 'cristales') deco('crystals', x, z, yaw, 1.5, 3.4, { s: 1 }); else if (L === 'chatarra') deco('scrapheap', x, z, yaw, 2.4, 2.8, { s: 0.9 }); else if (L === 'farola') deco('fairlamp', x, z, yaw, 0.25, 4); else deco('monolith', x, z, yaw, 0.9, 3.4, { r: 0.9, h: 3.4 });
+      else if (L === 'cristales') deco('crystals', x, z, yaw, 1.5, 3.4, { s: 1 }); else if (L === 'chatarra') deco('scrapheap', x, z, yaw, 2.4, 2.8, { s: 0.9 }); else if (L === 'farola') deco('fairlamp', x, z, yaw, 0.25, 4); else pillar(x, height(x, z) + 3, z, 0.85, 4, 'rock');
       const [ix, iz] = L === 'chatarra' || L === 'pajar' ? around(0, 2.9) : p; if (s.text) prop('inspect', 'campo-' + s.id, ix, iz, { name: s.name!, text: s.text, r: 3 }); if (s.coins) loot('hallazgo-' + s.id, L === 'setas' ? around(5.4, 3.2) : L === 'chatarra' ? around(PI / 2, 3.6) : side, { coins: s.coins });
     }
     void local;

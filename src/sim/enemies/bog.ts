@@ -25,7 +25,7 @@ export class Goblin extends Enemy {
         const f = this.forward, go = this.walk > 0 && !this.blocked(g, f.x, f.z) ? 1.8 : 0; this.steer(f.x * go, f.z * go, 20, dt); if (!g.story?.busy && this.seesPlayer(g, G.range)) this.rouse(g); break;
       }
       case 'chase': {
-        if (p.dead || dist2(this.pos, this.home) > G.leash || d > G.leash) { this.state = 'return'; g.releaseToken(this); break; }
+        if (p.dead || dist2(this.pos, this.home) > G.leash * this.chaseMult || d > G.leash * this.chaseMult) { this.state = 'return'; g.releaseToken(this); break; }
         this.face(p.pos.x, p.pos.z, 10, dt); const level = Math.abs(p.pos.y - this.pos.y) < 1.8;
         if (this.cd <= 0 && level && d < G.reach && g.takeToken(this)) { this.state = 'windup'; this.timer = G.windup; g.emit('aim', this.center); break; }
         // Mientras espera turno, baila alrededor.
@@ -35,9 +35,9 @@ export class Goblin extends Enemy {
       case 'axe': this.brake(dt, 30); if (!this.struck && this.strike(g, G.reach + 0.3, G.damage)) this.struck = true; if (this.timer <= 0) { this.state = 'recover'; this.timer = 0.5; this.cd = G.cooldown * g.rng.range(0.8, 1.4); g.releaseToken(this); } break;
       case 'recover':
         this.brake(dt, 26); if (this.timer > 0) break;
-        if (!this.scared && this.hp < this.maxHp * 0.4 && !this.spawn.arena) { this.scared = true; this.state = 'flee'; this.timer = 1.6; g.emit('text', this.center, { text: '¡Uy!', color: '#d8f0a0' }); } else this.state = 'chase'; break;
+        if (!this.scared && !this.cursed && this.hp < this.maxHp * 0.4 && !this.spawn.arena) { this.scared = true; this.state = 'flee'; this.timer = 1.6; g.emit('text', this.center, { text: '¡Uy!', color: '#d8f0a0' }); } else this.state = 'chase'; break;
       case 'flee': { const b = this.blocked(g, -x, -z, 4); this.yaw = yawOf(-x, -z); this.steer(b ? 0 : -x * G.speed * 1.15, b ? 0 : -z * G.speed * 1.15, 40, dt); if (this.timer <= 0 || b) this.state = 'chase'; break; }
-      case 'return': { const hx = this.home.x - this.pos.x, hz = this.home.z - this.pos.z, h = Math.hypot(hx, hz); if (h < 1.6) { this.state = 'idle'; this.hp = this.maxHp; this.scared = false; break; } this.face(this.home.x, this.home.z, 6, dt); this.steer(hx / h * G.speed * 0.8, hz / h * G.speed * 0.8, 24, dt); if (this.onGround && this.blocked(g, hx, hz) === 'wall') this.vel.y = 17; if (this.seesPlayer(g, G.range * 0.5) && dist2(p.pos, this.home) < G.leash) this.state = 'chase'; }
+      case 'return': { const hx = this.home.x - this.pos.x, hz = this.home.z - this.pos.z, h = Math.hypot(hx, hz); if (h < 1.6) { this.state = 'idle'; this.hp = this.maxHp; this.scared = false; break; } this.face(this.home.x, this.home.z, 6, dt); this.steer(hx / h * G.speed * 0.8, hz / h * G.speed * 0.8, 24, dt); if (this.onGround && this.blocked(g, hx, hz) === 'wall') this.vel.y = 17; if (this.seesPlayer(g, G.range * 0.5) && dist2(p.pos, this.home) < G.leash * this.chaseMult) this.state = 'chase'; }
     }
   }
 }

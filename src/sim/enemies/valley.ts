@@ -18,7 +18,7 @@ export class Orc extends Enemy {
   onParried(g: Game): void { super.onParried(g); this.state = 'recover'; this.timer = 0.9; }
   onHurt(g: Game): void { if (this.state === 'idle' || this.state === 'return') { this.state = 'chase'; g.emit('alert', this.center); } }
   think(dt: number, g: Game): void {
-    const O = C.orc, F = this.fierce, leash = O.leash * F.sight, p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01; this.timer -= dt; this.rockCd -= dt * F.haste; this.axeCd -= dt * F.haste; this.callCd -= dt; this.minions = this.minions.filter((m) => !m.dead);
+    const O = C.orc, F = this.fierce, leash = O.leash * F.sight * this.chaseMult, p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01; this.timer -= dt; this.rockCd -= dt * F.haste; this.axeCd -= dt * F.haste; this.callCd -= dt; this.minions = this.minions.filter((m) => !m.dead);
     switch (this.state) {
       case 'idle': this.brake(dt, 20); if (this.seesPlayer(g, O.range * F.sight)) { this.state = 'chase'; this.rally(g); g.emit('alert', this.center, { text: '¡Grrr!' }); g.story?.tip('orco'); } break;
       case 'chase': {

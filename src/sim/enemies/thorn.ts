@@ -89,7 +89,7 @@ export class PaleGoblin extends Enemy {
   think(dt: number, g: Game): void {
     const S = C.palegob, p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01, x = dx / d, z = dz / d; this.timer -= dt; this.cd -= dt; this.hopCd -= dt; const sees = this.seesPlayer(g, S.range);
     if (this.state === 'idle') { this.brake(dt, 20); if (sees && !g.story?.busy) { this.state = 'aware'; g.emit('alert', this.center); g.story?.tip('palido'); } return; }
-    if (p.dead || d > S.leash || dist2(this.pos, this.home) > S.leash) { this.state = 'idle'; g.releaseToken(this); return; }
+    if (p.dead || d > S.leash * this.chaseMult || dist2(this.pos, this.home) > S.leash * this.chaseMult) { this.state = 'idle'; g.releaseToken(this); return; }
     if (this.state === 'aim') { if (this.onGround) this.brake(dt, 60); this.face(p.pos.x, p.pos.z, 11, dt); if (this.timer < 0.16) this.parryT = Math.max(this.parryT, this.timer + 0.1); if (this.timer <= 0) { this.shoot(g); this.state = 'aware'; this.cd = S.cooldown * g.rng.range(0.8, 1.25); } return; }
     if (d < S.flee && this.onGround) {
       const b = this.blocked(g, -x, -z); if (b) { // Sin salida: de lado si puede y, si no, a bocajarro

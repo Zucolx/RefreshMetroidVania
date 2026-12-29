@@ -81,7 +81,7 @@ export class Wolf extends Enemy {
     const W = C.wolf, F = this.fierce, p = g.player, dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 0.01;
     this.timer -= dt; this.biteCd -= dt * F.haste;
     this.scale += Math.max(-dt * 0.8, Math.min(dt * 0.8, this.goal - this.scale));
-    const sp = W.speed * F.speed * (this.scale > 1.05 ? 1.15 : 1), leash = W.leashRange * F.sight;
+    const sp = W.speed * F.speed * (this.scale > 1.05 ? 1.15 : 1), leash = W.leashRange * F.sight * this.chaseMult;
     switch (this.state) {
       case 'idle': {
         if (this.timer <= 0) { this.timer = g.rng.range(1, 3); this.side = g.rng.range(-Math.PI, Math.PI); }

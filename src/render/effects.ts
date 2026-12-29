@@ -192,6 +192,8 @@ export class Effects {
       case 'seed': { const come = e.kind === 'come'; this.ring(e.x, e.y, e.z, come ? 1.4 : 2.6, '#ffe9a0', 0.5); this.burst(e, come ? 10 : 24, ['#ffe9a0', '#ffffff', '#ffd76a'], { speed: come ? 3 : 5, up: 2, size: 0.1, shape: 1, life: 0.8, drag: 2 }); break; }
       // Un cristal despierta (o alguien te bendice): columna, anillos que barren el suelo y lluvia de luz
       case 'wake': { const c = e.color ?? '#ffd84a', r = e.r ?? 16; for (let i = 0; i < 4; i++) this.ring(e.x, e.y - (i ? 1 : 0), e.z, r * (0.25 + i * 0.27), i % 2 ? '#ffffff' : c, 0.7 + i * 0.35); this.spark(e.x, e.y, e.z, 7, '#fffbe0', 0.45); this.burst(e, 110, [c, '#ffffff', '#8fd0f4'], { speed: 12, up: 7, size: 0.17, shape: 1, life: 1.9, drag: 1.4 }); break; }
+      // El Ojo os señala: un cerco violeta que se cierra
+      case 'gaze': for (let i = 0; i < 3; i++) this.ring(e.x, e.y - 0.85, e.z, 7 - i * 2.4, i === 1 ? '#ff4a9a' : '#b06aff', 0.5 + i * 0.14); this.burst(e, 16, ['#b06aff', '#ff4a9a'], { speed: 5, up: 4, size: 0.1, shape: 1, life: 0.7, drag: 2 }); break;
       // Un monstruo (o su disparo) choca contra la protección de un cristal
       case 'ward': this.ring(e.x, e.y, e.z, e.a ? 0.7 : 1.5, '#ffe27a', 0.32); this.burst(e, e.a ? 6 : 10, ['#ffe27a', '#8fd0f4'], { speed: 4, up: 1.5, size: 0.1, shape: 1, life: 0.6 }); break;
       case 'lantern': for (let i = 0; i < 3; i++) this.ring(e.x, e.y - 1.2, e.z, (e.r ?? 16) * (0.35 + i * 0.32), i ? '#ffe9a0' : '#ffffff', 0.9 + i * 0.4); this.spark(e.x, e.y, e.z, 5, '#fff3c0', 0.5); this.burst(e, 80, ['#ffe9a0', '#ffffff', '#8ff5e6'], { speed: 9, up: 6, size: 0.16, shape: 1, life: 1.8, drag: 1.3 }); break;

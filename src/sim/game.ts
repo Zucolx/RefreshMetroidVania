@@ -113,7 +113,7 @@ export class Game {
     for (const z of this.zones) z.update(dt, this); if (this.zones.some((z) => z.dead)) this.zones = this.zones.filter((z) => !z.dead);
     for (const w of this.paints) w.update(dt, this); if (this.paints.some((w) => w.dead)) this.paints = this.paints.filter((w) => !w.dead); for (const f of this.floes) f.update(dt); if (this.floes.some((f) => f.dead)) this.floes = this.floes.filter((f) => !f.dead);
     for (const o of this.orbs) o.update(dt, this); if (this.orbs.some((o) => o.dead)) this.orbs = this.orbs.filter((o) => !o.dead);
-    this.separate(); this.repel(dt);
+    this.hunt(dt); this.separate(); this.repel(dt);
     for (const e of this.enemies) if (e.dead) this.bury(e);
     if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
     for (const r of this.respawns) r.t += dt;
@@ -179,6 +179,14 @@ export class Game {
   gaze(e: Enemy): void { e.cursed = !!this.story && !e.spawn.arena && !this.story.spared(e.homeland); e.fierce = e.cursed ? C.gaze.fierce : e.calmFierce; }
   /** Se ha ganado algún amuleto de tierra. */
   temper(): void { for (const e of this.enemies) this.gaze(e); }
+  private markT = C.gaze.first;
+  /** Sin el amuleto de esta tierra, el Ojo os señala: los que haya cerca dejan lo que hacían y vienen, aunque no os hayan visto. Junto a un cristal despierto os pierde. */
+  private hunt(dt: number): void {
+    const s = this.story, p = this.player, G = C.gaze; if (!s) return; for (const e of this.enemies) if (e.huntT > 0) e.huntT -= dt; if (s.busy || p.dead || p.resting || this.arenas.active) return;
+    if (s.spared(this.level.region(p.pos.x, p.pos.z)?.id ?? '') || this.warded(p.pos, 3)) { this.markT = Math.max(this.markT, G.first); return; } if ((this.markT -= dt) > 0) return; this.markT = G.every;
+    const L = this.enemies.filter((e) => e.cursed && !e.dead && !e.boss && !e.spawn.arena && !e.concealed && Math.abs(e.pos.y - p.pos.y) < 16 && dist2(e.pos, p.pos) < G.call), idle = L.filter((e) => e.resting).sort((a, b) => dist2(a.pos, p.pos) - dist2(b.pos, p.pos)), n = Math.min(G.send, G.most - (L.length - idle.length));
+    for (const e of L) if (!e.resting) e.huntT = Math.max(e.huntT, G.hunt * 0.6); if (n <= 0 || !idle.length) return; this.emit('gaze', p.center); for (const e of idle.slice(0, n)) { e.huntT = G.hunt; e.mind.called = true; e.onHurt(this); }
+  }
   /** Cristal despierto que protege ese punto. */
   warded(p: V3, m = 0): Crystal | null { if (!this.story || this.arenas.active) return null; for (const c of this.wards) if (Math.abs(c.y - p.y) < 14 && Math.hypot(c.x - p.x, c.z - p.z) < c.r + m) return c; return null; }
   private wards: Crystal[] = []; private wardT = 0;

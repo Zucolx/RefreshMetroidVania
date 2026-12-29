@@ -8,9 +8,12 @@ import type { Enemy } from './enemy.ts';
 
 /** Estados sin pelea, y estados que el jugador tiene que poder leer: ahí no se acelera nada. */
 const CALM = new Set(['idle', 'return', 'walk', 'hidden', 'hiding', 'lurk', 'sleep', 'wait', 'salute']), FREE = new Set(['chase', 'aware', 'charge', 'push', 'turn', 'watch', 'stalk', 'circle', 'orbit']);
+export const atPeace = (state: string): boolean => CALM.has(state);
 const WARN = new Set(['windup', 'aim', 'crouch', 'mark', 'ready']);
 /** Los que ya miden sus tiempos con la fiereza de su tierra. */
 const OWN = new Set(['orc', 'armadillo', 'troll', 'eagle', 'fairy', 'blackFairy', 'patroller', 'wolf', 'shooter']);
+/** Los que no se mueven del sitio, los que corren pesado y los que van a saltos. */
+const ROOTED = new Set(['bramble', 'cage', 'spiderling']), HEAVY = new Set(['troll', 'golem', 'vinetreant', 'treant', 'orc', 'armor']), HOPS = new Set(['greenSlime', 'spider', 'marioneta']);
 /** Cuánto más lejos ve quien aún no te ha visto. */
 export const keen = (e: Enemy): number => (OWN.has(e.type) || !CALM.has(e.state) ? 1 : e.fierce.sight);
 /** Los que tienen piernas para apartarse. */
@@ -22,6 +25,14 @@ export class Mind {
   /** Llamado por otro: no vuelve a llamar. */ called = false;
   get dodging(): boolean { return this.evade > 0; }
 
+  /** Va corriendo hacia quien le ha señalado el Ojo. Al llegar cerca, vuelve a pelear como siempre. */
+  private pursue(e: Enemy, g: Game, ux: number, uz: number, dt: number): number {
+    const v = HEAVY.has(e.type) ? C.gaze.heavy : C.gaze.run, p = g.player.pos; e.face(p.x, p.z, 9, dt);
+    if (e.flying) { const k = Math.min(1, dt * 5); e.vel.x += (ux * v - e.vel.x) * k; e.vel.z += (uz * v - e.vel.z) * k; e.vel.y += (Math.max(-7, Math.min(7, (p.y + 2.4 - e.pos.y) * 1.6)) - e.vel.y) * k; return 0; }
+    const w = e.onGround && e.blocked(g, ux, uz, 2.4); if (w === 'wall' || w && g.rng.next() < 0.5) { e.vel.y = 15; e.onGround = false; this.side = g.rng.next() < 0.5 ? -1 : 1; } else if (e.onGround && HOPS.has(e.type)) { e.vel.y = 7.5; e.onGround = false; }
+    // Un rodeo corto si lo que tiene delante no se salta
+    const q = w ? 0.8 * this.side : 0; e.steer((ux + uz * q) * v, (uz - ux * q) * v, e.onGround ? 46 : 16, dt); return 0;
+  }
   /** Antes de pensar. Devuelve por cuánto se multiplica su tiempo, o 0 si este cuadro lo gobierna la esquiva. */
   before(e: Enemy, dt: number, g: Game): number {
     const M = C.mind, p = g.player, st = e.state, calm = CALM.has(st), free = FREE.has(st); this.dodgeCd -= dt; this.shy -= dt; if ((this.hitT -= dt) < 0) this.hits = 0; this.drift = null; this.pace = 1;
@@ -29,7 +40,7 @@ export class Mind {
     if (!this.rallied) { this.rallied = true; if (!this.called && !e.boss) e.shout(g); }
     if (e.boss) return free ? M.boss : 1;
     if (this.evade > 0) { this.evade -= dt; e.brake(dt, 4); return 0; }
-    const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 0.01; if (p.dead || d > 26) return 1;
+    const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 0.01; if (e.huntT > 0 && d > C.gaze.near && free && !p.dead && !ROOTED.has(e.type)) return this.pursue(e, g, dx / d, dz / d, dt); if (p.dead || d > 26) return 1;
     if (this.dodge(e, g, dx / d, dz / d, d, free)) return 0;
     const own = OWN.has(e.type); if (!free) { if (WARN.has(st)) this.tilt = { x: p.vel.x * M.lead * 0.3, z: p.vel.z * M.lead * 0.3 };  return !own && WARN.has(st) ? 1 / e.fierce.warn : 1; } if (!own && !e.flying) this.pace = e.fierce.speed; const holds = g.holds(e);
     // A tiro y sin poder llegar: en vez de comérselos quieto, se aparta.

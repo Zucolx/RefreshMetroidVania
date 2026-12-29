@@ -5,7 +5,7 @@ export type EventType =
   | 'swing' | 'charged' | 'chargeReady' | 'hit' | 'parry' | 'cut' | 'pogo' | 'kill'
   | 'guardUp' | 'guardDown' | 'block' | 'throw' | 'shieldBounce' | 'catch'
   | 'bolt' | 'boltCharged' | 'magicShield' | 'explosion' | 'reflect' | 'fizzle' | 'noMana' | 'shockwave'
-  | 'ward' | 'wake' | 'hurt' | 'hazard' | 'ko' | 'respawn' | 'potion' | 'rest' | 'meditate' | 'recovered' | 'denied'
+  | 'gaze' | 'ward' | 'wake' | 'hurt' | 'hazard' | 'ko' | 'respawn' | 'potion' | 'rest' | 'meditate' | 'recovered' | 'denied'
   | 'alert' | 'howl' | 'bite' | 'aim' | 'shoot' | 'enemySpawn' | 'stun' | 'lock' | 'unlock' | 'text' | 'recenter'
   | 'coin' | 'pickup' | 'chest' | 'crystal' | 'bell' | 'bounce' | 'wind' | 'wisp' | 'web' | 'pop' | 'splash' | 'swim' | 'ember' | 'phantom' | 'spikes' | 'brew' | 'talk' | 'next' | 'door' | 'buy' | 'sonic' | 'reveal'
   | 'swap' | 'entry' | 'relay' | 'spark' | 'burst' | 'gust' | 'glide' | 'fairies' | 'whip' | 'bomb' | 'blast' | 'hook' | 'latch' | 'release' | 'rocket' | 'fire' | 'burn' | 'break' | 'quake' | 'morph' | 'arena' | 'wave' | 'star'

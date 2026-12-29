@@ -39,7 +39,7 @@ export class Armadillo extends Enemy {
     switch (this.state) {
       case 'idle': this.walk -= dt; if (this.walk < -1.2) { this.walk = g.rng.range(1, 2.6); this.yaw = dist2(this.pos, this.home) > 5 ? yawOf(this.home.x - this.pos.x, this.home.z - this.pos.z) : g.rng.range(-3, 3); } { const f = this.forward, v = this.walk > 0 && !this.blocked(g, f.x, f.z) ? A.speed * 0.7 : 0; this.steer(f.x * v, f.z * v, 14, dt); } if (!g.story?.busy && this.seesPlayer(g, A.range)) { this.state = 'watch'; g.emit('alert', this.center); g.story?.tip('armadillo'); } break;
       case 'watch': {
-        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > A.leash || d > A.leash)) { this.state = 'return'; g.releaseToken(this); break; }
+        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > A.leash * this.chaseMult || d > A.leash * this.chaseMult)) { this.state = 'return'; g.releaseToken(this); break; }
         this.face(p.pos.x, p.pos.z, 6, dt); const k = d > 9 ? 1 : d < 5 ? -0.8 : 0, x = dx / d * k, z = dz / d * k; if (k && !this.blocked(g, x, z)) this.steer(x * A.speed, z * A.speed, 20, dt); else this.brake(dt, 20);
         if (this.cd <= 0 && d < A.range && this.onGround && Math.abs(p.pos.y - this.pos.y) < 2.6 && g.takeToken(this)) { this.state = 'curl'; this.timer = A.curl; g.emit('aim', this.center); } break;
       }
@@ -75,7 +75,7 @@ export class Troll extends Enemy {
     switch (this.state) {
       case 'idle': this.walk -= dt; if (this.walk < -2.5) { this.walk = g.rng.range(1, 2.4); this.yaw = dist2(this.pos, this.home) > 4 ? yawOf(this.home.x - this.pos.x, this.home.z - this.pos.z) : g.rng.range(-3, 3); } { const f = this.forward, v = this.walk > 0 && !this.blocked(g, f.x, f.z) ? 1.3 : 0; this.steer(f.x * v, f.z * v, 10, dt); } if (!g.story?.busy && this.seesPlayer(g, T.range)) { this.state = 'chase'; g.emit('howl', this.center, { kind: 'troll', text: '¡GRUUU!' }); g.story?.tip('troll'); } break;
       case 'chase': {
-        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > T.leash || d > T.leash)) { this.state = 'return'; g.releaseToken(this); break; }
+        if (p.dead || !this.spawn.arena && (dist2(this.pos, this.home) > T.leash * this.chaseMult || d > T.leash * this.chaseMult)) { this.state = 'return'; g.releaseToken(this); break; }
         this.face(p.pos.x, p.pos.z, 5.5, dt); if (this.cd <= 0 && d < T.reach && Math.abs(p.pos.y - this.pos.y) < 2.2 && g.takeToken(this)) { this.slam = g.rng.chance(0.4); this.state = 'windup'; this.timer = this.slam ? T.slamWarn : T.sweepWarn; this.struck = false; if (this.slam) g.emit('aim', { ...this.center, y: this.pos.y + 3.2 }); break; }
         const x = dx / d, z = dz / d, v = d > T.reach * 0.75 ? T.speed * F.speed : 0, b = v && this.onGround ? this.blocked(g, x, z, 4) : null; if (b === 'wall') this.vel.y = 17; this.steer(b === 'ledge' ? 0 : x * v, b === 'ledge' ? 0 : z * v, this.onGround ? 22 : 8, dt); break;
       }
@@ -103,7 +103,7 @@ export class Eagle extends Enemy {
     switch (this.state) {
       case 'idle': this.a += this.w * dt * 0.7; this.glide({ x: this.home.x + Math.sin(this.a) * 6.5, y: this.home.y + Math.sin(this.t * 0.8) * 0.8, z: this.home.z + Math.cos(this.a) * 6.5 }, 6.5, dt); if (!p.dead && !g.story?.busy && d < E.range && Math.abs(c.y - this.pos.y) < 26 && g.physics.sees(this.center, c)) { this.state = 'chase'; this.a = yawOf(this.pos.x - p.pos.x, this.pos.z - p.pos.z); g.emit('alert', this.center); g.story?.tip('aguila'); } break;
       case 'chase': {
-        if (p.dead || !this.spawn.arena && (d > E.leash || dist2(p.pos, this.home) > E.leash)) { this.state = 'idle'; this.hp = this.maxHp; g.releaseToken(this); break; }
+        if (p.dead || !this.spawn.arena && (d > E.leash * this.chaseMult || dist2(p.pos, this.home) > E.leash * this.chaseMult)) { this.state = 'idle'; this.hp = this.maxHp; g.releaseToken(this); break; }
         this.a += this.w * dt * 1.05; const top = g.physics.ground(this.pos.x, this.pos.y + 1, this.pos.z, 30)?.y ?? p.pos.y; this.glide({ x: p.pos.x + Math.sin(this.a) * E.orbit, y: Math.max(p.pos.y + E.high + Math.sin(this.t * 1.1), top + 2.2), z: p.pos.z + Math.cos(this.a) * E.orbit }, E.speed, dt);
         if (this.cd <= 0 && d < E.orbit + 4 && this.pos.y > p.pos.y + 3 && !g.story?.busy && g.physics.sees(this.center, c) && g.takeToken(this)) { this.state = 'aim'; this.timer = E.warn; g.emit('howl', this.center, { kind: 'aguila', text: '¡Kiiaaa!' }); g.emit('aim', this.center); } break;
       }
