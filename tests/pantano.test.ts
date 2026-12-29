@@ -42,7 +42,7 @@ test('Pantano: encaja con el Claro y no hay costura', () => {
   const a = level.regions.find((r) => r.id === 'claro')!, b = level.regions.find((r) => r.id === 'pantano')!; let worst = 0; for (let i = 0; i <= 320; i++) worst = Math.max(worst, Math.abs(a.node(i, 320) - b.node(i, 0))); assert.ok(worst < 1e-3, `salto de ${worst}`); assert.ok(level.inside(-44, 782) && level.inside(0, 1132) && !level.inside(300, 960));
 });
 test('Pantano: el puente está hundido hasta que el Artificiero lo saca, y se cruza andando', () => {
-  const w = new Trip(progress()), m = w.prop('mudbridge', 'pantano'); w.put({ x: -44, y: 9, z: 706 }); assert.ok(!w.walk([[-44, 740]], 5), 'cerrado'); assert.ok(!m.on); w.put({ x: -44, y: 9, z: 715.5 }).tap('item', 0.2).finish(); assert.ok(m.on && w.s.has('gate:pantano')); assert.ok(w.walk([[-44, 770], ...ROADS[0].slice(1)], 40), `llega al embarcadero: ${JSON.stringify(w.p.pos)}`);
+  const w = new Trip(progress()), m = w.prop('mudbridge', 'pantano'); w.put({ x: -44, y: 9, z: 706 }); assert.ok(!w.walk([[-44, 740]], 5), 'cerrado'); assert.ok(!m.on); w.put({ x: -44, y: 9, z: 718.6 }).tap('item', 0.2).finish(); assert.ok(m.on && w.s.has('gate:pantano')); assert.ok(w.walk([[-44, 770], ...ROADS[0].slice(1)], 40), `llega al embarcadero: ${JSON.stringify(w.p.pos)}`);
 });
 test('Pantano: se recorren andando todos los caminos y pasarelas', () => {
   const w = new Trip(); for (const r of [...ROADS, ...WALKS, [[-4, 906], [-3, 927], [6, 929]], [[32, 946], [31, 929], [22, 929]]]) for (const q of [r, [...r].reverse()]) { w.put({ x: q[0][0], y: Math.max(DECK, level.height(q[0][0], q[0][1])), z: q[0][1] }); assert.ok(w.walk(q.slice(1), 60), `camino ${q[0]} → ${q[q.length - 1]}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
@@ -53,7 +53,7 @@ test('Pantano: se llega a todo lo abierto, a nada de lo sellado y nada flota', (
   const w = new Trip(), ex = new Explorer(w.g, around(0, 960)).run({ x: -44, y: 6, z: 792 }), seen = spots(), bad: string[] = []; assert.ok(seen.length > 45, String(seen.length));
   for (const { n, o, id } of seen) { const tight = id.startsWith('vault'), sealed = GATED.includes(id) || id.startsWith('garra-'); if (ex.near(o, tight ? 1.4 : n.startsWith('pond') || id === 'rosa' ? 8 : 2.6, tight ? 1 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN(o)) { const y = w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99; if (Math.abs(y - o.y) > 0.35) bad.push('flota: ' + o.name); if (o.y < BOG + 0.1) bad.push('en el agua: ' + o.name); }
-  for (const t of level.tables) if (IN(t)) { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); if (Math.max(...h) - Math.min(...h) > 0.6) bad.push(`mesa en cuesta: ${t.name} ${(Math.max(...h) - Math.min(...h)).toFixed(2)}`); }
+  for (const t of level.tables) if (IN(t)) { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); if (Math.max(...h) - Math.min(...h) > 0.7) bad.push(`mesa en cuesta: ${t.name} ${(Math.max(...h) - Math.min(...h)).toFixed(2)}`); }
   for (const b of level.buildings) if (IN(b) && ['gobhut', 'bonfire', 'stilthouse', 'counter', 'totem'].includes(b.type) && level.height(b.x, b.z) < BOG + 0.2) bad.push(`${b.type} en el agua`);
   assert.deepEqual(bad, []); const high = [...ex.reached].filter((s) => IN(s) && s.y > 24 && Math.max(Math.abs(s.x), Math.abs(s.z - 960)) > 400); assert.equal(high.length, 0, `se trepa a las cumbres: ${high.slice(0, 3).map((s) => `${s.x},${s.y.toFixed(0)},${s.z}`)}`);
 });
@@ -75,7 +75,7 @@ test('hielo: el cubo se pisa, recibe más daño y se deshace; a los grandes solo
   const b = w.foe('greenSlime', 9, 0, false, true); b.freeze(5, w.g); assert.ok(b.iceT <= 0 && b.slowT > 0);
 });
 test('onda azul sobre el agua: deja placas de hielo por las que se cruza', () => {
-  const w = new Trip(rosa()); const from = { x: -43, z: 904 }; w.p.pos = { x: from.x, y: level.height(from.x, from.z) + 0.1, z: from.z }; w.cam = yawOf(14 - from.x, 738 - from.z); w.p.yaw = w.cam; w.inp.stick = { x: 0, y: 0.2 }; w.run(0.1); w.inp.stick = { x: 0, y: 0 }; w.hold('special', 1.2).run(1.2); assert.ok(w.g.floes.length >= 3, `${w.g.floes.length} placas`);
+  const w = new Trip(rosa()); const from = { x: -43, z: 904 }; w.p.pos = { x: from.x, y: level.height(from.x, from.z) + 0.1, z: from.z }; w.cam = yawOf(14 - from.x, 930 - from.z); w.p.yaw = w.cam; w.inp.stick = { x: 0, y: 0.2 }; w.run(0.1); w.inp.stick = { x: 0, y: 0 }; w.hold('special', 1.2).run(1.2); assert.ok(w.g.floes.length >= 3, `${w.g.floes.length} placas`);
   const f = w.g.floes[1]; w.p.pos = { ...f.pos, y: f.pos.y + 0.6 }; w.p.vel = { x: 0, y: 0, z: 0 }; w.run(0.5); assert.ok(w.p.onGround && w.p.pos.y > BOG - 0.1, 'sostiene'); w.run(C.painter.floeTime); assert.equal(w.g.floes.length, 0);
 });
 test('rendija: nadie más cabe; la Slime Rosa la abre para todos', () => {

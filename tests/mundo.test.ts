@@ -122,8 +122,8 @@ test('Nadar: brazada, salto para salir, orilla alta y nada de ataques', () => {
   w.inp.tap('dash'); w.run(1); assert.ok(Math.abs(w.p.pos.x - x0) - slow > slow * 1.3, 'la brazada fuerte corre más'); assert.ok(w.p.swim !== null, 'y no saca del agua');
   afloat(); w.inp.tap('jump'); w.run(0.35); assert.ok(w.p.swim === null && w.p.pos.y > WATER.river + 0.5); w.run(1.5); assert.ok(w.p.swim !== null, 'vuelve a caer al agua'); assert.equal(w.p.hp, hp);
 });
-test('Paredes: el talud de una región no se escala a saltos', () => {
-  for (const dir of [1, -1]) { const w = new World(); let x = 120 * dir; const z = 60; while (Math.abs(x) < 186 && (level.height(x + 1.5 * dir, z) - level.height(x, z)) / 1.5 < 2) x += 0.75 * dir; assert.ok(Math.abs(x) < 186); const y0 = level.height(x - 2 * dir, z); w.put({ x: x - 2 * dir, y: y0, z }, 0.2); let top = 0; w.inp.stick = { x: -dir, y: 0 };
+test('Paredes: las paredes de roca del nido y de la cantera no se escalan a saltos', () => {
+  for (const [x0, z] of [[-172, 40], [-168, -120]]) { const w = new World(); let x = x0; while (x < -130 && (level.height(x + 1.5, z) - level.height(x, z)) / 1.5 < 2) x += 0.75; assert.ok(x < -130, 'hay pared'); const y0 = level.height(x - 2, z); w.put({ x: x - 2, y: y0, z }, 0.2); let top = 0; w.inp.stick = { x: -1, y: 0 };
     for (let i = 0; i < 70; i++) { w.inp.tap('jump'); w.run(0.15); if (w.p.onGround) top = Math.max(top, w.p.pos.y - y0); } assert.ok(top < 7, `sube ${top.toFixed(1)} m`); }
 });
 test('tienda y datos rotos', () => {

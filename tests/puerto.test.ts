@@ -7,6 +7,7 @@ import { CONFIG as C, DEFAULTS } from '../src/data/config.ts';
 import { BOTTLES, BUOYS, CLUES, COFA, DECK, HOUSES, HP, LIGHT, OLD, RACE, RIGS, ROADS, TIDE } from '../src/data/harbor.ts';
 import { DROWNED, SEALED, SUNKEN } from '../src/data/story.ts';
 import { TRIALS, trialProgress } from '../src/data/trials.ts';
+import { carry } from '../src/data/atlas.ts';
 import { buildWorld } from '../src/data/world.ts';
 import { Game, STEP } from '../src/sim/game.ts';
 import { surface, type EnemyType } from '../src/sim/level.ts';
@@ -51,7 +52,7 @@ test('Puerto: a pie y a nado se llega a todo, menos a lo sellado', () => {
   for (const p of level.props) { if (!IN(p) || ['mist', 'fogbank', 'shipdoor', 'hoops', 'wisp', 'anchor', 'clawwall', 'wind'].includes(p.kind)) continue; const shut = tight(p.id) || p.id === 'aduana' && p.kind === 'chest' || p.kind === 'diary' || ['bodega', 'canones', 'camarote', 'mapa-sunny', 'mecha'].includes(p.id) || p.kind === 'shipgun', ok = ex.near(p, shut ? 1.3 : 2.4); if (ok === shut) bad.push(`${p.kind} ${p.id} ${ok ? 'debería estar sellado' : 'no se alcanza'} (${p.x.toFixed(0)}, ${p.y.toFixed(1)}, ${p.z.toFixed(0)})`); } for (const n of level.npcs) if (IN(n) && !ex.near(n)) bad.push('vecino ' + n.id); for (const t of level.tables) if (IN(t) && !ex.near(t) && t.name !== 'Rancho del galeón') bad.push('mesa ' + t.name); assert.deepEqual(bad, []);
 });
 test('cofres hundidos: hay agua de sobra encima, desde arriba no se abren y buceando sí', () => {
-  for (const d of DROWNED) { const c = level.props.find((p) => p.kind === 'chest' && p.id === d.id)!, w0 = surface(level, d.x, d.z); assert.ok(w0 - c.y > 2.4, `${d.id}: ${(w0 - c.y).toFixed(1)} m`);
+  for (const q of DROWNED) { const [dx, dz] = carry(q.x, q.z), d = { ...q, x: dx, z: dz }; const c = level.props.find((p) => p.kind === 'chest' && p.id === d.id)!, w0 = surface(level, d.x, d.z); assert.ok(w0 - c.y > 2.4, `${d.id}: ${(w0 - c.y).toFixed(1)} m`);
     const w = new Trip(tides(), false); w.drop(d.x, d.z, w0 + 0.4); assert.ok(w.p.tread !== null, `${d.id}: de pie sobre el agua`); assert.ok(!w.s.near || w.s.near.name !== 'Cofre', `${d.id}: desde arriba no`); assert.ok(w.p.canDive(w.g), `${d.id}: se puede bucear`);
     w.p.submerge(w.g); w.p.pos.y = c.y + 0.4; w.run(0.15); w.tap('item', 0.2); w.run(0.5); assert.ok(w.s.data.taken['chest:' + d.id], `${d.id}: se abre buceando`); }
 });
@@ -66,13 +67,13 @@ test('niebla: el arco no deja pasar, ni por tierra ni por mar, hasta encender el
 });
 
 test('mareas: sin el amuleto se nada; con él, el mar se pisa, se corre y se cabalga', () => {
-  const a = new Trip(progress('gate:puerto')); a.drop(-800, -410); assert.ok(a.p.swim !== null && a.p.tread === null, 'sin amuleto, nada');
-  const w = new Trip(tides()); w.drop(-800, -410); assert.equal(w.p.swim, null); assert.ok(w.p.tread !== null && w.p.onGround && Math.abs(w.p.pos.y - TIDE) < 0.06, `de pie a ${w.p.pos.y.toFixed(2)}`); const x0 = w.p.pos.x; w.cam = Math.PI / 2; w.inp.stick = { x: 0, y: 1 }; w.run(1.5); assert.ok(w.p.pos.x > x0 + 11 && Math.abs(w.p.pos.y) < 0.06, 'corre por encima'); w.hold('jump', 0.25); assert.ok(w.p.pos.y > 1.5, 'salta desde el agua'); w.run(1); assert.ok(w.p.tread !== null);
+  const a = new Trip(progress('gate:puerto')); a.drop(-800, -458); assert.ok(a.p.swim !== null && a.p.tread === null, 'sin amuleto, nada');
+  const w = new Trip(tides()); w.drop(-800, -458); assert.equal(w.p.swim, null); assert.ok(w.p.tread !== null && w.p.onGround && Math.abs(w.p.pos.y - TIDE) < 0.06, `de pie a ${w.p.pos.y.toFixed(2)}`); const x0 = w.p.pos.x; w.cam = Math.PI / 2; w.inp.stick = { x: 0, y: 1 }; w.run(1.5); assert.ok(w.p.pos.x > x0 + 11 && Math.abs(w.p.pos.y) < 0.06, 'corre por encima'); w.hold('jump', 0.25); assert.ok(w.p.pos.y > 1.5, 'salta desde el agua'); w.run(1); assert.ok(w.p.tread !== null);
   w.inp.tap('dash'); let ride = 0; w.run(4, () => { if (w.p.sprinting && !w.p.kit.riding) w.inp.tap('dash'); if (w.p.kit.riding) ride++; }); assert.ok(ride > 60, `montado ${ride} pasos`); w.inp.stick = { x: 0, y: 0 };
-  for (const who of ['maga', 'artificiero', 'rosa', 'metal', 'esgrimista', 'lobodragon', 'alquimista'] as const) { const d = tides(); d.team = [who, ...['espadachin', 'maga', 'artificiero'].filter((k) => k !== who)].slice(0, 3); d.who = who; const v = new Trip(d); v.drop(-790, -330); v.cam = -Math.PI / 2; v.inp.stick = { x: 0, y: 1 }; let r = 0, low = 9; v.inp.tap('dash'); v.run(4, () => { if (v.p.sprinting && !v.p.kit.riding) v.inp.tap('dash'); if (v.p.kit.riding) r++; low = Math.min(low, v.p.pos.y); }); assert.ok(r > 40 && low > -0.3, `${who}: montado ${r}, mínimo ${low.toFixed(2)}`); }
+  for (const who of ['maga', 'artificiero', 'rosa', 'metal', 'esgrimista', 'lobodragon', 'alquimista'] as const) { const d = tides(); d.team = [who, ...['espadachin', 'maga', 'artificiero'].filter((k) => k !== who)].slice(0, 3); d.who = who; const v = new Trip(d); v.drop(-790, -378); v.cam = -Math.PI / 2; v.inp.stick = { x: 0, y: 1 }; let r = 0, low = 9; v.inp.tap('dash'); v.run(4, () => { if (v.p.sprinting && !v.p.kit.riding) v.inp.tap('dash'); if (v.p.kit.riding) r++; low = Math.min(low, v.p.pos.y); }); assert.ok(r > 40 && low > -0.3, `${who}: montado ${r}, mínimo ${low.toFixed(2)}`); }
 });
 test('mareas: enfoque y salto para bucear; se sube, se baja y se sale; sin aire que contar', () => {
-  const w = new Trip(tides()); w.drop(-800, -400); w.inp.hold('focus'); w.tap('jump', 0.2); assert.ok(w.p.diving, 'se sumerge'); w.run(1.2); w.inp.hold('focus', false); const low = w.p.pos.y; assert.ok(low < -5, `baja hasta ${low.toFixed(1)}`); const hp = w.p.hp; w.run(20); assert.ok(w.p.diving && w.p.hp >= hp && Math.abs(w.p.pos.y - low) < 1.5, 'no le falta el aire ni se hunde');
+  const w = new Trip(tides()); w.drop(-800, -448); w.inp.hold('focus'); w.tap('jump', 0.2); assert.ok(w.p.diving, 'se sumerge'); w.run(1.2); w.inp.hold('focus', false); const low = w.p.pos.y; assert.ok(low < -5, `baja hasta ${low.toFixed(1)}`); const hp = w.p.hp; w.run(20); assert.ok(w.p.diving && w.p.hp >= hp && Math.abs(w.p.pos.y - low) < 1.5, 'no le falta el aire ni se hunde');
   w.cam = 0; w.inp.stick = { x: 0, y: 1 }; const z0 = w.p.pos.z; w.run(1.5); assert.ok(w.p.pos.z > z0 + 6, 'nada hacia delante'); w.inp.stick = { x: 0, y: 0 }; w.tap('dash', 0.25); assert.ok(w.ev.includes('dive:brazada')); w.inp.hold('jump'); w.run(3); w.inp.hold('jump', false); w.run(1); assert.ok(!w.p.diving && w.p.tread !== null, `sale: y ${w.p.pos.y.toFixed(1)}`); assert.ok(w.p.pos.y > level.height(w.p.pos.x, w.p.pos.z));
   w.put({ x: -716, y: 2.6, z: -432 }); w.inp.hold('focus'); w.tap('jump', 0.4); w.inp.hold('focus', false); assert.ok(!w.p.diving, 'en tierra sigue siendo el salto alto');
 });
@@ -80,8 +81,8 @@ test('mareas: burbujas en el primer golpe del combo; atrapan a los ligeros y no 
   const w = new Trip(tides()), a = w.foe<Pirata>('pirata', 0, 3.4), b = w.foe<Canonero>('canonero', 1.4, 3.6); w.p.yaw = 0; w.cam = 0; w.tap('attack', 0.05); assert.ok(w.g.projectiles.filter((p) => p.kind === 'burbuja').length >= 2); w.run(0.5); assert.ok(a.bubbleT > 0 && b.bubbleT <= 0); const y = a.pos.y; w.run(0.6); assert.ok(a.pos.y > y - 0.05, 'flota'); w.run(1.2); assert.ok(a.bubbleT <= 0); w.g.trap(a); assert.ok(a.bubbleT <= 0, 'no se repite enseguida');
 });
 test('bajo el agua: se ataca con burbujas, los de tierra no te ven y los del fondo sí', () => {
-  const w = new Trip(tides()); w.drop(-812, -430); w.inp.hold('focus'); w.tap('jump', 0.2); w.run(1); w.inp.hold('focus', false); const y = level.height(w.p.pos.x + 5, w.p.pos.z), e = w.foe<Pirata>('pirata', 5, 0, { x: w.p.pos.x, y, z: w.p.pos.z }); assert.ok(e.aquatic, 'vive en el fondo'); const hp = e.hp; w.g.setLock(e); w.hold('attack', 1.2); assert.ok(e.hp < hp - 10, `burbujas: ${hp} → ${e.hp}`); C.enemies.frozen = false; w.g.setLock(null); w.run(2); assert.notEqual(e.state, 'idle', 'te ve');
-  const v = new Trip(tides()); v.drop(-733, -400, 1); const land = v.foe<Pirata>('pirata', 0, 0, { x: -718, y: 2.6, z: -448 }, false); v.inp.hold('focus'); v.tap('jump', 0.2); v.run(0.6); v.inp.hold('focus', false); assert.ok(v.p.diving && !land.aquatic); land.state = 'idle'; v.run(1.5); assert.equal(land.state, 'idle');
+  const w = new Trip(tides()); w.drop(-812, -478); w.inp.hold('focus'); w.tap('jump', 0.2); w.run(1); w.inp.hold('focus', false); const y = level.height(w.p.pos.x + 5, w.p.pos.z), e = w.foe<Pirata>('pirata', 5, 0, { x: w.p.pos.x, y, z: w.p.pos.z }); assert.ok(e.aquatic, 'vive en el fondo'); const hp = e.hp; w.g.setLock(e); w.hold('attack', 1.2); assert.ok(e.hp < hp - 10, `burbujas: ${hp} → ${e.hp}`); C.enemies.frozen = false; w.g.setLock(null); w.run(2); assert.notEqual(e.state, 'idle', 'te ve');
+  const v = new Trip(tides()); v.drop(-733, -448, 1); const land = v.foe<Pirata>('pirata', 0, 0, { x: -718, y: 2.6, z: -448 }, false); v.inp.hold('focus'); v.tap('jump', 0.2); v.run(0.6); v.inp.hold('focus', false); assert.ok(v.p.diving && !land.aquatic); land.state = 'idle'; v.run(1.5); assert.equal(land.state, 'idle');
 });
 
 test('pirata: sablazo que se para, salto con el sable y, por la borda, al agua', () => {

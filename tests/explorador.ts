@@ -21,9 +21,10 @@ export class Explorer {
     l = []; const x = i * CELL, z = j * CELL; let y = this.span[0];
     if (!this.within(x, z)) { this.layers.set(k, l); return l; }
     if (this.g.level.inside(x, z)) for (let n = 0, k = 0; n < 14 && k < 90; k++) {
-      const h = this.g.physics.ground(x, y, z, y + 30); if (!h) break; if (h.y > y - 0.01) { y -= 1; continue; } n++; // dentro de una roca gruesa: sigue bajando
+      const h = this.g.physics.ground(x, y, z, y + 30) ?? this.g.physics.cast({ x, y, z }, 0, -1, 0, y + 30); if (!h) break; if (h.y > y - 0.01) { y -= 1; continue; } n++; // dentro de una roca gruesa: sigue bajando
       // Suelo pisable, con sitio para estar de pie y sin peligro.
       if (h.ny > 0.62 && !this.g.physics.cast({ x, y: h.y + 0.15, z }, 0, 1, 0, 1.6) && !hazardAt(this.g.level, { x, y: h.y, z })) l.push({ x, y: h.y, z });
+      { const e = this.g.physics.cast({ x, y, z }, 0, -1, 0, y + 30); if (e && e.y > h.y + 0.5 && e.ny > 0.62 && !hazardAt(this.g.level, { x, y: e.y, z })) l.push({ x, y: e.y, z }); } // justo en el filo de una repisa
       y = h.y - 0.9; if (y < this.span[1]) break;
     }
     // El agua honda también se cruza: se nada por arriba y se sale de un salto.

@@ -41,7 +41,7 @@ class Trip {
   act(id: string) { const a = at(-8, TL.stage, -7.2); this.put(a); this.run(0.2); this.put(STAGE); this.run(1.8); assert.equal(this.g.arenas.active?.def.id, id); return this; }
   sweep(max = 14) { for (let n = 0; this.g.arenas.active && n < max * 10; n++) { for (const e of this.g.enemies) if (!e.dead) { e.hp = 1; e.takeDamage(99, { x: 0, z: 0 }, 0, this.g, { source: 'bomba' }); } this.run(0.1); } return this; }
 }
-const TERR = (o: { x: number; z: number }) => o.x > 740 && Math.abs(o.z) < 240, explore = (d: Progress, open: string[] | 'todo' = []) => { const g = new Game({ level, enemies: false, progress: d }); for (const o of g.props.list) if (GATES.has(o.def.kind) && !o.on && TERR(o.def) && (open === 'todo' || open.includes(o.def.id))) g.props.open(o, g); return new Explorer(g, (x, z) => x > 560 && x < 960 && Math.abs(z) < 188).run(GATE); };
+const TERR = (o: { x: number; z: number }) => o.x > 740 && Math.abs(o.z) < 200, explore = (d: Progress, open: string[] | 'todo' = []) => { const g = new Game({ level, enemies: false, progress: d }); for (const o of g.props.list) if (GATES.has(o.def.kind) && !o.on && TERR(o.def) && (open === 'todo' || open.includes(o.def.id))) g.props.open(o, g); return new Explorer(g, (x, z) => x > 724 && x < 1160 && Math.abs(z) < 210).run(GATE); };
 const HIGH = new Set(['spot', 'rope', 'trapdoor']);
 
 test('avenida y teatro: con todo abierto se llega a cada cosa; nadie sube a las cumbres ni cae fuera', () => {

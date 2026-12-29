@@ -118,7 +118,7 @@ test('portón de huesos: por el norte está atrancado; por el sur se abre y une 
   const w = new Trip(), o = w.prop('bonegate', 'huesos'); w.put(o.pos, 2.2); w.run(0.1); assert.equal(w.s.near?.label, 'Examinar'); w.put(o.pos, -2.4); w.run(0.1); assert.equal(w.s.near?.label, 'Quitar la tranca'); w.tap('item', 0.3); assert.ok(o.on); assert.ok(w.walk([[-176, -359], [-152, -354], [-124, -351]], 30));
 });
 test('gigante dormido: los trials, los tesoros y las casetas cuadran', () => {
-  const t = TRIALS.find((q) => q.id === 'paramo')!; assert.equal(level.region(t.at[0], t.at[1])!.id, 'paramo'); const seals = level.props.filter((p) => p.kind === 'chest' && IN(p) && p.id.startsWith('vault-')); assert.equal(seals.length, 5); for (const p of seals) assert.ok(p.id in SEALED, p.id); assert.ok(level.props.some((p) => p.id === 'garra-paramo')); assert.ok(Math.abs(riftX(-400) - MP.bridge[0]) < 4); void (0 as unknown as CharId);
+  const t = TRIALS.find((q) => q.id === 'paramo')!; assert.equal(level.region(t.at[0], t.at[1])!.id, 'paramo'); const seals = level.props.filter((p) => p.kind === 'chest' && IN(p) && p.id.startsWith('vault-')); assert.equal(seals.length, 5); for (const p of seals) assert.ok(p.id in SEALED, p.id); assert.ok(level.props.some((p) => p.id === 'garra-paramo')); assert.ok(Math.abs(riftX(-448) - MP.bridge[0]) < 4); void (0 as unknown as CharId);
 });
 test('Slime Metálico: por la roca viva no se trepa sin fin, así que no se salta ni la muralla ni el borde de ninguna tierra', () => {
   const d = progress(); d.team = ['metal', 'maga', 'espadachin']; d.who = 'metal'; const w = new Trip(d), bad: string[] = []; let n = 0;

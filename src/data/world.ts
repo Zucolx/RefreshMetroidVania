@@ -64,7 +64,7 @@ function terrain(x: number, z: number): number {
   h = lerp(h, 27 + wallN, disc(x, z, QX, QZ, 28, 3)); h = lerp(h, 8, disc(x, z, QX, QZ, 20, 2.5)); const qc = segDist(x, z, [-84, -115], [QX, QZ]); h = lerp(h, 8, smooth(clamp((5.6 - qc.d) / 1.8, 0, 1)));
   h = lerp(h, 24 + wallN, disc(x, z, NX, NZ, 25, 3)); h = lerp(h, 3.5, disc(x, z, NX, NZ, 17, 2.5)); const nc = segDist(x, z, [-98, 44], [NX, NZ]); h = lerp(h, 3.5, smooth(clamp((5.4 - nc.d) / 1.8, 0, 1)));
   // Río: el cauce se cierra en las montañas
-  const rv = smooth(clamp((11.5 - Math.abs(z - riverZ(x))) / 6, 0, 1));
+  const rv = smooth(clamp((13.4 - Math.abs(z - riverZ(x))) / 9.6, 0, 1));
   h = lerp(h, 1.6, Math.max(disc(x, z, 2, -42, 5, 5), disc(x, z, 2, -13, 5, 5)));
   h = lerp(h, -3, rv);
   // Montículo con su hueco y la grieta de entrada

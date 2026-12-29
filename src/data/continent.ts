@@ -44,8 +44,8 @@ export function assemble(plans: Plan[], o: Parts): Region[] {
   // Las piezas siguen al suelo; lo que caiga en un cauce o un talud se quita
   for (const [k, p] of plans.entries()) {
     const r = out[k], s = SHIFT[r.id as Land], q = p.parts; if (r.size > 400) {
-      const D = (o2: { x: number; z: number }) => r.height(o2.x + s.dx, o2.z + s.dz) - p.region.height(o2.x, o2.z), gone = new Set<string>(), key = (t: { x: number; z: number }) => t.x.toFixed(3) + ',' + t.z.toFixed(3);
-      q.trees = q.trees.filter((t) => { if (Math.abs(D(t)) < 1.6 && !clearing(t.x + s.dx, t.z + s.dz) && r.height(t.x + s.dx, t.z + s.dz) > r.water(t.x + s.dx, t.z + s.dz) - 0.7) return true; gone.add(key(t)); return false; }); if (gone.size) q.posts = q.posts.filter((t) => t.kind !== 'bark' || !gone.has(key(t)));
+      const was = surfaceOf(raw.get(r.id as Land)!, N(r), r.cx, r.cz, r.size), D = (o2: { x: number; z: number }) => r.height(o2.x + s.dx, o2.z + s.dz) - was(o2.x + s.dx, o2.z + s.dz), steep = (x: number, z: number) => Math.hypot(r.height(x + 1.2, z) - r.height(x - 1.2, z), r.height(x, z + 1.2) - r.height(x, z - 1.2)) / 2.4, gone = new Set<string>(), key = (t: { x: number; z: number }) => t.x.toFixed(3) + ',' + t.z.toFixed(3);
+      q.trees = q.trees.filter((t) => { if ((Math.abs(D(t)) < 0.05 || steep(t.x + s.dx, t.z + s.dz) < 0.85) && !clearing(t.x + s.dx, t.z + s.dz) && r.height(t.x + s.dx, t.z + s.dz) > r.water(t.x + s.dx, t.z + s.dz) - 0.7) return true; gone.add(key(t)); return false; }); if (gone.size) q.posts = q.posts.filter((t) => t.kind !== 'bark' || !gone.has(key(t)));
       const ground = (o2: { x: number; z: number; y: number }) => { if (o2.y > 200) return; const d = D(o2); if (Math.abs(d) > 0.01) o2.y += d; };
       for (const list of [q.blocks, q.pillars, q.solids, q.posts, q.buildings, q.props, q.npcs, q.trees, q.arenas, q.tables, q.lifts]) for (const e of list) ground(e); for (const e of q.spawns) if (e.y !== undefined) ground(e as { x: number; z: number; y: number }); for (const e of q.props) e.path?.forEach(ground);
     } pour(o, q, s);

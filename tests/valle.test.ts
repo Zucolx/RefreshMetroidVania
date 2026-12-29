@@ -22,7 +22,7 @@ const level = buildWorld(), FIELD: V3 = { x: 426, y: level.height(426, 46), z: 4
 const PARTY = ['intro', 'friends', 'friends2', 'equipo'], progress = (...f: string[]): Progress => { const p = newProgress(); for (const k of [...PARTY, ...f]) p.flags[k] = true; return p; };
 class Trip {
   g: Game; inp = new FakeInput(); ev: string[] = []; saved: Progress | null = null; cam = 0;
-  constructor(d: Progress = progress(), enemies = false) { Object.assign(C, structuredClone(DEFAULTS)); C.general.speed = 1; C.alchemist.charmChance = 0; C.enemies.meleeStunChance = 0; this.g = new Game({ level, enemies, progress: d }); this.s.onSave = (p) => { this.saved = structuredClone(p); }; this.put(FIELD); }
+  constructor(d: Progress = progress('gate:valle'), enemies = false) { Object.assign(C, structuredClone(DEFAULTS)); C.general.speed = 1; C.alchemist.charmChance = 0; C.enemies.meleeStunChance = 0; this.g = new Game({ level, enemies, progress: d }); this.s.onSave = (p) => { this.saved = structuredClone(p); }; this.put(FIELD); }
   get p() { return this.g.player; } get s() { return this.g.story!; }
   run(t: number, each?: () => void) { for (let i = 0; i < Math.round(t / STEP); i++) { this.g.step(STEP, this.inp.step(), this.cam); this.ev.push(...this.g.takeEvents().map((e) => e.type)); each?.(); } return this; }
   tap(a: Action, t = 0.1) { this.inp.tap(a); return this.run(t); }
@@ -41,7 +41,7 @@ test('las regiones encajan: misma altura a los dos lados del borde', () => {
   const [a, b] = level.regions; for (let j = 0; j <= 320; j++) assert.ok(Math.abs(a.node(320, j) - b.node(0, j)) < 1e-4); assert.ok(level.inside(296, -108)); assert.ok(!level.inside(296, -290) && !level.inside(-246, 0) && !level.inside(1206, 0));
 });
 test('con el rastrillo bajado no se entra; al levantarlo se cruza andando sin saltos ni cortes', () => {
-  const w = new Trip(), g = w.prop('portcullis', 'valle'); w.put({ x: 210, y: 9, z: -108 }); assert.ok(!w.walk([[236, -108]], 7), 'cerrado'); w.g.props.open(g, w.g); w.put({ x: 180, y: 9, z: -108 }); let drop = 0, y = w.p.pos.y; w.run(0.1);
+  const w = new Trip(progress()), g = w.prop('portcullis', 'valle'); w.put({ x: 210, y: 9, z: -108 }); assert.ok(!w.walk([[236, -108]], 7), 'cerrado'); w.g.props.open(g, w.g); w.put({ x: 180, y: 9, z: -108 }); let drop = 0, y = w.p.pos.y; w.run(0.1);
   assert.ok(w.walk([[225, -108], [302, -107], [328, -102], [358, -84], [386, -62], [405, -48]], 30), `llega andando: ${JSON.stringify(w.p.pos)}`); drop = Math.abs(w.p.pos.y - y); assert.ok(drop < 6); y = 0;
 });
 /** Lo que pide una habilidad en el Valle. */

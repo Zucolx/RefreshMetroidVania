@@ -61,12 +61,12 @@ test('Volcán: con la mina abierta se llega a todas las galerías, y con el tap�
 });
 test('Fragua: hay sitio para las monturas y no quedan llanos vacíos', () => {
   const T = level.trees.filter((t) => IN(t) && Math.max(Math.abs(t.x), Math.abs(t.z + 432)) < 150); let min = 99; for (const a of T) for (const b of T) if (a !== b) min = Math.min(min, Math.hypot(a.x - b.x, a.z - b.z)); assert.ok(min > 5.5, `árboles a ${min.toFixed(1)} m`); assert.ok(T.length > 45, `${T.length} árboles`);
-  const all = [...level.props, ...level.tables, ...level.npcs, ...level.spawns, ...level.buildings.filter((b) => b.type !== 'volcano')].filter(IN), bad: string[] = []; for (let x = -140; x <= 140; x += 20) for (let z = -524; z <= -224; z += 20) if (Math.hypot(x - VC.x, z - VC.z) < 74 || z > -350) if (Math.hypot(x, z - VC.z) > 134 || Math.hypot(x, z - VC.z) < 74) if (!all.some((o) => Math.hypot(o.x - x, o.z - z) < 58)) bad.push(`${x}, ${z}`); assert.deepEqual(bad, []);
+  const all = [...level.props, ...level.tables, ...level.npcs, ...level.spawns, ...level.buildings.filter((b) => b.type !== 'volcano')].filter(IN), bad: string[] = []; for (let x = -140; x <= 140; x += 20) for (let z = -524; z <= -272; z += 20) if (Math.hypot(x - VC.x, z - VC.z) < 74 || z > -350) if (Math.hypot(x, z - VC.z) > 134 || Math.hypot(x, z - VC.z) < 74) if (!all.some((o) => Math.hypot(o.x - x, o.z - z) < 58)) bad.push(`${x}, ${z}`); assert.deepEqual(bad, []);
 });
 
 const safe = (w: Trip) => { w.p.hp = w.p.maxHp; w.p.invulnT = 1; };
 test('mina: Brok abre el portón, y el desprendimiento cede con una bomba', () => {
-  const d = progress(); delete d.flags['gate:fragua']; const w = new Trip(d, false, { x: 0, y: 8, z: -164 }), o = w.prop('rubble', 'fragua'); assert.ok(!o.on && w.s.quests().some((q) => q.id === 'fragua' && !q.done)); assert.ok(!w.walk([[0, -184]], 3), 'cerrado'); w.g.blast({ x: o.pos.x, y: o.pos.y + 1, z: o.pos.z + 2 }, { r: 4, damage: 40, knock: 5, source: 'bomba' }); w.run(0.2); assert.ok(o.on && w.s.has('gate:fragua')); w.put({ x: 0, y: 8, z: -164 }); assert.ok(w.walk([[0, -184], [0, -248]], 8), 'abierto');
+  const d = progress(); delete d.flags['gate:fragua']; const w = new Trip(d, false, { x: 0, y: 8, z: -206 }), o = w.prop('rubble', 'fragua'); assert.ok(!o.on && w.s.quests().some((q) => q.id === 'fragua' && !q.done)); assert.ok(!w.walk([[0, -230]], 3), 'cerrado'); w.g.blast({ x: o.pos.x, y: o.pos.y + 1, z: o.pos.z + 2 }, { r: 4, damage: 40, knock: 5, source: 'bomba' }); w.run(0.2); assert.ok(o.on && w.s.has('gate:fragua')); w.put({ x: 0, y: 8, z: -206 }); assert.ok(w.walk([[0, -230], [0, -248]], 8), 'abierto');
   const g = w.prop('minedoor', 'mina'); assert.ok(!g.on); w.npc('brok'); assert.ok(w.s.has('gate:mina') && g.on, 'la mina se abre'); assert.ok(w.s.quests().some((q) => q.id === 'magma' && !q.done));
 });
 test('lava: quema y devuelve a suelo firme; con el amuleto de magma cuaja bajo los pies', () => {

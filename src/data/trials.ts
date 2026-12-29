@@ -42,7 +42,7 @@ const PLAN: Trial[] = [
   { id: 'esgrimista', name: 'Bosque con el Esgrimista', text: 'ya unido al equipo', at: [430, 458, 0.3], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL, ...SENDERO, ...BRUJA], team: ['esgrimista', 'maga', 'espadachin'], track: 'rosas' },
   { id: 'slimes', name: 'Asentamiento slime', text: 'desde el portón del taller', at: [30, 895, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON], team: ['rosa', 'espadachin', 'maga'] },
   { id: 'metal', name: 'Asentamiento con el Slime Metálico', text: 'ya unido al equipo', at: [-14, 1072, 0], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA, ...PORTON, ...METAL], team: ['metal', 'rosa', 'espadachin'] },
-  { id: 'pantano', name: 'Pantano', text: 'desde el puente hundido', at: [-44, 497, 0], flags: [...BOSQUE, ...VALLE, ...CLARO], team: TEAM },
+  { id: 'pantano', name: 'Pantano', text: 'desde el puente hundido', at: [-44, 497, 0], flags: [...BOSQUE, ...VALLE, ...CLARO], team: TEAM, track: 'puente' },
   { id: 'rosa', name: 'Pantano con la Slime Rosa', text: 'ya unida al equipo', at: [-30, 650, 0.4], flags: [...BOSQUE, ...VALLE, ...CLARO, ...ROSA], team: ['rosa', 'maga', 'artificiero'] },
   { id: 'claro', name: 'Claro de las hadas', text: 'desde el velo de luz', at: [-20, 162, 0], flags: [...BOSQUE, ...VALLE], team: TEAM },
   { id: 'valle', name: 'Valle del castillo', text: 'desde la aldea, junto a la Guardia', at: [29, -107, 2.1], flags: BOSQUE, team: TEAM },

@@ -40,7 +40,7 @@ const IN = (o: { x: number; z: number; y?: number }) => (o.y ?? 0) < 250 && Math
 
 test('Bosque: encaja con el Claro y con el Valle, sin costuras', () => {
   const claro = level.regions.find((r) => r.id === 'claro')!, valle = level.regions.find((r) => r.id === 'valle')!, N = 320; let a = 0, b = 0; for (let i = 0; i <= N; i++) { a = Math.max(a, Math.abs(claro.node(N, i) - R.node(0, i))); b = Math.max(b, Math.abs(valle.node(i, N) - R.node(i, 0))); }
-  assert.ok(a < 0.01, `salto con el Claro de ${a}`); assert.ok(b < 0.01, `salto con el Valle de ${b}`); assert.ok(level.inside(296, 500) && level.inside(656, 496) && !level.inside(676, 496) && !level.inside(480, 676));
+  assert.ok(a < 0.01, `salto con el Claro de ${a}`); assert.ok(b < 0.01, `salto con el Valle de ${b}`); assert.ok(level.inside(296, 500) && level.inside(656, 496) && !level.inside(770, 496) && !level.inside(480, 770));
 });
 test('Bosque: se recorren andando todos los caminos, de ida y de vuelta', () => {
   const w = new Trip(progress('gate:cima', 'gate:rosas')), bad: string[] = [];

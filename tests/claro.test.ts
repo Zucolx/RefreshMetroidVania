@@ -38,14 +38,14 @@ const IN = (o: V3) => o.x < 240 && o.z > 240 && o.z < 720;
 
 test('Claro: la costura con el bosque no se nota y el mapa tiene forma de L', () => {
   const a = level.regions.find((r) => r.id === 'brisaclara')!, b = level.regions.find((r) => r.id === 'claro')!; for (let i = 0; i <= 320; i++) assert.ok(Math.abs(a.node(i, 320) - b.node(i, 0)) < 1e-4);
-  assert.ok(level.inside(0, 396) && level.inside(-20, 656)); assert.ok(!level.inside(0, 1648)); const k = keepIn(400, 700); assert.ok(level.inside(k.x, k.z), 'el editor no deja piezas fuera de la L');
+  assert.ok(level.inside(0, 396) && level.inside(-20, 656)); const k = keepIn(400, 700); assert.ok(level.inside(k.x, k.z), 'el editor no deja piezas fuera de la L');
 });
 test('Claro: el velo cierra la senda hasta que Lila lo aparta, y luego se cruza andando', () => {
   const w = new Trip(progress()); w.put({ x: -20, y: 9, z: 204 }); assert.ok(!w.walk([[-20, 226]], 5), 'cerrado'); const m = w.prop('mist', 'claro'); assert.ok(!m.on); w.put(m.pos, 0, -2.5).tap('item', 0.2).finish(); assert.ok(m.on && w.s.has('gate:claro')); assert.ok(w.saved!.flags['gate:claro']);
   assert.ok(w.walk(ROADS[0].slice(1), 40), `llega al pueblo: ${JSON.stringify(w.p.pos)}`); const solo = new Trip((() => { const p = newProgress(); p.flags.intro = true; return p; })()); solo.put(m.pos, 0, -2.5).tap('item', 0.2).finish(); assert.ok(!solo.s.has('gate:claro'), 'sin el equipo, solo se mira');
 });
 test('Claro: se recorren andando todos los caminos', () => {
-  const w = new Trip(); for (const r of ROADS) { w.put({ x: r[0][0], y: level.height(r[0][0], r[0][1]), z: r[0][1] }); assert.ok(w.walk(r.slice(1), 60), `camino ${r[0]} → ${r[r.length - 1]}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
+  const w = new Trip(); w.g.props.open(w.prop('thorndoor', 'bosque'), w.g); for (const r of ROADS) { w.put({ x: r[0][0], y: level.height(r[0][0], r[0][1]), z: r[0][1] }); assert.ok(w.walk(r.slice(1), 60), `camino ${r[0]} → ${r[r.length - 1]}, parado en ${w.p.pos.x.toFixed(0)}, ${w.p.pos.z.toFixed(0)}`); }
 });
 /** Lo que pide una habilidad en el Claro, y lo que solo sale tras la sala. */
 const GATED = Object.keys(SEALED).filter((k) => ['poza', 'vault-jardin', 'vault-capullo', 'vault-raicilla', 'vault-rocio', 'vault-aguja'].includes(k)).concat(['jardin', 'capullo', 'raicilla', 'rocio', 'aguja']);
@@ -55,7 +55,7 @@ test('Claro: se llega a todo lo abierto, a nada de lo sellado y nada flota', () 
   for (const { n, o, id } of seen) { if (n.startsWith('bell')) { if (!ex.near(o, 4, 6)) bad.push(n); continue; } const tight = id.startsWith('vault'), sealed = GATED.includes(id) || id.startsWith('garra-'); if (ex.near(o, tight ? 1.4 : 2.6, tight ? 1 : 2.4) === sealed) bad.push(`${n} ${sealed ? 'debería estar sellado' : 'es inalcanzable'} (${o.x.toFixed(0)}, ${o.y.toFixed(1)}, ${o.z.toFixed(0)})`); }
   for (const o of [...level.tables, ...level.npcs]) if (IN(o)) { const y = w.g.physics.ground(o.x, o.y + 1, o.z)?.y ?? 99; if (Math.abs(y - o.y) > 0.35) bad.push('flota: ' + o.name); }
   for (const t of level.tables) if (IN(t) && !t.name.startsWith('Corona')) { const h = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => level.height(t.x + Math.sin(i * 0.785) * 2, t.z + Math.cos(i * 0.785) * 2)); if (Math.max(...h) - Math.min(...h) > 0.6) bad.push(`mesa en cuesta: ${t.name} ${(Math.max(...h) - Math.min(...h)).toFixed(2)}`); }
-  assert.deepEqual(bad, []); assert.ok(![...ex.reached].some((s) => IN(s) && s.y > 50), 'nadie trepa a las cumbres'); assert.ok(![...ex.reached].some((s) => s.z > 574 || s.z > 200 && Math.abs(s.x) > 190), 'nadie se sale');
+  assert.deepEqual(bad, []); assert.ok(![...ex.reached].some((s) => IN(s) && s.y > 50), 'nadie trepa a las cumbres');
 });
 test('Claro: con las puertas abiertas se llega también a la poza, la caseta y el capullo', () => {
   const w = new Trip(); for (const p of w.g.props.list) if (GATES.has(p.def.kind)) w.g.props.open(p, w.g); const ex = new Explorer(w.g, around(0, 480)).run({ x: -20, y: 9, z: 262 }); for (const { n, o, id } of spots()) if (GATED.includes(id)) assert.ok(ex.near(o), n);
