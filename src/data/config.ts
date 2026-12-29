@@ -246,8 +246,8 @@ export const CONFIG = {
   frasco: { hp: 22, range: 13, lose: 26, speed: 7.4, fuse: 0.62, radius: 3.4, damage: 17, batted: 46, poolRadius: 2.4, poolTime: 4.5, poolDamage: 8 },
   cepillo: { hp: 74, range: 15, lose: 28, walk: 4.6, windup: 0.55, speed: 21, time: 0.85, damage: 17, down: 1.7, openMult: 1.6 },
   gato: {
-    hp: 2050, /** Rondando. */ walk: 4, chase: 10.6, sight: 21, speed: 5.4, fury: 7.4, openMult: 1.7, rest: 0.5, reach: 5.8, warn: 0.62, parryAt: 0.2, swat: 22, slam: 29, crouch: 0.62, leap: 26, leapTime: 0.5, leapMax: 13, pounce: 28, ring: 4.6, shock: 13,
-    sweepWarn: 0.62, sweepTime: 0.55, sweepReach: 5.9, sweep: 15, biteWarn: 0.54, lunge: 24, bite: 30, ballSpeed: 15, ball: 13, eyes: 0.85, ambush: 0.52, crash: 2.4, poise: 3, poiseTime: 3, recoil: 0.6, yarn: { range: 7, every: 13, time: 2.3 },
+    hp: 2050, /** Rondando. */ walk: 4, chase: 10.6, sight: 21, speed: 5.4, fury: 7.4, openMult: 1.7, rest: 0.5, reach: 5.8, warn: 0.62, parryAt: 0.2, swat: 25, slam: 32, crouch: 0.58, leap: 26, leapTime: 0.5, leapMax: 13, pounce: 31, ring: 4.8, shock: 15,
+    sweepWarn: 0.62, sweepTime: 0.55, sweepReach: 5.9, sweep: 18, biteWarn: 0.52, lunge: 25, bite: 33, ballSpeed: 16, ball: 15, eyes: 0.85, ambush: 0.52, crash: 2.4, poise: 3, poiseTime: 3, recoil: 0.6, yarn: { range: 7, every: 13, time: 2.3 },
   },
   /** Trastos del teatro: trampillas, focos y cuerdas. */
   theater: { trapClosed: 3.6, trapWarn: 0.8, trapOpen: 1.8, spotRange: 1.5, spotShake: 0.5, spotRadius: 1.3, spotDamage: 15, spotRespawn: 7, ropeRest: 2.5, ropeTime: 1.3 },

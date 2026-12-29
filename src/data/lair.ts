@@ -56,13 +56,13 @@ const block = (x: number, z: number, w: number, d: number, y0: number, y1: numbe
 // --- Cocina ---
 export const TABLE = { x: 17, z: -7, w: 16, d: 18, top: 9.6, t: 1 } as const, DRAWER = block(15.5, 3.6, 5, 3.4, 6, 7.4), STOOL = { x: 15.5, z: 9, r: 3.2, top: 5.2 } as const;
 export const STEPS: Block[] = [block(9.6, 13.8, 5.4, 4, 0, 1.4, 0.3), block(10.2, 13.4, 4.4, 3.2, 1.4, 2.6, -0.2)];
-export const LOAF = block(21.4, -1.4, 5.6, 3.4, 9.6, 12.2, 0.2), CUP = drum(22.4, -8.4, 1.6, 9.6, 12.4), CANDLE = drum(11.4, -14, 0.9, 9.6, 14.6), DISHES = drum(-15.6, 13.2, 2.1, 0, 2.8), BASKET = block(17, 17.5, 8, 4.2, 0, 4.2);
+export const LOAF = block(21.4, -1.4, 5.6, 3.4, 9.6, 12.2, 0.2), CUP = drum(22.4, -8.4, 1.6, 9.6, 12.4), CANDLE = drum(11.4, -14, 0.9, 9.6, 14.6), DISHES = drum(-14.4, 10.8, 2, 0, 2.8), BASKET = block(17, 17.5, 8, 4.2, 0, 4.2);
 export const DRESSER = { x0: -26, x1: -20.5, z0: -13, z1: 13, foot: 3, top: 14, ledge: 6.6, out: -17.9 } as const;
 export const CLOCK = { x: -15.5, z0: -20, z1: -16.2, w: 7, h: 20 } as const;
 export const POT = drum(0, 26, 4.6, 3, 7.6), LOGS = block(0, 26.5, 9, 6, 0, 2.2), HOBS: Block[] = [block(-8, 23, 4, 3, 0, 2.2), block(-8, 26, 4, 3, 0, 4.2), block(-7.6, 29, 4.8, 3, 0, 6.2)];
 /** Alfombra del hogar: aquí se pelea con el Gato. */
 export const RUG = { x: -6, z: -2, r: 13 } as const;
-export const BED = { x: -17.6, z: 15.6, r: 3.6 } as const;
+export const BED = { x: -16.6, z: 16, r: 3.4 } as const;
 /** La jaula cuelga de la viga, sobre la mesa. */
 export const CAGE = { x: 17, y: 14, z: -6.4 } as const;
 // --- Semillero ---
@@ -91,7 +91,7 @@ const leaf = (n: number, i: number, x: number, y: number, z: number, r = 1.9): L
 const pan = (i: number, x: number, y: number, z: number, r = 2.1): LiftDef => ({ id: 'sarten' + i, kind: 'sarten', ...at(x, y + 9.4 - i * 0.5, z), w: r * 2, h: 0.4, d: r * 2, round: true, yaw: i * 0.9, flag: 'sartenes', slide: at(x, y, z) });
 /** Hojas que brotan al regar, sartenes que bajan los ratones, la balanza y el tren. */
 export const L_LIFTS: LiftDef[] = [
-  leaf(1, 0, 47.6, 5.4, -14.4), leaf(1, 1, 43.4, 6.6, -17.4), leaf(2, 0, 51.8, 9.6, -22), leaf(2, 1, 51.2, 12, -16.6), leaf(3, 0, 49.4, 14, -12.6), leaf(3, 1, 44.4, 14.7, -15.4), leaf(3, 2, 39.6, 15.1, -13.4), leaf(3, 3, 35.6, 15.4, -17.4),
+  leaf(1, 0, 51.4, 2.7, -14.6), leaf(1, 1, 47.4, 4.6, -16.8), leaf(1, 2, 43.2, 6.4, -17.6), leaf(2, 0, 51.8, 9.6, -22), leaf(2, 1, 51.2, 11.8, -16.8), leaf(3, 0, 49.4, 14, -12.6), leaf(3, 1, 44.4, 14.7, -15.4), leaf(3, 2, 39.6, 15.1, -13.4), leaf(3, 3, 35.6, 15.4, -17.4),
   pan(0, 4.6, 10.8, -8), pan(1, -0.8, 11.8, -5.4), pan(2, -6.4, 12.7, -7.6), pan(3, -12, 13.4, -5), pan(4, -17, 14, -6.4),
   { id: 'platillo0', kind: 'platillo', ...at(33.2, 13, 31), w: 3.8, h: 0.4, d: 3.8, round: true, yaw: 0, flag: 'intro', ride: { to: at(33.2, 16.4, 31), every: 7, rest: 0.14 } }, { id: 'platillo1', kind: 'platillo', ...at(28, 16.4, 31), w: 3.8, h: 0.4, d: 3.8, round: true, yaw: 0, flag: 'intro', ride: { to: at(28, 13, 31), every: 7, rest: 0.14 } },
   { id: 'tren', kind: 'tren', ...at(TRACK.x1, 16.4, TRACK.z), w: 4.4, h: 2, d: 2.8, yaw: 0, flag: 'intro', ride: { to: at(TRACK.x0, 16.4, TRACK.z), every: 11, rest: 0.12 } },
@@ -145,7 +145,7 @@ export function lairHouse(o: Parts): void {
 
   // --- Objetos ---
   const put = (kind: PropDef['kind'], id: string, x: number, y: number, z: number, q: Partial<PropDef> = {}) => { props.push({ kind, id, ...at(x, y, z), ...q }); }, loot = (id: string, x: number, y: number, z: number, yaw: number, q: Partial<PropDef>) => { put('chest', id, x, y, z, { yaw, ...q }); const p = at(x, y, z); posts.push({ ...p, y: p.y + 0.4, r: 0.55, h: 0.8, kind: 'stone', thin: true }); }, look = (id: string, x: number, y: number, z: number, name: string, text: string, r = 2.4) => put('inspect', 'casa-' + id, x, y, z, { name, text, r });
-  props.push({ kind: 'casita', id: 'entrar', x: H.x, y: 46, z: H.z + 22.4, r: 3.2, name: 'La casa de la bruja' }); put('casita', 'salir', 0, 0, -18.2, { r: 3.6, name: 'Rendija bajo la puerta' });
+  props.push({ kind: 'casita', id: 'entrar', x: H.x, y: 46, z: H.z + 22.4, r: 3.2, name: 'La casa de la bruja' }); put('casita', 'salir', 0, 0, -18, { r: 2.2, name: 'Rendija bajo la puerta' });
   for (const [id, r] of Object.entries(REMEDY)) put('remedio', id, ...r.at, { name: r.name }); put('olla', 'casa', -6.4, 6.2, 28.6, { r: 3.4, name: 'El gran caldero' }); put('jaula', 'cardo', CAGE.x, TABLE.top, CAGE.z, { r: 3, name: 'Una jaula, muy arriba', h: CAGE.y - TABLE.top });
   put('zocalo', 'tabla', 26.5, 0, -12.8, { r: 1.3, h: 3, yaw: PI / 2, name: 'Tabla del zócalo' }); put('zocalo', 'tiro', 11.5, 0, 24.2, { r: 1.3, h: 3, yaw: PI / 2, name: 'Ladrillo suelto' });
   for (const [i, t] of TAPS.entries()) put('grifo', String(i + 1), ...t, { r: 2.6, name: 'Llave del agua', yaw: [0, 0, -PI / 2][i] });
@@ -160,7 +160,7 @@ export function lairHouse(o: Parts): void {
   // --- Enemigos ---
   const guard = (type: Spawn['type'], x: number, y: number, z: number, q: Partial<Spawn> = {}) => { const p = at(x, y + 0.05, z); foe(type, p.x, p.z, { y: p.y, ...q }); };
   guard('gato', RUG.x + 2, 0, RUG.z, { unless: 'arena:gato' });
-  guard('cepillo', 42, 0, -4); guard('cepillo', 37.4, 0, -17.6); guard('bug', 50, 0, -4); guard('bug', 53, 0, -15); guard('vinetreant', 57, 0, -12); guard('bug', 44, 7.2, -22); guard('blackFairy', 50, 9.6, -24); guard('vinetreant', 40.4, 7.2, -24); guard('moth', 57, 15.6, -9, { camp: 'casa1' }); guard('bug', 58, 13.6, -13, { camp: 'casa1' }); guard('blackFairy', 57, 15.8, -16, { camp: 'casa1' });
+  guard('cepillo', 40, 0, -6); guard('bug', 50, 0, -3); guard('vinetreant', 57.6, 0, -15.4); guard('bug', 44, 7.2, -23); guard('vinetreant', 56.6, 7.2, -21.4); guard('moth', 57, 15.6, -9, { camp: 'casa1' }); guard('bug', 58, 13.6, -13, { camp: 'casa1' }); guard('blackFairy', 57, 15.8, -16, { camp: 'casa1' });
   guard('frasco', 33, 0, 28); guard('frasco', 22, 0, 29); guard('cepillo', 29, 0, 25); guard('spider', 38, 0, 40); guard('spider', 49, 7.4, 29.6); guard('spiderling', 50.6, 7.4, 27); guard('spiderling', 48, 7.4, 26); guard('spider', 49.6, 13.4, 39.4); guard('frasco', 49, 13.4, 43); guard('spider', 49, 13.4, 28.4);
   guard('frasco', 20, 6.4, 42, { camp: 'casa2' }); guard('frasco', 28, 6.4, 47, { camp: 'casa2' }); guard('spider', 24, 6.4, 45, { camp: 'casa2' });
   // Las oleadas van en ejes del mundo, que aquí son los de la casa

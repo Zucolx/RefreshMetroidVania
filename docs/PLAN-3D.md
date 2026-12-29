@@ -15,7 +15,7 @@ Propuesta para redefinir **RefreshMetroidVania** como la versión 3D de mundo ab
 | Mundo | 21 zonas, 182 enemigos, 44 mesas, 3 pasos secretos | 6 niveles sueltos |
 | Contenido | 9 amuletos, 25 pistas, tiendas, mejoras, 10 salas de desafío | 5 amuletos |
 | Código | 42.280 líneas en `src/` | 11.452 líneas, mejor separadas del DOM |
-| Pruebas | Validador de niveles | 373 pruebas (pasan todas) y validador |
+| Pruebas | Validador de niveles | 382 pruebas (pasan todas) y validador |
 | Plataformas | Web y HTML portable | Web, Android y Steam |
 
 **Conclusión:** el contenido y las reglas salen de RE·IMAGE; la forma de organizar el código, las pruebas y
@@ -363,7 +363,7 @@ Decisiones tomadas en el Barco pirata:
 |---|---|---|
 | Castillo del vampiro | Relojero | Hecho; falta tu prueba |
 | Gran Teatro | Titiritero | Hecho; falta tu prueba |
-| Guarida | Por empezar | — |
+| Guarida de la bruja | — (Cardo) | Hecho; falta tu prueba |
 
 Decisiones tomadas en el Castillo:
 
@@ -383,6 +383,17 @@ Decisiones tomadas en el Gran Teatro:
 - **El duelo va de paradas en los dos sentidos.** Medido con pilotos automáticos (Espadachín, equipo completo, cuatro duelos cada uno): el experto gana los cuatro, el normal tres y el torpe dos, casi sin vida. Dura entre minuto y medio y dos minutos.
 - **Los actos no se atascan.** Al empezar uno, los de fuera vuelven a su sitio; los payasos salen solos de la caja, las máscaras no suben más que un salto y todos saben saltar las olas.
 - **Los telares se suben en menos de medio minuto.** Se quitaron los enemigos que disparaban desde lejos y las cuerdas cuelgan sobre las vigas, no en los huecos.
+
+Decisiones tomadas en la Guarida:
+
+- **En RE·IMAGE la guarida es solo el claro del combate**, y ese combate ya estaba hecho en el Bosque. Aquí la mazmorra es la casa de la bruja, entre la puerta de zarzas y la pelea.
+- **La casa encoge a quien entra.** Si la bruja convierte a la gente en ratones, su casa se recorre a tamaño de ratón: la mesa es una meseta y el taburete, un campanario. No cambia ningún control: lo que crece es el mundo.
+- **Tres ingredientes, tres maneras de subir:** en el semillero se riega y brotan hojas; en la botica se queman telarañas con frascos rojos y se cruza una balanza; al cuarto de Lino se llega por las sartenes que bajan los ratones.
+- **El Gato ronda desde el principio.** No se le puede vencer: hay que rodearlo, subirse a algo o meterse en un agujero. Al final se le planta cara. También lo posee la Calamidad (las pupilas en rombo son las de los animales poseídos de RE·IMAGE); libre, ronronea.
+- **Dificultad del Gato medida con pilotos** (Espadachín, cuatro duelos cada uno): el experto gana los cuatro, el normal tres y el torpe ninguno. Dura unos dos minutos.
+- **El cuarto de Lino no tiene enemigos.** Explica a la bruja sin perdonarla, y encaja con los cuatro recuerdos del bosque.
+- **Quien ya había vencido a la bruja también puede entrar:** la casa sigue encogiendo porque nadie le ha dicho que pare.
+- **Vecinos nuevos:** el cartero, la costurera y el guardabosques, tres ratones que antes eran gente.
 
 Inteligencia común de los enemigos (`sim/enemies/mind.ts`):
 
