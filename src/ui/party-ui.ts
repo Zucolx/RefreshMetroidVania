@@ -1,6 +1,6 @@
 // Equipo en pantalla, amuletos, yunque y técnicas de cada personaje.
 import type { Land } from '../data/atlas.ts';
-import { BLESSINGS, FREE } from '../data/blessings.ts';
+import { FREE, LAND_AMULETS, type AmuletShape } from '../data/land-amulets.ts';
 import { AMULET_IDS, AMULETS, CHARS, SLOTS, type CharId } from '../data/characters.ts';
 import { CONFIG as C } from '../data/config.ts';
 import type { GameView } from '../render/view.ts';
@@ -11,6 +11,15 @@ import { FIND_NAMES, SORTS, type Sort } from '../sim/compass.ts';
 import { button, el } from './dom.ts';
 
 /** Esfera de la brújula (la aguja gira con CSS). */
+/** Dibujo de cada amuleto de tierra. */
+const CORD = '<path d="M20 3 L30 15 L40 3" fill="none" stroke="#7a1c33" stroke-width="3"/><circle cx="30" cy="17" r="4" fill="none" stroke="#c5a059" stroke-width="2.6"/>';
+const AMULET_ART: Record<AmuletShape, string> = {
+  pluma: `<svg viewBox="0 0 60 76">${CORD}<path d="M30 24 C15 32 13 52 24 68 L30 74 L36 66 C48 50 45 32 30 24Z" fill="#2b3150" stroke="#1e1e1e" stroke-width="2"/><path d="M30 24 C36 38 36 56 30 74 L36 66 C48 50 45 32 30 24Z" fill="#44508a"/><path d="M15 47 L25 50 M45 44 L36 49 M18 58 L27 60 M42 56 L34 60" stroke="#8fa0d8" stroke-width="2"/><path d="M30 21 V73" stroke="#efe4c8" stroke-width="2.4"/><path d="M25 25 H35 M25.5 29 H34.500" stroke="#d8344e" stroke-width="3"/></svg>`,
+  espina: `<svg viewBox="0 0 60 76">${CORD}<path d="M23 36 C24 52 30 64 43 74 C40 60 40 48 38 36Z" fill="#c84a7a" stroke="#1e1e1e" stroke-width="2"/><path d="M28 38 C29 50 33 60 40 69" fill="none" stroke="#ffb3cc" stroke-width="2.4"/><g fill="#dfe5ef" stroke="#1e1e1e" stroke-width="1.6"><circle cx="20" cy="30" r="7"/><circle cx="40" cy="30" r="7"/><circle cx="25" cy="38" r="6.500"/><circle cx="36" cy="38" r="6.500"/><circle cx="30" cy="28" r="8"/></g><circle cx="30" cy="31" r="3" fill="#9aa5ba"/></svg>`,
+  rocio: `<svg viewBox="0 0 60 76"><path d="M25 30 V38 C13 42 11 52 11 57 C11 68 20 73 30 73 C40 73 49 68 49 57 C49 52 47 42 35 38 V30Z" fill="#d9f6f0" stroke="#1e1e1e" stroke-width="2"/>${CORD}<rect x="23" y="22" width="14" height="10" rx="2" fill="#a9764a" stroke="#1e1e1e" stroke-width="2"/><path d="M23 34 H37" stroke="#c5a059" stroke-width="3"/><path d="M30 43 C36 52 39 56 39 60 A9 9 0 0 1 21 60 C21 56 24 52 30 43Z" fill="#2fa8b8"/><path d="M25 60 A5 5 0 0 0 29 65" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/><path d="M16 52 C17 48 20 45 23 44" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  gelatina: `<svg viewBox="0 0 60 76"><path d="M30 22 C32 34 50 42 50 57 C50 69 40 73 30 73 C20 73 10 69 10 57 C10 42 28 34 30 22Z" fill="#ef7fb4" stroke="#1e1e1e" stroke-width="2"/><path d="M17 55 C18 48 22 44 26 41" fill="none" stroke="#ffd9ea" stroke-width="4" stroke-linecap="round"/>${CORD}<path d="M30 27 L20 22 V33Z M30 27 L40 22 V33Z" fill="#7a1c33"/><ellipse cx="23" cy="56" rx="3" ry="4.500" fill="#3a1a2c"/><ellipse cx="37" cy="56" rx="3" ry="4.500" fill="#3a1a2c"/><path d="M27 62 Q30 65 33 62" fill="none" stroke="#3a1a2c" stroke-width="2" stroke-linecap="round"/><circle cx="17" cy="62" r="3" fill="#ff5a96"/><circle cx="43" cy="62" r="3" fill="#ff5a96"/></svg>`,
+  sello: `<svg viewBox="0 0 60 76"><path d="M22 52 L15 74 L23 70 L28 75 L31 54Z" fill="#c5973e" stroke="#1e1e1e" stroke-width="1.6"/><path d="M38 52 L45 74 L37 70 L32 75 L29 54Z" fill="#e8bf62" stroke="#1e1e1e" stroke-width="1.6"/>${CORD}<path d="M30 21 C36 19 40 23 45 26 C51 29 50 36 51 41 C52 48 46 51 43 55 C38 60 33 58 28 59 C21 60 18 55 14 52 C8 48 10 42 9 37 C8 30 14 28 18 24 C22 20 26 22 30 21Z" fill="#a8233a" stroke="#1e1e1e" stroke-width="2"/><circle cx="30" cy="40" r="14" fill="none" stroke="#e0566a" stroke-width="2.4"/><path d="M21 46 L20 34 L26 39 L30 31 L34 39 L40 34 L39 46Z" fill="#e8bf62" stroke="#6a1022" stroke-width="1.6"/></svg>`,
+};
 export const DIAL = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#1e1e1e"/><circle cx="32" cy="32" r="26.5" fill="#f4f5f7" stroke="#c5a059" stroke-width="4"/><g stroke="#7a1c33" stroke-width="2" stroke-linecap="round"><path d="M32 10v4M32 50v4M10 32h4M50 32h4"/></g><g class="aguja"><path d="M32 9 L38 32 L32 29 L26 32Z" fill="#7a1c33"/><path d="M32 51 L36.5 33 L32 35.5 L27.5 33Z" fill="#c5a059"/></g><circle cx="32" cy="32" r="3.2" fill="#1e1e1e"/></svg>';
 
 const FACE: Record<CharId, string> = {
@@ -81,17 +90,19 @@ export class PartyUI {
     const c = this.g.compass, sort = s.data.compass; c.update(9, this.g); const t = c.target, r = el('div', 'card brujula' + (sort ? ' on' : ''), `<div class="dial big">${DIAL}</div><div><b>Brújula Destinofortuna</b><p>Señala lo que alguien dejó atrás. ${sort ? (t ? `Ahora busca: <em>${FIND_NAMES[c.find].toLowerCase()}, a unos ${Math.round(c.dist / 5) * 5} m.</em>${c.hint ? ` ${c.hint}.` : ''}` : '<em>Ya no queda nada de eso por aquí.</em>') : '<em>Está guardada.</em>'}</p></div>`, sec), g = el('div', 'seg', '', r);
     for (const k of Object.keys(SORTS) as Sort[]) { const b = button(SORTS[k].name, 'btn' + (sort === k ? ' on' : ''), () => { s.setCompass(k); again(); }, g); b.title = SORTS[k].text; b.setAttribute('aria-pressed', String(sort === k)); } if (sort) button('Guardar', 'btn', () => { s.setCompass(''); again(); }, g);
   }
-  /** Tierras protegidas: qué bendición las apacigua y, si falta, quién la da. */
-  private blessings(sec: HTMLElement): void {
-    const s = this.g.story!; el('h4', '', 'Bendiciones', sec); el('p', '', 'Donde mira el Ojo, los enemigos aguantan y pegan mucho más. Con la bendición de esa tierra vuelven a ser los de siempre.', sec); const box = el('div', 'bless', '', sec);
-    for (const r of this.g.level.regions) { const b = BLESSINGS[r.id as Land], on = !!b && s.has(b.flag); el('div', 'card' + (on ? ' on' : ''), b ? `<i class="gem" style="background:${on ? b.color : '#8a8a92'}"></i><div><b>${on ? b.name : r.name}</b> <small>${on ? r.name : 'Zona protegida'}</small><p>${on ? `Lleváis ${b.gift}.` : `Falta la ${b.name}. La da <em>${b.giver[0].toLowerCase() + b.giver.slice(1)}</em>, ${b.where}.`}</p></div>` : `<i class="gem" style="background:#ffd84a"></i><div><b>${r.name}</b> <small>Zona libre</small><p>${FREE[r.id as Land] ?? ''}.</p></div>`, box); }
+  /** Los amuletos de las tierras protegidas: los que lleváis y, en silueta, los que faltan y quién los tiene. */
+  private landAmulets(sec: HTMLElement): void {
+    const s = this.g.story!, R = this.g.level.regions, own = R.filter((r) => { const A = LAND_AMULETS[r.id as Land]; return A && s.has(A.flag); }).length; el('h4', '', `Amuletos de las tierras (${own} de ${Object.keys(LAND_AMULETS).length})`, sec);
+    el('p', '', 'Donde mira el Ojo, los enemigos aguantan y pegan mucho más. Con el amuleto de esa tierra vuelven a ser los de siempre. No ocupan hueco: se llevan siempre encima.', sec); const box = el('div', 'landam', '', sec);
+    for (const r of R) { const A = LAND_AMULETS[r.id as Land]; if (!A) continue; const on = s.has(A.flag); el('div', 'card' + (on ? ' on' : ' falta'), `<div class="token" role="img" aria-label="${on ? A.thing : 'Aún no lo tenéis'}">${AMULET_ART[A.shape]}</div><div><b>${A.name}</b> <small>${r.name}</small><p>${on ? `${A.thing}. ${A.text}` : `Lo tiene <em>${A.giver}</em>, ${A.where}.`}</p></div>`, box); }
+    el('h4', '', 'Zonas libres', sec); el('p', '', 'Aquí no hace falta ninguno.', sec); el('ul', 'libres', R.filter((r) => FREE[r.id as Land]).map((r) => `<li><b>${r.name}.</b> ${FREE[r.id as Land]}.</li>`).join(''), sec);
   }
   amulets(sec: HTMLElement, again: () => void): void {
     const s = this.g.story!, own = s.owned; el('h3', '', 'Amuletos', sec); const w = el('div', 'flower', '', sec), info = el('div', 'petals', '', sec);
     for (const slot of Object.keys(SLOTS) as (keyof typeof SLOTS)[]) { const id = own.find((a) => AMULETS[a].slot === slot && this.g.player.amulets.has(a)), e = el('div', `petal ${slot}${id ? ' full' : ''}`, id ? `<i style="background:${AMULETS[id].color};box-shadow:0 0 14px ${AMULETS[id].glow}"></i>` : '', w); e.title = SLOTS[slot]; }
     if (!own.length) el('p', '', 'Aún no tienes amuletos. El bosque guarda el primero.', info);
     for (const id of AMULET_IDS) { if (!own.includes(id)) continue; const a = AMULETS[id], on = this.g.player.amulets.has(id), r = el('div', 'card' + (on ? ' on' : ''), `<i class="gem" style="background:${a.color}"></i><div><b>${a.name}</b> <small>${SLOTS[a.slot]}</small><p>${a.text}${a.opens ? ` <em>${a.opens}</em>` : ''}</p></div>`, info); button(on ? 'Quitar' : 'Equipar', 'btn', () => { s.toggleAmulet(id); again(); }, r); }
-    const left = AMULET_IDS.length - own.length; if (left) el('p', '', `${left === 1 ? 'Queda uno' : `Quedan ${left}`} por encontrar.`, info); this.blessings(sec); this.compassCard(sec, again);
+    const left = AMULET_IDS.length - own.length; if (left) el('p', '', `${left === 1 ? 'Queda uno' : `Quedan ${left}`} por encontrar.`, info); this.landAmulets(sec); this.compassCard(sec, again);
   }
   /** Quién viaja: tres puestos, en el orden de las teclas 1, 2 y 3. */
   roster(sec: HTMLElement, again: () => void): void {

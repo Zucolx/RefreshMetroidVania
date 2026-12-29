@@ -153,7 +153,7 @@ export const CONFIG = {
   mind: { dodge: 0.34, shots: 0.36, dodgeEvery: 3.8, groupEvery: 0.8, spread: 0.95, flank: 3.6, punish: 2.2, shy: 1.7, lead: 0.55, boss: 1.12 },
   /** Fiereza del Valle: vista, carrera, prisa por volver a atacar, aviso antes del golpe, cuántos atacan a la vez y hasta dónde se llaman unos a otros. */
   valleyFierce: { sight: 1.5, speed: 1.28, haste: 2.1, warn: 0.82, tokens: 3, pack: 18 },
-  /** Bajo la mirada del Ojo (tierra protegida, sin su bendición): cuánto del daño les llega, cuánto pegan de más y su fiereza. */
+  /** Bajo la mirada del Ojo (tierra protegida, sin su amuleto): cuánto del daño les llega, cuánto pegan de más y su fiereza. */
   gaze: { guard: 0.4, hit: 1.75, fierce: { sight: 2.1, speed: 1.5, haste: 2.7, warn: 0.68, tokens: 5, pack: 30 } },
   /** Cristales despiertos: metros por segundo a los que echan a quien se acerque. */
   ward: { push: 15 },

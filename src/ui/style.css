@@ -171,9 +171,10 @@ input[type=range] { accent-color: var(--pri); width: 100%; height: 22px; } .seg 
 @media (min-width: 901px) and (max-width: 1180px) and (min-height: 521px) { .boss { left: 58%; width: min(380px, 38vw); } }
 .grip { position: absolute; left: 0; top: 0; text-align: center; color: #ffe9a8; font-weight: 700; font-size: 18px; text-shadow: 0 1px 4px #000; pointer-events: none; white-space: nowrap; } .grip.hide { display: none; } .grip div { width: 140px; height: 10px; margin: 5px auto 0; background: #1e1e1ee0; border: 2px solid #c5a059; border-radius: 4px; overflow: hidden; } .grip i { display: block; height: 100%; width: 0; background: #f4f5f7; }
 
-/* El Ojo os ve: tierra protegida y sin su bendición */
+/* El Ojo os ve: tierra protegida y sin su amuleto */
 .gaze { position: absolute; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 5px 14px 5px 8px; border-radius: 999px; background: #2a1030d9; color: #ffe9f4; font: 700 14px/1.2 inherit; font-family: inherit; border: 1.5px solid #b06aff; pointer-events: none; }
 .gaze svg { width: 30px; height: 20px; flex: none; } .gaze small { display: block; font-weight: 500; font-size: 12px; color: #e3c8f0; }
 .gaze ellipse { animation: gaze 2.6s ease-in-out infinite; transform-origin: center; } @keyframes gaze { 50% { transform: scaleY(1.35); } }
 @media (prefers-reduced-motion: reduce) { .gaze ellipse { animation: none; } } @media (max-width: 760px) { .gaze { top: calc(204px + env(safe-area-inset-top, 0px)); left: 14px; transform: none; font-size: 13px; } }
-.bless { display: grid; gap: 8px; }
+.landam { display: grid; gap: 8px; } .landam .card { justify-content: flex-start; margin-bottom: 0; } .landam .card > .token { flex: 0 0 58px; width: 58px; height: 72px; } .token svg { width: 100%; height: 100%; display: block; }
+.falta .token svg { filter: brightness(0); opacity: .22; } .libres { margin: 0 0 18px; padding-left: 20px; } .libres li { margin: 5px 0; }

@@ -23,7 +23,7 @@ import { BOTTLES, BUOYS, CLUES, HP, OLD, RACE } from '../data/harbor.ts';
 import type { SharkPirate } from './enemies/pirates.ts';
 import { Cart } from './cart.ts';
 import type { Land } from '../data/atlas.ts';
-import { BLESSINGS, OPENS, STRANGERS } from '../data/blessings.ts';
+import { LAND_AMULETS, OPENS, STRANGERS } from '../data/land-amulets.ts';
 import { DIARY, EYE, CRYSTALS, INGREDIENTS, INTRO, LETTERS, MEMORY_TEXT, PAGES_TEXT, TEXTS, TIPS, VALLEY_INGREDIENTS, VILLAGERS } from '../data/story.ts';
 import type { Game } from './game.ts';
 import type { ArenaDef, NpcDef, Table } from './level.ts';
@@ -47,8 +47,8 @@ const SAILS = [
   { name: 'Rompeolas', x: HP.mole[0], z: HP.mole[1], yaw: Math.PI / 2, text: 'Al rompeolas. Sin romper nada, que lo he prometido.' }, { name: 'Cala de la sal', x: MP.cove[0], z: MP.cove[1], yaw: Math.PI, text: 'Costa del Páramo. Os dejamos en la arena y nos vamos antes de que nos pidan rescatar una caravana.' },
 ];
 
-/** Marcas que conceden una bendición. */
-const GRANTS = new Set(Object.values(BLESSINGS).map((b) => b.flag));
+/** Marcas que conceden el amuleto de una tierra. */
+const GRANTS = new Set(Object.values(LAND_AMULETS).map((b) => b.flag));
 /** Lo que se puede tocar en una tierra cuya historia aún no ha empezado. */
 const ANYTIME = new Set<string>(['chest', 'inspect', 'magicDoor', 'shop', 'mist', 'mudbridge', 'portcullis', 'thorndoor', 'workdoor', 'stagedoor', 'rubble', 'web', 'slab', 'rust', 'veil', 'crack', 'volt', 'thornlock', 'clawwall', 'keepdoor']);
 /** Centro de un objeto por su id. */
@@ -93,8 +93,10 @@ export class Story {
   // --- Estado ---
   has = (f: string): boolean => !!this.data.flags[f];
   flag(f: string): boolean { if (this.has(f)) return false; this.data.flags[f] = true; if (GRANTS.has(f)) this.g.temper(); return true; }
-  /** ¿Pasa de largo el Ojo en esta tierra? Lo hace en las libres y en las que ya te han bendecido. */
-  blessed(land: string): boolean { const b = BLESSINGS[land as Land]; return !b || this.has(b.flag); }
+  /** ¿Pasa de largo el Ojo en esta tierra? Lo hace en las libres y en aquellas cuyo amuleto llevas. */
+  /** Amuleto que cuelga del cinturón: el de la tierra en la que estás o, si no, el último que te dieron. */
+  worn(land: string): Land | null { const A = LAND_AMULETS[land as Land]; if (A && this.has(A.flag)) return land as Land; let last: Land | null = null; const keys = Object.keys(this.data.flags); let at = -1; for (const [k, a] of Object.entries(LAND_AMULETS)) { const i = keys.indexOf(a.flag); if (i > at) { at = i; last = k as Land; } } return last; }
+  spared(land: string): boolean { const b = LAND_AMULETS[land as Land]; return !b || this.has(b.flag); }
   /** ¿Ha empezado la historia de esta tierra? Se puede llegar antes, pero nadie te espera. */
   began(land: string): boolean { const f = OPENS[land as Land]; return !f || this.has(f); }
   beganAt(p: { x: number; z: number }): boolean { return this.began(this.g.level.region(p.x, p.z)?.id ?? ''); }
@@ -286,7 +288,7 @@ export class Story {
   play(s: Scene): void { if (this.scene) return; this.scene = s; this.g.player.halt(this.g); this.next(); }
   private next(): void {
     const r = this.scene!.next();
-    if (r.done) { this.scene = this.step = null; this.dialog = null; this.partner = null; this.shot = null; this.checkQuests(); this.save(); } else this.step = r.value;
+    if (r.done) { this.scene = this.step = null; this.dialog = null; this.partner = null; this.shot = null; this.token = null; this.checkQuests(); this.save(); } else this.step = r.value;
   }
   update(dt: number, f: InputFrame): void {
     this.data.time += dt;
@@ -296,11 +298,11 @@ export class Story {
     this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.5; this.reveal(this.g.player.pos, 24); }
   }
   private landNow = ''; private warnT = 0; private warnIn = 0;
-  /** Al pisar una tierra protegida sin su bendición, se nota (un poco después del nombre del sitio, para no pisarlo). */
+  /** Al pisar una tierra protegida sin su amuleto, se nota (un poco después del nombre del sitio, para no pisarlo). */
   private crossing(dt: number): void {
-    this.warnT -= dt; const p = this.g.player, r = this.g.level.region(p.pos.x, p.pos.z); if (!r || p.dead) return; const b = BLESSINGS[r.id as Land], bare = !!b && !this.has(b.flag);
+    this.warnT -= dt; const p = this.g.player, r = this.g.level.region(p.pos.x, p.pos.z); if (!r || p.dead) return; const b = LAND_AMULETS[r.id as Land], bare = !!b && !this.has(b.flag);
     if (r.id !== this.landNow) { this.landNow = r.id; this.warnIn = bare && this.warnT <= 0 ? 3.6 : 0; } if (this.warnIn <= 0 || (this.warnIn -= dt) > 0 || !bare) return;
-    this.warnT = 60; this.g.emit('omen', p.center); this.say('banner', `El Ojo os ve|${r.name}: sin la ${b!.name}, aquí todo aguanta y pega mucho más`); this.tip('mirada');
+    this.warnT = 60; this.g.emit('omen', p.center); this.say('banner', `El Ojo os ve|${r.name}: sin el ${b!.name}, aquí todo aguanta y pega mucho más`); this.tip('mirada');
   }
   private line(who: string, text: string, voice = 'villager', npc: string | null = null): Step {
     let start = true;
@@ -427,8 +429,13 @@ export class Story {
     this.tip('equipo'); this.finishValley();
   }
   private elvira = (text: string) => this.line('Elvira, la campanera', text, 'villager', 'elvira');
-  /** Alguien de una tierra protegida te da su bendición. */
-  private *bless(land: Land): Scene { const b = BLESSINGS[land]!, p = this.g.player; this.g.temper(); this.g.emit('wake', p.center, { r: 9, color: b.color }); this.g.emit('pickup', p.center, { kind: 'amulet' }); yield this.wait(0.9); this.say('banner', `${b.name}|Llevas ${b.gift}: el Ojo os pasa por alto`); this.tip('bendicion'); this.save(); }
+  /** Amuleto que se está enseñando: lo dibuja la vista, flotando ante quien lo recibe. */ token: { land: Land; at: V3; t: number } | null = null;
+  /** Alguien de una tierra protegida te da su amuleto: se ve de cerca y se queda en el cinturón. */
+  private *hang(land: Land): Scene {
+    const A = LAND_AMULETS[land]!, g = this.g, p = g.player, a = p.yaw + 0.7, s = Math.sin(a), c = Math.cos(a), y = p.pos.y + 1.02; this.partner = null; const spot = (f: number, r: number, up: number): V3 => ({ x: p.pos.x + s * f + c * r, y: y + up, z: p.pos.z + c * f - s * r }), at = spot(0.6, 0.36, 0);
+    this.shot = { pos: spot(2.05, 0.12, 0.42), look: spot(0, 0.14, 0.4), cut: true }; this.token = { land, at, t: g.time }; g.temper(); g.emit('pickup', at, { kind: 'amulet' }); yield this.wait(0.7);
+    this.say('banner', `${A.name}|${A.thing}`); yield this.wait(2.6); this.token = null; this.shot = null; this.tip('amuleto_tierra'); this.save();
+  }
   /** Un vecino de una tierra a la que aún no te han invitado. */
   private *stranger(n: NpcDef, land: string): Scene { for (const t of STRANGERS[land as Land] ?? ['…']) yield this.line(n.name, t, n.voice, n.id); }
   /** La Guardia levanta el rastrillo. */
@@ -439,10 +446,10 @@ export class Story {
     yield say('Así que sois vosotros los del bosque. Dicen que habéis devuelto el agua. Y que vais juntos.');
     yield say('Tengo orden de no dejar pasar a nadie. La firmó un capitán que cruzó ese paso hace un mes y no ha vuelto.');
     yield this.smith('Entonces es una orden sin capitán.');
-    yield say('Al otro lado está Valdecuervo. O lo que quede. Y encima, el Ojo, mirando sin pestañear. Lo que mira se vuelve el doble de malo.'); yield say('Llevad esto: una pluma de cuervo. A los cuervos no los ve nadie. Con ella encima, a vosotros tampoco. Si encontráis a alguien, decidle que el paso está abierto.');
+    yield say('Al otro lado está Valdecuervo. O lo que quede. Y encima, el Ojo, mirando sin pestañear. Lo que mira se vuelve el doble de malo.'); yield say('Llevad este amuleto: una pluma de cuervo. A los cuervos no los ve nadie. Con ella encima, a vosotros tampoco. Si encontráis a alguien, decidle que el paso está abierto.');
     this.partner = null; const p = G.pos; this.shot = { pos: { x: p.x - 13, y: p.y + 4.5, z: p.z + 6 }, look: { x: p.x, y: p.y + 4, z: p.z }, cut: true }; yield this.wait(0.7);
     this.g.props.open(G, this.g); this.flag('gate:valle'); this.g.emit('door', p, { kind: 'raices' }); yield this.wait(2.6); this.shot = null;
-    this.say('banner', 'El paso del valle está abierto|Al norte espera el Valle del castillo'); if (!this.has('q_cantera')) { this.flag('q_cantera'); } yield* this.bless('valle');
+    yield* this.hang('valle'); this.say('banner', 'El paso del valle está abierto|Al norte espera el Valle del castillo'); if (!this.has('q_cantera')) this.flag('q_cantera');
   }
   private *poster(name: string, text: string, n: number, all: number): Scene { this.partner = null; yield this.narr(`${name}. ${text}`); this.say('toast', n >= all ? 'El cartel está completo: llévaselo a la taquillera' : `Trozos del cartel: ${n}/${all}`); this.checkQuests(); this.save(); }
   private *bellringer(): Scene {
@@ -540,8 +547,8 @@ export class Story {
   private *invite(n: NpcDef): Scene {
     this.ahead = 'teatro';
     const g = this.g; yield this.conde_('¿Os gusta el teatro? Yo tenía palco. Al norte, pasadas las montañas. Un carruaje, veinte minutos, y ni una vez llegué a tiempo al primer acto.'); yield this.mage('¿Y qué ponían?'); yield this.conde_('«El niño que miró arriba». La última vez no llegó a terminar. Me fui en el descanso, porque ya no me gustaba cómo miraba el protagonista.');
-    yield this.conde_('El hombre que la escribió es amigo mío. Desde aquella noche no ha contestado a mis cartas. Y por las noches, con el viento del norte, todavía se oye la música.'); yield this.hero('Entonces la función sigue.'); yield this.conde_('Desde hace cien años. Tomad mi abono. La verja de los carruajes está junto a la entrada, al norte. Decidle… que esta vez me quedo hasta el final.');
-    this.flag('abono'); this.flag('conde_charla'); g.emit('pickup', g.player.center, { kind: 'page' }); this.open2('cochera'); yield this.wait(0.8); this.say('banner', 'Abono del palco|La verja del norte, junto a las puertas del castillo, está abierta'); yield* this.bless('teatro'); this.checkQuests(); this.save(); void n;
+    yield this.conde_('El hombre que la escribió es amigo mío. Desde aquella noche no ha contestado a mis cartas. Y por las noches, con el viento del norte, todavía se oye la música.'); yield this.hero('Entonces la función sigue.'); yield this.conde_('Desde hace cien años. Tomad mi abono, y este amuleto: el sello de mi palco. El Ojo no mira a quien ya tiene sitio. La verja de los carruajes está junto a la entrada, al norte. Decidle… que esta vez me quedo hasta el final.');
+    this.flag('abono'); this.flag('conde_charla'); g.emit('pickup', g.player.center, { kind: 'page' }); this.open2('cochera'); yield this.wait(0.8); yield* this.hang('teatro'); this.say('banner', 'Abono del palco|La verja del norte, junto a las puertas del castillo, está abierta'); this.checkQuests(); this.save(); void n;
   }
   private *ticket(n: NpcDef): Scene {
     const g = this.g, say = (t: string) => this.line(n.name, t, n.voice, n.id), h = this.has, bits = this.count('cartel:'), all = Object.keys(POSTER).length;
@@ -783,7 +790,7 @@ export class Story {
     yield this.hero('El puente está roto.'); yield this.smith('No está roto. Está hundido. Veo la argolla desde aquí.'); yield this.mage('¿Y eso es bueno?'); yield this.smith('Para alguien con una cadena, es buenísimo. Apartaos.');
     const p = o.pos; this.shot = { pos: { x: p.x + 4.5, y: p.y + 4.6, z: p.z - 11 }, look: { x: p.x, y: p.y + 0.6, z: p.z + 3 }, cut: true }; yield this.wait(0.6); this.g.emit('hook', this.g.player.center); yield this.wait(0.35); this.g.emit('latch', p); yield this.wait(0.5);
     this.g.props.open(o, this.g); this.flag('gate:pantano'); this.g.emit('splash', p); this.g.emit('door', p, { kind: 'raices' }); yield this.wait(2.4); this.shot = null;
-    yield this.lila('¡Esperad, esperad! …Uf. Vuelo deprisa, pero no tanto. Agachaos.'); yield this.lila('Rocío del Árbol, una gota en cada frente. Donde acaba nuestra noche empieza la mirada del Ojo. Así os tomará por lluvia.'); yield* this.bless('pantano');
+    yield this.lila('¡Esperad, esperad! …Uf. Vuelo deprisa, pero no tanto. Agachaos.'); yield this.lila('Tomad, un amuleto: una gota de rocío del Árbol, en un frasquito. Colgáoslo. Donde acaba nuestra noche empieza la mirada del Ojo, y así os tomará por lluvia.'); yield* this.hang('pantano');
     yield this.hero('Huele a goma quemada. Y a sopa.'); yield this.mage('No preguntéis de qué es la sopa.'); this.say('banner', 'El camino del pantano está abierto|Al este, donde nunca deja de llover');
   }
   private *ferry(): Scene {
@@ -843,7 +850,7 @@ export class Story {
     yield this.fencer('¿Habéis sido vosotros? Anoche se encendió el último farol y las zarzas se encogieron un palmo entero.'); yield this.hero('Un palmo no es un paso.'); yield this.fencer('No. Pero por un palmo cabe una hoja. Y dos hojas a la vez hacen más ruido que una.'); yield this.fencer('Vos por la izquierda. No las miréis: se crecen.');
     this.shot = { pos: { x: p.x - 13, y: p.y + 4.6, z: p.z + 5 }, look: { x: p.x, y: p.y + 2.6, z: p.z }, cut: true }; yield this.wait(0.7); for (let i = 0; i < 5; i++) { g.emit('phantom', { x: p.x - 1.5, y: p.y + 1.4 + (i % 3) * 0.8, z: p.z - 3 + i * 1.5 }, { r: 2.2 }); g.emit('swing', p, { kind: 'ropera' }); yield this.wait(0.16); } yield this.wait(0.3);
     g.props.open(o, g); this.flag('gate:bosque'); g.emit('spikes', p, { r: 7, kind: 'seca' }); g.emit('door', p, { kind: 'raices' }); yield this.wait(2.2); this.shot = null;
-    yield this.narr('Al otro lado no se oye ninguna risa. Solo huele a rosas, tanto que da un poco de miedo.'); yield this.fencer('Tomad una espina cada uno. Es de la primera rosa que creció ahí dentro. Mientras la llevéis, las zarzas os toman por zarza, y el Ojo también.'); yield* this.bless('espinoso'); yield this.fencer('Se llevó a mi hermano por ahí. Va en una jaula, colgando de una escoba. Os espero en la linde.'); this.say('banner', 'El sendero está abierto|Más allá del Claro, el Bosque espinoso'); this.checkQuests();
+    yield this.narr('Al otro lado no se oye ninguna risa. Solo huele a rosas, tanto que da un poco de miedo.'); yield this.fencer('Tomad mi amuleto. Es una espina de la primera rosa que creció ahí dentro. Mientras la llevéis, las zarzas os toman por zarza, y el Ojo también.'); yield* this.hang('espinoso'); yield this.fencer('Se llevó a mi hermano por ahí. Va en una jaula, colgando de una escoba. Os espero en la linde.'); this.say('banner', 'El sendero está abierto|Más allá del Claro, el Bosque espinoso'); this.checkQuests();
   }
   /** El campamento del Esgrimista, en la Linde. */
   private *camp(n: NpcDef): Scene {
@@ -1206,7 +1213,7 @@ export class Story {
     this.shot = { pos: { x: p.x + 3.2, y: p.y + 2, z: p.z - 9 }, look: { x: p.x, y: p.y + 1.6, z: p.z }, cut: true }; yield this.wait(0.5);
     for (let i = 0; i < 6; i++) { g.emit('pop', { x: p.x - 2 + i * 0.8, y: p.y + 0.5, z: p.z - 2.4 + i * 0.3 }, { r: 0.6, kind: 'rosa' }); yield this.wait(0.2); } yield this.wait(0.8); yield this.line('Voz tras el portón', 'Seis impactos blandos. Ella nunca llama antes de entrar.', 'metalslime', null); yield this.line('Voz tras el portón', '…Se me llevan. Está al otro lado del valle. Seguid los ca…', 'metalslime', null);
     g.props.open(o, g); this.flag('gate:taller-puerta'); g.emit('door', p, { kind: 'raices' }); yield this.wait(2.6); this.shot = null;
-    yield this.pink('Uno, dos… cinco, seis. Estoy. Me ha sobrado una oreja, pero creo que era mía.'); yield this.mage('¿Oís eso?'); yield this.hero('No oigo nada.'); yield this.mage('Justo. Ha dejado de llover.'); yield this.pink('Antes de salir, la frente. Todos. Os voy a dejar una huella. No es asqueroso: es protección. Bueno, es un poco las dos cosas.'); yield* this.bless('slimes');
+    yield this.pink('Uno, dos… cinco, seis. Estoy. Me ha sobrado una oreja, pero creo que era mía.'); yield this.mage('¿Oís eso?'); yield this.hero('No oigo nada.'); yield this.mage('Justo. Ha dejado de llover.'); yield this.pink('Antes de salir, tomad. Es un trozo mío. De los que me sobran. No es asqueroso: es un amuleto. Bueno, es un poco las dos cosas.'); yield* this.hang('slimes');
     this.say('banner', 'El portón está abierto|Al otro lado, escampa'); this.checkQuests();
   }
   /** Una bobina menos; con la tercera cae la valla. */

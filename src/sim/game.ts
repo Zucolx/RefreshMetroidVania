@@ -175,9 +175,9 @@ export class Game {
   }
   /** Hay enemigos persiguiendo o apuntando cerca del jugador. */
   // --- La mirada del Ojo y los cristales ---
-  /** Ajusta a un enemigo a su tierra: si está protegida y falta su bendición, el Ojo lo azuza. */
-  gaze(e: Enemy): void { e.cursed = !!this.story && !e.spawn.arena && !this.story.blessed(e.homeland); e.fierce = e.cursed ? C.gaze.fierce : e.calmFierce; }
-  /** Ha cambiado alguna bendición. */
+  /** Ajusta a un enemigo a su tierra: si está protegida y falta su amuleto, el Ojo lo azuza. */
+  gaze(e: Enemy): void { e.cursed = !!this.story && !e.spawn.arena && !this.story.spared(e.homeland); e.fierce = e.cursed ? C.gaze.fierce : e.calmFierce; }
+  /** Se ha ganado algún amuleto de tierra. */
   temper(): void { for (const e of this.enemies) this.gaze(e); }
   /** Cristal despierto que protege ese punto. */
   warded(p: V3, m = 0): Crystal | null { if (!this.story || this.arenas.active) return null; for (const c of this.wards) if (Math.abs(c.y - p.y) < 14 && Math.hypot(c.x - p.x, c.z - p.z) < c.r + m) return c; return null; }

@@ -7,7 +7,7 @@ import { hearts, manaShards } from '../sim/progress.ts';
 import type { Story } from '../sim/story.ts';
 import { CONFIG as C } from '../data/config.ts';
 import type { Land } from '../data/atlas.ts';
-import { BLESSINGS } from '../data/blessings.ts';
+import { LAND_AMULETS } from '../data/land-amulets.ts';
 import { GIFTS, INTRO } from '../data/story.ts';
 import type { GameView } from '../render/view.ts';
 import { FIND_COLORS } from '../render/compass-view.ts';
@@ -56,10 +56,10 @@ export class StoryUI {
   }
 
   private gaze: HTMLElement | null = null; private gazeKey = '';
-  /** Mientras se pisa una tierra protegida sin su bendición. */
+  /** Mientras se pisa una tierra protegida sin su amuleto. */
   private eye(busy: boolean): void {
-    const p = this.g.player, r = this.g.level.region(p.pos.x, p.pos.z), b = r && BLESSINGS[r.id as Land], k = b && !busy && !p.resting && !this.s.blessed(r.id) ? r.id : ''; if (k === this.gazeKey) return; this.gazeKey = k;
-    this.gaze ??= el('div', 'gaze hide', '<svg viewBox="0 0 30 20" aria-hidden="true"><path d="M1 10 Q15 -4 29 10 Q15 24 1 10Z" fill="#fff4fa"/><circle cx="15" cy="10" r="6.4" fill="#e2468a"/><ellipse cx="15" cy="10" rx="1.7" ry="5" fill="#1e1e1e"/></svg><div></div>', this.layer); this.gaze.classList.toggle('hide', !k); if (k && b) this.gaze.lastElementChild!.innerHTML = `El Ojo os ve<small>Falta la ${b.name}</small>`;
+    const p = this.g.player, r = this.g.level.region(p.pos.x, p.pos.z), b = r && LAND_AMULETS[r.id as Land], k = b && !busy && !p.resting && !this.s.spared(r.id) ? r.id : ''; if (k === this.gazeKey) return; this.gazeKey = k;
+    this.gaze ??= el('div', 'gaze hide', '<svg viewBox="0 0 30 20" aria-hidden="true"><path d="M1 10 Q15 -4 29 10 Q15 24 1 10Z" fill="#fff4fa"/><circle cx="15" cy="10" r="6.4" fill="#e2468a"/><ellipse cx="15" cy="10" rx="1.7" ry="5" fill="#1e1e1e"/></svg><div></div>', this.layer); this.gaze.classList.toggle('hide', !k); if (k && b) this.gaze.lastElementChild!.innerHTML = `El Ojo os ve<small>Falta el ${b.name}</small>`;
   }
   update(dt: number, v: GameView, zoneBusy: boolean): void {
     const s = this.s, d = s.dialog, p = this.g.player, busy = s.busy; this.eye(busy); this.compass(v, busy); this.mini.update(v.cam.yaw, busy, dt);

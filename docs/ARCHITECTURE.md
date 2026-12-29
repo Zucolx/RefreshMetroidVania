@@ -87,9 +87,11 @@ El mundo ya no es una rejilla de cuadros con murallas. Se monta en este orden (`
 
 Las siete tierras del este miden 480 m; Fragua, Páramo y Puerto siguen en 384 porque comparten grieta y pasos. Alrededor, mar (`SEA = 0`).
 
-### Bendiciones
+### Amuletos de las tierras
 
-`data/blessings.ts` separa las tierras en **protegidas** (Valle, Espinoso, Pantano, Asentamiento, Teatro) y **libres**. En una protegida sin su bendición, `Game.gaze` marca a cada enemigo con `cursed`: aguanta más (`C.gaze.guard`), pega más (`C.gaze.hit`) y es más fiero. La marca que abría cada puerta es ahora la que da la bendición, así que las partidas guardadas valen.
+`data/land-amulets.ts` separa las tierras en **protegidas** (Valle, Espinoso, Pantano, Asentamiento, Teatro) y **libres**. En una protegida sin su amuleto, `Game.gaze` marca a cada enemigo con `cursed`: aguanta más (`C.gaze.guard`), pega más (`C.gaze.hit`) y es más fiero. La marca que abría cada puerta es ahora la que da el amuleto, así que las partidas guardadas valen.
+
+Cada amuleto es un objeto simbólico (pluma, espina, rocío, gelatina, sello): `Story.hang` lo enseña en plano corto (`story.token`), `render/land-amulet-view.ts` tiene los cinco modelos y cuelga del cinturón el de la tierra en la que estás, y `AMULET_ART` (`ui/party-ui.ts`) su dibujo en el menú. No ocupan hueco ni se quitan, al contrario que los de poder (`AMULETS`).
 
 `OPENS` dice desde qué marca empieza la historia de una tierra. Antes, sus vecinos tratan al equipo de forastero, las salas no se cierran y solo se tocan cofres, corazones, maná, gemas, notas y cristales.
 
