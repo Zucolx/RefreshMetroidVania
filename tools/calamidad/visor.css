@@ -1,0 +1,25 @@
+:root { --bg: #f4f5f7; --pri: #7a1c33; --acc: #c5a059; --ink: #1e1e1e; --line: #d5d7de; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--ink); font: 16px/1.45 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+[hidden] { display: none !important; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; } canvas:active { cursor: grabbing; }
+header { position: fixed; left: 24px; top: 18px; max-width: 330px; color: #fff; pointer-events: none; text-shadow: 0 1px 8px #000a; }
+h1 { margin: 0; font-size: 34px; line-height: 1.05; font-weight: 800; } header p { margin: 6px 0 0; font-size: 15px; color: #f0dfe6; }
+button { font: inherit; color: inherit; cursor: pointer; min-height: 44px; border: 2px solid transparent; border-radius: 8px; background: none; } button:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+nav { position: fixed; left: 24px; top: 140px; width: 230px; display: grid; gap: 8px; }
+nav button { text-align: left; background: var(--bg); padding: 9px 14px; display: grid; } nav b { font-size: 17px; } nav small { font-size: 14px; color: #55575f; }
+nav button[aria-pressed=true] { background: var(--pri); color: #fff; border-color: var(--acc); } nav button[aria-pressed=true] small { color: #f3dbe2; }
+#ficha { position: fixed; right: 24px; top: 24px; width: 320px; background: var(--bg); border-radius: 10px; padding: 16px 18px; border-top: 5px solid var(--acc); } #ficha h2 { margin: 0 0 6px; font-size: 21px; line-height: 1.15; } #ficha p { margin: 0 0 9px; font-size: 15px; } #ficha dl { margin: 0; font-size: 15px; } #ficha dt { font-weight: 700; color: var(--pri); } #ficha dd { margin: 0 0 8px; } #ficha small { color: #5c5f68; font-size: 13px; }
+#mandos { position: fixed; left: 16px; right: 16px; width: fit-content; margin: 0 auto; bottom: 18px; display: flex; gap: 10px 22px; flex-wrap: wrap; justify-content: center; background: var(--bg); border-radius: 12px; padding: 10px 16px; } .fila { display: flex; align-items: center; gap: 9px; } .fila > span { font-size: 14px; font-weight: 700; color: var(--pri); }
+.seg { display: flex; gap: 5px; } .seg button { padding: 5px 13px; background: #fff; border-color: var(--line); font-size: 15px; white-space: nowrap; } .seg button[aria-pressed=true] { background: var(--pri); border-color: var(--pri); color: #fff; }
+#mezcla { position: fixed; right: 24px; top: 24px; width: 360px; max-height: calc(100vh - 130px); overflow-y: auto; background: var(--bg); border-radius: 10px; padding: 16px 18px; border-top: 5px solid var(--acc); } #mezcla h2 { margin: 0 0 4px; font-size: 21px; } #mezcla p { margin: 0 0 10px; font-size: 14px; color: #55575f; } #mezcla h3 { margin: 10px 0 4px; font-size: 15px; } #mezcla .seg button { flex: 1; padding: 5px 4px; font-size: 14px; } #receta { margin-top: 12px; padding: 9px 11px; background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; user-select: all; }
+#espera { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); margin: 0; background: var(--ink); color: #fff; border: 2px solid var(--acc); padding: 10px 20px; border-radius: 999px; font-weight: 700; }
+.nombre { white-space: nowrap; position: fixed; transform: translate(-50%, 0); color: #fff; font-weight: 800; font-size: 19px; text-shadow: 0 1px 6px #000; background: none; padding: 4px 12px; }
+@media (max-width: 1180px) { #ficha { width: 270px; } nav { width: 200px; } }
+@media (max-width: 860px) {
+  header { left: 14px; top: 10px; right: 14px; max-width: none; } h1 { font-size: 24px; } header p { display: none; }
+  nav { left: 0; right: 0; top: 46px; width: auto; display: flex; overflow-x: auto; padding: 4px 12px; gap: 7px; scrollbar-width: none; } nav button { flex: 0 0 auto; padding: 5px 14px; align-content: center; } nav small { display: none; }
+  #ficha { left: 12px; right: 12px; top: auto; bottom: 176px; width: auto; padding: 10px 14px; border-top-width: 4px; } #ficha h2 { font-size: 17px; margin: 0 0 2px; } #ficha p { font-size: 14px; margin: 0; } #ficha dl, #ficha small { display: none; }
+  #mandos { left: 8px; right: 8px; width: auto; bottom: 8px; flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 8px 10px; } .fila > span { width: 42px; } .seg { overflow-x: auto; scrollbar-width: none; } .seg button { padding: 4px 11px; font-size: 14px; }
+  #mezcla { left: 8px; right: 8px; top: auto; bottom: 176px; width: auto; max-height: 34vh; padding: 10px 14px; } #mezcla p { display: none; }
+}

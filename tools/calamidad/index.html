@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>La Calamidad: cuatro propuestas</title>
+<meta name="claude:search" content="Visor 3D con cuatro propuestas de modelo para La Calamidad, la jefa final de un videojuego de aventura: un ojo colosal con ruedas de ojos, alas de fuego rotas, corona de púas y tentáculos. Se giran, se cambia de fase y de gesto, se comparan las cuatro y se mezclan sus piezas.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./visor.css">
+</head>
+<body>
+<canvas id="vista" aria-label="Modelo 3D de La Calamidad. Arrastra para girarlo."></canvas>
+<header>
+  <h1>La Calamidad</h1>
+  <p>Cuatro propuestas para la jefa final. Arrastra para girar y usa la rueda para acercarte.</p>
+</header>
+<nav id="propuestas" aria-label="Propuestas"></nav>
+<section id="ficha" aria-live="polite"></section>
+<section id="mandos" aria-label="Controles">
+  <div class="fila"><span>Fase</span><div class="seg" id="fases"></div></div>
+  <div class="fila"><span>Gesto</span><div class="seg" id="gestos"></div></div>
+  <div class="fila"><span>Ver</span><div class="seg" id="ver"></div></div>
+</section>
+<aside id="mezcla" hidden aria-label="Mezclar piezas"></aside>
+<p id="espera" role="status">Esculpiendo…</p>
+<script type="module" src="./visor.ts"></script>
+</body>
+</html>
